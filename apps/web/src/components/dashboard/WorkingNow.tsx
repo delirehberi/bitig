@@ -8,6 +8,10 @@ import type { ResolvedProjectActiveSession } from "../projects/activeSessions";
 import { ChecklistProgressBadge } from "../tasks/Checklist";
 import { T3GitBadges } from "../tasks/T3GitBadges";
 import { STATE_BADGE_CLASSES, STATE_LABELS } from "../tasks/t3-run-state";
+import { isPossiblyStuckSession } from "./dashboard-model";
+
+const POSSIBLY_STUCK_LABEL = "possibly stuck";
+const POSSIBLY_STUCK_BADGE_CLASSES = "border-danger/40 bg-danger-soft text-danger";
 
 interface WorkingNowProps {
   /** Active sessions (`queued`, `working`, or `waiting_subagent`), already ordered. */
@@ -21,6 +25,8 @@ interface WorkingNowProps {
   readonly onRetry?: (() => void) | undefined;
   readonly onDispatchQueuedRun?: ((taskId: string) => Promise<void>) | undefined;
   readonly onCancelQueuedRun?: ((taskId: string) => Promise<void>) | undefined;
+  /** Stops a thread that looks stuck; offered only on possibly stuck working sessions. */
+  readonly onStopRun?: ((taskId: string) => Promise<void>) | undefined;
 }
 
 function nextSubtask(task: Task | undefined): string | undefined {
@@ -38,6 +44,7 @@ export function WorkingNow({
   onRetry,
   onDispatchQueuedRun,
   onCancelQueuedRun,
+  onStopRun,
 }: WorkingNowProps) {
   const locationHref = useLocationHref();
   const projectsById = new Map(projects.map((project) => [project.id, project]));
@@ -123,14 +130,15 @@ export function WorkingNow({
             const waitingRef = waitingCode ?? waitingForId;
             const isTaskBusy = sessionTaskId !== undefined && busyTaskId === sessionTaskId;
             const taskError = sessionTaskId !== undefined ? actionErrors[sessionTaskId] : undefined;
+            const possiblyStuck = isPossiblyStuckSession(session, now);
             return (
               <li key={session.threadId} className="flex flex-col gap-1.5 rounded-md border border-rule bg-paper-2 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <span
-                      className={`shrink-0 rounded-pill border px-2 py-0.5 text-2xs font-semibold ${STATE_BADGE_CLASSES[session.state]}`}
+                      className={`shrink-0 rounded-pill border px-2 py-0.5 text-2xs font-semibold ${possiblyStuck ? POSSIBLY_STUCK_BADGE_CLASSES : STATE_BADGE_CLASSES[session.state]}`}
                     >
-                      {STATE_LABELS[session.state]}
+                      {possiblyStuck ? POSSIBLY_STUCK_LABEL : STATE_LABELS[session.state]}
                     </span>
                     {sessionTaskId === undefined ? (
                       <span className="truncate text-sm font-semibold text-ink">{session.title}</span>
@@ -179,6 +187,19 @@ export function WorkingNow({
                         )}
                       </>
                     )}
+                    {possiblyStuck && sessionTaskId !== undefined && onStopRun && (
+                      <button
+                        type="button"
+                        disabled={isTaskBusy}
+                        onClick={() => {
+                          void runQueuedAction(sessionTaskId, onStopRun);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-danger/40 bg-paper px-2 py-1 text-2xs font-semibold text-danger transition-colors hover:bg-danger-soft focus-visible:outline-focus disabled:opacity-50"
+                      >
+                        <Square size={11} aria-hidden="true" />
+                        <span>Stop</span>
+                      </button>
+                    )}
                     {session.link && (
                       <a
                         href={session.link}
@@ -210,6 +231,14 @@ export function WorkingNow({
                           : " · active "}
                       <time dateTime={since} title={formatFullTimestamp(since)}>
                         {formatTimeAgo(since, now)}
+                      </time>
+                    </>
+                  )}
+                  {possiblyStuck && session.updatedAt && (
+                    <>
+                      {" · no update since "}
+                      <time dateTime={session.updatedAt} title={formatFullTimestamp(session.updatedAt)}>
+                        {formatTimeAgo(session.updatedAt, now)}
                       </time>
                     </>
                   )}

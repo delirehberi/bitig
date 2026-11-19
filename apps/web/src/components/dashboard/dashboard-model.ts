@@ -31,6 +31,13 @@ const ENDED_RUN_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>(["fi
 /** An in-progress task counts as stalled once nothing has touched it for this long. */
 export const STALLED_AFTER_MS = 3_600_000;
 
+/**
+ * A `working` thread whose last update is older than this is shown as possibly stuck: T3 can leave
+ * a thread at `running` after the agent finished. One hour, because some agent runs legitimately
+ * stay quiet for a long time.
+ */
+export const POSSIBLY_STUCK_AFTER_MS = 3_600_000;
+
 export interface AttentionItem {
   /** Stable React key: the task id, or the thread id for a project-level thread. */
   readonly key: string;
@@ -172,6 +179,18 @@ export function workingSessions(sessions: readonly ResolvedProjectActiveSession[
       const bSince = b.startedAt ?? b.updatedAt ?? "";
       return aSince.localeCompare(bSince) || a.threadId.localeCompare(b.threadId);
     });
+}
+
+/**
+ * Whether a working thread has not changed for longer than `POSSIBLY_STUCK_AFTER_MS`. Only `working`
+ * counts: `waiting_subagent` waits on a child by design, and `queued` has its own dispatch controls.
+ * A session without a usable `updatedAt` is not flagged, because its age is unknown.
+ */
+export function isPossiblyStuckSession(session: ResolvedProjectActiveSession, now: Date): boolean {
+  if (session.state !== "working" || session.updatedAt === undefined) return false;
+  const updatedAt = Date.parse(session.updatedAt);
+  if (Number.isNaN(updatedAt)) return false;
+  return now.getTime() - updatedAt > POSSIBLY_STUCK_AFTER_MS;
 }
 
 /**
