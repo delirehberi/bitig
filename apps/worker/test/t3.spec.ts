@@ -2070,6 +2070,52 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     }
   });
 
+  it("repairs a run link an earlier poll replaced with t3-thread:// from the host's web-link template (BIT-215)", async () => {
+    await connectT3Host();
+    const project = await createMappedBitigProject();
+    const createTask = async (title: string) =>
+      (
+        await request("/api/tasks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectId: project.id, title }),
+        })
+      ).json<Task>();
+    const healthy = await createTask("Healthy link");
+    const broken = await createTask("Broken link");
+    mockState.launchThreadIds = ["thread-healthy", "thread-broken"];
+    mockState.launchEnvironmentId = "env-1";
+    for (const task of [healthy, broken]) {
+      await request(`/api/tasks/${task.id}/t3-run`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ providerInstanceId: "prov-claude", model: "claude-opus-4-7" }),
+      });
+    }
+    // Data written before the fix: the stored link is already the non-web list link.
+    await env.DB.prepare("UPDATE agent_runs SET link = ? WHERE task_id = ?")
+      .bind("<t3-thread://v2/env-1/thread-broken>", broken.id)
+      .run();
+    mockState.threadList = ["thread-healthy", "thread-broken"].map((threadId) => ({
+      threadId,
+      projectId: "t3-proj-bitig",
+      link: `<t3-thread://v2/env-1/${threadId}>`,
+      status: "running",
+      activeRunId: `run-${threadId}`,
+      pendingRequestCount: 0,
+      settled: false,
+    }));
+
+    const body = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
+    expect(body.runs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ taskId: broken.id, link: `${T3_ORIGIN}/env-1/thread-broken` }),
+        expect.objectContaining({ taskId: healthy.id, link: `${T3_ORIGIN}/env-1/thread-healthy` }),
+      ]),
+    );
+    expect((await new T3D1Store(env.DB).getAgentRunByTaskId(broken.id))?.link).toBe(`${T3_ORIGIN}/env-1/thread-broken`);
+  });
+
   it("derives an untracked thread's web link from a launch link on the same host and keeps listed http(s) links (BIT-219)", async () => {
     await connectT3Host();
     const project = await createMappedBitigProject();

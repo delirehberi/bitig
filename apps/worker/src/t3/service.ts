@@ -2063,7 +2063,13 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
         }),
       );
       const refreshedAfterUmbrella = (await deps.store.getAgentRunByTaskId(existingRun.taskId)) ?? existingRun;
-      const nextLink = httpLinkOrUndefined(listedThread.link) ?? refreshedAfterUmbrella.link;
+      // A stored link an earlier poll already replaced with `t3-thread://` is repaired from the host's
+      // web-link template, so existing runs get their Open thread link back (#BIT-215).
+      const nextLink =
+        httpLinkOrUndefined(listedThread.link) ??
+        httpLinkOrUndefined(refreshedAfterUmbrella.link) ??
+        (runHostId ? untrackedThreadWebLink(webLinkTemplateByHostId.get(runHostId), existingRun.threadId) : undefined) ??
+        refreshedAfterUmbrella.link;
       const stateUpdatedRun =
         nextState === refreshedAfterUmbrella.state && nextLink === refreshedAfterUmbrella.link
           ? refreshedAfterUmbrella
