@@ -218,6 +218,45 @@ function compositeThreadKey(hostId: string | null | undefined, threadId: string)
   return `${hostId ?? ""}\n${threadId}`;
 }
 
+/** Path segment T3 uses for a thread's web page, e.g. `<host origin>/threads/<threadId>` (#BIT-219). */
+const T3_WEB_THREAD_PATH = "threads";
+
+/**
+ * Returns a listed link only when it is an absolute http(s) URL. `t3_thread_list` returns
+ * `t3-thread://` links, which are not web links, so they must never replace a run's stored web link (#BIT-219).
+ */
+function httpLinkOrUndefined(rawLink: string | undefined): string | undefined {
+  if (!rawLink) return undefined;
+  const trimmed = rawLink.trim().replace(/^<|>$/g, "").trim();
+  if (trimmed.length === 0) return undefined;
+  try {
+    const { protocol } = new URL(trimmed);
+    return protocol === "https:" || protocol === "http:" ? trimmed : undefined;
+  } catch {
+    // Not an absolute URL, so it cannot be opened as a web link.
+    return undefined;
+  }
+}
+
+/**
+ * Web link for a thread on a connected host, built from the host's origin. Used for untracked threads,
+ * which have no stored link (#BIT-219). Returns undefined when the host origin is unknown.
+ */
+function hostThreadWebLink(hostOrigin: string | undefined, threadId: string): string | undefined {
+  if (!hostOrigin) return undefined;
+  return `${hostOrigin}/${T3_WEB_THREAD_PATH}/${encodeURIComponent(threadId)}`;
+}
+
+/** Origin of a connection's MCP URL, e.g. `https://t3.example` for `https://t3.example/mcp`; undefined when unparsable. */
+function mcpUrlOrigin(mcpUrl: string): string | undefined {
+  try {
+    return new URL(mcpUrl).origin;
+  } catch {
+    // A malformed stored MCP URL leaves the host origin unknown, so no web link is derived.
+    return undefined;
+  }
+}
+
 export async function getT3ConnectionStatus(
   store: T3D1Store,
   now = Date.now(),
@@ -1930,6 +1969,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
 
   const clientsByHostId = new Map<string, T3McpClient>();
   const threadsByHostId = new Map<string, Map<string, T3ThreadListItem>>();
+  const webOriginByHostId = new Map(connections.map((connection) => [connection.id, mcpUrlOrigin(connection.mcpUrl)]));
   const listedThreadsWithHost: { hostId: string; thread: T3ThreadListItem }[] = [];
   const hostErrors: T3RunsLiveHostError[] = [];
 
@@ -2014,7 +2054,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
         }),
       );
       const refreshedAfterUmbrella = (await deps.store.getAgentRunByTaskId(existingRun.taskId)) ?? existingRun;
-      const nextLink = listedThread.link ?? refreshedAfterUmbrella.link;
+      const nextLink = httpLinkOrUndefined(listedThread.link) ?? refreshedAfterUmbrella.link;
       const stateUpdatedRun =
         nextState === refreshedAfterUmbrella.state && nextLink === refreshedAfterUmbrella.link
           ? refreshedAfterUmbrella
@@ -2142,6 +2182,8 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
     seenHostThreadKeys.add(compositeKey);
     const title = thread.title ?? projectThread?.title;
     const model = thread.model ?? projectThread?.model;
+    // Untracked threads have no stored link, so the web link is derived from the host origin (#BIT-219).
+    const link = httpLinkOrUndefined(thread.link) ?? hostThreadWebLink(webOriginByHostId.get(hostId), thread.threadId);
     activeSessions.push({
       threadId: thread.threadId,
       projectId,
@@ -2149,7 +2191,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
       t3ProjectId,
       state,
       ...(title ? { title } : {}),
-      ...(thread.link ? { link: thread.link } : {}),
+      ...(link ? { link } : {}),
       ...(model ? { model: model } : {}),
       ...(thread.updatedAt ? { updatedAt: thread.updatedAt } : {}),
     });
@@ -4314,7 +4356,7 @@ export async function listProjectT3ThreadsLive(
         activeRunId: listedThread.activeRunId,
         settled: listedThread.settled,
       });
-      nextLink = listedThread.link ?? thread.link;
+      nextLink = httpLinkOrUndefined(listedThread.link) ?? thread.link;
     } else {
       // Not in the bounded listing (older or deleted on the host): keep what Bitig last saw.
       nextState = thread.state;
