@@ -50,6 +50,19 @@ export function cleanT3Link(rawLink: string | undefined): string | undefined {
   }
 }
 
+/**
+ * The later of a stored run's `updatedAt` and its live T3 thread's `updatedAt`. The run record only
+ * changes on state or git metadata updates, so the thread time is the real last-activity signal
+ * (#BIT-215); an unparseable value never wins.
+ */
+function latestTimestamp(runUpdatedAt: string, threadUpdatedAt: string | undefined): string {
+  if (threadUpdatedAt === undefined) return runUpdatedAt;
+  const threadTime = Date.parse(threadUpdatedAt);
+  if (Number.isNaN(threadTime)) return runUpdatedAt;
+  const runTime = Date.parse(runUpdatedAt);
+  return Number.isNaN(runTime) || threadTime > runTime ? threadUpdatedAt : runUpdatedAt;
+}
+
 export function resolveProjectActiveSessions(
   project: Project,
   tasks: readonly Task[],
@@ -62,6 +75,7 @@ export function resolveProjectActiveSessions(
   const sessionsByTaskId = new Map(
     activeSessions.flatMap((s) => (s.taskId ? [[s.taskId, s] as const] : [])),
   );
+  const sessionsByThreadId = new Map(activeSessions.map((s) => [s.threadId, s]));
   const seenThreadIds = new Set<string>();
   const resolved: ResolvedProjectActiveSession[] = [];
 
@@ -109,7 +123,7 @@ export function resolveProjectActiveSessions(
       ...(run.diffStat ? { diffStat: run.diffStat } : {}),
       ...(run.pullRequestUrls && run.pullRequestUrls.length > 0 ? { pullRequestUrls: run.pullRequestUrls } : {}),
       startedAt: run.startedAt,
-      updatedAt: run.updatedAt,
+      updatedAt: latestTimestamp(run.updatedAt, sessionsByThreadId.get(run.threadId)?.updatedAt),
       ...resolveWaitingDetails(run.state, run.waitingForTaskId),
     });
   }

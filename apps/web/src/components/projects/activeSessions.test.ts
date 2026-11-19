@@ -64,6 +64,28 @@ describe("resolveWorkspaceActiveSessions", () => {
     ]);
   });
 
+  it("uses the live thread's updatedAt for a run when it is newer than the stored run (#BIT-215)", () => {
+    const threadUpdatedAt = "2026-01-01T05:00:00.000Z";
+    const liveSession = (updatedAt: string): T3ProjectActiveSession => ({
+      threadId: "thread-a",
+      projectId: ALPHA.id,
+      t3ProjectId: "t3",
+      state: "working",
+      taskId: ALPHA_TASK.id,
+      updatedAt,
+    });
+    const working = run({ taskId: ALPHA_TASK.id, threadId: "thread-a", state: "working" });
+
+    const newer = resolveWorkspaceActiveSessions([ALPHA], [ALPHA_TASK], [working], [liveSession(threadUpdatedAt)]);
+    expect(newer).toEqual([expect.objectContaining({ threadId: "thread-a", updatedAt: threadUpdatedAt })]);
+
+    const older = resolveWorkspaceActiveSessions([ALPHA], [ALPHA_TASK], [working], [liveSession(STARTED_AT)]);
+    expect(older).toEqual([expect.objectContaining({ threadId: "thread-a", updatedAt: UPDATED_AT })]);
+
+    const invalid = resolveWorkspaceActiveSessions([ALPHA], [ALPHA_TASK], [working], [liveSession("not-a-date")]);
+    expect(invalid).toEqual([expect.objectContaining({ threadId: "thread-a", updatedAt: UPDATED_AT })]);
+  });
+
   it("skips runs that are no longer active", () => {
     const sessions = resolveWorkspaceActiveSessions(
       [ALPHA],
