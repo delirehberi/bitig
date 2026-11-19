@@ -1,10 +1,12 @@
 import type { AgentRun, Project, Task } from "@bitig/core";
 import { describe, expect, it } from "vitest";
-import { resolveWorkspaceActiveSessions } from "../projects/activeSessions";
+import { resolveWorkspaceActiveSessions, type ResolvedProjectActiveSession } from "../projects/activeSessions";
 import {
+  POSSIBLY_STUCK_AFTER_MS,
   STALLED_AFTER_MS,
   buildAttentionItems,
   findStalledTasks,
+  isPossiblyStuckSession,
   workingSessions,
   type DashboardInput,
 } from "./dashboard-model";
@@ -181,6 +183,47 @@ describe("workingSessions", () => {
       first.id,
       second.id,
     ]);
+  });
+});
+
+describe("isPossiblyStuckSession", () => {
+  const STALE = new Date(NOW.getTime() - POSSIBLY_STUCK_AFTER_MS - 1).toISOString();
+  const EXACTLY_THRESHOLD = new Date(NOW.getTime() - POSSIBLY_STUCK_AFTER_MS).toISOString();
+
+  function sessionFor(state: AgentRun["state"], updatedAt: string) {
+    const forTask = task();
+    const [session] = resolveWorkspaceActiveSessions(
+      [ALPHA],
+      [forTask],
+      [{ ...run(forTask, state), updatedAt }],
+    );
+    if (session === undefined) throw new Error("expected an active session");
+    return session;
+  }
+
+  it("flags a working thread that has not changed for longer than the threshold", () => {
+    expect(isPossiblyStuckSession(sessionFor("working", STALE), NOW)).toBe(true);
+  });
+
+  it("keeps a working thread at exactly the threshold, and a recently updated one, as working", () => {
+    expect(isPossiblyStuckSession(sessionFor("working", EXACTLY_THRESHOLD), NOW)).toBe(false);
+    expect(isPossiblyStuckSession(sessionFor("working", RECENT), NOW)).toBe(false);
+  });
+
+  it("does not flag waiting_subagent or queued sessions, however old", () => {
+    expect(isPossiblyStuckSession(sessionFor("waiting_subagent", STALE), NOW)).toBe(false);
+    expect(isPossiblyStuckSession(sessionFor("queued", STALE), NOW)).toBe(false);
+  });
+
+  it("does not flag a session whose update time is unknown or unparseable", () => {
+    const unknownUpdate: ResolvedProjectActiveSession = {
+      threadId: "thread-unknown",
+      projectId: ALPHA.id,
+      state: "working",
+      title: "No update time",
+    };
+    expect(isPossiblyStuckSession(unknownUpdate, NOW)).toBe(false);
+    expect(isPossiblyStuckSession(sessionFor("working", "not-a-date"), NOW)).toBe(false);
   });
 });
 

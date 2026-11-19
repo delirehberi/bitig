@@ -26,6 +26,8 @@ interface OverviewProps {
   readonly onDispatchQueuedRun?: (taskId: string) => Promise<void>;
   /** Overrides cancelling a queued run from Agents working now; defaults to the Worker API in `cloudflare` mode. */
   readonly onCancelQueuedRun?: (taskId: string) => Promise<void>;
+  /** Overrides stopping a possibly stuck run from Agents working now; defaults to the Worker API in `cloudflare` mode. */
+  readonly onStopRun?: (taskId: string) => Promise<void>;
   /** T3 runs and sessions supplied by the caller (tests); the dashboard loads them itself otherwise. */
   readonly agentRuns?: readonly AgentRun[];
   readonly activeSessions?: readonly T3ProjectActiveSession[];
@@ -63,6 +65,13 @@ async function cancelQueuedRunFromDashboard(taskId: string): Promise<void> {
   }
 }
 
+async function stopRunFromDashboard(taskId: string): Promise<void> {
+  const updated = await stopTaskT3Run(taskId);
+  if (updated.run) {
+    dispatchRealtimeEvent({ type: "agent_run.updated", run: updated.run });
+  }
+}
+
 export function Overview({
   mode,
   projects = [],
@@ -71,6 +80,7 @@ export function Overview({
   onStartT3Thread,
   onDispatchQueuedRun,
   onCancelQueuedRun,
+  onStopRun,
   agentRuns,
   activeSessions,
   now = new Date(),
@@ -98,6 +108,7 @@ export function Overview({
   const startT3Thread = onStartT3Thread ?? (t3Available ? startT3ThreadFromDashboard : undefined);
   const dispatchQueued = onDispatchQueuedRun ?? (t3Available ? dispatchQueuedRunFromDashboard : undefined);
   const cancelQueued = onCancelQueuedRun ?? (t3Available ? cancelQueuedRunFromDashboard : undefined);
+  const stopRun = onStopRun ?? (t3Available ? stopRunFromDashboard : undefined);
 
   return (
     <div className="flex flex-col gap-8">
@@ -137,6 +148,7 @@ export function Overview({
               }}
               onDispatchQueuedRun={dispatchQueued}
               onCancelQueuedRun={cancelQueued}
+              onStopRun={stopRun}
             />
           )}
           <Stalled stalled={stalled} now={now} onStartT3Thread={startT3Thread} />

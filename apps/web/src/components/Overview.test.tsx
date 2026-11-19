@@ -283,4 +283,39 @@ describe("Overview", () => {
     await user.click(within(working).getByRole("button", { name: /cancel queued run/i }));
     expect(onCancelQueuedRun).toHaveBeenCalledWith(queuedTask.id);
   });
+
+  it("shows a working thread with no update for over an hour as possibly stuck, with Open and Stop (#BIT-217)", async () => {
+    const user = userEvent.setup();
+    const onStopRun = vi.fn<(taskId: string) => Promise<void>>().mockResolvedValue(undefined);
+
+    renderOverview({
+      agentRuns: [run(WORKING, "working", { model: "opus", updatedAt: "2026-03-10T10:00:00.000Z" })],
+      onStopRun,
+    });
+
+    const working = screen.getByRole("region", { name: /Agents working now/ });
+    const [row] = within(working).getAllByRole("listitem");
+    if (row === undefined) throw new Error("expected a working row");
+    expect(within(row).getByText("possibly stuck")).toBeInTheDocument();
+    expect(within(row).queryByText("working")).not.toBeInTheDocument();
+    expect(within(row).getByText(/no update since/)).toHaveTextContent("2 hours ago");
+    expect(within(row).getByRole("link", { name: "Open ALP-5 Build API in T3" })).toBeInTheDocument();
+
+    await user.click(within(row).getByRole("button", { name: "Stop" }));
+    expect(onStopRun).toHaveBeenCalledWith(WORKING.id);
+  });
+
+  it("keeps a recently updated working thread as working, without a Stop control (#BIT-217)", () => {
+    renderOverview({
+      agentRuns: [run(WORKING, "working", { model: "opus", updatedAt: "2026-03-10T11:30:00.000Z" })],
+      onStopRun: vi.fn<(taskId: string) => Promise<void>>(),
+    });
+
+    const working = screen.getByRole("region", { name: /Agents working now/ });
+    const [row] = within(working).getAllByRole("listitem");
+    if (row === undefined) throw new Error("expected a working row");
+    expect(within(row).getByText("working")).toBeInTheDocument();
+    expect(within(row).queryByText("possibly stuck")).not.toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+  });
 });
