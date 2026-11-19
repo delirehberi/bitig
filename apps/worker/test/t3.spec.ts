@@ -422,6 +422,8 @@ interface MockT3ServerState {
   launchThreadId?: string;
   /** Optional FIFO queue of thread IDs returned by consecutive `t3_thread_launch` calls (#BIT-189). */
   launchThreadIds?: string[];
+  /** Environment segment of launch web links, `<origin>/<environmentId>/<threadId>` (#BIT-219). */
+  launchEnvironmentId?: string;
   /** Raw `items` returned by `t3_thread_read` (#BIT-131). */
   threadItems?: unknown[];
   /** Override `hasMore` on `t3_thread_read` (#BIT-131). */
@@ -624,7 +626,9 @@ function createMockT3Fetch(state: MockT3ServerState): typeof fetch {
               const launchedId = state.launchThreadIds?.shift() ?? state.launchThreadId ?? "thread-abc-123";
               payload = {
                 threadId: launchedId,
-                link: `${origin}/threads/${launchedId}`,
+                link: state.launchEnvironmentId
+                  ? `${origin}/${state.launchEnvironmentId}/${encodeURIComponent(launchedId)}`
+                  : `${origin}/threads/${launchedId}`,
               };
             } else if (toolName === "t3_thread_list") {
               // Like T3: `statuses` filters the threads, then `limit` caps the page (#BIT-218).
@@ -2035,6 +2039,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       })
     ).json<Task>();
     mockState.launchThreadId = "thread-link-1";
+    mockState.launchEnvironmentId = "env-1";
     await request(`/api/tasks/${task.id}/t3-run`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -2058,16 +2063,31 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       },
     ];
 
-    const expectedLink = `${T3_ORIGIN}/threads/thread-link-1`;
+    const expectedLink = `${T3_ORIGIN}/env-1/thread-link-1`;
     for (let poll = 0; poll < 2; poll += 1) {
       const body = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
       expect(body.runs).toEqual([expect.objectContaining({ taskId: task.id, threadId: "thread-link-1", link: expectedLink })]);
     }
   });
 
-  it("derives a web link for untracked threads from the host origin and keeps listed http(s) links (BIT-219)", async () => {
+  it("derives an untracked thread's web link from a launch link on the same host and keeps listed http(s) links (BIT-219)", async () => {
     await connectT3Host();
-    await createMappedBitigProject();
+    const project = await createMappedBitigProject();
+    const task = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: project.id, title: "Template source" }),
+      })
+    ).json<Task>();
+    // A tracked launch on the host supplies the `<origin>/<environmentId>` template for untracked threads.
+    mockState.launchThreadId = "thread-tracked-0";
+    mockState.launchEnvironmentId = "env-1";
+    await request(`/api/tasks/${task.id}/t3-run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ providerInstanceId: "prov-claude", model: "claude-opus-4-7" }),
+    });
     mockState.threadList = [
       {
         threadId: "thread-free-2",
@@ -2094,10 +2114,32 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     const body = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
     expect(body.activeSessions).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ threadId: "thread-free-2", link: `${T3_ORIGIN}/threads/thread-free-2` }),
+        expect.objectContaining({ threadId: "thread-free-2", link: `${T3_ORIGIN}/env-1/thread-free-2` }),
         expect.objectContaining({ threadId: "thread-free-3", link: "https://t3.example.test/env-1/thread-free-3" }),
       ]),
     );
+  });
+
+  it("leaves an untracked thread without a link when no launch link on its host shows the web-link form (BIT-219)", async () => {
+    await connectT3Host();
+    await createMappedBitigProject();
+    mockState.threadList = [
+      {
+        threadId: "thread-free-4",
+        projectId: "t3-proj-bitig",
+        title: "Untracked, no template",
+        link: "t3-thread://v2/thread-free-4",
+        status: "running",
+        activeRunId: "run-free-4",
+        pendingRequestCount: 0,
+        settled: false,
+      },
+    ];
+
+    const body = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
+    const session = body.activeSessions?.find((candidate) => candidate.threadId === "thread-free-4");
+    expect(session).toBeDefined();
+    expect(session).not.toHaveProperty("link");
   });
 
   async function createMappedBitigProject(): Promise<Project> {

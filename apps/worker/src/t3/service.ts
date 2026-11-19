@@ -218,9 +218,6 @@ function compositeThreadKey(hostId: string | null | undefined, threadId: string)
   return `${hostId ?? ""}\n${threadId}`;
 }
 
-/** Path segment T3 uses for a thread's web page, e.g. `<host origin>/threads/<threadId>` (#BIT-219). */
-const T3_WEB_THREAD_PATH = "threads";
-
 /**
  * Returns a listed link only when it is an absolute http(s) URL. `t3_thread_list` returns
  * `t3-thread://` links, which are not web links, so they must never replace a run's stored web link (#BIT-219).
@@ -239,22 +236,27 @@ function httpLinkOrUndefined(rawLink: string | undefined): string | undefined {
 }
 
 /**
- * Web link for a thread on a connected host, built from the host's origin. Used for untracked threads,
- * which have no stored link (#BIT-219). Returns undefined when the host origin is unknown.
+ * Web-link template for a host, taken from a run's stored launch link: `<origin>/<environmentId>/<threadId>`
+ * (#BIT-219). Returns undefined when the link is not http(s) or has no environment segment.
  */
-function hostThreadWebLink(hostOrigin: string | undefined, threadId: string): string | undefined {
-  if (!hostOrigin) return undefined;
-  return `${hostOrigin}/${T3_WEB_THREAD_PATH}/${encodeURIComponent(threadId)}`;
+function hostWebLinkTemplate(storedLink: string | undefined): { origin: string; environmentId: string } | undefined {
+  const httpLink = httpLinkOrUndefined(storedLink);
+  if (!httpLink) return undefined;
+  const url = new URL(httpLink);
+  const [environmentId] = url.pathname.split("/").filter((segment) => segment.length > 0);
+  return environmentId ? { origin: url.origin, environmentId } : undefined;
 }
 
-/** Origin of a connection's MCP URL, e.g. `https://t3.example` for `https://t3.example/mcp`; undefined when unparsable. */
-function mcpUrlOrigin(mcpUrl: string): string | undefined {
-  try {
-    return new URL(mcpUrl).origin;
-  } catch {
-    // A malformed stored MCP URL leaves the host origin unknown, so no web link is derived.
-    return undefined;
-  }
+/**
+ * Web link for an untracked thread, built the same way as a launch link (#BIT-219). Untracked threads
+ * have no stored link, so the template comes from a run launched on the same host.
+ */
+function untrackedThreadWebLink(
+  template: { origin: string; environmentId: string } | undefined,
+  threadId: string,
+): string | undefined {
+  if (!template) return undefined;
+  return `${template.origin}/${template.environmentId}/${encodeURIComponent(threadId)}`;
 }
 
 export async function getT3ConnectionStatus(
@@ -1969,7 +1971,14 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
 
   const clientsByHostId = new Map<string, T3McpClient>();
   const threadsByHostId = new Map<string, Map<string, T3ThreadListItem>>();
-  const webOriginByHostId = new Map(connections.map((connection) => [connection.id, mcpUrlOrigin(connection.mcpUrl)]));
+  // A host's web-link template comes from its first run whose stored link is a usable web link (#BIT-219).
+  const webLinkTemplateByHostId = new Map<string, { origin: string; environmentId: string }>();
+  for (const run of existingRuns) {
+    const hostId = run.hostId;
+    if (!hostId || webLinkTemplateByHostId.has(hostId)) continue;
+    const template = hostWebLinkTemplate(run.link);
+    if (template) webLinkTemplateByHostId.set(hostId, template);
+  }
   const listedThreadsWithHost: { hostId: string; thread: T3ThreadListItem }[] = [];
   const hostErrors: T3RunsLiveHostError[] = [];
 
@@ -2182,8 +2191,10 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
     seenHostThreadKeys.add(compositeKey);
     const title = thread.title ?? projectThread?.title;
     const model = thread.model ?? projectThread?.model;
-    // Untracked threads have no stored link, so the web link is derived from the host origin (#BIT-219).
-    const link = httpLinkOrUndefined(thread.link) ?? hostThreadWebLink(webOriginByHostId.get(hostId), thread.threadId);
+    // Untracked threads have no stored link, so the web link is derived from a launch link on the same host (#BIT-219).
+    const link =
+      httpLinkOrUndefined(thread.link) ??
+      untrackedThreadWebLink(webLinkTemplateByHostId.get(hostId), thread.threadId);
     activeSessions.push({
       threadId: thread.threadId,
       projectId,
