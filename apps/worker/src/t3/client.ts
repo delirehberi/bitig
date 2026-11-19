@@ -1046,6 +1046,8 @@ export class T3McpClient {
     readonly projectId?: string | undefined;
     readonly includeSubagents?: boolean | undefined;
     readonly limit?: number | undefined;
+    /** Only threads in these statuses (#BIT-218); omit to list every thread, newest first. */
+    readonly statuses?: readonly string[] | undefined;
   }): Promise<T3ThreadListItem[]> {
     return this.withSession(async (callTool) => {
       const payload = await callTool("t3_thread_list", {
@@ -1053,6 +1055,7 @@ export class T3McpClient {
         includeSubagents: input?.includeSubagents ?? false,
         limit: input?.limit ?? 100,
         ...(input?.projectId ? { projectId: input.projectId } : {}),
+        ...(input?.statuses && input.statuses.length > 0 ? { statuses: [...input.statuses] } : {}),
       });
       const rawThreads = Array.isArray(payload.threads) ? payload.threads : [];
       const threads: T3ThreadListItem[] = [];
@@ -1089,6 +1092,9 @@ export class T3McpClient {
             : {}),
           ...(typeof rec.activeRunId === "string" || rec.activeRunId === null
             ? { activeRunId: rec.activeRunId }
+            : {}),
+          ...(typeof rec.latestRunId === "string" || rec.latestRunId === null
+            ? { latestRunId: rec.latestRunId }
             : {}),
           ...(typeof rec.settled === "boolean" ? { settled: rec.settled } : {}),
           ...(typeof rec.model === "string" && rec.model.trim().length > 0

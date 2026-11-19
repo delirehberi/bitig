@@ -143,6 +143,7 @@ export function Overview({
               now={now}
               isLoading={!suppliedRuns && t3Runs.isLoading}
               error={suppliedRuns ? null : t3Runs.error}
+              hostErrors={suppliedRuns ? [] : t3Runs.hostErrors}
               onRetry={() => {
                 void t3Runs.refresh();
               }}

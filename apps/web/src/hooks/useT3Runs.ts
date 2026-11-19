@@ -3,6 +3,7 @@ import {
   type AgentRun,
   type AgentRunChild,
   type T3ProjectActiveSession,
+  type T3RunsLiveHostError,
   type T3RunsLiveResponse,
 } from "@bitig/core";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,6 +25,8 @@ export interface T3RunsState {
   readonly runs: readonly AgentRun[];
   readonly activeSessions: readonly T3ProjectActiveSession[];
   readonly umbrellaChildren: readonly AgentRunChild[];
+  /** Connected hosts that could not be read on the last load (#BIT-218). */
+  readonly hostErrors: readonly T3RunsLiveHostError[];
   /** True until the first load settles. */
   readonly isLoading: boolean;
   /** True while a manual refresh is in flight. */
@@ -39,6 +42,31 @@ function describeError(error: unknown): string {
   if (error instanceof T3ApiError) return error.message;
   console.error("unexpected T3 runs failure", error);
   return UNKNOWN_FAILURE;
+}
+
+function sessionKey(session: T3ProjectActiveSession): string {
+  return `${session.hostId ?? ""}\n${session.threadId}`;
+}
+
+/**
+ * Sessions from a host that failed this load stay on screen as the last known state, marked stale,
+ * instead of vanishing for one poll (#BIT-218). Sessions of healthy hosts come from the response as-is.
+ */
+export function keepLastKnownSessions(
+  previous: readonly T3ProjectActiveSession[],
+  next: readonly T3ProjectActiveSession[],
+  hostErrors: readonly T3RunsLiveHostError[],
+): T3ProjectActiveSession[] {
+  if (hostErrors.length === 0) return [...next];
+  const failedHostIds = new Set(hostErrors.map((hostError) => hostError.hostId));
+  const nextKeys = new Set(next.map(sessionKey));
+  const kept = previous
+    .filter(
+      (session) =>
+        session.hostId !== undefined && failedHostIds.has(session.hostId) && !nextKeys.has(sessionKey(session)),
+    )
+    .map((session) => ({ ...session, stale: true }));
+  return [...next, ...kept];
 }
 
 function upsertRun(runs: readonly AgentRun[], run: AgentRun): AgentRun[] {
@@ -69,6 +97,7 @@ export function useT3Runs({ enabled = true, pollIntervalMs }: UseT3RunsOptions =
   const [runs, setRuns] = useState<readonly AgentRun[]>([]);
   const [activeSessions, setActiveSessions] = useState<readonly T3ProjectActiveSession[]>([]);
   const [umbrellaChildren, setUmbrellaChildren] = useState<readonly AgentRunChild[]>([]);
+  const [hostErrors, setHostErrors] = useState<readonly T3RunsLiveHostError[]>([]);
   const [isLoading, setIsLoading] = useState(enabled);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,9 +112,11 @@ export function useT3Runs({ enabled = true, pollIntervalMs }: UseT3RunsOptions =
     return fetchT3Runs(controller.signal).then(
       (response: T3RunsLiveResponse) => {
         if (controller.signal.aborted) return;
+        const responseHostErrors = response.hostErrors ?? [];
         setRuns(response.runs);
-        setActiveSessions(response.activeSessions ?? []);
+        setActiveSessions((prev) => keepLastKnownSessions(prev, response.activeSessions ?? [], responseHostErrors));
         setUmbrellaChildren(response.umbrellaChildren ?? []);
+        setHostErrors(responseHostErrors);
         setError(null);
         setIsLoading(false);
       },
@@ -139,5 +170,5 @@ export function useT3Runs({ enabled = true, pollIntervalMs }: UseT3RunsOptions =
     }
   });
 
-  return { runs, activeSessions, umbrellaChildren, isLoading, isRefreshing, error, refresh };
+  return { runs, activeSessions, umbrellaChildren, hostErrors, isLoading, isRefreshing, error, refresh };
 }

@@ -405,6 +405,7 @@ export async function fetchT3Runs(signal?: AbortSignal): Promise<T3RunsLiveRespo
     runs: Array.isArray(body?.runs) ? body.runs : [],
     ...(Array.isArray(body?.activeSessions) ? { activeSessions: body.activeSessions } : {}),
     ...(Array.isArray(body?.umbrellaChildren) ? { umbrellaChildren: body.umbrellaChildren } : {}),
+    ...(Array.isArray(body?.hostErrors) ? { hostErrors: body.hostErrors } : {}),
   };
 }
 

@@ -3,6 +3,7 @@ import {
   DEFAULT_MAX_PARALLEL_CHILDREN,
   DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY,
   ImportHierarchyInputSchema,
+  T3_ACTIVE_THREAD_STATUSES,
   ReportChildMergeInputSchema,
   ReportT3GitMetadataInputSchema,
   type ReportChildMergeInput,
@@ -81,6 +82,7 @@ import {
   type T3ModelSelection,
   type T3ModelSelectionOption,
   type T3ProjectActiveSession,
+  type T3RunsLiveHostError,
   type T3RunsLiveResponse,
   type T3RuntimeMode,
   type T3SubagentBatchHandbackChildItem,
@@ -1929,6 +1931,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
   const clientsByHostId = new Map<string, T3McpClient>();
   const threadsByHostId = new Map<string, Map<string, T3ThreadListItem>>();
   const listedThreadsWithHost: { hostId: string; thread: T3ThreadListItem }[] = [];
+  const hostErrors: T3RunsLiveHostError[] = [];
 
   for (const connection of connections) {
     let client: T3McpClient;
@@ -1940,7 +1943,8 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
         fetchFn: deps.fetchFn,
         now,
       });
-    } catch {
+    } catch (err) {
+      recordHostError(hostErrors, connection.id, err);
       continue;
     }
     clientsByHostId.set(connection.id, client);
@@ -1948,17 +1952,16 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
       const hostThreads = await client.listThreads({
         allProjects: true,
         includeSubagents: false,
-        limit: 100,
+        limit: LIVE_ACTIVE_THREAD_LIMIT,
+        statuses: T3_ACTIVE_THREAD_STATUSES,
       });
       threadsByHostId.set(connection.id, new Map(hostThreads.map((t) => [t.threadId, t])));
       for (const thread of hostThreads) {
         listedThreadsWithHost.push({ hostId: connection.id, thread });
       }
     } catch (err) {
-      if (!(err instanceof T3McpError)) {
-        throw err;
-      }
       clientsByHostId.delete(connection.id);
+      recordHostError(hostErrors, connection.id, err);
     }
   }
 
@@ -1992,13 +1995,14 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
     const runHostId = resolveRunHostId(existingRun);
     const mcpClient = runHostId ? clientsByHostId.get(runHostId) : undefined;
     const hostThreadsById = runHostId ? threadsByHostId.get(runHostId) : undefined;
-    if (!mcpClient || !hostThreadsById || existingRun.state === "queued" || existingRun.threadId.startsWith("queued:")) {
+    if (!runHostId || !mcpClient || !hostThreadsById || existingRun.state === "queued" || existingRun.threadId.startsWith("queued:")) {
       pushRun(existingRun, snapshotRun);
       continue;
     }
 
     const listedThread = hostThreadsById.get(existingRun.threadId);
-    if (listedThread) {
+    // A listed thread is trusted only when the list carries its live fields; otherwise the thread is read (#BIT-218).
+    if (listedThread && listedThreadHasLiveFields(listedThread)) {
       const nextState = await resolveUmbrellaRunState(
         deps,
         existingRun,
@@ -2035,7 +2039,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
       }
       await afterRunStateChange(deps, existingRun, updatedRun);
       pushRun(updatedRun, snapshotRun);
-    } else if (isActiveAgentRunState(existingRun.state)) {
+    } else if (listedThread || isActiveAgentRunState(existingRun.state)) {
       try {
         const live = await mcpClient.readThreadLiveStatus(existingRun.threadId);
         const nextState = await resolveUmbrellaRunState(
@@ -2059,11 +2063,11 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
         await afterRunStateChange(deps, existingRun, updatedRun, live.stopReason);
         pushRun(updatedRun, snapshotRun);
       } catch (err) {
-        if (err instanceof T3McpError) {
-          pushRun(existingRun, snapshotRun);
-        } else {
+        if (!(err instanceof T3McpError)) {
           throw err;
         }
+        recordHostError(hostErrors, runHostId, err);
+        pushRun(existingRun, snapshotRun);
       }
     } else {
       pushRun(existingRun, snapshotRun);
@@ -2073,6 +2077,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
     runs.push(reconciledById.get(existingRun.id) ?? existingRun);
   }
 
+  const failedHostIds = new Set(hostErrors.map((hostError) => hostError.hostId));
   const activeSessions: T3ProjectActiveSession[] = [];
   const seenHostThreadKeys = new Set<string>();
 
@@ -2103,6 +2108,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
       ...(run.model ? { model: run.model } : listedThread?.model ? { model: listedThread.model } : {}),
       updatedAt: listedThread?.updatedAt ?? run.updatedAt,
       ...(run.state === "waiting_subagent" && run.waitingForTaskId ? { waitingForTaskId: run.waitingForTaskId } : {}),
+      ...(runHostId && failedHostIds.has(runHostId) ? { stale: true } : {}),
     });
   }
 
@@ -2155,7 +2161,25 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
     runs,
     activeSessions,
     umbrellaChildren,
+    hostErrors,
   };
+}
+
+/** Most active threads one host lists per poll; the status filter keeps the page to active threads (#BIT-218). */
+const LIVE_ACTIVE_THREAD_LIMIT = 200;
+/** Shown when a host failure carries no message of its own (#BIT-218). */
+const UNKNOWN_HOST_ERROR_MESSAGE = "T3 host could not be read";
+
+/** A listed thread carries the live fields a run's state depends on; T3 may omit them (#BIT-218). */
+function listedThreadHasLiveFields(thread: T3ThreadListItem): boolean {
+  return thread.activeRunId !== undefined && thread.pendingRequestCount !== undefined;
+}
+
+/** Records one failed read of a host, once per host per poll (#BIT-218). */
+function recordHostError(hostErrors: T3RunsLiveHostError[], hostId: string, err: unknown): void {
+  if (hostErrors.some((hostError) => hostError.hostId === hostId)) return;
+  const message = err instanceof Error && err.message.trim().length > 0 ? err.message : UNKNOWN_HOST_ERROR_MESSAGE;
+  hostErrors.push({ hostId, message });
 }
 
 /** The child's latest checkpoint: checkpoints are ordered by step index, so the last is the latest step. */

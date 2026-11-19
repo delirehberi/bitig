@@ -625,8 +625,12 @@ function createMockT3Fetch(state: MockT3ServerState): typeof fetch {
                 link: `${origin}/threads/${launchedId}`,
               };
             } else if (toolName === "t3_thread_list") {
+              // Like T3: `statuses` filters the threads, then `limit` caps the page (#BIT-218).
+              const statuses = Array.isArray(toolArgs.statuses) ? (toolArgs.statuses as unknown[]) : undefined;
+              const limit = typeof toolArgs.limit === "number" ? toolArgs.limit : undefined;
+              const matching = state.threadList.filter((thread) => !statuses || statuses.includes(thread.status));
               payload = {
-                threads: state.threadList,
+                threads: limit === undefined ? matching : matching.slice(0, limit),
               };
             } else if (toolName === "t3_thread_read") {
               const rawItems = state.threadItems ?? [];
@@ -657,13 +661,18 @@ function createMockT3Fetch(state: MockT3ServerState): typeof fetch {
                   }
                 }
               }
+              // A thread the test lists reads with its listed live state; other threads use the shared state (#BIT-218).
+              const listedThread = state.threadList.find((thread) => thread.threadId === toolArgs.threadId);
               payload = {
                 thread: {
                   ...state.gitMetadata,
                   id: "thread-abc-123",
-                  status: state.threadStatus,
-                  pendingRequestCount: state.pendingRequestCount,
-                  activeRunId: state.activeRunId,
+                  status: typeof listedThread?.status === "string" ? listedThread.status : state.threadStatus,
+                  pendingRequestCount:
+                    typeof listedThread?.pendingRequestCount === "number"
+                      ? listedThread.pendingRequestCount
+                      : state.pendingRequestCount,
+                  activeRunId: listedThread && "activeRunId" in listedThread ? listedThread.activeRunId : state.activeRunId,
                   itemCount: rawItems.length,
                 },
                 recentRuns: [{ status: state.recentRunStatus, ...(state.recentRunTiming ?? {}) }],
@@ -2003,6 +2012,165 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       ]),
     );
   });
+  async function createMappedBitigProject(): Promise<Project> {
+    const project = await (
+      await request("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Bitig", key: "BIT" }),
+      })
+    ).json<Project>();
+    await request(`/api/t3/mappings/${project.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ t3ProjectId: "t3-proj-bitig", t3ProjectTitle: "Bitig Workspace" }),
+    });
+    return project;
+  }
+
+  it("lists active threads by status, so a quiet active thread beyond the newest page stays visible (BIT-218)", async () => {
+    await connectT3Host();
+    const project = await createMappedBitigProject();
+    // More finished threads than the host page holds; the quiet running thread is listed last.
+    const finishedThreadCount = 250;
+    mockState.threadList = [
+      ...Array.from({ length: finishedThreadCount }, (_, index) => ({
+        threadId: `thread-done-${String(index)}`,
+        projectId: "t3-proj-bitig",
+        status: "completed",
+        settled: true,
+        updatedAt: `2026-11-02T22:${String(index % 60).padStart(2, "0")}:00Z`,
+      })),
+      {
+        threadId: "thread-quiet",
+        projectId: "t3-proj-bitig",
+        title: "Quiet long run",
+        status: "running",
+        activeRunId: "run-quiet",
+        pendingRequestCount: 0,
+        settled: false,
+        updatedAt: "2026-11-01T08:00:00Z",
+      },
+    ];
+
+    const body = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
+    expect(mockState.toolCalls.findLast((c) => c.name === "t3_thread_list")?.arguments).toMatchObject({
+      statuses: ["running", "starting", "preparing", "queued", "waiting"],
+    });
+    expect(body.hostErrors).toEqual([]);
+    expect(body.activeSessions).toEqual([
+      expect.objectContaining({
+        threadId: "thread-quiet",
+        projectId: project.id,
+        title: "Quiet long run",
+        state: "working",
+      }),
+    ]);
+  });
+
+  it("shows a waiting thread as waiting for approval, from the list and from a thread read (BIT-218)", async () => {
+    await connectT3Host();
+    const project = await createMappedBitigProject();
+    const task = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: project.id, title: "Waiting on a person" }),
+      })
+    ).json<Task>();
+    await request(`/api/tasks/${task.id}/t3-run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ providerInstanceId: "prov-claude", model: "claude-opus-4-7" }),
+    });
+
+    // The list carries the live fields: the waiting state comes straight from the list
+    mockState.threadList = [
+      {
+        threadId: "thread-abc-123",
+        projectId: "t3-proj-bitig",
+        title: "BIT-1 Waiting on a person",
+        status: "waiting",
+        activeRunId: null,
+        latestRunId: "run-7",
+        pendingRequestCount: 1,
+        settled: false,
+        updatedAt: "2026-11-02T21:40:00Z",
+      },
+    ];
+    const fromList = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
+    expect(fromList.runs).toEqual([
+      expect.objectContaining({ taskId: task.id, threadId: "thread-abc-123", state: "waiting_for_approval" }),
+    ]);
+    expect(fromList.activeSessions).toEqual([
+      expect.objectContaining({ threadId: "thread-abc-123", taskId: task.id, state: "waiting_for_approval" }),
+    ]);
+
+    // Without the live fields in the list, the tracked run's thread is read instead of trusted
+    mockState.threadList = [{ threadId: "thread-abc-123", projectId: "t3-proj-bitig", status: "waiting", settled: false }];
+    mockState.threadStatus = "waiting";
+    mockState.pendingRequestCount = 1;
+    mockState.toolCalls = [];
+    const fromRead = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
+    expect(mockState.toolCalls.some((c) => c.name === "t3_thread_read" && c.arguments.threadId === "thread-abc-123")).toBe(
+      true,
+    );
+    expect(fromRead.runs).toEqual([
+      expect.objectContaining({ taskId: task.id, state: "waiting_for_approval" }),
+    ]);
+    mockState.pendingRequestCount = 0;
+  });
+
+  it("keeps a failed host's sessions as stale and reports the host error (BIT-218)", async () => {
+    await connectT3Host();
+    const project = await createMappedBitigProject();
+    const task = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: project.id, title: "Host goes away" }),
+      })
+    ).json<Task>();
+    await request(`/api/tasks/${task.id}/t3-run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ providerInstanceId: "prov-claude", model: "claude-opus-4-7" }),
+    });
+    mockState.threadList = [
+      {
+        threadId: "thread-abc-123",
+        projectId: "t3-proj-bitig",
+        title: "BIT-1 Host goes away",
+        status: "running",
+        activeRunId: "run-1",
+        pendingRequestCount: 0,
+        settled: false,
+      },
+    ];
+
+    const healthy = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
+    expect(healthy.hostErrors).toEqual([]);
+    expect(healthy.activeSessions).toEqual([
+      expect.objectContaining({ threadId: "thread-abc-123", taskId: task.id, state: "working" }),
+    ]);
+    expect(healthy.activeSessions?.[0]?.stale).toBeUndefined();
+
+    const { hosts } = await (await request("/api/t3/hosts")).json<{ hosts: T3HostConnectionStatus[] }>();
+    const hostId = hosts[0]?.id;
+    expect(hostId).toBeDefined();
+
+    mockState.failMcpConnection = true;
+    const failed = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
+    mockState.failMcpConnection = false;
+    expect(failed.hostErrors).toEqual([expect.objectContaining({ hostId })]);
+    expect(failed.hostErrors?.[0]?.message).toContain("unreachable");
+    // The tracked run keeps its last known state and is marked stale rather than dropped
+    expect(failed.runs).toEqual([expect.objectContaining({ taskId: task.id, state: "working" })]);
+    expect(failed.activeSessions).toEqual([
+      expect.objectContaining({ threadId: "thread-abc-123", taskId: task.id, state: "working", stale: true }),
+    ]);
+  });
+
   async function setupProjectSettlement(): Promise<{ project: Project; store: T3D1Store }> {
     await connectT3Host();
     const response = await request("/api/projects", {
@@ -2199,6 +2367,9 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     const codexSelection = { providerInstanceId: "prov-codex", model: "gpt-6-sol" };
     mockState.threadStatus = "running";
     mockState.activeRunId = "run-1";
+    mockState.threadList = mockState.threadList.map((t) =>
+      t.threadId === "thread-proj-1" ? { ...t, status: "running", activeRunId: "run-1" } : t,
+    );
     const sendsBefore = mockState.toolCalls.filter((c) => c.name === "t3_thread_send").length;
     const busyRes = await sendMessage(project.id, "thread-proj-1", { body: "switch", modelSelection: codexSelection });
     expect(busyRes.status).toBe(409);
@@ -2209,6 +2380,9 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     mockState.threadStatus = "completed";
     mockState.activeRunId = null;
     mockState.recentRunStatus = "completed";
+    mockState.threadList = mockState.threadList.map((t) =>
+      t.threadId === "thread-proj-1" ? { ...t, status: "completed", activeRunId: null } : t,
+    );
     const switchRes = await sendMessage(project.id, "thread-proj-1", { body: "switch", modelSelection: codexSelection });
     expect(switchRes.status).toBe(201);
     expect(await switchRes.json<ProjectT3Thread>()).toMatchObject({
