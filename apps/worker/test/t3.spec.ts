@@ -37,6 +37,8 @@ import { parseThreadGitMetadata, parseWorktreeCurrentBranch, resolveT3OAuthScope
 import { TEST_AUTH_HEADER, TEST_MCP_AUTH_HEADER, TEST_T3_ENCRYPTION_KEY } from "./constants";
 
 const BASE_URL = "https://bitig.test";
+/** The largest `limit` T3's `t3_thread_list` accepts (#BIT-215). */
+const T3_THREAD_LIST_MAX_LIMIT = 100;
 const T3_ORIGIN = "https://t3.example.test";
 const T3_MCP_URL = `${T3_ORIGIN}/mcp`;
 
@@ -628,6 +630,16 @@ function createMockT3Fetch(state: MockT3ServerState): typeof fetch {
               // Like T3: `statuses` filters the threads, then `limit` caps the page (#BIT-218).
               const statuses = Array.isArray(toolArgs.statuses) ? (toolArgs.statuses as unknown[]) : undefined;
               const limit = typeof toolArgs.limit === "number" ? toolArgs.limit : undefined;
+              // T3's schema caps `limit` at 100 and rejects larger values (#BIT-215).
+              if (limit !== undefined && (limit < 1 || limit > T3_THREAD_LIST_MAX_LIMIT)) {
+                return Response.json({
+                  jsonrpc: "2.0", id: body.id,
+                  result: {
+                    isError: true,
+                    content: [{ type: "text", text: `limit must be 1..${String(T3_THREAD_LIST_MAX_LIMIT)}` }],
+                  },
+                }, { headers });
+              }
               const matching = state.threadList.filter((thread) => !statuses || statuses.includes(thread.status));
               payload = {
                 threads: limit === undefined ? matching : matching.slice(0, limit),

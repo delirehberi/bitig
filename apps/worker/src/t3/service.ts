@@ -2165,8 +2165,12 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
   };
 }
 
-/** Most active threads one host lists per poll; the status filter keeps the page to active threads (#BIT-218). */
-const LIVE_ACTIVE_THREAD_LIMIT = 200;
+/**
+ * Most active threads one host lists per poll. 100 is the largest `limit` that T3's `t3_thread_list`
+ * accepts; larger values fail its input validation. The status filter keeps the page to active
+ * threads (#BIT-215, #BIT-218).
+ */
+const LIVE_ACTIVE_THREAD_LIMIT = 100;
 /** Shown when a host failure carries no message of its own (#BIT-218). */
 const UNKNOWN_HOST_ERROR_MESSAGE = "T3 host could not be read";
 

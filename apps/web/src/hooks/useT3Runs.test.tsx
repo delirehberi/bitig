@@ -1,8 +1,8 @@
-import type { AgentRun } from "@bitig/core";
+import type { AgentRun, T3ProjectActiveSession } from "@bitig/core";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { dispatchRealtimeEvent } from "./useRealtime";
-import { useT3Runs } from "./useT3Runs";
+import { keepLastKnownSessions, useT3Runs } from "./useT3Runs";
 
 const TIMESTAMP = "2026-01-01T00:00:00.000Z";
 const POLL_INTERVAL_MS = 1_000;
@@ -94,5 +94,32 @@ describe("useT3Runs", () => {
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("keepLastKnownSessions (#BIT-215)", () => {
+  function session(threadId: string, hostId: string): T3ProjectActiveSession {
+    return { threadId, hostId, projectId: "project-1", t3ProjectId: "t3", state: "working" };
+  }
+  const HOST_ERROR = { hostId: "host-down", message: "T3 host could not be read" };
+
+  it("returns the response as-is when every host was read", () => {
+    const previous = [session("thread-old", "host-down")];
+    const next = [session("thread-new", "host-up")];
+    expect(keepLastKnownSessions(previous, next, [])).toEqual(next);
+  });
+
+  it("keeps a failed host's previous sessions, marked stale, and drops other hosts' old ones", () => {
+    const previous = [session("thread-down", "host-down"), session("thread-gone", "host-up")];
+    const next = [session("thread-up", "host-up")];
+    expect(keepLastKnownSessions(previous, next, [HOST_ERROR])).toEqual([
+      session("thread-up", "host-up"),
+      { ...session("thread-down", "host-down"), stale: true },
+    ]);
+  });
+
+  it("does not duplicate a failed host's session the response still carries", () => {
+    const tracked = { ...session("thread-down", "host-down"), stale: true };
+    expect(keepLastKnownSessions([session("thread-down", "host-down")], [tracked], [HOST_ERROR])).toEqual([tracked]);
   });
 });
