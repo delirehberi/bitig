@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ExternalLink, Loader, Play, RefreshCw, Square } from "lucide-react";
-import { taskCode, type Project, type Task } from "@bitig/core";
+import { taskCode, type Project, type T3RunsLiveHostError, type Task } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { Link } from "../../routing/Link";
 import { taskHref, useLocationHref } from "../../routing/router";
@@ -12,6 +12,8 @@ import { isPossiblyStuckSession } from "./dashboard-model";
 
 const POSSIBLY_STUCK_LABEL = "possibly stuck";
 const POSSIBLY_STUCK_BADGE_CLASSES = "border-danger/40 bg-danger-soft text-danger";
+const STALE_LABEL = "stale";
+const STALE_BADGE_CLASSES = "border-rule bg-paper text-ink-3";
 
 interface WorkingNowProps {
   /** Active sessions (`queued`, `working`, or `waiting_subagent`), already ordered. */
@@ -22,6 +24,8 @@ interface WorkingNowProps {
   readonly isLoading?: boolean | undefined;
   /** A failed load of T3 sessions; the list may be stale or empty because of it. */
   readonly error?: string | null | undefined;
+  /** Hosts that could not be read on the last load; their sessions are shown as stale (#BIT-218). */
+  readonly hostErrors?: readonly T3RunsLiveHostError[] | undefined;
   readonly onRetry?: (() => void) | undefined;
   readonly onDispatchQueuedRun?: ((taskId: string) => Promise<void>) | undefined;
   readonly onCancelQueuedRun?: ((taskId: string) => Promise<void>) | undefined;
@@ -41,6 +45,7 @@ export function WorkingNow({
   now,
   isLoading = false,
   error,
+  hostErrors = [],
   onRetry,
   onDispatchQueuedRun,
   onCancelQueuedRun,
@@ -104,8 +109,21 @@ export function WorkingNow({
         </div>
       )}
 
+      {hostErrors.map((hostError) => (
+        <div
+          key={hostError.hostId}
+          role="alert"
+          className="rounded-md border border-danger/40 bg-danger-soft p-3 text-sm text-danger"
+        >
+          <span>
+            A T3 host could not be read: {hostError.message}. Its sessions below are the last known state and are
+            marked stale.
+          </span>
+        </div>
+      ))}
+
       {sessions.length === 0 ? (
-        !error && (
+        !error && hostErrors.length === 0 && (
           <p className="m-0 rounded-md border border-dashed border-rule bg-paper-2 p-4 text-sm text-ink-3">
             {isLoading ? "Checking T3 sessions…" : "No agent is working right now."}
           </p>
@@ -140,6 +158,11 @@ export function WorkingNow({
                     >
                       {possiblyStuck ? POSSIBLY_STUCK_LABEL : STATE_LABELS[session.state]}
                     </span>
+                    {session.stale && (
+                      <span className={`shrink-0 rounded-pill border px-2 py-0.5 text-2xs font-semibold ${STALE_BADGE_CLASSES}`}>
+                        {STALE_LABEL}
+                      </span>
+                    )}
                     {sessionTaskId === undefined ? (
                       <span className="truncate text-sm font-semibold text-ink">{session.title}</span>
                     ) : (

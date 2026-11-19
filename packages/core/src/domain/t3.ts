@@ -383,14 +383,24 @@ export interface T3TaskRunLiveResponse {
     | undefined;
 }
 
+/**
+ * Thread statuses the live "Working now" view asks `t3_thread_list` for (#BIT-218). Filtering on
+ * the host keeps quiet active threads from falling off a newest-first page.
+ */
+export const T3_ACTIVE_THREAD_STATUSES = ["running", "starting", "preparing", "queued", "waiting"] as const;
+
 export interface T3ThreadListItem {
   readonly threadId: string;
   readonly projectId?: string | undefined;
   readonly title?: string | undefined;
   readonly link?: string | undefined;
   readonly status?: string | undefined;
+  /** T3 may omit this from list items; read the thread before trusting an absent value (#BIT-218). */
   readonly pendingRequestCount?: number | undefined;
+  /** T3 may omit this from list items; read the thread before trusting an absent value (#BIT-218). */
   readonly activeRunId?: string | null | undefined;
+  /** The thread's most recent run ID, when T3 reports it in the list (#BIT-218). */
+  readonly latestRunId?: string | null | undefined;
   readonly settled?: boolean | undefined;
   readonly model?: string | undefined;
   readonly providerInstanceId?: string | undefined;
@@ -411,6 +421,11 @@ export interface T3ProjectActiveSession {
   readonly updatedAt?: string | undefined;
   /** The child task this session waits on while `waiting_subagent` (#BIT-141). */
   readonly waitingForTaskId?: string | undefined;
+  /**
+   * True when the session's host could not be reached on the last read, so the session is the
+   * last known state and may be out of date (#BIT-218).
+   */
+  readonly stale?: boolean | undefined;
 }
 
 /** The active T3 session that already runs in a project's root checkout (#BIT-134). */
@@ -443,10 +458,18 @@ export class T3WorkspaceBusyError extends BitigError {
   }
 }
 
+/** A connected T3 host that could not be read during a live runs poll (#BIT-218). */
+export interface T3RunsLiveHostError {
+  readonly hostId: string;
+  readonly message: string;
+}
+
 export interface T3RunsLiveResponse {
   readonly runs: AgentRun[];
   readonly activeSessions?: T3ProjectActiveSession[] | undefined;
   readonly umbrellaChildren?: AgentRunChild[] | undefined;
+  /** Hosts that failed this poll; their sessions are last known values marked `stale` (#BIT-218). */
+  readonly hostErrors?: T3RunsLiveHostError[] | undefined;
 }
 
 export const T3PendingQuestionRequestSchema = z.strictObject({

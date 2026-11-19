@@ -30,6 +30,8 @@ export interface ResolvedProjectActiveSession {
   readonly waitingForTaskCode?: string | undefined;
   readonly waitingForTaskTitle?: string | undefined;
   readonly waitingForThreadLink?: string | undefined;
+  /** Last known state from a host that could not be read on the last poll (#BIT-218). */
+  readonly stale?: boolean | undefined;
 }
 
 const SAFE_LINK_PROTOCOLS: ReadonlySet<string> = new Set(["http:", "https:"]);
@@ -125,6 +127,7 @@ export function resolveProjectActiveSessions(
       startedAt: run.startedAt,
       updatedAt: latestTimestamp(run.updatedAt, sessionsByThreadId.get(run.threadId)?.updatedAt),
       ...resolveWaitingDetails(run.state, run.waitingForTaskId),
+      ...(sessionsByThreadId.get(run.threadId)?.stale ? { stale: true } : {}),
     });
   }
 
@@ -157,6 +160,7 @@ export function resolveProjectActiveSessions(
         session.state,
         session.waitingForTaskId ?? existingRun?.waitingForTaskId,
       ),
+      ...(session.stale ? { stale: true } : {}),
     });
   }
 
