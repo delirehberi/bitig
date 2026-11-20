@@ -54,7 +54,7 @@ lint: ## Lint the whole workspace
 typecheck: ## Typecheck the whole workspace (tsc -b)
 	@$(NODE_ENV_SETUP) pnpm run typecheck
 
-check: lint typecheck test build ## Run everything CI runs
+check: lint typecheck build test ## Run everything CI runs, building before tests like CI (the CLI and worker tests need the bundles)
 
 cli: ## Run local CLI (e.g. make cli ARGS="tasks list")
 	@$(NODE_ENV_SETUP) node apps/cli/dist/bitig.js $(ARGS)

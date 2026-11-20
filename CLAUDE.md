@@ -11,7 +11,7 @@ Bitig is a task/project manager for humans and AI agents. A pnpm monorepo (`pack
 Always go through the Makefile (it loads Node from `.nvmrc` — Node 26, pnpm 11). Do not prepend `nvm use` to `make`.
 
 - `make install` — `pnpm install --frozen-lockfile`
-- `make check` — lint + typecheck + test + build (same as CI)
+- `make check` — lint + typecheck + build + test (same order as CI; tests need the built bundles)
 - `make lint` — `eslint . --max-warnings=0` (strictTypeChecked; warnings fail)
 - `make typecheck` — `tsc -b` over the root project references
 - `make build` — builds all packages, then the worker last
