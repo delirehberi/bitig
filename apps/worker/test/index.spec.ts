@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { HealthResponse, VersionResponse } from "../src/index";
 import { BUILD_INFO } from "../src/build-info.generated";
 import { TEST_ALLOWED_ORIGIN, TEST_AUTH_HEADER } from "./constants";
-import pkg from "../package.json" with { type: "json" };
 
 const BASE_URL = "https://bitig.test";
+const SEMVER_CORE_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 function request(path: string, init?: RequestInit): Promise<Response> {
   return exports.default.fetch(new Request(`${BASE_URL}${path}`, init));
@@ -18,7 +18,7 @@ describe("GET /health", () => {
     expect(res.status).toBe(200);
     expect(await res.json<HealthResponse>()).toEqual({
       status: "ok",
-      version: pkg.version,
+      version: BUILD_INFO.semver,
       storageMode: "cloudflare",
       hierarchyMode: "explicit",
     });
@@ -50,8 +50,9 @@ describe("GET /api/version", () => {
     });
   });
 
-  it("encodes the package version, commit and a unique build ID in the version string", () => {
-    expect(BUILD_INFO.version.startsWith(`${pkg.version}+`)).toBe(true);
+  it("encodes the root version, commit and a unique build ID in the version string", () => {
+    expect(BUILD_INFO.semver).toMatch(SEMVER_CORE_PATTERN);
+    expect(BUILD_INFO.version.startsWith(`${BUILD_INFO.semver}+`)).toBe(true);
     expect(BUILD_INFO.version).toContain(BUILD_INFO.buildId);
     expect(BUILD_INFO.buildId).toMatch(BUILD_ID_PATTERN);
     expect(Number.isNaN(Date.parse(BUILD_INFO.builtAt))).toBe(false);

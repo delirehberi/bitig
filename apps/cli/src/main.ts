@@ -23,7 +23,7 @@ export async function runCli(argv: string[] = process.argv): Promise<number> {
   program
     .name("bitig")
     .description("Bitig — flexible, edge-ready task and project manager")
-    .version("0.1.0")
+    .version(__APP_VERSION__)
     .option("--data-dir <path>", "Data directory location (overrides BITIG_DATA_DIR)")
     .option("--config <path>", "Configuration file location (overrides BITIG_CONFIG)")
     .option("-q, --quiet", "Suppress non-essential output");

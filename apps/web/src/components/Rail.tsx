@@ -13,9 +13,11 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
-import type { HealthState } from "../hooks/useHealth";
+import { useBuildInfo } from "../hooks/useBuildInfo";
 import { Link } from "../routing/Link";
 import { hrefFor } from "../routing/router";
+import { APP_VERSION } from "../services/app-version";
+import type { BuildInfo } from "../services/build-info";
 
 export type NavigationTab =
   | "overview"
@@ -49,16 +51,25 @@ const NAV_ITEMS: readonly NavItem[] = [
 
 const ICON_SIZE = 18;
 
+const COMMIT_DISPLAY_LENGTH = 12;
+
+/** Tooltip for the version label: the Worker's commit and build, or nothing when it could not be read. */
+function buildTooltip(info: BuildInfo | undefined): string | undefined {
+  if (info === undefined) return undefined;
+  const commit = info.commit.slice(0, COMMIT_DISPLAY_LENGTH);
+  return `Worker build ${commit}${info.dirty ? " (uncommitted changes)" : ""} · ${info.buildId}`;
+}
+
 interface RailProps {
-  readonly health: HealthState;
   /** The section the current page belongs to; none on pages outside the nav, such as sign-in. */
   readonly activeTab?: NavigationTab | undefined;
   /** Collapses the left navigation rail so the main view gets the full width. */
   readonly onCollapse?: (() => void) | undefined;
 }
 
-export function Rail({ health, activeTab, onCollapse }: RailProps) {
+export function Rail({ activeTab, onCollapse }: RailProps) {
   const { currentOrg, isAdmin, profile } = useAuth();
+  const buildInfo = useBuildInfo();
   const primaryActiveTab = activeTab === "task" ? "tasks" : activeTab;
 
   return (
@@ -181,14 +192,11 @@ export function Rail({ health, activeTab, onCollapse }: RailProps) {
         )}
       </nav>
 
-      <p className="mt-auto hidden px-2 text-xs text-ink-3 md:block">
-        {health.kind === "online" ? (
-          <>
-            <span className="tabular-nums">v{health.version}</span> · built for MCP
-          </>
-        ) : (
-          "Built for MCP"
-        )}
+      <p
+        className="mt-auto hidden px-2 text-xs text-ink-3 md:block"
+        title={buildTooltip(buildInfo.kind === "ready" ? buildInfo.info : undefined)}
+      >
+        <span className="tabular-nums">v{APP_VERSION}</span> · built for MCP
       </p>
     </aside>
   );

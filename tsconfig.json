@@ -9,6 +9,7 @@
     { "path": "./packages/api-client" },
     { "path": "./packages/cli" },
     { "path": "./apps/cli" },
+    { "path": "./apps/cli/tsconfig.node.json" },
     { "path": "./apps/worker" },
     { "path": "./apps/web" },
     { "path": "./apps/web/tsconfig.node.json" }

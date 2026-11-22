@@ -44,6 +44,31 @@ Every pull request must pass `make check` with zero warnings or errors:
 - `make test` — Runs Vitest unit and contract test suites across all workspace packages.
 - `make build` — Builds all packages and apps.
 
+## Releasing
+
+The version is the `version` field of the root `package.json`. The Worker, the web app and the CLI all read it, and the sidebar shows it. Versions follow [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
+
+Choose the bump from the changes being released:
+
+- `major`: a breaking change to a public contract: REST routes, MCP tools, CLI commands, the storage format or configuration.
+- `minor`: a backwards-compatible feature.
+- `patch`: a backwards-compatible fix, performance work or internal change.
+
+The changelog is generated from commit subjects. Use Conventional Commits so each change lands in the right section:
+
+- Types `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci` and `chore` each have a section. Add an optional scope, for example `fix(worker): ...`.
+- Mark a breaking change with `!` (`feat(api)!: ...`) or a `BREAKING CHANGE:` footer. These are listed first.
+- Any other subject is listed under "Other changes". Release commits (`chore(release): vX.Y.Z`) are left out.
+
+```sh
+make version                   # print the current version
+make release-patch DRY_RUN=1   # preview the version, tag and CHANGELOG section; writes nothing
+make release-minor             # bump, write CHANGELOG.md, commit chore(release): vX.Y.Z, tag vX.Y.Z
+git push origin master vX.Y.Z  # run by hand: releases are never pushed automatically
+```
+
+A release needs a clean tracked tree (commit or stash first) and a tag that does not exist yet. Each release covers the commits since the previous `vX.Y.Z` tag. Rerunning a version replaces its own `CHANGELOG.md` section, so edit commit messages rather than the generated text.
+
 ## Submitting Changes
 
 1. Create a focused branch from `master`.

@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { MODE_COPY } from "./domain/modes";
+import { APP_VERSION } from "./services/app-version";
 
 function urlOf(input: string | URL | Request): string {
   if (typeof input === "string") return input;
@@ -36,7 +37,60 @@ describe("App", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
     expect(await screen.findByText("Worker online · v0.4.1 · Cloudflare storage")).toBeInTheDocument();
-    expect(screen.getAllByText("v0.4.1").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(`v${APP_VERSION}`).length).toBeGreaterThan(0);
+  });
+
+  it("shows the root version in the sidebar with the Worker build as a tooltip", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((input) => {
+        const url = urlOf(input);
+        if (url.includes("/health")) {
+          return Promise.resolve(Response.json({ status: "ok", version: "0.4.1", storageMode: "cloudflare" }));
+        }
+        if (url.includes("/api/version")) {
+          return Promise.resolve(
+            Response.json({
+              version: "0.1.0+8a3e3399885d.build-1",
+              commit: "8a3e3399885dd2c46376e8046bcf1cd3d86c1850",
+              dirty: false,
+              buildId: "build-1",
+              builtAt: "2026-11-20T18:00:00.000Z",
+            }),
+          );
+        }
+        if (url.includes("/api/auth/session")) return Promise.resolve(Response.json({ user: "admin" }));
+        if (url.includes("/api/t3/runs")) return Promise.resolve(Response.json({ runs: [], activeSessions: [] }));
+        return Promise.resolve(Response.json([]));
+      }),
+    );
+
+    render(<App />);
+
+    const label = await screen.findByTitle(/^Worker build 8a3e3399885d · build-1$/);
+    expect(label).toHaveTextContent(`v${APP_VERSION}`);
+  });
+
+  it("keeps the root version in the sidebar when the build endpoint fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((input) => {
+        const url = urlOf(input);
+        if (url.includes("/health")) {
+          return Promise.resolve(Response.json({ status: "ok", version: "0.4.1", storageMode: "cloudflare" }));
+        }
+        if (url.includes("/api/version")) return Promise.resolve(new Response("boom", { status: 500 }));
+        if (url.includes("/api/auth/session")) return Promise.resolve(Response.json({ user: "admin" }));
+        if (url.includes("/api/t3/runs")) return Promise.resolve(Response.json({ runs: [], activeSessions: [] }));
+        return Promise.resolve(Response.json([]));
+      }),
+    );
+
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    const label = await screen.findByText(`v${APP_VERSION}`);
+    expect(label.closest("p")).not.toHaveAttribute("title");
   });
 
   it("shows the worker as unreachable when the request fails", async () => {

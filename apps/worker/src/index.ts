@@ -49,7 +49,6 @@ import { csrfProtection } from "./csrf";
 import { publishRealtimeEvent, realtimeRouter, withRealtimeBroadcast } from "./realtime";
 import { createT3Fetch } from "./t3/client";
 import { dispatchRequestWorkQueues, runInBackground, runScheduledWorkQueues, shouldDispatchWorkQueuesAfter } from "./background";
-import pkg from "../package.json" with { type: "json" };
 import { BUILD_INFO } from "./build-info.generated";
 
 export interface AppEnv {
@@ -192,7 +191,7 @@ export function createApp(options?: CreateAppOptions): Hono<AppEnv> {
   app.get("/health", (c) =>
     c.json<HealthResponse>({
       status: "ok",
-      version: pkg.version,
+      version: BUILD_INFO.semver,
       storageMode: c.get("config").STORAGE_MODE,
       hierarchyMode: c.get("config").HIERARCHY_MODE,
     }),

@@ -1,5 +1,6 @@
 {
   "name": "bitig",
+  "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "repository": {
@@ -15,10 +16,11 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @bitig/worker --filter @bitig/web run dev",
     "build": "pnpm -r --filter=!@bitig/worker run build && pnpm --filter @bitig/worker run build",
-    "test": "pnpm -r run test",
+    "test": "pnpm --filter '!bitig' -r run test && pnpm run test:scripts",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -b",
-    "prepare": "node scripts/generate-build-info.mjs"
+    "prepare": "node scripts/generate-build-info.mjs",
+    "test:scripts": "node --test 'scripts/release/*.test.mjs'"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

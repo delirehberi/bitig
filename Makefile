@@ -17,7 +17,7 @@ NODE_ENV_SETUP := if [ -z "$$CI" ] && [ -s "$(NVM_SCRIPT)" ]; then source "$(NVM
 # Local Worker credentials; the browser tests sign in with them.
 WORKER_DEV_VARS := apps/worker/.dev.vars
 
-.PHONY: help install lockfile dev migrate-local migrate-remote build test e2e lint typecheck check deploy clean
+.PHONY: help install lockfile version bump-major bump-minor bump-patch release-major release-minor release-patch dev migrate-local migrate-remote build test e2e lint typecheck check deploy clean
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -27,6 +27,30 @@ install: ## Install workspace dependencies from the lockfile
 
 lockfile: ## Refresh pnpm-lock.yaml after package.json changes (no node_modules install)
 	@$(NODE_ENV_SETUP) pnpm install --lockfile-only
+
+version: ## Print the current semantic version from the root package.json
+	@$(NODE_ENV_SETUP) node scripts/release/bump.mjs current
+
+bump-major: ## Bump the major version (X+1.0.0); refuses uncommitted tracked changes
+	@$(NODE_ENV_SETUP) node scripts/release/bump.mjs major
+
+bump-minor: ## Bump the minor version (X.Y+1.0); refuses uncommitted tracked changes
+	@$(NODE_ENV_SETUP) node scripts/release/bump.mjs minor
+
+bump-patch: ## Bump the patch version (X.Y.Z+1); refuses uncommitted tracked changes
+	@$(NODE_ENV_SETUP) node scripts/release/bump.mjs patch
+
+# DRY_RUN=1 previews a release (version, tag and CHANGELOG section) without writing anything.
+RELEASE_FLAGS = $(if $(filter 1,$(DRY_RUN)),--dry-run)
+
+release-major: ## Cut a major release: bump, CHANGELOG section, release commit and vX.Y.Z tag (nothing pushed; DRY_RUN=1 previews)
+	@$(NODE_ENV_SETUP) node scripts/release/release.mjs major $(RELEASE_FLAGS)
+
+release-minor: ## Cut a minor release: bump, CHANGELOG section, release commit and vX.Y.Z tag (nothing pushed; DRY_RUN=1 previews)
+	@$(NODE_ENV_SETUP) node scripts/release/release.mjs minor $(RELEASE_FLAGS)
+
+release-patch: ## Cut a patch release: bump, CHANGELOG section, release commit and vX.Y.Z tag (nothing pushed; DRY_RUN=1 previews)
+	@$(NODE_ENV_SETUP) node scripts/release/release.mjs patch $(RELEASE_FLAGS)
 
 dev: migrate-local ## Run the worker (wrangler dev) and web app (vite) together
 	@$(NODE_ENV_SETUP) pnpm run dev

@@ -335,7 +335,6 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
     >
       {!railCollapsed && (
         <Rail
-          health={health}
           activeTab={activeTab}
           onCollapse={() => {
             setRailCollapsed(true);
