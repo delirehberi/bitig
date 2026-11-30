@@ -192,7 +192,7 @@ describe("buildT3LaunchPrompt", () => {
     expect(built.prompt).toContain("save_checkpoint");
     expect(built.prompt).toContain("needsHuman");
     expect(built.prompt).toContain(
-      "If `save_checkpoint` is available, call it after each completed step. If it is not available, record progress in comments instead.",
+      "Call `save_checkpoint` (or post a short progress comment if unavailable) after each checklist step and before any long exploration, so Bitig shows progress during long turns.",
     );
     expect(built.prompt).toContain("A missing checkpoint tool is never a reason to stop or to set `needsHuman`.");
     expect(built.prompt).toContain("If `resume_from_checkpoint` is available in this session");
@@ -202,12 +202,18 @@ describe("buildT3LaunchPrompt", () => {
     expect(built.prompt).toContain('update_task({ id: "BIT-107", needsHuman: "<what you need>" })');
     expect(built.prompt).toContain("Stop the run without polling or waiting for a reply");
     expect(built.prompt).toContain(
+      "Before ending any turn, the task must be in exactly one of: `done` (`complete_task`), waiting on a person (`needsHuman` set), or waiting on child sessions. Asking a question only in the T3 reply is not enough.",
+    );
+    expect(built.prompt).toContain(
       "Before every final response in T3, report git metadata via `report_t3_git_metadata` and post that same substantive response as a comment on BIT-107",
     );
     expect(built.prompt).toContain("completion, partial progress, failure, and blocked work");
     expect(built.prompt).toContain("If Bitig MCP cannot post the comment, say so explicitly in the T3 response");
     expect(built.prompt).toContain(
       "report git metadata via `report_t3_git_metadata` and post the final comment first, then move the task to `done`",
+    );
+    expect(built.prompt).toContain(
+      "Leave unfinished or unverified work `in_progress` with `needsHuman` set (unless waiting on child sessions).",
     );
     expect(built.prompt).toContain("complete_task");
     expect(built.prompt).toContain("Never move the task to `archived`");
