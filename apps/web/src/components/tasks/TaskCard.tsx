@@ -31,6 +31,8 @@ import { TaskCode } from "./TaskCode";
 import { T3GitBadges } from "./T3GitBadges";
 import { RunLevelChip } from "./RunLevelChip";
 import { UmbrellaProgressBadge } from "./UmbrellaProgressBadge";
+import { TaskRunBadge } from "./TaskRunBadge";
+import { taskRunBadge } from "./task-run-liveness";
 import { useRunProfiles } from "../../domain/run-profiles";
 import { isFeedbackTask } from "../../domain/feedback-tasks";
 import { FeedbackTaskControlsContext } from "./feedback-task-controls";
@@ -40,6 +42,9 @@ interface TaskCardProps {
   readonly task: Task;
   readonly projects: Project[];
   readonly agentRun?: AgentRun | undefined;
+  /** Live T3 thread `updatedAt`, when known from `useT3Runs().activeSessions` (BIT-253). */
+  readonly threadUpdatedAt?: string | undefined;
+  readonly now?: Date | undefined;
   readonly umbrellaProgress?: UmbrellaProgressSummary | undefined;
   readonly onView: (task: Task) => void;
   readonly onEdit: (task: Task) => void;
@@ -69,6 +74,8 @@ export function TaskCard({
   task,
   projects,
   agentRun,
+  threadUpdatedAt,
+  now,
   umbrellaProgress,
   onView,
   onEdit,
@@ -91,6 +98,15 @@ export function TaskCard({
   const isCompleted = isDone || isArchived;
   const hasRecordedTime = task.startedAt !== undefined || task.completedAt !== undefined;
   const spentMs = hasRecordedTime ? getTaskTiming(task).spentMs : undefined;
+  const effectiveNow = now ?? new Date();
+  const runBadge = !isArchived
+    ? taskRunBadge({
+        run: agentRun,
+        threadUpdatedAt,
+        taskUpdatedAt: task.updatedAt,
+        now: effectiveNow,
+      })
+    : undefined;
   const actor =
     task.updatedBy ??
     task.completedBy ??
@@ -144,6 +160,7 @@ export function TaskCard({
             )}
             <RunLevelChip profile={runProfiles.profileFor(task.id)} levels={runProfiles.levels} />
             <UmbrellaProgressBadge progress={umbrellaProgress} />
+            {runBadge !== undefined && <TaskRunBadge badge={runBadge} now={effectiveNow} />}
           </div>
 
           <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100">

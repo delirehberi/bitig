@@ -86,10 +86,31 @@
   --measure: 62ch;
 }
 
+@keyframes bitig-typing-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.bitig-typing-dot {
+  animation: bitig-typing-dot 1.2s var(--ease-in-out) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-short: 0ms;
     --dur-med: 120ms;
+  }
+
+  .bitig-typing-dot {
+    animation: none;
   }
 }
 

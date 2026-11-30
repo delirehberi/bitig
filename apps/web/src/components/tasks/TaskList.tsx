@@ -24,6 +24,7 @@ import {
   type AgentRunChild,
   type HierarchyMode,
   type Project,
+  type T3ProjectActiveSession,
   type Task,
   type TaskPriority,
   type TaskStatus,
@@ -36,6 +37,8 @@ import { BlockedBadge } from "./Blocked";
 import { TaskCode } from "./TaskCode";
 import { T3GitBadges } from "./T3GitBadges";
 import { UmbrellaProgressBadge } from "./UmbrellaProgressBadge";
+import { TaskRunBadge } from "./TaskRunBadge";
+import { taskRunBadge, threadUpdatedAtFor } from "./task-run-liveness";
 
 export type SortColumn = "title" | "project" | "status" | "priority" | "dueDate";
 export type SortDirection = "asc" | "desc";
@@ -49,6 +52,9 @@ interface TaskListProps {
   readonly tasks: Task[];
   readonly projects: Project[];
   readonly agentRuns?: readonly AgentRun[] | undefined;
+  /** Live T3 sessions, for each run's thread `updatedAt` in the list (BIT-253). */
+  readonly activeSessions?: readonly T3ProjectActiveSession[] | undefined;
+  readonly now?: Date | undefined;
   readonly umbrellaChildren?: readonly AgentRunChild[] | undefined;
   readonly umbrellaIndex?: UmbrellaIndex | undefined;
   readonly hierarchyMode?: HierarchyMode | undefined;
@@ -148,6 +154,8 @@ export function TaskList({
   tasks,
   projects,
   agentRuns,
+  activeSessions,
+  now,
   umbrellaChildren,
   umbrellaIndex,
   hierarchyMode,
@@ -246,6 +254,13 @@ export function TaskList({
           {sortedTasks.map((task) => {
             const project = projectsById.get(task.projectId);
             const agentRun = runsByTaskId.get(task.id);
+            const effectiveNow = now ?? new Date();
+            const runBadge = taskRunBadge({
+              run: agentRun,
+              threadUpdatedAt: threadUpdatedAtFor(agentRun, activeSessions ?? []),
+              taskUpdatedAt: task.updatedAt,
+              now: effectiveNow,
+            });
             const isDone = task.status === "done";
             const hasRecordedTime =
               task.startedAt !== undefined || task.completedAt !== undefined;
@@ -302,6 +317,7 @@ export function TaskList({
                         {task.title}
                       </button>
                       <UmbrellaProgressBadge progress={resolvedUmbrellaIndex.progressFor(task.id)} />
+                      {runBadge !== undefined && <TaskRunBadge badge={runBadge} now={effectiveNow} />}
                       <ChecklistProgressBadge checklist={task.checklist} />
                       {task.commentCount !== undefined && task.commentCount > 0 && (
                         <span

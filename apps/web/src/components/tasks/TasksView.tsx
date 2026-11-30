@@ -11,6 +11,7 @@ import {
   compareTasks,
   type AgentRun,
   type AgentRunChild,
+  type T3ProjectActiveSession,
   type CreateTaskInput,
   type HierarchyMode,
   type Project,
@@ -40,6 +41,8 @@ interface TasksViewProps {
   readonly tasks: Task[];
   readonly projects: Project[];
   readonly agentRuns?: readonly AgentRun[] | undefined;
+  /** Live T3 sessions, for each run's thread `updatedAt` on the cards (BIT-253). */
+  readonly activeSessions?: readonly T3ProjectActiveSession[] | undefined;
   readonly umbrellaChildren?: readonly AgentRunChild[] | undefined;
   readonly hierarchyMode?: HierarchyMode | undefined;
   readonly isLoading: boolean;
@@ -85,6 +88,7 @@ export function TasksView({
   tasks,
   projects,
   agentRuns,
+  activeSessions,
   umbrellaChildren,
   hierarchyMode,
   isLoading,
@@ -626,6 +630,7 @@ export function TasksView({
           tasks={filteredTasks}
           projects={projects}
           agentRuns={agentRuns}
+          activeSessions={activeSessions}
           umbrellaChildren={umbrellaChildren}
           umbrellaIndex={umbrellaIndex}
           hierarchyMode={effectiveHierarchyMode}
@@ -652,6 +657,7 @@ export function TasksView({
           tasks={filteredTasks}
           projects={projects}
           agentRuns={agentRuns}
+          activeSessions={activeSessions}
           umbrellaChildren={umbrellaChildren}
           umbrellaIndex={umbrellaIndex}
           hierarchyMode={effectiveHierarchyMode}
