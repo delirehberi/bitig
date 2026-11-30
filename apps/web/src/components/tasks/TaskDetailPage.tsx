@@ -35,6 +35,7 @@ import {
   type Project,
   type StorageProvider,
   type T3ModelCapability,
+  type T3ProjectActiveSession,
   type Task,
   type TaskActivityEntry,
   type TaskLinks,
@@ -60,6 +61,14 @@ import {
 import { TaskT3Section } from "./TaskT3Section";
 import { UmbrellaChildrenPanel } from "./UmbrellaChildrenPanel";
 import { agentNameForT3, STATE_LABELS } from "./t3-run-state";
+import { TaskRunActivityRow } from "./TaskRunActivityRow";
+import { TaskRunBadge } from "./TaskRunBadge";
+import {
+  latestActivityAt,
+  runLastActivityAt,
+  taskRunBadge,
+  threadUpdatedAtFor,
+} from "./task-run-liveness";
 
 export interface TaskDetailPageProps {
   readonly task: Task;
@@ -83,6 +92,9 @@ export interface TaskDetailPageProps {
   readonly links?: TaskLinks | undefined;
   readonly dependencies?: DependencyLinks | undefined;
   readonly agentRun?: AgentRun | null | undefined;
+  /** Live T3 sessions, for the thread's `updatedAt` that drives the activity age (BIT-253). */
+  readonly activeSessions?: readonly T3ProjectActiveSession[] | undefined;
+  readonly now?: Date | undefined;
   readonly onTaskUpdated?: ((task: Task) => void) | undefined;
   /** Whether the workspace umbrella index recognizes this task as an umbrella task (#BIT-191). */
   readonly isUmbrella?: boolean | undefined;
@@ -199,6 +211,8 @@ export function TaskDetailPage({
   links,
   dependencies,
   agentRun,
+  activeSessions,
+  now,
   onTaskUpdated,
   isUmbrella,
 }: TaskDetailPageProps) {
@@ -275,6 +289,23 @@ export function TaskDetailPage({
       : activeRun
         ? { run: activeRun, capabilities: [] }
         : undefined;
+  const effectiveNow = now ?? new Date();
+  const activeThreadUpdatedAt = threadUpdatedAtFor(activeRun, activeSessions ?? []);
+  const headerRunBadge = taskRunBadge({
+    run: activeRun,
+    threadUpdatedAt: activeThreadUpdatedAt,
+    taskUpdatedAt: task.updatedAt,
+    now: effectiveNow,
+  });
+  const waitingForTaskId = activeRun?.waitingForTaskId;
+  const waitingForCode =
+    waitingForTaskId === undefined
+      ? undefined
+      : [
+          ...(hierarchy?.children ?? []),
+          ...(links?.mentions ?? []),
+          ...(dependencies?.dependents ?? []),
+        ].find((related) => related.id === waitingForTaskId)?.code;
   const effectiveHierarchyMode = hierarchyMode ?? DEFAULT_HIERARCHY_MODE;
   const hasCandidateChildren =
     isUmbrella === true ||
@@ -385,7 +416,17 @@ export function TaskDetailPage({
             </span>
           )}
           {isWaitingForHuman && (
-            <WaitingChip t3={effectiveT3Context} needsHuman={task.needsHuman} />
+            <WaitingChip
+              t3={effectiveT3Context}
+              needsHuman={task.needsHuman}
+              lastActivityAt={
+                activeRun?.state === "waiting_for_approval" ? headerRunBadge?.lastActivityAt : undefined
+              }
+              now={effectiveNow}
+            />
+          )}
+          {headerRunBadge !== undefined && !(isWaitingForHuman && headerRunBadge.kind === "waiting_for_you") && (
+            <TaskRunBadge badge={headerRunBadge} now={effectiveNow} />
           )}
           {spentMs !== undefined && (
             <span
@@ -427,6 +468,9 @@ export function TaskDetailPage({
                 />
               }
               t3={effectiveT3Context}
+              threadUpdatedAt={activeThreadUpdatedAt}
+              waitingForCode={waitingForCode}
+              now={effectiveNow}
               needsHumanClearedAt={needsHumanClearedAt}
               onNeedsHumanResolve={
                 task.needsHuman !== undefined && onNeedsHumanResolve
@@ -483,6 +527,17 @@ export function TaskDetailPage({
                   task={task}
                   agentName={agentNameForT3(effectiveT3Context)}
                   isWaitingForHuman={isWaitingForHuman}
+                />
+                <TaskRunActivityRow
+                  run={activeRun}
+                  agentName={agentNameForT3(effectiveT3Context)}
+                  waitingForCode={waitingForCode}
+                  lastActivityAt={runLastActivityAt({
+                    run: activeRun,
+                    threadUpdatedAt: activeThreadUpdatedAt,
+                    taskUpdatedAt: task.updatedAt,
+                  })}
+                  now={effectiveNow}
                 />
               </div>
               <div
@@ -863,9 +918,13 @@ export function TaskDetailPage({
 function WaitingChip({
   t3,
   needsHuman,
+  lastActivityAt,
+  now = new Date(),
 }: {
   readonly t3: TaskCommentsT3Context | undefined;
   readonly needsHuman: string | undefined;
+  readonly lastActivityAt?: string | undefined;
+  readonly now?: Date | undefined;
 }) {
   const agentName = agentNameForT3(t3);
   const label =
@@ -877,6 +936,14 @@ function WaitingChip({
     >
       <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
       <span>{label}</span>
+      {lastActivityAt !== undefined && (
+        <>
+          <span aria-hidden="true">·</span>
+          <time dateTime={lastActivityAt} title={formatFullTimestamp(lastActivityAt)} className="font-normal">
+            {formatTimeAgo(lastActivityAt, now)}
+          </time>
+        </>
+      )}
     </span>
   );
 }
@@ -1208,6 +1275,9 @@ function ThreadWithStorage({
   onChecklistToggle,
   childrenPanel,
   t3,
+  threadUpdatedAt,
+  waitingForCode,
+  now,
   needsHumanClearedAt,
   onNeedsHumanResolve,
   actionRow,
@@ -1219,6 +1289,9 @@ function ThreadWithStorage({
   readonly onChecklistToggle?: ((next: ChecklistItem[]) => void) | undefined;
   readonly childrenPanel?: React.ReactNode;
   readonly t3?: TaskCommentsT3Context | undefined;
+  readonly threadUpdatedAt?: string | undefined;
+  readonly waitingForCode?: string | undefined;
+  readonly now?: Date | undefined;
   readonly needsHumanClearedAt: string | null;
   readonly onNeedsHumanResolve?: (() => void) | undefined;
   readonly actionRow: React.ReactNode;
@@ -1247,6 +1320,12 @@ function ThreadWithStorage({
   const agentName = agentNameForT3(t3, lastAgentAuthor);
   const isWaitingForHuman =
     t3?.run.state === "waiting_for_approval" || task.needsHuman !== undefined;
+  const chatLastActivityAt = runLastActivityAt({
+    run: t3?.run,
+    threadUpdatedAt,
+    checkpointAt: latestActivityAt(checkpoints.map((checkpoint) => checkpoint.createdAt)),
+    taskUpdatedAt: task.updatedAt,
+  });
 
   const timelineItems = useMemo(
     () =>
@@ -1286,6 +1365,14 @@ function ThreadWithStorage({
           onDeleteComment={(id) => {
             void deleteComment(id).catch(() => undefined);
           }}
+        />
+
+        <TaskRunActivityRow
+          run={t3?.run}
+          agentName={agentName}
+          waitingForCode={waitingForCode}
+          lastActivityAt={chatLastActivityAt}
+          now={now}
         />
       </div>
 

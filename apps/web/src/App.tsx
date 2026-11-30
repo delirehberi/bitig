@@ -161,7 +161,7 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
     deleteWebhook,
   } = useWebhooks(storage);
 
-  const { runs: agentRuns, umbrellaChildren } = useT3Runs({
+  const { runs: agentRuns, activeSessions, umbrellaChildren } = useT3Runs({
     enabled:
       mode === "cloudflare" &&
       (activeTab === "tasks" || activeTab === "task" || viewTaskRef !== undefined),
@@ -439,6 +439,7 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                 tasks={tasks}
                 projects={recentProjects}
                 agentRuns={agentRuns}
+                activeSessions={activeSessions}
                 umbrellaChildren={umbrellaChildren}
                 hierarchyMode={hierarchyMode}
                 isLoading={isTasksLoading}
@@ -490,6 +491,7 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                   feedbackApi={feedbackApi}
                   projects={recentProjects}
                   agentRun={agentRuns.find((r) => r.taskId === pageTask.id)}
+                  activeSessions={activeSessions}
                   isUmbrella={umbrellaIndex ? umbrellaIndex.isUmbrella(pageTask.id) : false}
                   hierarchy={hierarchyLinks(pageTask, tasks, recentProjects)}
                   hierarchyMode={hierarchyMode}

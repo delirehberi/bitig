@@ -1,8 +1,8 @@
 import type { AgentRun, Project, Task } from "@bitig/core";
 import { describe, expect, it } from "vitest";
 import { resolveWorkspaceActiveSessions, type ResolvedProjectActiveSession } from "../projects/activeSessions";
+import { POSSIBLY_STUCK_AFTER_MS } from "../tasks/task-run-liveness";
 import {
-  POSSIBLY_STUCK_AFTER_MS,
   STALLED_AFTER_MS,
   buildAttentionItems,
   findStalledTasks,
