@@ -327,18 +327,28 @@ describe("TaskCard, TaskBoard, and TaskList run badges", () => {
       expect(screen.getByTestId("task-run-badge")).toHaveTextContent(label);
     }
 
-    for (const state of ["finished", "offline"] as const) {
-      rerender(
-        <TaskCard
-          task={task}
-          projects={[PROJECT]}
-          agentRun={makeRun(task.id, state)}
-          now={NOW}
-          {...cardHandlers}
-        />,
-      );
-      expect(screen.queryByTestId("task-run-badge")).not.toBeInTheDocument();
-    }
+    rerender(
+      <TaskCard
+        task={task}
+        projects={[PROJECT]}
+        agentRun={makeRun(task.id, "finished", { updatedAt: FIVE_MIN_AGO })}
+        now={NOW}
+        {...cardHandlers}
+      />,
+    );
+    expect(screen.getByTestId("task-run-badge")).toHaveAttribute("data-kind", "turn_ended");
+    expect(screen.getByTestId("task-run-badge")).toHaveTextContent("turn ended");
+
+    rerender(
+      <TaskCard
+        task={task}
+        projects={[PROJECT]}
+        agentRun={makeRun(task.id, "offline")}
+        now={NOW}
+        {...cardHandlers}
+      />,
+    );
+    expect(screen.queryByTestId("task-run-badge")).not.toBeInTheDocument();
   });
 
   it("wires activeSessions thread updatedAt through TaskBoard and TaskList", () => {
@@ -493,9 +503,11 @@ describe("TaskDetailPage live activity integration", () => {
   });
 
   it("hides the chat activity indicator when the run is finished, failed, stopped, or waiting_for_approval", () => {
-    const finished = renderDetail({ agentRun: makeRun(task.id, "finished") });
+    const finished = renderDetail({ agentRun: makeRun(task.id, "finished", { updatedAt: FIVE_MIN_AGO }) });
     expect(screen.queryByTestId("task-run-activity")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("task-run-badge")).not.toBeInTheDocument();
+    expect(screen.getByTestId("task-run-badge")).toHaveAttribute("data-kind", "turn_ended");
+    expect(screen.getByTestId("task-run-badge")).toHaveTextContent("turn ended");
+    expect(screen.getByTestId("task-run-badge")).toHaveTextContent("5 minutes ago");
     finished.unmount();
 
     const failed = renderDetail({ agentRun: makeRun(task.id, "failed", { updatedAt: FIVE_MIN_AGO }) });

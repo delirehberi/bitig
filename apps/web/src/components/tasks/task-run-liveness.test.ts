@@ -4,7 +4,9 @@ import { POSSIBLY_STUCK_AFTER_MS as DASHBOARD_STUCK_MS } from "../dashboard/dash
 import {
   POSSIBLY_STUCK_AFTER_MS,
   TASK_RUN_BADGE_LABELS,
+  endedRunOnOpenTask,
   isBusyRunState,
+  isEndedRunState,
   isPossiblyStuck,
   latestActivityAt,
   runLastActivityAt,
@@ -44,6 +46,29 @@ describe("task-run-liveness", () => {
 
     for (const state of busy) expect(isBusyRunState(state)).toBe(true);
     for (const state of notBusy) expect(isBusyRunState(state)).toBe(false);
+  });
+
+  it("classifies finished, failed, and stopped as ended states only", () => {
+    const ended: AgentRunState[] = ["finished", "failed", "stopped"];
+    const notEnded: AgentRunState[] = ["queued", "working", "waiting_subagent", "waiting_for_approval", "offline"];
+
+    for (const state of ended) expect(isEndedRunState(state)).toBe(true);
+    for (const state of notEnded) expect(isEndedRunState(state)).toBe(false);
+  });
+
+  it("detects ended runs on open in-progress tasks only when needsHuman and pendingApproval are unset", () => {
+    expect(endedRunOnOpenTask({ status: "in_progress" }, makeRun("finished"))).toBe("finished");
+    expect(endedRunOnOpenTask({ status: "in_progress" }, makeRun("failed"))).toBe("failed");
+    expect(endedRunOnOpenTask({ status: "in_progress" }, makeRun("stopped"))).toBe("stopped");
+
+    expect(endedRunOnOpenTask({ status: "in_progress", needsHuman: "Need input" }, makeRun("finished"))).toBeUndefined();
+    expect(endedRunOnOpenTask({ status: "in_progress", pendingApproval: true }, makeRun("finished"))).toBeUndefined();
+    expect(endedRunOnOpenTask({ status: "done" }, makeRun("finished"))).toBeUndefined();
+    expect(endedRunOnOpenTask({ status: "todo" }, makeRun("finished"))).toBeUndefined();
+    expect(endedRunOnOpenTask({ status: "archived" }, makeRun("finished"))).toBeUndefined();
+    expect(endedRunOnOpenTask({ status: "in_progress" }, makeRun("working"))).toBeUndefined();
+    expect(endedRunOnOpenTask({ status: "in_progress" }, makeRun("offline"))).toBeUndefined();
+    expect(endedRunOnOpenTask({ status: "in_progress" }, null)).toBeUndefined();
   });
 
   it("matches live session updatedAt by threadId and hostId when present", () => {
@@ -185,7 +210,71 @@ describe("task-run-liveness", () => {
       }),
     ).toEqual({ kind: "stopped", lastActivityAt: TWENTY_MIN_AGO });
 
+    // A finished run on an open in_progress task without needsHuman shows "turn ended" with run.updatedAt and a safe link.
+    expect(
+      taskRunBadge({
+        run: makeRun("finished", {
+          updatedAt: TWENTY_MIN_AGO,
+          link: " <https://t3.example.test/threads/1> ",
+        }),
+        threadUpdatedAt: FIVE_MIN_AGO,
+        taskUpdatedAt: FIVE_MIN_AGO,
+        taskStatus: "in_progress",
+        now: NOW,
+      }),
+    ).toEqual({
+      kind: "turn_ended",
+      lastActivityAt: TWENTY_MIN_AGO,
+      threadLink: "https://t3.example.test/threads/1",
+    });
+
+    // Unsafe or missing thread links are omitted while keeping the turn_ended badge.
+    expect(
+      taskRunBadge({
+        run: makeRun("finished", { updatedAt: TWENTY_MIN_AGO, link: "javascript:alert(1)" }),
+        taskUpdatedAt: FIVE_MIN_AGO,
+        taskStatus: "in_progress",
+        now: NOW,
+      }),
+    ).toEqual({ kind: "turn_ended", lastActivityAt: TWENTY_MIN_AGO });
+
+    // Hidden when needsHuman is set, task is not in_progress, pendingApproval is set, or status is unknown.
+    expect(
+      taskRunBadge({
+        run: makeRun("finished"),
+        taskUpdatedAt: FIVE_MIN_AGO,
+        taskStatus: "in_progress",
+        taskNeedsHuman: "Please review",
+        now: NOW,
+      }),
+    ).toBeUndefined();
+    expect(
+      taskRunBadge({
+        run: makeRun("finished"),
+        taskUpdatedAt: FIVE_MIN_AGO,
+        taskStatus: "done",
+        now: NOW,
+      }),
+    ).toBeUndefined();
+    expect(
+      taskRunBadge({
+        run: makeRun("finished"),
+        taskUpdatedAt: FIVE_MIN_AGO,
+        taskStatus: "todo",
+        now: NOW,
+      }),
+    ).toBeUndefined();
+    expect(
+      taskRunBadge({
+        run: makeRun("finished"),
+        taskUpdatedAt: FIVE_MIN_AGO,
+        taskStatus: "in_progress",
+        taskPendingApproval: true,
+        now: NOW,
+      }),
+    ).toBeUndefined();
     expect(taskRunBadge({ run: makeRun("finished"), taskUpdatedAt: FIVE_MIN_AGO, now: NOW })).toBeUndefined();
+
     expect(taskRunBadge({ run: makeRun("offline"), taskUpdatedAt: FIVE_MIN_AGO, now: NOW })).toBeUndefined();
     expect(taskRunBadge({ run: null, taskUpdatedAt: FIVE_MIN_AGO, now: NOW })).toBeUndefined();
 
@@ -193,6 +282,7 @@ describe("task-run-liveness", () => {
       working: "working",
       possibly_stuck: "possibly stuck",
       waiting_for_you: "waiting for you",
+      turn_ended: "turn ended",
       failed: "failed",
       stopped: "stopped",
     });

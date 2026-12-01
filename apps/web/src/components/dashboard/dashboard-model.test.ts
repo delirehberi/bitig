@@ -101,6 +101,28 @@ describe("buildAttentionItems", () => {
     expect(items.map((item) => item.reason)).toEqual(["review_done"]);
   });
 
+  it("flags an open in-progress task with a finished run as agent_stopped, unless needsHuman is set", () => {
+    const silentEnd = task({ title: "Ended without completing" });
+    const asking = task({ title: "Ended after asking", needsHuman: "Which branch?" });
+    const items = buildAttentionItems(
+      input([silentEnd, asking], [run(silentEnd, "finished", RECENT), run(asking, "finished", RECENT)]),
+    );
+    expect(items).toEqual([
+      expect.objectContaining({
+        key: asking.id,
+        reason: "needs_human",
+        detail: "Which branch?",
+      }),
+      expect.objectContaining({
+        key: silentEnd.id,
+        reason: "agent_stopped",
+        detail: "finished",
+        since: RECENT,
+        threadLink: `https://t3.example.test/${silentEnd.id}`,
+      }),
+    ]);
+  });
+
   it("leaves Backlog tasks out, even with a question or a waiting thread", () => {
     const backlog = task({ title: "Agent idea", status: "todo", pendingApproval: true });
     const backlogQuestion = task({ status: "todo", pendingApproval: true, needsHuman: "Worth doing?" });

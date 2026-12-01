@@ -1,3 +1,4 @@
+import { ExternalLink } from "lucide-react";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { TASK_RUN_BADGE_LABELS, type TaskRunBadge as TaskRunBadgeModel, type TaskRunBadgeKind } from "./task-run-liveness";
 
@@ -5,6 +6,7 @@ const BADGE_CLASSES: Record<TaskRunBadgeKind, string> = {
   working: "border-accent/40 bg-accent-soft text-accent-ink",
   possibly_stuck: "border-danger/40 bg-danger-soft text-danger",
   waiting_for_you: "border-accent/30 bg-accent-soft text-accent-ink",
+  turn_ended: "border-dashed border-rule-strong bg-paper-2 text-ink",
   failed: "border-danger/40 bg-danger-soft text-danger",
   stopped: "border-rule bg-paper-3 text-ink-3",
 };
@@ -19,14 +21,21 @@ export function TaskRunBadge({
   readonly now?: Date | undefined;
   readonly className?: string | undefined;
 }) {
-  const { kind, lastActivityAt } = badge;
+  const { kind, lastActivityAt, threadLink } = badge;
   return (
     <span
       data-testid="task-run-badge"
       data-kind={kind}
       className={`inline-flex max-w-full items-center gap-1.5 rounded-pill border px-2 py-0.5 text-2xs font-semibold ${BADGE_CLASSES[kind]} ${className}`}
     >
-      <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+      <span
+        className={
+          kind === "turn_ended"
+            ? "size-1.5 shrink-0 rounded-full border border-current"
+            : "size-1.5 shrink-0 rounded-full bg-current"
+        }
+        aria-hidden="true"
+      />
       <span>{TASK_RUN_BADGE_LABELS[kind]}</span>
       {lastActivityAt !== undefined && (
         <>
@@ -34,6 +43,22 @@ export function TaskRunBadge({
           <time dateTime={lastActivityAt} title={formatFullTimestamp(lastActivityAt)} className="font-normal">
             {formatTimeAgo(lastActivityAt, now)}
           </time>
+        </>
+      )}
+      {threadLink !== undefined && (
+        <>
+          <span aria-hidden="true">·</span>
+          <a
+            href={threadLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open T3 thread"
+            title="Open T3 thread"
+            className="inline-flex items-center gap-0.5 font-semibold text-accent-ink underline-offset-2 hover:underline focus-visible:outline-focus"
+          >
+            <span>T3</span>
+            <ExternalLink size={10} aria-hidden="true" className="shrink-0" />
+          </a>
         </>
       )}
     </span>

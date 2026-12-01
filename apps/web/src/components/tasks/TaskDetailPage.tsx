@@ -295,6 +295,9 @@ export function TaskDetailPage({
     run: activeRun,
     threadUpdatedAt: activeThreadUpdatedAt,
     taskUpdatedAt: task.updatedAt,
+    taskStatus: task.status,
+    taskNeedsHuman: task.needsHuman,
+    taskPendingApproval: task.pendingApproval,
     now: effectiveNow,
   });
   const waitingForTaskId = activeRun?.waitingForTaskId;

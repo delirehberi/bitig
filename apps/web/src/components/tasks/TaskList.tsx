@@ -259,6 +259,9 @@ export function TaskList({
               run: agentRun,
               threadUpdatedAt: threadUpdatedAtFor(agentRun, activeSessions ?? []),
               taskUpdatedAt: task.updatedAt,
+              taskStatus: task.status,
+              taskNeedsHuman: task.needsHuman,
+              taskPendingApproval: task.pendingApproval,
               now: effectiveNow,
             });
             const isDone = task.status === "done";
