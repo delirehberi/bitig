@@ -104,6 +104,9 @@ export function TaskCard({
         run: agentRun,
         threadUpdatedAt,
         taskUpdatedAt: task.updatedAt,
+        taskStatus: task.status,
+        taskNeedsHuman: task.needsHuman,
+        taskPendingApproval: task.pendingApproval,
         now: effectiveNow,
       })
     : undefined;

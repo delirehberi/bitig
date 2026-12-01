@@ -1,4 +1,5 @@
-import type { AgentRun, AgentRunState, T3ProjectActiveSession } from "@bitig/core";
+import type { AgentRun, AgentRunState, T3ProjectActiveSession, TaskStatus } from "@bitig/core";
+import { cleanT3Link } from "../projects/activeSessions";
 
 /**
  * A working run whose last activity is older than this is shown as possibly stuck, on the task
@@ -15,12 +16,32 @@ const BUSY_RUN_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>([
   "waiting_subagent",
 ]);
 
-export type TaskRunBadgeKind = "working" | "possibly_stuck" | "waiting_for_you" | "failed" | "stopped";
+/**
+ * Run states where the agent's turn ended while its task is still in progress, so a person has
+ * to review the result or send the agent on. `offline` is not here: the host is unreachable and
+ * nothing is waiting on the person, so those tasks show as stalled instead.
+ */
+export type EndedAgentRunState = "finished" | "failed" | "stopped";
+
+const ENDED_RUN_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>([
+  "finished",
+  "failed",
+  "stopped",
+]);
+
+export type TaskRunBadgeKind =
+  | "working"
+  | "possibly_stuck"
+  | "waiting_for_you"
+  | "turn_ended"
+  | "failed"
+  | "stopped";
 
 export const TASK_RUN_BADGE_LABELS: Record<TaskRunBadgeKind, string> = {
   working: "working",
   possibly_stuck: "possibly stuck",
   waiting_for_you: "waiting for you",
+  turn_ended: "turn ended",
   failed: "failed",
   stopped: "stopped",
 };
@@ -29,6 +50,8 @@ export interface TaskRunBadge {
   readonly kind: TaskRunBadgeKind;
   /** The latest activity the badge's age is measured from, when one is known. */
   readonly lastActivityAt: string | undefined;
+  /** Validated http(s) link to the T3 thread, shown on `"turn_ended"` badges (BIT-252). */
+  readonly threadLink?: string | undefined;
 }
 
 export interface TaskRunActivityInput {
@@ -38,11 +61,41 @@ export interface TaskRunActivityInput {
   /** The task's latest checkpoint time, when the caller has the checkpoints loaded. */
   readonly checkpointAt?: string | undefined;
   readonly taskUpdatedAt: string;
+  /** Task status, needed to detect an ended run on a still-open `in_progress` task (BIT-252). */
+  readonly taskStatus?: TaskStatus | undefined;
+  /** Task `needsHuman` flag; when set, `"turn_ended"` is suppressed in favour of the human prompt. */
+  readonly taskNeedsHuman?: string | undefined;
+  /** Task `pendingApproval` flag; Backlog tasks are excluded from open-task ended-run detection. */
+  readonly taskPendingApproval?: boolean | undefined;
   readonly now: Date;
 }
 
 export function isBusyRunState(state: AgentRunState): boolean {
   return BUSY_RUN_STATES.has(state);
+}
+
+export function isEndedRunState(state: AgentRunState): state is EndedAgentRunState {
+  return ENDED_RUN_STATES.has(state);
+}
+
+/**
+ * Returns the ended run state (`finished`, `failed`, or `stopped`) when an agent's run ended while
+ * its task is still open (`in_progress`, approved, and without `needsHuman`). Shared by the
+ * dashboard's `agent_stopped` inbox rule and the task run badge's `"turn ended"` state (BIT-252).
+ */
+export function endedRunOnOpenTask(
+  task: {
+    readonly status: TaskStatus;
+    readonly needsHuman?: string | undefined;
+    readonly pendingApproval?: boolean | undefined;
+  },
+  run: Pick<AgentRun, "state"> | null | undefined,
+): EndedAgentRunState | undefined {
+  if (!run || !isEndedRunState(run.state)) return undefined;
+  if (task.status !== "in_progress" || task.needsHuman !== undefined || task.pendingApproval === true) {
+    return undefined;
+  }
+  return run.state;
 }
 
 /** The live thread's `updatedAt` for `run`, matched by thread id (and host id when known). */
@@ -109,7 +162,7 @@ export function isPossiblyStuck(
 
 /** The header and card badge for a task's run, or `undefined` when the run has nothing to show. */
 export function taskRunBadge(input: TaskRunActivityInput): TaskRunBadge | undefined {
-  const { run, now } = input;
+  const { run, now, taskStatus, taskNeedsHuman, taskPendingApproval } = input;
   if (!run) return undefined;
   const lastActivityAt = runLastActivityAt(input);
   switch (run.state) {
@@ -127,7 +180,27 @@ export function taskRunBadge(input: TaskRunActivityInput): TaskRunBadge | undefi
       return { kind: "failed", lastActivityAt };
     case "stopped":
       return { kind: "stopped", lastActivityAt };
-    case "finished":
+    case "finished": {
+      if (taskStatus === undefined) return undefined;
+      if (
+        endedRunOnOpenTask(
+          {
+            status: taskStatus,
+            needsHuman: taskNeedsHuman,
+            pendingApproval: taskPendingApproval,
+          },
+          run,
+        ) !== "finished"
+      ) {
+        return undefined;
+      }
+      const threadLink = cleanT3Link(run.link);
+      return {
+        kind: "turn_ended",
+        lastActivityAt: latestActivityAt([run.updatedAt]),
+        ...(threadLink !== undefined ? { threadLink } : {}),
+      };
+    }
     case "offline":
       return undefined;
   }

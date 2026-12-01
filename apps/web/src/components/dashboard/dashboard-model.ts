@@ -2,12 +2,11 @@ import {
   isActiveAgentRunState,
   taskCode,
   type AgentRun,
-  type AgentRunState,
   type Project,
   type Task,
 } from "@bitig/core";
 import { cleanT3Link, type ResolvedProjectActiveSession } from "../projects/activeSessions";
-import { POSSIBLY_STUCK_AFTER_MS, isPossiblyStuck } from "../tasks/task-run-liveness";
+import { POSSIBLY_STUCK_AFTER_MS, endedRunOnOpenTask, isPossiblyStuck } from "../tasks/task-run-liveness";
 
 export { POSSIBLY_STUCK_AFTER_MS };
 
@@ -23,13 +22,6 @@ export type AttentionReason = (typeof ATTENTION_REASONS)[number];
 const REASON_RANK: Record<AttentionReason, number> = Object.fromEntries(
   ATTENTION_REASONS.map((reason, index) => [reason, index]),
 ) as Record<AttentionReason, number>;
-
-/**
- * Run states where the agent's turn ended while its task is still in progress, so a person has
- * to review the result or send the agent on. `offline` is not here: the host is unreachable and
- * nothing is waiting on the person, so those tasks show as stalled instead.
- */
-const ENDED_RUN_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>(["finished", "failed", "stopped"]);
 
 /** An in-progress task counts as stalled once nothing has touched it for this long. */
 export const STALLED_AFTER_MS = 3_600_000;
@@ -149,10 +141,11 @@ export function buildAttentionItems({ projects, tasks, runs, sessions }: Dashboa
   }
 
   for (const run of runs) {
-    if (!ENDED_RUN_STATES.has(run.state)) continue;
     const task = tasksById.get(run.taskId);
-    if (task?.status !== "in_progress") continue;
-    offer(taskItem(task, "agent_stopped", run.updatedAt, { detail: run.state, threadLink: cleanT3Link(run.link) }));
+    if (task === undefined) continue;
+    const endedState = endedRunOnOpenTask(task, run);
+    if (endedState === undefined) continue;
+    offer(taskItem(task, "agent_stopped", run.updatedAt, { detail: endedState, threadLink: cleanT3Link(run.link) }));
   }
 
   for (const task of visibleTasks) {
@@ -204,7 +197,9 @@ export function findStalledTasks({ projects, tasks, runs, sessions }: DashboardI
     if (activeTaskIds.has(task.id)) continue;
     const run = runsByTask.get(task.id);
     // Active runs are working; ended runs are already in the inbox as `agent_stopped`.
-    if (run !== undefined && (isActiveAgentRunState(run.state) || ENDED_RUN_STATES.has(run.state))) continue;
+    if (run !== undefined && (isActiveAgentRunState(run.state) || endedRunOnOpenTask(task, run) !== undefined)) {
+      continue;
+    }
     const updatedAt = Date.parse(task.updatedAt);
     if (Number.isNaN(updatedAt) || updatedAt > cutoff) continue;
     const project = projectsById.get(task.projectId);
