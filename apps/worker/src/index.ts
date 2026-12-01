@@ -48,7 +48,13 @@ import { API_POLICY, MCP_POLICY, WEBHOOK_POLICY, authFailureGuard, rateLimit } f
 import { csrfProtection } from "./csrf";
 import { publishRealtimeEvent, realtimeRouter, withRealtimeBroadcast } from "./realtime";
 import { createT3Fetch } from "./t3/client";
-import { dispatchRequestWorkQueues, runInBackground, runScheduledWorkQueues, shouldDispatchWorkQueuesAfter } from "./background";
+import {
+  dispatchRequestWorkQueues,
+  runInBackground,
+  runScheduledActiveRunReconciliation,
+  runScheduledWorkQueues,
+  shouldDispatchWorkQueuesAfter,
+} from "./background";
 import { BUILD_INFO } from "./build-info.generated";
 
 export interface AppEnv {
@@ -311,7 +317,7 @@ const app = createApp();
 
 export { runScheduledFeedbackCleanup } from "./routes/feedback";
 
-/** Frequent cron: only reconciles work queues, so a stale run state cannot strand a queue for long. */
+/** Frequent cron: reconciles work queues and active runs, so a stale run state cannot strand a queue for long. */
 export const WORK_QUEUE_CRON = "*/5 * * * *";
 
 export async function scheduled(
@@ -320,9 +326,10 @@ export async function scheduled(
   ctx: ExecutionContext,
 ): Promise<void> {
   const now = controller.scheduledTime ? new Date(controller.scheduledTime) : undefined;
+  const reconciliation = Promise.all([runScheduledWorkQueues(env), runScheduledActiveRunReconciliation(env)]);
   const cleanupPromise = controller.cron === WORK_QUEUE_CRON
-    ? runScheduledWorkQueues(env)
-    : Promise.all([runScheduledFeedbackCleanup(env, { now }), runScheduledWorkQueues(env)]);
+    ? reconciliation
+    : Promise.all([runScheduledFeedbackCleanup(env, { now }), reconciliation]);
   ctx.waitUntil(cleanupPromise);
   await cleanupPromise;
 }

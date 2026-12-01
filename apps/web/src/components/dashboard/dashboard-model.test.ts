@@ -1,8 +1,8 @@
 import type { AgentRun, Project, Task } from "@bitig/core";
 import { describe, expect, it } from "vitest";
 import { resolveWorkspaceActiveSessions, type ResolvedProjectActiveSession } from "../projects/activeSessions";
+import { POSSIBLY_STUCK_AFTER_MS } from "../tasks/task-run-liveness";
 import {
-  POSSIBLY_STUCK_AFTER_MS,
   STALLED_AFTER_MS,
   buildAttentionItems,
   findStalledTasks,
@@ -99,6 +99,28 @@ describe("buildAttentionItems", () => {
     const archived = task({ status: "archived", needsHuman: "stale question" });
     const items = buildAttentionItems(input([finished, archived], [run(finished, "finished")]));
     expect(items.map((item) => item.reason)).toEqual(["review_done"]);
+  });
+
+  it("flags an open in-progress task with a finished run as agent_stopped, unless needsHuman is set", () => {
+    const silentEnd = task({ title: "Ended without completing" });
+    const asking = task({ title: "Ended after asking", needsHuman: "Which branch?" });
+    const items = buildAttentionItems(
+      input([silentEnd, asking], [run(silentEnd, "finished", RECENT), run(asking, "finished", RECENT)]),
+    );
+    expect(items).toEqual([
+      expect.objectContaining({
+        key: asking.id,
+        reason: "needs_human",
+        detail: "Which branch?",
+      }),
+      expect.objectContaining({
+        key: silentEnd.id,
+        reason: "agent_stopped",
+        detail: "finished",
+        since: RECENT,
+        threadLink: `https://t3.example.test/${silentEnd.id}`,
+      }),
+    ]);
   });
 
   it("leaves Backlog tasks out, even with a question or a waiting thread", () => {

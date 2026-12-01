@@ -7,6 +7,7 @@ import {
   type AgentRunChild,
   type HierarchyMode,
   type Project,
+  type T3ProjectActiveSession,
   type Task,
   type TaskStatus,
   type UmbrellaIndex,
@@ -14,6 +15,7 @@ import {
 } from "@bitig/core";
 import { TaskCard } from "./TaskCard";
 import { planMove } from "./reorder";
+import { threadUpdatedAtFor } from "./task-run-liveness";
 
 export interface TaskMove {
   readonly task: Task;
@@ -25,6 +27,9 @@ interface TaskBoardProps {
   readonly tasks: Task[];
   readonly projects: Project[];
   readonly agentRuns?: readonly AgentRun[] | undefined;
+  /** Live T3 sessions, for each run's thread `updatedAt` on the cards (BIT-253). */
+  readonly activeSessions?: readonly T3ProjectActiveSession[] | undefined;
+  readonly now?: Date | undefined;
   readonly umbrellaChildren?: readonly AgentRunChild[] | undefined;
   readonly umbrellaIndex?: UmbrellaIndex | undefined;
   readonly hierarchyMode?: HierarchyMode | undefined;
@@ -66,6 +71,8 @@ export function TaskBoard({
   tasks,
   projects,
   agentRuns,
+  activeSessions,
+  now,
   umbrellaChildren,
   umbrellaIndex,
   hierarchyMode,
@@ -220,6 +227,8 @@ export function TaskBoard({
                   task={task}
                   projects={projects}
                   agentRun={runsByTaskId.get(task.id)}
+                  threadUpdatedAt={threadUpdatedAtFor(runsByTaskId.get(task.id), activeSessions ?? [])}
+                  now={now}
                   umbrellaProgress={resolvedUmbrellaIndex.progressFor(task.id)}
                   showProject={showProject}
                   onView={onView}
@@ -379,6 +388,8 @@ export function TaskBoard({
                           task={task}
                           projects={projects}
                           agentRun={runsByTaskId.get(task.id)}
+                          threadUpdatedAt={threadUpdatedAtFor(runsByTaskId.get(task.id), activeSessions ?? [])}
+                          now={now}
                           umbrellaProgress={resolvedUmbrellaIndex.progressFor(task.id)}
                           showProject={showProject}
                           onView={onView}

@@ -8,5 +8,11 @@ describe("typography tokens", () => {
     expect(indexCss).toContain(".text-2xs");
     expect(indexCss).toMatch(/font-size:\s*var\(--text-2xs\)/);
   });
+
+  it("defines .bitig-typing-dot animation with a prefers-reduced-motion fallback", () => {
+    expect(tokensCss).toContain("@keyframes bitig-typing-dot");
+    expect(tokensCss).toContain(".bitig-typing-dot");
+    expect(tokensCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*\.bitig-typing-dot[\s\S]*animation:\s*none\s*;/);
+  });
 });
 

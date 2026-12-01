@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { StorageProvider } from "@bitig/core";
+import { ACTIVE_AGENT_RUN_STATES, type StorageProvider } from "@bitig/core";
 import type { AppEnv } from "./index";
 import { D1Storage, T3D1Store } from "@bitig/storage-d1";
 import { parseConfig, type AppConfig } from "./config";
@@ -60,6 +60,87 @@ export async function runScheduledWorkQueues(env: Env): Promise<void> {
       console.error("scheduled work queue reconciliation failed", { orgId, error });
     }
   }
+}
+
+/** Organisations the active-run pass reconciles per cron tick; the ones untouched longest go first. */
+export const MAX_ACTIVE_RUN_ORGS_PER_TICK = 25;
+
+/** Work-queue states that `runScheduledWorkQueues` already reconciles, so the active-run pass skips them. */
+const WORK_QUEUE_RECONCILED_STATES = ["active", "paused", "cancelled"] as const;
+
+/** Reconciles one organisation's live T3 runs. Injectable so tests can fail a single organisation. */
+export type ReconcileOrgRuns = (orgId: string, deps: T3ServiceDeps) => Promise<unknown>;
+
+export interface ScheduledActiveRunOptions {
+  readonly fetchFn?: typeof fetch | undefined;
+  readonly reconcile?: ReconcileOrgRuns | undefined;
+}
+
+function sqlPlaceholders(count: number): string {
+  return Array.from({ length: count }, () => "?").join(", ");
+}
+
+/**
+ * Reconciles live T3 runs for organisations that have an active agent run but no open work queue,
+ * so a thread that went idle or started waiting is noticed even when no browser tab is polling
+ * (#BIT-251). Organisations with work queues are left to `runScheduledWorkQueues`. Each
+ * organisation's failure is logged with its ID and does not stop the others.
+ */
+export async function runScheduledActiveRunReconciliation(
+  env: Env,
+  options: ScheduledActiveRunOptions = {},
+): Promise<void> {
+  const config = parseConfig(env);
+  if (!config.T3_ENCRYPTION_KEY) return;
+  const hasTable = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'work_queues'").first();
+  if (!hasTable) return;
+  const activeStates = ACTIVE_AGENT_RUN_STATES;
+  const organisations = await env.DB.prepare(`SELECT p.org_id AS org_id
+    FROM agent_runs r
+    JOIN tasks t ON t.id = r.task_id
+    JOIN projects p ON p.id = t.project_id
+    WHERE r.state IN (${sqlPlaceholders(activeStates.length)})
+      AND p.org_id NOT IN (SELECT org_id FROM work_queues WHERE state IN (${sqlPlaceholders(WORK_QUEUE_RECONCILED_STATES.length)}))
+    GROUP BY p.org_id
+    ORDER BY MIN(r.updated_at) ASC
+    LIMIT ?`)
+    .bind(...activeStates, ...WORK_QUEUE_RECONCILED_STATES, MAX_ACTIVE_RUN_ORGS_PER_TICK)
+    .all<{ org_id: string }>();
+  if (organisations.results.length === 0) return;
+  const fetchFn = options.fetchFn ?? resolveScheduledT3Fetch(config);
+  const reconcile = options.reconcile ?? reconcileOrgLiveRuns;
+  for (const { org_id: orgId } of organisations.results) {
+    const publishRealtime: NonNullable<T3ServiceDeps["publishRealtime"]> = (event) => publishRealtimeEvent(env, event, orgId);
+    const t3: T3ServiceDeps = {
+      store: new T3D1Store(env.DB, orgId),
+      storage: withRealtimeBroadcast(new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId }), publishRealtime),
+      encryptionKey: config.T3_ENCRYPTION_KEY,
+      hierarchyMode: config.HIERARCHY_MODE,
+      // These organisations have no open work queue, so a run change has nothing to dispatch.
+      dispatchingWorkQueue: true,
+      fetchFn,
+      publishRealtime,
+    };
+    try {
+      await reconcile(orgId, t3);
+    } catch (error) {
+      console.error("scheduled active run reconciliation failed", { orgId, error });
+    }
+  }
+}
+
+/** Lists live runs for one organisation; a host that fails is logged with its organisation, not thrown. */
+async function reconcileOrgLiveRuns(orgId: string, deps: T3ServiceDeps): Promise<void> {
+  const result = await listT3RunsLive(deps);
+  for (const hostError of result.hostErrors ?? []) {
+    console.error("scheduled active run reconciliation host failed", { orgId, hostId: hostError.hostId, message: hostError.message });
+  }
+}
+
+function resolveScheduledT3Fetch(config: AppConfig): typeof fetch {
+  return config.T3_CF_ACCESS_CLIENT_ID && config.T3_CF_ACCESS_CLIENT_SECRET
+    ? createT3Fetch(fetch, { clientId: config.T3_CF_ACCESS_CLIENT_ID, clientSecret: config.T3_CF_ACCESS_CLIENT_SECRET })
+    : fetch;
 }
 
 const READ_ONLY_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
