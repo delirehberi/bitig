@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Ban, Hand, Kanban, List, MessageSquareText, Plus, ShieldQuestionMark, X } from "lucide-react";
+import { Ban, CornerDownRight, Hand, Kanban, List, MessageSquareText, Plus, ShieldQuestionMark, X } from "lucide-react";
 import type { TaskFeedbackActionResult, TaskFeedbackClient } from "@bitig/api-client";
 import {
   DEFAULT_HIERARCHY_MODE,
@@ -8,6 +8,7 @@ import {
   buildUmbrellaIndex,
   dependencyLinks,
   hierarchyLinks,
+  isHiddenUnderUmbrella,
   compareTasks,
   type AgentRun,
   type AgentRunChild,
@@ -36,6 +37,41 @@ import { FeedbackMergeDialog } from "./FeedbackMergeDialog";
 import { FeedbackTaskControlsContext, type FeedbackTaskControls } from "./feedback-task-controls";
 import { buildBlockersResolver } from "../../domain/task-mentions";
 import { navigate, taskPageHref } from "../../routing/router";
+
+/** localStorage key remembering the "Show subtasks" toolbar toggle (#BIT-256). */
+export const SHOW_SUBTASKS_STORAGE_KEY = "bitig:show-subtasks";
+
+function localStorageOrNull(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const storage = window.localStorage as Storage | undefined;
+    return typeof storage?.getItem === "function" && typeof storage.setItem === "function"
+      ? storage
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function readShowSubtasks(): boolean {
+  const storage = localStorageOrNull();
+  if (!storage) return false;
+  try {
+    return storage.getItem(SHOW_SUBTASKS_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function writeShowSubtasks(value: boolean): void {
+  const storage = localStorageOrNull();
+  if (!storage) return;
+  try {
+    storage.setItem(SHOW_SUBTASKS_STORAGE_KEY, value ? "true" : "false");
+  } catch {
+    // Ignore storage write failures (private browsing, quota, or stubbed environments).
+  }
+}
 
 interface TasksViewProps {
   readonly tasks: Task[];
@@ -114,9 +150,18 @@ export function TasksView({
   const [viewMode, setViewMode] = useState<"board" | "list">("board");
   const [priorityFilter, setPriorityFilter] = useState<TaskPriority | "">("");
   const [feedbackOnly, setFeedbackOnly] = useState(false);
+  const [showSubtasks, setShowSubtasks] = useState<boolean>(() => readShowSubtasks());
   const [selectedFeedbackIds, setSelectedFeedbackIds] = useState<ReadonlySet<string>>(() => new Set());
   const [mergeSource, setMergeSource] = useState<Task | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
+
+  function toggleShowSubtasks() {
+    setShowSubtasks((prev) => {
+      const next = !prev;
+      writeShowSubtasks(next);
+      return next;
+    });
+  }
 
   const [modalState, setModalState] = useState<{
     isOpen: boolean;
@@ -149,6 +194,7 @@ export function TasksView({
   // Resolved on every render so the detail modal follows updates and closes when the task is deleted.
   const viewTask = viewTaskRef === undefined ? null : (findTaskByRef(viewTaskRef, projects, tasks) ?? null);
   const mentionIndex = useMemo(() => buildMentionIndex(tasks, projects), [tasks, projects]);
+  const tasksById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
   const effectiveHierarchyMode = hierarchyMode ?? DEFAULT_HIERARCHY_MODE;
   const umbrellaIndex = useMemo(
     () =>
@@ -191,9 +237,23 @@ export function TasksView({
     (task) => isBlocked(task) && (!selectedProjectId || task.projectId === selectedProjectId),
   ).length;
 
+  // Any active search or attention/priority filter reveals matching umbrella children (#BIT-256).
+  // Project filter alone does not bypass hiding.
+  const hasActiveFilter =
+    searchQuery.trim().length > 0 ||
+    priorityFilter !== "" ||
+    needsHumanOnly ||
+    blockedOnly ||
+    awaitingApprovalOnly;
+  const hideUmbrellaChildren =
+    effectiveHierarchyMode === "explicit" && !showSubtasks && !hasActiveFilter;
+
   // Sorted here because local updates (a status or order change) don't re-sort `tasks`.
   const filteredTasks = tasks.filter((task) => {
     if (selectedProjectId && task.projectId !== selectedProjectId) {
+      return false;
+    }
+    if (hideUmbrellaChildren && isHiddenUnderUmbrella(task, tasksById, effectiveHierarchyMode)) {
       return false;
     }
     if (needsHumanOnly && task.needsHuman === undefined) {
@@ -498,6 +558,24 @@ export function TasksView({
             <Ban size={14} aria-hidden="true" />
             Blocked ({blockedCount})
           </button>
+
+          {effectiveHierarchyMode === "explicit" && (
+            <button
+              type="button"
+              data-testid="toggle-show-subtasks"
+              aria-pressed={showSubtasks}
+              onClick={toggleShowSubtasks}
+              title="Show child tasks of open umbrellas on the board and list"
+              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-focus ${
+                showSubtasks
+                  ? "border-rule-strong bg-paper-3 text-ink"
+                  : "border-rule bg-paper-2 text-ink-2 hover:text-ink"
+              }`}
+            >
+              <CornerDownRight size={14} aria-hidden="true" />
+              Show subtasks
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-1 border-l border-rule pl-3">
@@ -628,6 +706,7 @@ export function TasksView({
       ) : viewMode === "board" ? (
         <TaskBoard
           tasks={filteredTasks}
+          allTasks={tasks}
           projects={projects}
           agentRuns={agentRuns}
           activeSessions={activeSessions}
@@ -655,6 +734,7 @@ export function TasksView({
       ) : (
         <TaskList
           tasks={filteredTasks}
+          allTasks={tasks}
           projects={projects}
           agentRuns={agentRuns}
           activeSessions={activeSessions}
@@ -681,7 +761,10 @@ export function TasksView({
       <TaskDetailModal
         task={viewTask}
         projects={projects}
+        tasks={tasks}
         agentRun={viewTask ? agentRuns?.find((r) => r.taskId === viewTask.id) : undefined}
+        agentRuns={agentRuns}
+        activeSessions={activeSessions}
         isUmbrella={viewTask ? umbrellaIndex.isUmbrella(viewTask.id) : false}
         hierarchy={viewTask ? hierarchyLinks(viewTask, tasks, projects) : undefined}
         hierarchyMode={effectiveHierarchyMode}

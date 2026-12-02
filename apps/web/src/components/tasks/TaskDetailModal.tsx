@@ -32,6 +32,7 @@ import {
   type TaskLinks,
   type TaskStatus,
   type T3ModelCapability,
+  type T3ProjectActiveSession,
 } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { taskRef } from "../../domain/task-ref";
@@ -55,6 +56,8 @@ import { LinkedTasks, TaskDependencies, TaskHierarchy } from "./LinkedTasks";
 interface TaskDetailModalProps {
   readonly task: Task | null;
   readonly projects: Project[];
+  /** Full workspace tasks used to render child chips and approve actions (#BIT-256). */
+  readonly tasks?: readonly Task[] | undefined;
   readonly onClose: () => void;
   readonly onEdit: (task: Task) => void;
   readonly onDelete: (task: Task) => void;
@@ -81,6 +84,11 @@ interface TaskDetailModalProps {
   readonly dependencies?: DependencyLinks | undefined;
   /** Cached T3 agent run for immediate display before live status settles. */
   readonly agentRun?: AgentRun | null | undefined;
+  /** Cached T3 agent runs for showing per-child run-state chips (#BIT-256). */
+  readonly agentRuns?: readonly AgentRun[] | undefined;
+  /** Live T3 sessions for child run activity age (#BIT-256). */
+  readonly activeSessions?: readonly T3ProjectActiveSession[] | undefined;
+  readonly now?: Date | undefined;
   /** Whether the workspace umbrella index recognizes this task as an umbrella task (#BIT-191). */
   readonly isUmbrella?: boolean | undefined;
 }
@@ -147,6 +155,7 @@ function Field({
 export function TaskDetailModal({
   task,
   projects,
+  tasks,
   onClose,
   onEdit,
   onDelete,
@@ -163,6 +172,9 @@ export function TaskDetailModal({
   links,
   dependencies,
   agentRun,
+  agentRuns,
+  activeSessions,
+  now,
   isUmbrella,
 }: TaskDetailModalProps) {
   const isOpen = task !== null;
@@ -398,7 +410,16 @@ export function TaskDetailModal({
         {/* Prefixed: sibling keys must be unique, and TaskComments already uses the bare task ID (#BIT-120). */}
         {storage && <TaskCheckpoint key={`checkpoint-${task.id}`} storage={storage} taskId={task.id} />}
 
-        {hierarchy && <TaskHierarchy hierarchy={hierarchy} />}
+        {hierarchy && (
+          <TaskHierarchy
+            hierarchy={hierarchy}
+            tasks={tasks}
+            agentRuns={agentRuns}
+            activeSessions={activeSessions}
+            now={now}
+            onApprove={onApprove}
+          />
+        )}
         {dependencies && <TaskDependencies dependencies={dependencies} />}
         {links && <LinkedTasks links={links} />}
 

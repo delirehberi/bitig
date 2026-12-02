@@ -7927,7 +7927,16 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
         const preLaunchStatus = await viewerGetRes.json<UmbrellaChildrenStatusResponse>();
         expect(preLaunchStatus.launchReadiness.ready).toBe(false);
         expect(preLaunchStatus.maxParallelChildren).toBe(2);
-        expect(preLaunchStatus.progress).toEqual({ total: 5, running: 0, merged: 0, done: 0 });
+        expect(preLaunchStatus.progress).toEqual({
+          total: 5,
+          running: 0,
+          merged: 0,
+          done: 0,
+          needsHuman: 0,
+          blocked: 1,
+          pendingApproval: 0,
+          inProgress: 0,
+        });
         expect(preLaunchStatus.readyBatch.map((b) => b.code)).toEqual(["UMB-2", "UMB-4"]);
         expect(preLaunchStatus.children.find((c) => c.taskId === childA.id)).toMatchObject({
           code: "UMB-2",
@@ -8050,7 +8059,16 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
         const runningStatusRes = await multiRequest(`/api/tasks/${umbrella.id}/children`);
         expect(runningStatusRes.status).toBe(200);
         const runningStatus = await runningStatusRes.json<UmbrellaChildrenStatusResponse>();
-        expect(runningStatus.progress).toEqual({ total: 5, running: 2, merged: 0, done: 0 });
+        expect(runningStatus.progress).toEqual({
+          total: 5,
+          running: 2,
+          merged: 0,
+          done: 0,
+          needsHuman: 0,
+          blocked: 1,
+          pendingApproval: 0,
+          inProgress: 2,
+        });
         expect(runningStatus.children.find((c) => c.taskId === childA.id)).toMatchObject({
           code: "UMB-2",
           isRunning: true,
@@ -8467,7 +8485,16 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
         const afterMerge1Status = await (
           await multiRequest(`/api/tasks/${umbrella.id}/children`)
         ).json<UmbrellaChildrenStatusResponse>();
-        expect(afterMerge1Status.progress).toEqual({ total: 4, running: 0, merged: 2, done: 2 });
+        expect(afterMerge1Status.progress).toEqual({
+          total: 4,
+          running: 0,
+          merged: 2,
+          done: 2,
+          needsHuman: 0,
+          blocked: 1,
+          pendingApproval: 0,
+          inProgress: 0,
+        });
 
         // 6. Batch 2: start_ready_children starts E2E-4 alone (now that E2E-2 is finished & merged),
         // while E2E-5 is still skipped as blocked by E2E-4
@@ -8613,7 +8640,16 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
         const finalChildrenStatus = await (
           await multiRequest(`/api/tasks/${umbrella.id}/children`)
         ).json<UmbrellaChildrenStatusResponse>();
-        expect(finalChildrenStatus.progress).toEqual({ total: 4, running: 0, merged: 4, done: 4 });
+        expect(finalChildrenStatus.progress).toEqual({
+          total: 4,
+          running: 0,
+          merged: 4,
+          done: 4,
+          needsHuman: 0,
+          blocked: 0,
+          pendingApproval: 0,
+          inProgress: 0,
+        });
         expect(finalChildrenStatus.children.every((c) => c.merged && c.childState === "done")).toBe(true);
       });
 

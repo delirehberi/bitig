@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMentionIndex, dependencyLinks } from "./task-links";
+import { buildMentionIndex, dependencyLinks, hierarchyLinks, resolveParentLink } from "./task-links";
 import type { Project, Task } from "./types";
 
 const NOW = "2026-10-21T12:00:00.000Z";
@@ -73,5 +73,38 @@ describe("dependencyLinks", () => {
     expect(dependencyLinks(a, tasks, [BIT, OPS]).dependents).toEqual([
       { id: "c", code: "BIT-2", title: "Task c", status: "todo" },
     ]);
+  });
+});
+
+describe("hierarchyLinks and resolveParentLink", () => {
+  it("resolves explicit same-project parent and children and ignores cross-project or missing parents", () => {
+    const parent = task("p", BIT, 10, { status: "in_progress" });
+    const uncodedParent = task("u", BIT, undefined, { status: "todo" });
+    const child = task("c1", BIT, 11, { parentId: parent.id });
+    const childOfUncoded = task("c2", BIT, 12, { parentId: uncodedParent.id });
+    const foreignChild = task("f", OPS, 1, { parentId: parent.id });
+    const orphan = task("o", BIT, 13, { parentId: "missing" });
+    const all = [parent, uncodedParent, child, childOfUncoded, foreignChild, orphan];
+    const byId = new Map(all.map((t) => [t.id, t]));
+    const projectsById = new Map([BIT, OPS].map((p) => [p.id, p]));
+
+    expect(hierarchyLinks(parent, all, [BIT, OPS])).toEqual({
+      parent: null,
+      children: [{ id: "c1", code: "BIT-11", title: "Task c1", status: "todo" }],
+    });
+    expect(resolveParentLink(child, byId, projectsById)).toEqual({
+      id: "p",
+      code: "BIT-10",
+      title: "Task p",
+      status: "in_progress",
+    });
+    expect(resolveParentLink(childOfUncoded, byId, projectsById)).toEqual({
+      id: "u",
+      title: "Task u",
+      status: "todo",
+    });
+    expect(resolveParentLink(foreignChild, byId, projectsById)).toBeNull();
+    expect(resolveParentLink(orphan, byId, projectsById)).toBeNull();
+    expect(resolveParentLink(parent, byId, projectsById)).toBeNull();
   });
 });

@@ -60,6 +60,7 @@ import {
 } from "./TaskComments";
 import { TaskT3Section } from "./TaskT3Section";
 import { UmbrellaChildrenPanel } from "./UmbrellaChildrenPanel";
+import { TaskChildrenList } from "./TaskChildrenList";
 import { agentNameForT3, STATE_LABELS } from "./t3-run-state";
 import { TaskRunActivityRow } from "./TaskRunActivityRow";
 import { TaskRunBadge } from "./TaskRunBadge";
@@ -73,6 +74,8 @@ import {
 export interface TaskDetailPageProps {
   readonly task: Task;
   readonly projects: Project[];
+  /** Full workspace tasks used to render child chips and approve actions (#BIT-256). */
+  readonly tasks?: readonly Task[] | undefined;
   readonly onEdit: (task: Task) => void;
   readonly onDelete: (task: Task) => void;
   readonly onComplete: (task: Task) => void;
@@ -92,6 +95,8 @@ export interface TaskDetailPageProps {
   readonly links?: TaskLinks | undefined;
   readonly dependencies?: DependencyLinks | undefined;
   readonly agentRun?: AgentRun | null | undefined;
+  /** Cached T3 agent runs for showing per-child run-state chips (#BIT-256). */
+  readonly agentRuns?: readonly AgentRun[] | undefined;
   /** Live T3 sessions, for the thread's `updatedAt` that drives the activity age (BIT-253). */
   readonly activeSessions?: readonly T3ProjectActiveSession[] | undefined;
   readonly now?: Date | undefined;
@@ -195,6 +200,7 @@ function parseTimeMs(iso: string): number {
 export function TaskDetailPage({
   task,
   projects,
+  tasks,
   onEdit,
   onDelete,
   onComplete,
@@ -211,6 +217,7 @@ export function TaskDetailPage({
   links,
   dependencies,
   agentRun,
+  agentRuns,
   activeSessions,
   now,
   onTaskUpdated,
@@ -776,33 +783,15 @@ export function TaskDetailPage({
               )}
 
               {hierarchy && hierarchy.children.length > 0 && (
-                <div>
-                  <dt className="mb-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-                    Children ({String(hierarchy.children.length)})
-                  </dt>
-                  <dd className="m-0 flex flex-col gap-1 text-xs">
-                    {hierarchy.children.map((child) => {
-                      const closed = child.status === "done" || child.status === "archived";
-                      return (
-                        <Link
-                          key={child.id}
-                          href={taskHref(child.code ?? child.id, locationHref)}
-                          className={`inline-flex items-center gap-1.5 text-ink hover:text-accent-ink focus-visible:outline-focus ${
-                            closed ? "line-through text-ink-3" : ""
-                          }`}
-                        >
-                          {closed ? (
-                            <Check size={12} aria-hidden="true" className="shrink-0 text-ok" />
-                          ) : (
-                            <Clock size={12} aria-hidden="true" className="shrink-0 text-ink-3" />
-                          )}
-                          <span className="font-mono font-semibold">{child.code ?? child.id}</span>
-                          <span className="min-w-0 truncate">{child.title}</span>
-                        </Link>
-                      );
-                    })}
-                  </dd>
-                </div>
+                <TaskChildrenList
+                  childrenTasks={hierarchy.children}
+                  tasks={tasks}
+                  agentRuns={agentRuns}
+                  activeSessions={activeSessions}
+                  now={effectiveNow}
+                  onApprove={onApprove}
+                  variant="rail"
+                />
               )}
 
               <div>

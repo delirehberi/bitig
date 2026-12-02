@@ -7,6 +7,7 @@ import {
   type TaskLinks,
 } from "@bitig/core";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { FeatureFlagsProvider } from "../../domain/feature-context";
 import { TaskMentionsProvider } from "../../domain/task-mentions-context";
@@ -123,10 +124,142 @@ describe("Task hierarchy UI separation from mentions and dependencies (#BIT-195)
     const rail = screen.getByLabelText("Task details");
     expect(within(rail).getByText("Parent")).toBeInTheDocument();
     expect(within(rail).getByText("Parent epic")).toBeInTheDocument();
-    expect(within(rail).getByText("Children (1)")).toBeInTheDocument();
+    expect(within(rail).getByText("Children (0/1)")).toBeInTheDocument();
     expect(within(rail).getByText("Explicit child")).toBeInTheDocument();
     expect(within(rail).getByText("Depends on")).toBeInTheDocument();
     expect(within(rail).getByText("Prerequisite blocker")).toBeInTheDocument();
+  });
+
+  it("shows child status, attention, run-state chips, per-child Approve, and Approve all in modal and detail page (#BIT-256)", async () => {
+    const user = userEvent.setup();
+    const umbrella = makeTask(20, { title: "Umbrella epic", status: "in_progress" });
+    const blocker = makeTask(21, { title: "External blocker", status: "todo" });
+    const doneChild = makeTask(22, { title: "Finished child", status: "done", parentId: umbrella.id });
+    const runningNeedsYouChild = makeTask(23, {
+      title: "Needs input child",
+      status: "in_progress",
+      parentId: umbrella.id,
+      needsHuman: "Confirm schema",
+    });
+    const blockedPendingChild = makeTask(24, {
+      title: "Blocked backlog child",
+      status: "todo",
+      parentId: umbrella.id,
+      dependsOn: [blocker.id],
+      pendingApproval: true,
+    });
+    const pendingChild = makeTask(25, {
+      title: "Second backlog child",
+      status: "todo",
+      parentId: umbrella.id,
+      pendingApproval: true,
+    });
+    const allTasks = [
+      umbrella,
+      blocker,
+      doneChild,
+      runningNeedsYouChild,
+      blockedPendingChild,
+      pendingChild,
+    ];
+    const agentRuns = [
+      {
+        id: "run-23",
+        taskId: runningNeedsYouChild.id,
+        t3ProjectId: PROJECT.id,
+        threadId: "thread-23",
+        state: "working" as const,
+        startedAt: NOW,
+        updatedAt: NOW,
+      },
+    ];
+    const hierarchy = hierarchyLinks(umbrella, allTasks, [PROJECT]);
+    const dependencies = dependencyLinks(umbrella, allTasks, [PROJECT]);
+
+    const onApproveModal = vi.fn();
+    const { unmount } = render(
+      <TaskMentionsProvider projects={[PROJECT]} tasks={allTasks}>
+        <TaskDetailModal
+          task={umbrella}
+          projects={[PROJECT]}
+          tasks={allTasks}
+          agentRuns={agentRuns}
+          now={new Date(NOW)}
+          hierarchy={hierarchy}
+          hierarchyMode="explicit"
+          dependencies={dependencies}
+          onApprove={onApproveModal}
+          onClose={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          onComplete={vi.fn()}
+        />
+      </TaskMentionsProvider>,
+    );
+
+    const modalHierarchy = screen.getByRole("heading", { name: "Hierarchy" }).closest("section");
+    if (!modalHierarchy) throw new Error("Expected hierarchy section in modal");
+    expect(within(modalHierarchy).getByText("Children (1/4)")).toBeInTheDocument();
+
+    const row23 = within(modalHierarchy).getByTestId(`child-task-row-${runningNeedsYouChild.id}`);
+    expect(within(row23).getByTestId("child-status-chip")).toHaveTextContent("In Progress");
+    expect(within(row23).getByTestId("child-needs-human-chip")).toHaveTextContent("Needs you: Confirm schema");
+    expect(within(row23).getByTestId("task-run-badge")).toHaveTextContent("working");
+
+    const row24 = within(modalHierarchy).getByTestId(`child-task-row-${blockedPendingChild.id}`);
+    expect(within(row24).getByTestId("child-status-chip")).toHaveTextContent("To Do");
+    expect(within(row24).getByTestId("child-blocked-chip")).toHaveTextContent("Blocked");
+    expect(within(row24).getByTestId("child-approval-chip")).toHaveTextContent("Awaiting approval");
+
+    await user.click(within(row24).getByTestId(`approve-child-${blockedPendingChild.id}`));
+    expect(onApproveModal).toHaveBeenCalledTimes(1);
+    expect(onApproveModal).toHaveBeenCalledWith(blockedPendingChild);
+
+    onApproveModal.mockClear();
+    await user.click(within(modalHierarchy).getByTestId("approve-all-children"));
+    expect(onApproveModal).toHaveBeenCalledTimes(2);
+    expect(onApproveModal).toHaveBeenNthCalledWith(1, blockedPendingChild);
+    expect(onApproveModal).toHaveBeenNthCalledWith(2, pendingChild);
+
+    unmount();
+
+    const onApprovePage = vi.fn();
+    render(
+      <TaskMentionsProvider projects={[PROJECT]} tasks={allTasks}>
+        <TaskDetailPage
+          task={umbrella}
+          projects={[PROJECT]}
+          tasks={allTasks}
+          agentRuns={agentRuns}
+          now={new Date(NOW)}
+          hierarchy={hierarchy}
+          hierarchyMode="explicit"
+          dependencies={dependencies}
+          onApprove={onApprovePage}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          onComplete={vi.fn()}
+          onStatusChange={vi.fn()}
+        />
+      </TaskMentionsProvider>,
+    );
+
+    const rail = screen.getByLabelText("Task details");
+    expect(within(rail).getByText("Children (1/4)")).toBeInTheDocument();
+    expect(within(rail).getByTestId(`child-task-row-${doneChild.id}`)).toHaveTextContent("Done");
+    expect(within(rail).getByTestId(`child-task-row-${runningNeedsYouChild.id}`)).toHaveTextContent("Needs you: Confirm schema");
+    expect(within(rail).getByTestId(`child-task-row-${blockedPendingChild.id}`)).toHaveTextContent("Blocked");
+    expect(within(rail).getByTestId(`child-task-row-${blockedPendingChild.id}`)).toHaveTextContent("Awaiting approval");
+
+    await user.click(within(rail).getByTestId(`approve-child-${pendingChild.id}`));
+    expect(onApprovePage).toHaveBeenCalledTimes(1);
+    expect(onApprovePage).toHaveBeenCalledWith(pendingChild);
+
+    onApprovePage.mockClear();
+    await user.click(within(rail).getByTestId("approve-all-children"));
+    expect(onApprovePage).toHaveBeenCalledTimes(2);
+    expect(onApprovePage).toHaveBeenNthCalledWith(1, blockedPendingChild);
+    expect(onApprovePage).toHaveBeenNthCalledWith(2, pendingChild);
   });
 
   it("does not trigger UmbrellaChildrenPanel from mentions or reverse dependencies in explicit mode", () => {

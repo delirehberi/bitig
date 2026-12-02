@@ -286,4 +286,95 @@ describe("TaskBoard reordering", () => {
     await user.click(screen.getByRole("button", { name: "Hide archived tasks" }));
     expect(screen.queryByTestId("column-archived")).not.toBeInTheDocument();
   });
+
+  it("avoids colliding with hidden children's order values when reordering visible cards (#BIT-256)", async () => {
+    const onMove = vi.fn();
+    // Moving FIRST (order 0) below SECOND (order 1) would pick 1.5, which is occupied by a hidden child.
+    const hiddenChild: Task = {
+      ...task(9, 1.5, "todo"),
+      title: "Hidden child",
+      parentId: FIRST.id,
+    };
+    render(
+      <FeatureFlagsProvider mode="cloudflare">
+        <TaskBoard
+          tasks={[FIRST, SECOND, THIRD]}
+          allTasks={[FIRST, SECOND, THIRD, hiddenChild]}
+          projects={[PROJECT]}
+          onView={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          onComplete={vi.fn()}
+          onStatusChange={vi.fn()}
+          onMove={onMove}
+        />
+      </FeatureFlagsProvider>,
+    );
+
+    screen.getByRole("button", { name: "Reorder Task 1" }).focus();
+    await userEvent.keyboard("{ArrowDown}");
+
+    expect(onMove).toHaveBeenCalledTimes(1);
+    const [moves] = onMove.mock.lastCall as [readonly TaskMove[]];
+    expect(moves).toHaveLength(1);
+    expect(moves[0]?.task.id).toBe(FIRST.id);
+    expect(moves[0]?.patch.order).toBeGreaterThan(1);
+    expect(moves[0]?.patch.order).toBeLessThan(2);
+    expect(moves[0]?.patch.order).not.toBe(1.5);
+  });
+
+  it("shows umbrella running dot and at most two attention chips prioritized needs-you first (#BIT-256)", () => {
+    const umbrella = task(1, 0, "in_progress");
+    const blocker = task(2, 1, "todo");
+    const childNeedsHuman: Task = {
+      ...task(3, 2, "in_progress"),
+      parentId: umbrella.id,
+      needsHuman: "Need API key",
+    };
+    const childBlocked: Task = {
+      ...task(4, 3, "todo"),
+      parentId: umbrella.id,
+      dependsOn: [blocker.id],
+    };
+    const childPending: Task = {
+      ...task(5, 4, "todo"),
+      parentId: umbrella.id,
+      pendingApproval: true,
+    };
+    const allTasks = [umbrella, blocker, childNeedsHuman, childBlocked, childPending];
+
+    render(
+      <FeatureFlagsProvider mode="cloudflare">
+        <TaskBoard
+          tasks={[umbrella, blocker]}
+          allTasks={allTasks}
+          projects={[{ ...PROJECT, key: "BIT" }]}
+          agentRuns={[
+            {
+              id: "run-child-3",
+              taskId: childNeedsHuman.id,
+              t3ProjectId: PROJECT.id,
+              threadId: "thread-3",
+              state: "working",
+              startedAt: TIMESTAMP,
+              updatedAt: TIMESTAMP,
+            },
+          ]}
+          onView={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          onComplete={vi.fn()}
+          onStatusChange={vi.fn()}
+          onMove={vi.fn()}
+        />
+      </FeatureFlagsProvider>,
+    );
+
+    expect(screen.getByTestId("umbrella-progress-badge")).toHaveTextContent("1 of 3 running");
+    expect(screen.getByTestId("umbrella-running-dot")).toBeInTheDocument();
+    expect(screen.getByTestId("umbrella-attention-needs-human")).toHaveTextContent("1 needs you");
+    expect(screen.getByTestId("umbrella-attention-blocked")).toHaveTextContent("1 blocked");
+    // Capped at 2 attention chips: pendingApproval is suppressed when needsHuman and blocked are both present.
+    expect(screen.queryByTestId("umbrella-attention-pending-approval")).not.toBeInTheDocument();
+  });
 });

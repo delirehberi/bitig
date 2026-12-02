@@ -3,6 +3,7 @@ import { Archive, Inbox, X } from "lucide-react";
 import {
   TASK_STATUSES,
   buildUmbrellaIndex,
+  resolveParentLink,
   type AgentRun,
   type AgentRunChild,
   type HierarchyMode,
@@ -23,8 +24,10 @@ export interface TaskMove {
 }
 
 interface TaskBoardProps {
-  /** In `compareTasks` order; each column keeps it. */
+  /** Visible tasks in `compareTasks` order; each column keeps it. */
   readonly tasks: Task[];
+  /** Full workspace task list, used to resolve parent chips and avoid hidden order collisions (#BIT-256). */
+  readonly allTasks?: readonly Task[] | undefined;
   readonly projects: Project[];
   readonly agentRuns?: readonly AgentRun[] | undefined;
   /** Live T3 sessions, for each run's thread `updatedAt` on the cards (BIT-253). */
@@ -69,6 +72,7 @@ interface DropTarget {
 
 export function TaskBoard({
   tasks,
+  allTasks,
   projects,
   agentRuns,
   activeSessions,
@@ -93,17 +97,21 @@ export function TaskBoard({
   const refocusId = useRef<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const runsByTaskId = new Map((agentRuns ?? []).map((r) => [r.taskId, r]));
+  const sourceTasks = allTasks ?? tasks;
+  const allTasksById = useMemo(() => new Map(sourceTasks.map((t) => [t.id, t])), [sourceTasks]);
+  const projectsById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
+  const visibleTaskIds = useMemo(() => new Set(tasks.map((t) => t.id)), [tasks]);
   const resolvedUmbrellaIndex = useMemo(
     () =>
       umbrellaIndex ??
       buildUmbrellaIndex({
-        tasks,
+        tasks: sourceTasks,
         projects,
         runs: agentRuns,
         runChildren: umbrellaChildren,
         ...(hierarchyMode ? { mode: hierarchyMode } : {}),
       }),
-    [umbrellaIndex, tasks, projects, agentRuns, umbrellaChildren, hierarchyMode],
+    [umbrellaIndex, sourceTasks, projects, agentRuns, umbrellaChildren, hierarchyMode],
   );
 
   const columns = new Map(
@@ -126,10 +134,43 @@ export function TaskBoard({
     refocusId.current = null;
   }, [tasks]);
 
+  function reservedOrdersForStatus(status: TaskStatus): ReadonlySet<number> {
+    const reserved = new Set<number>();
+    for (const candidate of sourceTasks) {
+      if (visibleTaskIds.has(candidate.id)) continue;
+      if (candidate.pendingApproval === true || candidate.status !== status) continue;
+      if (candidate.order !== undefined) reserved.add(candidate.order);
+    }
+    return reserved;
+  }
+
+  function reservedOrdersForBacklog(): ReadonlySet<number> {
+    const reserved = new Set<number>();
+    for (const candidate of sourceTasks) {
+      if (visibleTaskIds.has(candidate.id)) continue;
+      if (candidate.pendingApproval !== true) continue;
+      if (candidate.order !== undefined) reserved.add(candidate.order);
+    }
+    return reserved;
+  }
+
+  function parentCardProps(task: Task) {
+    const parentTask = resolveParentLink(task, allTasksById, projectsById);
+    const parentEntity = parentTask ? allTasksById.get(parentTask.id) : undefined;
+    return {
+      parentTask,
+      onViewParent: parentEntity
+        ? () => {
+            onView(parentEntity);
+          }
+        : undefined,
+    };
+  }
+
   function move(task: Task, status: TaskStatus, index: number) {
     if (task.pendingApproval === true && status !== "todo") return;
     const column = columns.get(status) ?? [];
-    const changes = planMove(column, task, index);
+    const changes = planMove(column, task, index, reservedOrdersForStatus(status));
     const statusChanged = task.status !== status;
     const promotedFromBacklog = task.pendingApproval === true;
     if (changes.length === 0 && !statusChanged) return;
@@ -146,7 +187,7 @@ export function TaskBoard({
   }
 
   function reorderBacklog(task: Task, index: number) {
-    const changes = planMove(backlogTasks, task, index);
+    const changes = planMove(backlogTasks, task, index, reservedOrdersForBacklog());
     if (changes.length === 0) return;
     onMove(changes.map(({ task: changedTask, order }): TaskMove => ({
       task: changedTask,
@@ -230,6 +271,7 @@ export function TaskBoard({
                   threadUpdatedAt={threadUpdatedAtFor(runsByTaskId.get(task.id), activeSessions ?? [])}
                   now={now}
                   umbrellaProgress={resolvedUmbrellaIndex.progressFor(task.id)}
+                  {...parentCardProps(task)}
                   showProject={showProject}
                   onView={onView}
                   onEdit={onEdit}
@@ -391,6 +433,7 @@ export function TaskBoard({
                           threadUpdatedAt={threadUpdatedAtFor(runsByTaskId.get(task.id), activeSessions ?? [])}
                           now={now}
                           umbrellaProgress={resolvedUmbrellaIndex.progressFor(task.id)}
+                          {...parentCardProps(task)}
                           showProject={showProject}
                           onView={onView}
                           onEdit={onEdit}
@@ -471,6 +514,7 @@ export function TaskBoard({
                     task={task}
                     projects={projects}
                     umbrellaProgress={resolvedUmbrellaIndex.progressFor(task.id)}
+                    {...parentCardProps(task)}
                     showProject={showProject}
                     onView={onView}
                     onEdit={onEdit}

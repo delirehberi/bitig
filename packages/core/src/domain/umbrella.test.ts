@@ -4,6 +4,7 @@ import {
   buildUmbrellaIndex,
   formatUmbrellaProgress,
   hasExplicitUmbrellaMarker,
+  isHiddenUnderUmbrella,
 } from "./umbrella";
 import type { AgentRunChild } from "./run-profile";
 import type { AgentRun } from "./t3";
@@ -155,8 +156,71 @@ describe("umbrella domain helpers (#BIT-191, #BIT-195)", () => {
         running: 1,
         merged: 0,
         done: 0,
+        needsHuman: 0,
+        blocked: 0,
+        pendingApproval: 0,
+        inProgress: 1,
       });
       expect(index.isUmbrella(explicitChild.id)).toBe(false);
+    });
+
+    it("computes needsHuman, blocked, pendingApproval, and inProgress roll-up counts while ignoring finished children", () => {
+      const parent = makeTask(200, { title: "Umbrella: Roll-up", status: "in_progress" });
+      const openDep = makeTask(201, { title: "Open dependency", status: "todo" });
+      const doneDep = makeTask(202, { title: "Done dependency", status: "done" });
+
+      const childNeedsHuman = makeTask(203, {
+        parentId: parent.id,
+        status: "in_progress",
+        needsHuman: "Need API key",
+      });
+      const childBlocked = makeTask(204, {
+        parentId: parent.id,
+        status: "todo",
+        dependsOn: [openDep.id],
+      });
+      const childPending = makeTask(205, {
+        parentId: parent.id,
+        status: "todo",
+        pendingApproval: true,
+      });
+      const childDoneWithStaleFlags = makeTask(206, {
+        parentId: parent.id,
+        status: "done",
+        needsHuman: "Old question",
+        dependsOn: [openDep.id],
+        pendingApproval: true,
+      });
+      const childUnblockedInProgress = makeTask(207, {
+        parentId: parent.id,
+        status: "in_progress",
+        dependsOn: [doneDep.id],
+      });
+
+      const index = buildUmbrellaIndex({
+        tasks: [
+          parent,
+          openDep,
+          doneDep,
+          childNeedsHuman,
+          childBlocked,
+          childPending,
+          childDoneWithStaleFlags,
+          childUnblockedInProgress,
+        ],
+        projects: [PROJECT],
+      });
+
+      expect(index.progressFor(parent.id)).toEqual({
+        total: 5,
+        running: 0,
+        merged: 0,
+        done: 1,
+        needsHuman: 1,
+        blocked: 1,
+        pendingApproval: 1,
+        inProgress: 2,
+      });
     });
 
     it("resolves legacy inferred umbrella children and progress when mode is 'legacy'", () => {
@@ -280,6 +344,10 @@ describe("umbrella domain helpers (#BIT-191, #BIT-195)", () => {
         running: 2,
         merged: 1,
         done: 1,
+        needsHuman: 0,
+        blocked: 2,
+        pendingApproval: 0,
+        inProgress: 2,
       });
 
       // None of the child tasks should be treated as umbrellas even though they mention #BIT-183
@@ -288,6 +356,60 @@ describe("umbrella domain helpers (#BIT-191, #BIT-195)", () => {
         expect(index.isUmbrella(leaf.id)).toBe(false);
         expect(index.progressFor(leaf.id)).toBeUndefined();
       }
+    });
+  });
+
+  describe("isHiddenUnderUmbrella (#BIT-256)", () => {
+    it("hides explicit same-project children of open parents, including nested umbrellas", () => {
+      const top = makeTask(1, { status: "in_progress" });
+      const nested = makeTask(2, { status: "todo", parentId: top.id });
+      const leaf = makeTask(3, { status: "todo", parentId: nested.id });
+      const doneChild = makeTask(4, { status: "done", parentId: top.id });
+      const standalone = makeTask(5, { status: "todo", dependsOn: [top.id] });
+      const byId = new Map([top, nested, leaf, doneChild, standalone].map((t) => [t.id, t]));
+
+      expect(isHiddenUnderUmbrella(top, byId)).toBe(false);
+      expect(isHiddenUnderUmbrella(nested, byId)).toBe(true);
+      expect(isHiddenUnderUmbrella(leaf, byId)).toBe(true);
+      expect(isHiddenUnderUmbrella(doneChild, byId)).toBe(true);
+      expect(isHiddenUnderUmbrella(standalone, byId)).toBe(false);
+    });
+
+    it("shows children again once their parent is done or archived", () => {
+      const doneParent = makeTask(10, { status: "done" });
+      const archivedParent = makeTask(11, { status: "archived" });
+      const childOfDone = makeTask(12, { status: "todo", parentId: doneParent.id });
+      const childOfArchived = makeTask(13, { status: "in_progress", parentId: archivedParent.id });
+      const grandchildOfDone = makeTask(14, { status: "todo", parentId: childOfDone.id });
+      const byId = new Map(
+        [doneParent, archivedParent, childOfDone, childOfArchived, grandchildOfDone].map((t) => [t.id, t]),
+      );
+
+      expect(isHiddenUnderUmbrella(childOfDone, byId)).toBe(false);
+      expect(isHiddenUnderUmbrella(childOfArchived, byId)).toBe(false);
+      // Grandchild still hides under open childOfDone while childOfDone is shown.
+      expect(isHiddenUnderUmbrella(grandchildOfDone, byId)).toBe(true);
+    });
+
+    it("never hides tasks when parent is missing, cross-project, self, or in legacy mode", () => {
+      const openParent = makeTask(20, { status: "todo" });
+      const foreignParent = makeTask(21, { projectId: OTHER_PROJECT.id, status: "todo" });
+      const validChild = makeTask(22, { parentId: openParent.id });
+      const crossProjectChild = makeTask(23, { parentId: foreignParent.id });
+      const missingParentChild = makeTask(24, { parentId: "01940000-0000-7000-8000-000000009999" });
+      const selfParent = makeTask(25, {});
+      const selfParented: Task = { ...selfParent, parentId: selfParent.id };
+      const byId = new Map(
+        [openParent, foreignParent, validChild, crossProjectChild, missingParentChild, selfParented].map(
+          (t) => [t.id, t],
+        ),
+      );
+
+      expect(isHiddenUnderUmbrella(crossProjectChild, byId)).toBe(false);
+      expect(isHiddenUnderUmbrella(missingParentChild, byId)).toBe(false);
+      expect(isHiddenUnderUmbrella(selfParented, byId)).toBe(false);
+      expect(isHiddenUnderUmbrella(validChild, byId, "legacy")).toBe(false);
+      expect(isHiddenUnderUmbrella(validChild, byId, "explicit")).toBe(true);
     });
   });
 

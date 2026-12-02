@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  CornerDownRight,
   Edit2,
   MessageSquare,
   Paperclip,
@@ -20,6 +21,7 @@ import {
   compareTasks,
   formatDuration,
   getTaskTiming,
+  resolveParentLink,
   type AgentRun,
   type AgentRunChild,
   type HierarchyMode,
@@ -50,6 +52,8 @@ interface SortState {
 
 interface TaskListProps {
   readonly tasks: Task[];
+  /** Full workspace task list, used to resolve parent chips even when parents are filtered out (#BIT-256). */
+  readonly allTasks?: readonly Task[] | undefined;
   readonly projects: Project[];
   readonly agentRuns?: readonly AgentRun[] | undefined;
   /** Live T3 sessions, for each run's thread `updatedAt` in the list (BIT-253). */
@@ -152,6 +156,7 @@ function sortTasksByColumn(
 
 export function TaskList({
   tasks,
+  allTasks,
   projects,
   agentRuns,
   activeSessions,
@@ -169,17 +174,19 @@ export function TaskList({
   showProject = true,
 }: TaskListProps) {
   const [sort, setSort] = useState<SortState | null>(null);
+  const sourceTasks = allTasks ?? tasks;
+  const allTasksById = useMemo(() => new Map(sourceTasks.map((t) => [t.id, t])), [sourceTasks]);
   const resolvedUmbrellaIndex = useMemo(
     () =>
       umbrellaIndex ??
       buildUmbrellaIndex({
-        tasks,
+        tasks: sourceTasks,
         projects,
         runs: agentRuns,
         runChildren: umbrellaChildren,
         ...(hierarchyMode ? { mode: hierarchyMode } : {}),
       }),
-    [umbrellaIndex, tasks, projects, agentRuns, umbrellaChildren, hierarchyMode],
+    [umbrellaIndex, sourceTasks, projects, agentRuns, umbrellaChildren, hierarchyMode],
   );
   const activeTasks = tasks.filter((task) => task.status !== "archived");
 
@@ -253,6 +260,8 @@ export function TaskList({
         <tbody className="divide-y divide-rule font-body">
           {sortedTasks.map((task) => {
             const project = projectsById.get(task.projectId);
+            const parentLink = resolveParentLink(task, allTasksById, projectsById);
+            const parentEntity = parentLink ? allTasksById.get(parentLink.id) : undefined;
             const agentRun = runsByTaskId.get(task.id);
             const effectiveNow = now ?? new Date();
             const runBadge = taskRunBadge({
@@ -319,6 +328,31 @@ export function TaskList({
                       >
                         {task.title}
                       </button>
+                      {parentLink && (
+                        parentEntity ? (
+                          <button
+                            type="button"
+                            data-testid="parent-task-chip"
+                            onClick={() => {
+                              onView(parentEntity);
+                            }}
+                            title={`Parent: ${parentLink.code ? `${parentLink.code} ` : ""}${parentLink.title}`}
+                            className="inline-flex items-center gap-1 rounded-pill border border-rule bg-paper-2 px-2 py-0.5 font-mono text-2xs font-semibold text-ink-2 transition-colors hover:border-rule-strong hover:text-ink focus-visible:outline-focus"
+                          >
+                            <CornerDownRight size={10} aria-hidden="true" />
+                            <span>in {parentLink.code ?? parentLink.title}</span>
+                          </button>
+                        ) : (
+                          <span
+                            data-testid="parent-task-chip"
+                            title={`Parent: ${parentLink.code ? `${parentLink.code} ` : ""}${parentLink.title}`}
+                            className="inline-flex items-center gap-1 rounded-pill border border-rule bg-paper-2 px-2 py-0.5 font-mono text-2xs font-semibold text-ink-2"
+                          >
+                            <CornerDownRight size={10} aria-hidden="true" />
+                            <span>in {parentLink.code ?? parentLink.title}</span>
+                          </span>
+                        )
+                      )}
                       <UmbrellaProgressBadge progress={resolvedUmbrellaIndex.progressFor(task.id)} />
                       {runBadge !== undefined && <TaskRunBadge badge={runBadge} now={effectiveNow} />}
                       <ChecklistProgressBadge checklist={task.checklist} />

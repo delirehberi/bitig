@@ -490,7 +490,9 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                   task={pageTask}
                   feedbackApi={feedbackApi}
                   projects={recentProjects}
+                  tasks={tasks}
                   agentRun={agentRuns.find((r) => r.taskId === pageTask.id)}
+                  agentRuns={agentRuns}
                   activeSessions={activeSessions}
                   isUmbrella={umbrellaIndex ? umbrellaIndex.isUmbrella(pageTask.id) : false}
                   hierarchy={hierarchyLinks(pageTask, tasks, recentProjects)}
@@ -569,7 +571,10 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                 <TaskDetailModal
                   task={viewTask}
                   projects={recentProjects}
+                  tasks={tasks}
                   agentRun={viewTask ? agentRuns.find((r) => r.taskId === viewTask.id) : undefined}
+                  agentRuns={agentRuns}
+                  activeSessions={activeSessions}
                   isUmbrella={viewTask && umbrellaIndex ? umbrellaIndex.isUmbrella(viewTask.id) : false}
                   hierarchy={viewTask ? hierarchyLinks(viewTask, tasks, recentProjects) : undefined}
                   hierarchyMode={hierarchyMode}

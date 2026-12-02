@@ -42,6 +42,7 @@ import {
   formatT3PendingQuestionsNeedsHuman,
   isActiveAgentRunState,
   isSameT3ModelSelection,
+  isTaskBlocked,
   nextLevelUp,
   parseT3RunCommentCommand,
   pickParallelBatch,
@@ -3459,6 +3460,10 @@ async function evaluateUmbrellaChildren(
   let runningCount = 0;
   let mergedCount = 0;
   let doneCount = 0;
+  let needsHumanCount = 0;
+  let blockedCount = 0;
+  let pendingApprovalCount = 0;
+  let inProgressCount = 0;
   const children: UmbrellaChildItem[] = [];
   const readyBatchByTaskId = new Map<string, UmbrellaReadyBatchItem>();
 
@@ -3496,6 +3501,10 @@ async function evaluateUmbrellaChildren(
     if (isRunning) runningCount += 1;
     if (merged) mergedCount += 1;
     if (isDone) doneCount += 1;
+    if (!finishedTask && childTask.needsHuman !== undefined) needsHumanCount += 1;
+    if (!finishedTask && isTaskBlocked(childTask, taskById)) blockedCount += 1;
+    if (!finishedTask && childTask.pendingApproval === true) pendingApprovalCount += 1;
+    if (childTask.status === "in_progress") inProgressCount += 1;
 
     const inReadyBatch = pickedSet.has(childTask.id);
     const skipItem = skippedByTaskId.get(childTask.id);
@@ -3573,6 +3582,10 @@ async function evaluateUmbrellaChildren(
         running: runningCount,
         merged: mergedCount,
         done: doneCount,
+        needsHuman: needsHumanCount,
+        blocked: blockedCount,
+        pendingApproval: pendingApprovalCount,
+        inProgress: inProgressCount,
       },
       readyBatch,
       maxParallelChildren: projectCap,

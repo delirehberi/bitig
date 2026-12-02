@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  CornerDownRight,
   Edit2,
   GripVertical,
   MessageSquare,
@@ -19,6 +20,7 @@ import {
   type AgentRun,
   type Project,
   type Task,
+  type TaskLinkSummary,
   type TaskPriority,
   type TaskStatus,
   type UmbrellaProgressSummary,
@@ -46,6 +48,9 @@ interface TaskCardProps {
   readonly threadUpdatedAt?: string | undefined;
   readonly now?: Date | undefined;
   readonly umbrellaProgress?: UmbrellaProgressSummary | undefined;
+  /** Explicit same-project parent shown as an `"in BIT-x"` chip when a child card is visible (#BIT-256). */
+  readonly parentTask?: TaskLinkSummary | null | undefined;
+  readonly onViewParent?: (() => void) | undefined;
   readonly onView: (task: Task) => void;
   readonly onEdit: (task: Task) => void;
   readonly onDelete: (task: Task) => void;
@@ -77,6 +82,8 @@ export function TaskCard({
   threadUpdatedAt,
   now,
   umbrellaProgress,
+  parentTask,
+  onViewParent,
   onView,
   onEdit,
   onDelete,
@@ -116,6 +123,12 @@ export function TaskCard({
     task.startedBy ??
     task.createdBy ??
     task.activity?.at(-1)?.actor;
+  const parentLabel = parentTask ? (parentTask.code ?? parentTask.title) : undefined;
+  const parentTitle = parentTask
+    ? parentTask.code
+      ? `In ${parentTask.code}: ${parentTask.title}`
+      : `In ${parentTask.title}`
+    : undefined;
 
   return (
     <article
@@ -142,6 +155,31 @@ export function TaskCard({
               />
             )}
             <TaskCode task={task} project={project} />
+            {parentLabel &&
+              (onViewParent ? (
+                <button
+                  type="button"
+                  data-testid="parent-task-chip"
+                  title={parentTitle}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onViewParent();
+                  }}
+                  className="inline-flex max-w-[160px] cursor-pointer items-center gap-1 rounded-pill border border-rule bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-2 transition-colors hover:border-rule-strong hover:text-ink focus-visible:outline-focus"
+                >
+                  <CornerDownRight size={10} aria-hidden="true" className="shrink-0 text-ink-3" />
+                  <span className="truncate">in {parentLabel}</span>
+                </button>
+              ) : (
+                <span
+                  data-testid="parent-task-chip"
+                  title={parentTitle}
+                  className="inline-flex max-w-[160px] items-center gap-1 rounded-pill border border-rule bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-2"
+                >
+                  <CornerDownRight size={10} aria-hidden="true" className="shrink-0 text-ink-3" />
+                  <span className="truncate">in {parentLabel}</span>
+                </span>
+              ))}
             {showProject && project && (
               <span className="rounded-md bg-paper-2 px-2 py-0.5 text-2xs font-semibold text-ink-2">
                 {project.name}

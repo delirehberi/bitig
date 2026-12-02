@@ -147,23 +147,31 @@ function computeProgressFromItems(children: readonly UmbrellaChildItem[]): Umbre
   let running = 0;
   let merged = 0;
   let done = 0;
+  let needsHuman = 0;
+  let blocked = 0;
+  let pendingApproval = 0;
+  let inProgress = 0;
   for (const child of children) {
+    const finished = child.taskStatus === "done" || child.taskStatus === "archived";
     if (child.isRunning) running += 1;
     if (child.merged) merged += 1;
-    if (
-      child.taskStatus === "done" ||
-      child.taskStatus === "archived" ||
-      child.childState === "done" ||
-      child.merged
-    ) {
+    if (finished || child.childState === "done" || child.merged) {
       done += 1;
     }
+    if (!finished && child.needsHuman !== undefined) needsHuman += 1;
+    if (!finished && child.waitingReason?.reason === "blocked") blocked += 1;
+    if (!finished && child.pendingApproval === true) pendingApproval += 1;
+    if (child.taskStatus === "in_progress") inProgress += 1;
   }
   return {
     total: children.length,
     running,
     merged,
     done,
+    needsHuman,
+    blocked,
+    pendingApproval,
+    inProgress,
   };
 }
 

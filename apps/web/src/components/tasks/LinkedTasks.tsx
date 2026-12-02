@@ -1,6 +1,15 @@
-import type { DependencyLinks, HierarchyLinks, TaskLinks, TaskLinkSummary } from "@bitig/core";
+import type {
+  AgentRun,
+  DependencyLinks,
+  HierarchyLinks,
+  T3ProjectActiveSession,
+  Task,
+  TaskLinks,
+  TaskLinkSummary,
+} from "@bitig/core";
 import { Link } from "../../routing/Link";
 import { taskHref, useLocationHref } from "../../routing/router";
+import { TaskChildrenList } from "./TaskChildrenList";
 
 const STATUS_LABELS: Record<TaskLinkSummary["status"], string> = {
   todo: "To do",
@@ -91,16 +100,45 @@ export function TaskDependencies({ dependencies }: { readonly dependencies: Depe
   );
 }
 
+interface TaskHierarchyProps {
+  readonly hierarchy: HierarchyLinks;
+  readonly tasks?: readonly Task[] | undefined;
+  readonly agentRuns?: readonly AgentRun[] | undefined;
+  readonly activeSessions?: readonly T3ProjectActiveSession[] | undefined;
+  readonly now?: Date | undefined;
+  readonly onApprove?: ((task: Task) => void) | undefined;
+}
+
 /** Explicit same-project parent and children of a task, completely distinct from dependencies and mentions. */
-export function TaskHierarchy({ hierarchy }: { readonly hierarchy: HierarchyLinks }) {
+export function TaskHierarchy({
+  hierarchy,
+  tasks,
+  agentRuns,
+  activeSessions,
+  now,
+  onApprove,
+}: TaskHierarchyProps) {
+  if (hierarchy.parent === null && hierarchy.children.length === 0) return null;
   return (
-    <TaskLinkSection
-      id="task-detail-hierarchy"
-      heading="Hierarchy"
-      lists={[
-        { label: "Parent", tasks: hierarchy.parent ? [hierarchy.parent] : [] },
-        { label: "Children", tasks: hierarchy.children },
-      ]}
-    />
+    <section aria-labelledby="task-detail-hierarchy" className="mb-5">
+      <h3
+        id="task-detail-hierarchy"
+        className="m-0 mb-2 text-2xs font-semibold uppercase tracking-wider text-ink-3"
+      >
+        Hierarchy
+      </h3>
+      <div className="flex flex-col gap-3">
+        <LinkedTaskList label="Parent" tasks={hierarchy.parent ? [hierarchy.parent] : []} />
+        <TaskChildrenList
+          childrenTasks={hierarchy.children}
+          tasks={tasks}
+          agentRuns={agentRuns}
+          activeSessions={activeSessions}
+          now={now}
+          onApprove={onApprove}
+          variant="modal"
+        />
+      </div>
+    </section>
   );
 }

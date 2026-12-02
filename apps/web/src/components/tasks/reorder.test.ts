@@ -61,4 +61,38 @@ describe("planMove", () => {
       ["d", 3],
     ]);
   });
+
+  it("avoids colliding with reservedOrders when placing between neighbours (#BIT-256)", () => {
+    // Midpoint 0.5 is occupied by a hidden child; planMove picks a free order strictly between 0 and 1.
+    const changes = planMove([a, b, c], c, 1, new Set([0.5]));
+    expect(changes).toHaveLength(1);
+    const placed = changes[0];
+    expect(placed?.task.id).toBe("c");
+    expect(placed?.order).toBeGreaterThan(0);
+    expect(placed?.order).toBeLessThan(1);
+    expect(placed?.order).not.toBe(0.5);
+  });
+
+  it("avoids colliding with reservedOrders at column edges and empty columns (#BIT-256)", () => {
+    const top = planMove([a, b, c], c, 0, new Set([-1, -2]));
+    expect(summary(top)).toEqual([["c", -3]]);
+
+    const bottom = planMove([a, b, c], a, 2, new Set([3]));
+    expect(summary(bottom)).toEqual([["a", 4]]);
+
+    const empty = planMove([], task("x"), 0, new Set([0, 1]));
+    expect(summary(empty)).toEqual([["x", 2]]);
+  });
+
+  it("skips reservedOrders when renumbering a column without touching hidden tasks (#BIT-256)", () => {
+    const u = task("u");
+    const v = task("v");
+    const reserved = new Set([1, 2]);
+    const changes = planMove([a, u, v], v, 1, reserved);
+    expect(changes.map((change) => change.task.id)).toEqual(["v", "u"]);
+    for (const change of changes) {
+      expect(reserved.has(change.order)).toBe(false);
+    }
+    expect(changes[0]?.order).toBeLessThan(changes[1]?.order ?? 0);
+  });
 });

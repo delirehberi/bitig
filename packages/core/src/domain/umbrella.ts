@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import { DEFAULT_HIERARCHY_MODE } from "./constants";
+import { isTaskBlocked, isTaskFinished } from "./dependencies";
 import { compareTasks } from "./entities";
 import { extractTaskMentions } from "./mentions";
 import {
@@ -35,11 +36,37 @@ export function hasExplicitUmbrellaMarker(
   return EXPLICIT_UMBRELLA_TITLE_PATTERN.test(task.title.trim());
 }
 
+/**
+ * Whether `task` is hidden from the board and list under an open explicit umbrella parent
+ * (#BIT-256).
+ *
+ * Returns `true` only when `mode === "explicit"`, `task.parentId` points to another task in
+ * `byId` within the same project, and that parent is not finished (`done` or `archived`).
+ * Nested umbrellas follow the same rule so only the top open ancestor shows; once a parent
+ * finishes, its open children show again. Mentions, checklists, `dependsOn`, and legacy
+ * hierarchy mode never hide anything.
+ */
+export function isHiddenUnderUmbrella(
+  task: Pick<Task, "id" | "parentId" | "projectId">,
+  byId: ReadonlyMap<string, Pick<Task, "id" | "parentId" | "projectId" | "status">>,
+  mode: HierarchyMode = DEFAULT_HIERARCHY_MODE,
+): boolean {
+  if (mode !== "explicit") return false;
+  if (!task.parentId || task.parentId === task.id) return false;
+  const parent = byId.get(task.parentId);
+  if (parent?.projectId !== task.projectId) return false;
+  return !isTaskFinished(parent);
+}
+
 export interface UmbrellaProgressSummary {
   readonly total: number;
   readonly running: number;
   readonly merged: number;
   readonly done: number;
+  readonly needsHuman: number;
+  readonly blocked: number;
+  readonly pendingApproval: number;
+  readonly inProgress: number;
 }
 
 /**
@@ -50,7 +77,9 @@ export interface UmbrellaProgressSummary {
  * - `"0 of 5 running, 2 done"`
  * - `"0 of 5 running"`
  */
-export function formatUmbrellaProgress(progress: UmbrellaProgressSummary): string {
+export function formatUmbrellaProgress(
+  progress: Pick<UmbrellaProgressSummary, "total" | "running" | "merged" | "done">,
+): string {
   const base = `${String(progress.running)} of ${String(progress.total)} running`;
   if (progress.merged > 0) {
     return `${base}, ${String(progress.merged)} merged`;
@@ -106,6 +135,7 @@ function sharesElement(a: ReadonlySet<string> | undefined, b: ReadonlySet<string
 function computeProgressForChildren(
   parentTaskId: string,
   children: readonly Task[],
+  taskById: ReadonlyMap<string, Task>,
   runByTaskId: ReadonlyMap<string, AgentRun>,
   runChildByParent: ReadonlyMap<string, ReadonlyMap<string, AgentRunChild>>,
 ): UmbrellaProgressSummary {
@@ -113,11 +143,15 @@ function computeProgressForChildren(
   let running = 0;
   let merged = 0;
   let done = 0;
+  let needsHuman = 0;
+  let blocked = 0;
+  let pendingApproval = 0;
+  let inProgress = 0;
 
   for (const child of children) {
     const row = childRows?.get(child.id);
     const run = runByTaskId.get(child.id);
-    const finishedTask = child.status === "done" || child.status === "archived";
+    const finishedTask = isTaskFinished(child);
     const activeRun =
       !finishedTask &&
       ((run !== undefined && isActiveAgentRunState(run.state)) ||
@@ -128,6 +162,10 @@ function computeProgressForChildren(
     if (activeRun) running += 1;
     if (isMerged) merged += 1;
     if (isDone) done += 1;
+    if (!finishedTask && child.needsHuman !== undefined) needsHuman += 1;
+    if (!finishedTask && isTaskBlocked(child, taskById)) blocked += 1;
+    if (!finishedTask && child.pendingApproval === true) pendingApproval += 1;
+    if (child.status === "in_progress") inProgress += 1;
   }
 
   return {
@@ -135,6 +173,10 @@ function computeProgressForChildren(
     running,
     merged,
     done,
+    needsHuman,
+    blocked,
+    pendingApproval,
+    inProgress,
   };
 }
 
@@ -188,7 +230,10 @@ export function buildUmbrellaIndex(input: BuildUmbrellaIndexInput): UmbrellaInde
     for (const [parentId, list] of grouped) {
       const children = [...list].sort(compareTasks);
       resolvedChildrenByParent.set(parentId, children);
-      progressByParent.set(parentId, computeProgressForChildren(parentId, children, runByTaskId, runChildByParent));
+      progressByParent.set(
+        parentId,
+        computeProgressForChildren(parentId, children, taskById, runByTaskId, runChildByParent),
+      );
     }
     return {
       childrenFor: (parentTaskId) => resolvedChildrenByParent.get(parentTaskId) ?? [],
@@ -293,7 +338,10 @@ export function buildUmbrellaIndex(input: BuildUmbrellaIndexInput): UmbrellaInde
     if (children.length === 0) continue;
 
     resolvedChildrenByParent.set(parent.id, children);
-    progressByParent.set(parent.id, computeProgressForChildren(parent.id, children, runByTaskId, runChildByParent));
+    progressByParent.set(
+      parent.id,
+      computeProgressForChildren(parent.id, children, taskById, runByTaskId, runChildByParent),
+    );
   }
 
   return {

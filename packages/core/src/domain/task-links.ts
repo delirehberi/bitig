@@ -5,7 +5,7 @@
  */
 import { compareTasks } from "./entities";
 import { extractTaskMentions, taskMentions } from "./mentions";
-import { withTaskCodes, type TaskWithCode } from "./ticket-codes";
+import { taskCode, withTaskCodes, type TaskWithCode } from "./ticket-codes";
 import type { Comment, Project, Task, TaskStatus } from "./types";
 
 /** How a linked task is reported: enough to show and open it. */
@@ -118,4 +118,25 @@ export function hierarchyLinks(task: Task, tasks: readonly Task[], projects: rea
     .sort(compareTasks)
     .map(summarize);
   return { parent, children };
+}
+
+/**
+ * Resolves the explicit same-project parent of `task` from `byId`, with ticket code when known,
+ * or `null` when `task` has no explicit same-project parent in `byId` (#BIT-256).
+ */
+export function resolveParentLink(
+  task: Pick<Task, "id" | "parentId" | "projectId">,
+  byId: ReadonlyMap<string, Task>,
+  projectById: ReadonlyMap<string, Project>,
+): TaskLinkSummary | null {
+  if (!task.parentId || task.parentId === task.id) return null;
+  const parent = byId.get(task.parentId);
+  if (parent?.projectId !== task.projectId) return null;
+  const code = taskCode(parent, projectById.get(parent.projectId));
+  return {
+    id: parent.id,
+    ...(code === undefined ? {} : { code }),
+    title: parent.title,
+    status: parent.status,
+  };
 }
