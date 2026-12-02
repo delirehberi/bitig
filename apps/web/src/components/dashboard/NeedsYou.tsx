@@ -142,7 +142,7 @@ function NeedsYouRow({
           )}
         </div>
       </div>
-      {item.reason === "needs_human" && item.detail && (
+      {(item.reason === "needs_human" || item.reason === "thread_waiting") && item.detail && (
         <p className="m-0 line-clamp-3 text-sm text-ink-2">{item.detail}</p>
       )}
     </li>

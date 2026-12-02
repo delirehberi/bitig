@@ -38,7 +38,9 @@ const STALE_RESERVATION_MS = 10 * 60 * 1000;
  * A session that ended its turn (`finished`) before its task is done has usually stopped to ask a
  * person something in a comment. That is a pause, not a failure: a reply resumes the same session.
  */
-const PAUSED_REASON = "Waiting on you: the session ended its turn before the task was done";
+const WAITING_ON_YOU_PREFIX = "Waiting on you:";
+const PAUSED_REASON = `${WAITING_ON_YOU_PREFIX} the session ended its turn before the task was done`;
+const WAITING_FOR_INPUT_REASON = `${WAITING_ON_YOU_PREFIX} waiting for approval or input in T3 Code`;
 const ACTIVE_ENTRY_STATES_SQL = "('waiting','ready','running','merged')";
 
 export interface WorkQueueContext {
@@ -302,11 +304,15 @@ async function reconcileEntry(
   }
   if (entry.state !== "running") return entry;
   if (task && FINISHED_TASKS.has(task.status)) return finishedTaskEntry(deps, entry);
-  if (run.state === "finished") return updateEntry(deps, entry, "running", PAUSED_REASON);
   if (["failed", "stopped"].includes(run.state)) {
     return updateEntry(deps, entry, "failed", entry.waitingReason?.startsWith(USAGE_PREFIX) ? entry.waitingReason : "Run ended before the task was completed");
   }
-  if (entry.waitingReason === PAUSED_REASON) return updateEntry(deps, entry, "running", null);
+  if (run.state === "waiting_for_approval" || Boolean(task?.needsHuman)) {
+    const reason = task?.needsHuman ? `${WAITING_ON_YOU_PREFIX} ${task.needsHuman}` : WAITING_FOR_INPUT_REASON;
+    return updateEntry(deps, entry, "running", reason);
+  }
+  if (run.state === "finished") return updateEntry(deps, entry, "running", PAUSED_REASON);
+  if (entry.waitingReason?.startsWith(WAITING_ON_YOU_PREFIX)) return updateEntry(deps, entry, "running", null);
   return entry;
 }
 

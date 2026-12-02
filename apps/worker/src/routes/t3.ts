@@ -928,8 +928,9 @@ export const t3TaskRunsRouter = new Hono<AppEnv>()
     async (c) => {
       const id = c.req.param("id");
       const body = c.req.valid("json");
+      const actor = c.req.header("X-Bitig-Actor") ?? c.req.header("X-Bitig-Agent") ?? "you";
       try {
-        const result = await respondToTaskT3Request(buildServiceDeps(c), id, body);
+        const result = await respondToTaskT3Request(buildServiceDeps(c), id, { ...body, actor });
         return c.json(result);
       } catch (err) {
         return handleT3RouteError(err, c);

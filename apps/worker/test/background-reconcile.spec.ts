@@ -523,4 +523,79 @@ describe("Active-run reconciliation (BIT-251)", () => {
     const failingRuns = await new T3D1Store(env.DB, ORG_FAILING).listAgentRuns();
     expect(failingRuns.map((run) => run.state)).toEqual(["working"]);
   });
+
+  it("syncs a pending T3 interactive question into task.needsHuman in one scheduled cycle without opening the task (#BIT-255)", async () => {
+    await seedOrg({ orgId: DEFAULT_ORGANISATION_ID, key: "ASK", hostId: "host-ask", runState: "working", runUpdatedAt: NOW });
+    const calls: string[] = [];
+
+    const waitingHost: typeof fetch = async (input, init) => {
+      const request = new Request(input, init);
+      if (request.method === "DELETE") return new Response(null, { status: 204 });
+      if (request.method !== "POST") return new Response(null, { status: 405 });
+      const body = await request.json<{
+        id?: number | string;
+        method: string;
+        params?: { name: string; arguments: Record<string, unknown> };
+      }>();
+      const headers = { "mcp-session-id": SESSION_HEADER };
+      if (body.method === "notifications/initialized") return new Response(null, { status: 202, headers });
+      if (body.method === "initialize") {
+        return Response.json(
+          {
+            jsonrpc: "2.0",
+            id: body.id,
+            result: { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "reconcile-test", version: "1" } },
+          },
+          { headers },
+        );
+      }
+      const hostId = new URL(request.url).hostname.split(".")[0] ?? "";
+      const name = body.params?.name ?? "";
+      calls.push(`${hostId}:${name}`);
+      let payload: unknown = { ok: true };
+      if (name === "t3_thread_list") {
+        payload = {
+          threads: [
+            {
+              threadId: `thread-${hostId}`,
+              status: "waiting",
+              activeRunId: null,
+              pendingRequestCount: 1,
+              settled: false,
+            },
+          ],
+        };
+      } else if (name === "t3_pending_request") {
+        const action = body.params?.arguments.action;
+        payload =
+          action === "list"
+            ? { requestIds: ["req-cron-1"] }
+            : {
+                requestId: "req-cron-1",
+                questions: [
+                  {
+                    id: "q-deploy",
+                    header: "Target",
+                    question: "Deploy to staging first?",
+                    options: [{ label: "Yes" }, { label: "No" }],
+                  },
+                ],
+              };
+      }
+      return Response.json(
+        { jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: JSON.stringify(payload) }] } },
+        { headers },
+      );
+    };
+
+    await runScheduledActiveRunReconciliation(env, { fetchFn: waitingHost });
+
+    const runs = await new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID).listAgentRuns();
+    expect(runs.map((run) => run.state)).toEqual(["waiting_for_approval"]);
+    const storage = new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId: DEFAULT_ORGANISATION_ID });
+    const tasks = await storage.getTasks();
+    expect(tasks[0]?.needsHuman).toBe("Target: Deploy to staging first?");
+    expect(tasks[0]?.updatedBy).toBe("bitig");
+    expect(calls).toContain("host-ask:t3_pending_request");
+  });
 });

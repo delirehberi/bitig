@@ -120,6 +120,15 @@ describe("Overview", () => {
     expect(within(inbox).getByRole("link", { name: "Review: ALP-5 Build API" })).toBeInTheDocument();
   });
 
+  it("shows the interactive question text on a thread_waiting row in Needs you (#BIT-255)", () => {
+    const asking = { ...WAITING, needsHuman: "Scope: Should we include migration?" };
+    renderOverview({ tasks: [asking], agentRuns: [run(asking, "waiting_for_approval")] });
+    const inbox = screen.getByRole("region", { name: /Needs you/ });
+    const row = within(inbox).getByRole("listitem");
+    expect(row.getAttribute("data-reason")).toBe("thread_waiting");
+    expect(within(row).getByText("Scope: Should we include migration?")).toBeInTheDocument();
+  });
+
   it("shows an empty inbox and collapses a long one", async () => {
     const user = userEvent.setup();
     const { unmount } = renderOverview({ tasks: [], agentRuns: [] });

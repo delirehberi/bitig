@@ -18,6 +18,7 @@ import {
   computeT3ConnectionStatus,
   deriveLiveAgentRunState,
   formatT3ModelSelection,
+  formatT3PendingQuestionsNeedsHuman,
   isActiveAgentRunState,
   isSameT3ModelSelection,
   normalizeT3McpUrl,
@@ -35,6 +36,7 @@ import {
   buildT3SubagentEndedPrompt,
   buildT3SubagentStartedComment,
 } from "./t3";
+import { NEEDS_HUMAN_MAX } from "./constants";
 import { BitigError, isBitigError } from "./errors";
 import type { Checkpoint, Comment, Task } from "./types";
 
@@ -990,6 +992,28 @@ describe("child worktrees, branches, merge step, and out-of-bounds handback (BIT
     expect(resumePrompt).toContain("merging with care if BIT-190 left its declared paths");
     expect(resumePrompt).toContain('report_child_merge({ parentTaskId: "BIT-183", childTaskId: "BIT-190", mergedSha: "<sha>" })');
     expect(resumePrompt).toContain("removing BIT-190's worktree and branch");
+  });
+});
+
+describe("formatT3PendingQuestionsNeedsHuman (#BIT-255)", () => {
+  it("returns undefined for empty or blank questions", () => {
+    expect(formatT3PendingQuestionsNeedsHuman([])).toBeUndefined();
+    expect(formatT3PendingQuestionsNeedsHuman([{ id: "q1", question: "   " }])).toBeUndefined();
+  });
+
+  it("formats single and multiple questions with optional headers and truncates to NEEDS_HUMAN_MAX", () => {
+    expect(
+      formatT3PendingQuestionsNeedsHuman([
+        { id: "q1", header: "Scope", question: "Include migration?" },
+        { id: "q2", question: "Target environment?" },
+      ]),
+    ).toBe("Scope: Include migration?\nTarget environment?");
+
+    const huge = formatT3PendingQuestionsNeedsHuman([
+      { id: "q3", header: "Long", question: "x".repeat(NEEDS_HUMAN_MAX + 100) },
+    ]);
+    expect(huge).toBeDefined();
+    expect(huge?.length).toBe(NEEDS_HUMAN_MAX);
   });
 });
 

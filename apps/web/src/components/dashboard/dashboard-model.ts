@@ -36,7 +36,7 @@ export interface AttentionItem {
   readonly code?: string | undefined;
   /** When the item started waiting; the inbox sorts oldest first within a reason. */
   readonly since: string;
-  /** The question for `needs_human`, the run state for `agent_stopped`. */
+  /** The question for `needs_human` or `thread_waiting`, or the run state for `agent_stopped`. */
   readonly detail?: string | undefined;
   /** The T3 thread, when one is known. */
   readonly threadLink?: string | undefined;
@@ -122,7 +122,14 @@ export function buildAttentionItems({ projects, tasks, runs, sessions }: Dashboa
     if (session.taskId !== undefined) {
       // A task thread only counts while its task is shown: not archived, not in Backlog.
       const task = tasksById.get(session.taskId);
-      if (task !== undefined) offer(taskItem(task, "thread_waiting", since, { threadLink: session.link }));
+      if (task !== undefined) {
+        offer(
+          taskItem(task, "thread_waiting", since, {
+            threadLink: session.link,
+            ...(task.needsHuman !== undefined ? { detail: task.needsHuman } : {}),
+          }),
+        );
+      }
       continue;
     }
     threadItems.push({

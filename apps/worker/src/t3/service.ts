@@ -39,6 +39,7 @@ import {
   findOutOfBoundsPaths,
   formatT3CommentAttachmentContext,
   formatT3ModelSelection,
+  formatT3PendingQuestionsNeedsHuman,
   isActiveAgentRunState,
   isSameT3ModelSelection,
   nextLevelUp,
@@ -81,6 +82,7 @@ import {
   type T3ModelCapability,
   type T3ModelSelection,
   type T3ModelSelectionOption,
+  type T3PendingQuestion,
   type T3ProjectActiveSession,
   type T3RunsLiveHostError,
   type T3RunsLiveResponse,
@@ -1782,8 +1784,9 @@ async function resolveNextLevelUpForTask(
 
 /**
  * Checks the live T3 thread status when a task is opened.
- * Updates run state and Git metadata in D1 and broadcasts `agent_run.updated` if changed,
- * but NEVER mutates the Bitig task's status (`in_progress`, `done`, `archived`, `needsHuman`).
+ * Updates run state and Git metadata in D1, broadcasts `agent_run.updated` if changed, and syncs
+ * interactive T3 pending questions into `task.needsHuman` (#BIT-255), while NEVER mutating the
+ * Bitig task's status (`in_progress`, `done`, `archived`).
  */
 export async function getTaskT3RunLiveStatus(
   deps: T3ServiceDeps,
@@ -1899,11 +1902,21 @@ export async function getTaskT3RunLiveStatus(
     if (updatedRun !== existingRun && deps.publishRealtime) {
       await deps.publishRealtime({ type: "agent_run.updated", run: updatedRun }).catch(() => undefined);
     }
-    await afterRunStateChange(deps, existingRun, updatedRun, live.stopReason);
+    const needsHumanSync = await syncPendingRequestNeedsHuman(deps, {
+      taskId,
+      previousState: existingRun.state,
+      nextState: updatedRun.state,
+      pendingQuestions: live.pendingQuestions,
+      now,
+    });
+    await afterRunStateChange(deps, existingRun, updatedRun, live.stopReason, {
+      forceWorkQueueDispatch: needsHumanSync.changed,
+    });
 
     return await withNextLevel(
       {
         run: updatedRun,
+        ...(needsHumanSync.changed && needsHumanSync.task ? { task: needsHumanSync.task } : {}),
         ...(live.pendingRequestId ? { pendingRequestId: live.pendingRequestId } : {}),
         pendingQuestions: live.pendingQuestions,
         ...(live.stopReason ? { stopReason: live.stopReason } : {}),
@@ -2092,7 +2105,31 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
       if (updatedRun.state !== snapshotRun.state && deps.publishRealtime) {
         await deps.publishRealtime({ type: "agent_run.updated", run: updatedRun }).catch(() => undefined);
       }
-      await afterRunStateChange(deps, existingRun, updatedRun);
+      let pendingQuestions: readonly T3PendingQuestion[] | undefined;
+      if (updatedRun.state === "waiting_for_approval") {
+        try {
+          const pending = await mcpClient.readThreadPendingQuestions(existingRun.threadId);
+          pendingQuestions = pending.pendingQuestions;
+        } catch (err) {
+          if (!(err instanceof T3McpError)) {
+            throw err;
+          }
+        }
+      }
+      const needsHumanSync = await syncPendingRequestNeedsHuman(deps, {
+        taskId: existingRun.taskId,
+        previousState: existingRun.state,
+        nextState: updatedRun.state,
+        pendingQuestions,
+        existingTask: tasksById.get(existingRun.taskId),
+        now,
+      });
+      if (needsHumanSync.task) {
+        tasksById.set(existingRun.taskId, needsHumanSync.task);
+      }
+      await afterRunStateChange(deps, existingRun, updatedRun, undefined, {
+        forceWorkQueueDispatch: needsHumanSync.changed,
+      });
       pushRun(updatedRun, snapshotRun);
     } else if (listedThread || isActiveAgentRunState(existingRun.state)) {
       try {
@@ -2115,7 +2152,20 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
         if (updatedRun !== snapshotRun && deps.publishRealtime) {
           await deps.publishRealtime({ type: "agent_run.updated", run: updatedRun }).catch(() => undefined);
         }
-        await afterRunStateChange(deps, existingRun, updatedRun, live.stopReason);
+        const needsHumanSync = await syncPendingRequestNeedsHuman(deps, {
+          taskId: existingRun.taskId,
+          previousState: existingRun.state,
+          nextState: updatedRun.state,
+          pendingQuestions: live.pendingQuestions,
+          existingTask: tasksById.get(existingRun.taskId),
+          now,
+        });
+        if (needsHumanSync.task) {
+          tasksById.set(existingRun.taskId, needsHumanSync.task);
+        }
+        await afterRunStateChange(deps, existingRun, updatedRun, live.stopReason, {
+          forceWorkQueueDispatch: needsHumanSync.changed,
+        });
         pushRun(updatedRun, snapshotRun);
       } catch (err) {
         if (!(err instanceof T3McpError)) {
@@ -2671,6 +2721,95 @@ async function handBackEndedChildRun(
   return resumed;
 }
 
+async function restoreResumedUmbrellaChildRows(
+  deps: T3ServiceDeps,
+  childTaskId: string,
+  now: number,
+): Promise<void> {
+  const parentRows = await deps.store.listAgentRunParentsForChild(childTaskId);
+  for (const row of parentRows) {
+    if (row.state !== "needs_human") continue;
+    const parentRun = await deps.store.getAgentRunByTaskId(row.parentTaskId);
+    if (parentRun?.state !== "waiting_subagent") continue;
+    const restored = await deps.store.updateAgentRunChild(row.parentTaskId, childTaskId, {
+      state: "running",
+      finishedAt: null,
+      now,
+    });
+    await publishRunChild(deps, restored);
+    await syncParentWaitingSubagentState(deps, row.parentTaskId, now);
+  }
+}
+
+/**
+ * Syncs interactive T3 pending questions into `task.needsHuman` so Bitig surfaces them on the
+ * board, in Needs you, in realtime/notifications, in work queues, and in umbrella batches without
+ * anyone opening the task (#BIT-255). Only sets `needsHuman` when T3 returns interactive questions
+ * (leaving non-question approval prompts untouched), and only auto-clears `needsHuman` on an
+ * external T3 resume (`waiting_for_approval` -> `working`) when Bitig itself authored it.
+ */
+async function syncPendingRequestNeedsHuman(
+  deps: T3ServiceDeps,
+  input: {
+    taskId: string;
+    previousState: AgentRunState;
+    nextState: AgentRunState;
+    pendingQuestions?: readonly T3PendingQuestion[] | undefined;
+    existingTask?: Task | undefined;
+    now: number;
+  },
+): Promise<{ task?: Task | undefined; changed: boolean }> {
+  const task = input.existingTask ?? (await deps.storage.getTask(input.taskId));
+  if (!task || FINISHED_TASK_STATUSES.has(task.status)) {
+    return { task: task ?? undefined, changed: false };
+  }
+
+  if (input.nextState === "waiting_for_approval") {
+    const formatted = formatT3PendingQuestionsNeedsHuman(input.pendingQuestions ?? []);
+    if (!formatted || task.needsHuman === formatted) {
+      return { task, changed: false };
+    }
+    const updatedTask = await deps.storage.updateTask(
+      task.id,
+      { needsHuman: formatted },
+      { actor: T3_BITIG_COMMENT_AUTHOR },
+    );
+    try {
+      await handBackNeedsHumanChildTask(deps, updatedTask.id);
+    } catch (error) {
+      console.error("handing a child task with a T3 pending question back to its umbrella failed", {
+        taskId: updatedTask.id,
+        error,
+      });
+    }
+    return { task: updatedTask, changed: true };
+  }
+
+  if (
+    input.previousState === "waiting_for_approval" &&
+    input.nextState === "working" &&
+    task.needsHuman !== undefined &&
+    task.updatedBy === T3_BITIG_COMMENT_AUTHOR
+  ) {
+    const updatedTask = await deps.storage.updateTask(
+      task.id,
+      { needsHuman: null },
+      { actor: T3_BITIG_COMMENT_AUTHOR },
+    );
+    try {
+      await restoreResumedUmbrellaChildRows(deps, updatedTask.id, input.now);
+    } catch (error) {
+      console.error("restoring resumed umbrella child row failed", {
+        taskId: updatedTask.id,
+        error,
+      });
+    }
+    return { task: updatedTask, changed: true };
+  }
+
+  return { task, changed: false };
+}
+
 /**
  * Runs after a run's stored state changed: when a child session just failed or stopped, its
  * umbrella session is told (#BIT-141). A failed handback is logged, never thrown, so reading live
@@ -2681,15 +2820,19 @@ async function afterRunStateChange(
   previous: AgentRun,
   updated: AgentRun,
   stopReason?: string,
+  options?: { forceWorkQueueDispatch?: boolean | undefined },
 ): Promise<void> {
-  if (updated.state === previous.state) return;
-  try {
-    await recordWorkQueueFailure(deps, updated, stopReason);
-  } catch (error) {
-    console.error("recording a work queue usage limit failed", { taskId: updated.taskId, error });
+  const stateChanged = updated.state !== previous.state;
+  if (!stateChanged && !options?.forceWorkQueueDispatch) return;
+  if (stateChanged) {
+    try {
+      await recordWorkQueueFailure(deps, updated, stopReason);
+    } catch (error) {
+      console.error("recording a work queue usage limit failed", { taskId: updated.taskId, error });
+    }
   }
   await dispatchWorkQueuesForT3(deps);
-  if (!ENDED_CHILD_RUN_STATES.has(updated.state)) return;
+  if (!stateChanged || !ENDED_CHILD_RUN_STATES.has(updated.state)) return;
   try {
     await handBackEndedChildRun(deps, updated, stopReason);
   } catch (error) {
@@ -3631,6 +3774,7 @@ export async function respondToTaskT3Request(
   input: {
     requestId: string;
     answers: Record<string, string | string[]>;
+    actor?: string | undefined;
   },
 ): Promise<T3TaskRunLiveResponse> {
   const existingRun = await deps.store.getAgentRunByTaskId(taskId);
@@ -3658,8 +3802,31 @@ export async function respondToTaskT3Request(
   if (deps.publishRealtime) {
     await deps.publishRealtime({ type: "agent_run.updated", run: updatedRun }).catch(() => undefined);
   }
+
+  let updatedTask: Task | undefined;
+  const currentTask = await deps.storage.getTask(taskId);
+  if (currentTask && !FINISHED_TASK_STATUSES.has(currentTask.status) && currentTask.needsHuman !== undefined) {
+    updatedTask = await deps.storage.updateTask(
+      currentTask.id,
+      { needsHuman: null },
+      { actor: input.actor ?? "you" },
+    );
+  }
+  try {
+    await restoreResumedUmbrellaChildRows(deps, taskId, now);
+  } catch (error) {
+    console.error("restoring resumed umbrella child row after pending request answer failed", {
+      taskId,
+      error,
+    });
+  }
+  await afterRunStateChange(deps, existingRun, updatedRun, undefined, {
+    forceWorkQueueDispatch: updatedTask !== undefined,
+  });
+
   return {
     run: updatedRun,
+    ...(updatedTask ? { task: updatedTask } : {}),
     pendingQuestions: [],
   };
 }

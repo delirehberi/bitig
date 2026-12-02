@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ExternalLink,
@@ -26,7 +26,7 @@ import type {
   T3WorkspaceStrategy,
   Task,
 } from "@bitig/core";
-import { useRealtimeEvent } from "../../hooks/useRealtime";
+import { dispatchRealtimeEvent, useRealtimeEvent } from "../../hooks/useRealtime";
 import { cleanT3Link } from "../projects/activeSessions";
 import { STATE_BADGE_CLASSES, STATE_LABELS } from "./t3-run-state";
 import { Link } from "../../routing/Link";
@@ -134,6 +134,11 @@ export function TaskT3Section({
   /** Child task details when this umbrella session is in `waiting_subagent` (#BIT-141). */
   const [waitingChild, setWaitingChild] = useState<WaitingChildDetails | null>(null);
 
+  const onTaskUpdatedRef = useRef(onTaskUpdated);
+  useEffect(() => {
+    onTaskUpdatedRef.current = onTaskUpdated;
+  }, [onTaskUpdated]);
+
   const refreshRunStatus = useCallback(
     async (signal?: AbortSignal) => {
       try {
@@ -142,6 +147,9 @@ export function TaskT3Section({
         setPendingRequestId(live.pendingRequestId);
         setPendingQuestions(live.pendingQuestions);
         setStopReason(live.stopReason);
+        if (live.task) {
+          onTaskUpdatedRef.current?.(live.task);
+        }
       } catch (err) {
         if (signal?.aborted) return;
         setError(err instanceof Error ? err.message : "Could not check T3 thread status.");
@@ -160,6 +168,9 @@ export function TaskT3Section({
         setPendingRequestId(liveRun.pendingRequestId);
         setPendingQuestions(liveRun.pendingQuestions);
         setStopReason(liveRun.stopReason);
+        if (liveRun.task) {
+          onTaskUpdatedRef.current?.(liveRun.task);
+        }
       })
       .catch(() => undefined);
 
@@ -303,7 +314,18 @@ export function TaskT3Section({
   useRealtimeEvent((event) => {
     if (event.type !== "agent_run.updated") return;
     if (event.run.taskId === task.id) {
+      const prevState = run?.state;
       setRun(event.run);
+      if (event.run.state === "waiting_for_approval" && prevState !== "waiting_for_approval") {
+        void refreshRunStatus();
+      } else if (
+        event.run.state !== "waiting_for_approval" &&
+        (pendingRequestId !== undefined || pendingQuestions.length > 0)
+      ) {
+        setPendingRequestId(undefined);
+        setPendingQuestions([]);
+        setAnswers({});
+      }
     }
     if (waitingForTaskId && event.run.taskId === waitingForTaskId) {
       const link = cleanT3Link(event.run.link);
@@ -447,6 +469,12 @@ export function TaskT3Section({
       setPendingQuestions([]);
       setStopReason(undefined);
       setAnswers({});
+      if (updated.task) {
+        onTaskUpdated?.(updated.task);
+      }
+      if (updated.run) {
+        dispatchRealtimeEvent({ type: "agent_run.updated", run: updated.run });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not submit answer to T3.");
     } finally {

@@ -881,4 +881,28 @@ describe("Work queue dispatcher (BIT-203)", () => {
     await expect(launchTaskInT3(deps, { taskRef: candidate.id })).rejects.toThrow("paused");
     expect(launches()).toHaveLength(0);
   });
+
+  it("marks a running queue entry Waiting on you when a run has a pending interactive question, and clears it on resume (#BIT-255)", async () => {
+    const candidate = await task("ASK");
+    const queued = await queue([candidate]);
+    await dispatch();
+
+    // T3 asks an interactive question and sync sets needsHuman + waiting_for_approval.
+    await store.updateAgentRunState(candidate.id, { state: "waiting_for_approval", now: ++tick });
+    await storage.updateTask(candidate.id, { needsHuman: "Scope: Include migration?" }, { actor: "bitig" });
+    await dispatch();
+
+    const [waitingEntry] = await queues.listEntries(queued.id);
+    expect(waitingEntry?.state).toBe("running");
+    expect(waitingEntry?.waitingReason).toBe("Waiting on you: Scope: Include migration?");
+
+    // Answering in Bitig clears needsHuman and resumes working.
+    await store.updateAgentRunState(candidate.id, { state: "working", now: ++tick });
+    await storage.updateTask(candidate.id, { needsHuman: null }, { actor: "you" });
+    await dispatch();
+
+    const [resumedEntry] = await queues.listEntries(queued.id);
+    expect(resumedEntry?.state).toBe("running");
+    expect(resumedEntry?.waitingReason).toBeNull();
+  });
 });

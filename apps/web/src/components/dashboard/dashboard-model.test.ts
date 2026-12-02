@@ -87,11 +87,12 @@ describe("buildAttentionItems", () => {
     expect(items[3]?.detail).toBe("failed");
   });
 
-  it("shows a task once, under its most urgent reason", () => {
+  it("shows a task once, under its most urgent reason, keeping the question text when waiting", () => {
     const both = task({ needsHuman: "Approve the plan" });
     const items = buildAttentionItems(input([both], [run(both, "waiting_for_approval")]));
     expect(items).toHaveLength(1);
     expect(items[0]?.reason).toBe("thread_waiting");
+    expect(items[0]?.detail).toBe("Approve the plan");
   });
 
   it("ignores ended runs whose task is no longer in progress, and archived tasks", () => {

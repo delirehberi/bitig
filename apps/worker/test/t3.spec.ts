@@ -702,7 +702,15 @@ function createMockT3Fetch(state: MockT3ServerState): typeof fetch {
               };
             } else if (toolName === "t3_pending_request") {
               if (toolArgs.action === "list") {
-                payload = { requestIds: state.pendingRequestIds };
+                const listed =
+                  typeof toolArgs.threadId === "string"
+                    ? state.threadList.find((t) => (t.threadId ?? t.id) === toolArgs.threadId)
+                    : undefined;
+                const requestIds =
+                  listed && typeof listed.pendingRequestCount === "number" && listed.pendingRequestCount === 0
+                    ? []
+                    : state.pendingRequestIds;
+                payload = { requestIds };
               } else if (toolArgs.action === "read") {
                 payload = {
                   requestId: toolArgs.requestId,
@@ -1206,6 +1214,9 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     expect(liveWaiting.pendingRequestId).toBe("req-42");
     expect(liveWaiting.pendingQuestions).toHaveLength(1);
     expect(liveWaiting.pendingQuestions[0]?.question).toBe("Should we include migration?");
+    expect(liveWaiting.task?.needsHuman).toBe("Scope: Should we include migration?");
+    const taskWhileWaiting = await (await request(`/api/tasks/${task.id}`)).json<Task>();
+    expect(taskWhileWaiting.needsHuman).toBe("Scope: Should we include migration?");
 
     // Answer the pending question from Bitig
     const respondRes = await request(`/api/tasks/${task.id}/t3-run/respond`, {
@@ -1219,6 +1230,9 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     expect(respondRes.status).toBe(200);
     const afterRespond = await respondRes.json<T3TaskRunLiveResponse>();
     expect(afterRespond.run?.state).toBe("working");
+    expect(afterRespond.task?.needsHuman).toBeUndefined();
+    const taskAfterRespond = await (await request(`/api/tasks/${task.id}`)).json<Task>();
+    expect(taskAfterRespond.needsHuman).toBeUndefined();
 
     // A person's comment is forwarded to the T3 thread as a follow-up
     const sendCallsBefore = mockState.toolCalls.filter((c) => c.name === "t3_thread_send").length;
@@ -2295,6 +2309,224 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       expect.objectContaining({ taskId: task.id, state: "waiting_for_approval" }),
     ]);
     mockState.pendingRequestCount = 0;
+  });
+
+  it("syncs T3 pending interactive questions to task.needsHuman via GET /api/t3/runs without opening the task, clears on answer or external resume, and preserves manual needsHuman (#BIT-255)", async () => {
+    await connectT3Host();
+    const project = await createMappedBitigProject();
+    const task = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: project.id, title: "Interactive T3 question" }),
+      })
+    ).json<Task>();
+
+    await request(`/api/tasks/${task.id}/t3-run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ providerInstanceId: "prov-claude", model: "claude-opus-4-7" }),
+    });
+
+    // 1. Live list fields branch: T3 asks an interactive question; nobody opens the task.
+    mockState.pendingRequestIds = ["req-list-1"];
+    mockState.pendingQuestions = [
+      {
+        id: "q-env",
+        header: "Deploy",
+        question: "Ship to staging first?",
+        options: [{ label: "Yes" }, { label: "No" }],
+      },
+    ];
+    mockState.threadList = [
+      {
+        threadId: "thread-abc-123",
+        projectId: "t3-proj-bitig",
+        status: "waiting",
+        activeRunId: null,
+        pendingRequestCount: 1,
+        settled: false,
+      },
+    ];
+
+    const syncedFromList = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
+    expect(syncedFromList.runs).toEqual([
+      expect.objectContaining({ taskId: task.id, state: "waiting_for_approval" }),
+    ]);
+    const taskAfterListSync = await (await request(`/api/tasks/${task.id}`)).json<Task>();
+    expect(taskAfterListSync.needsHuman).toBe("Deploy: Ship to staging first?");
+    expect(taskAfterListSync.updatedBy).toBe("bitig");
+
+    // 2. Answering in Bitig resumes the run and clears task.needsHuman.
+    const respondRes = await request(`/api/tasks/${task.id}/t3-run/respond`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: "req-list-1", answers: { "q-env": "Yes" } }),
+    });
+    expect(respondRes.status).toBe(200);
+    const respondBody = await respondRes.json<T3TaskRunLiveResponse>();
+    expect(respondBody.run?.state).toBe("working");
+    expect(respondBody.task?.needsHuman).toBeUndefined();
+    const taskAfterRespond = await (await request(`/api/tasks/${task.id}`)).json<Task>();
+    expect(taskAfterRespond.needsHuman).toBeUndefined();
+
+    // 3. Fallback thread-read branch (no live fields in list) also sets task.needsHuman.
+    mockState.threadList = [{ threadId: "thread-abc-123", projectId: "t3-proj-bitig", status: "waiting", settled: false }];
+    mockState.threadStatus = "waiting";
+    mockState.pendingRequestCount = 1;
+    mockState.pendingRequestIds = ["req-read-2"];
+    mockState.pendingQuestions = [{ id: "q-db", question: "Run database seed?" }];
+
+    await request("/api/t3/runs");
+    const taskAfterReadSync = await (await request(`/api/tasks/${task.id}`)).json<Task>();
+    expect(taskAfterReadSync.needsHuman).toBe("Run database seed?");
+    expect(taskAfterReadSync.updatedBy).toBe("bitig");
+
+    // 4. External T3 UI answer (waiting_for_approval -> working) auto-clears bitig-authored needsHuman.
+    mockState.threadList = [
+      {
+        threadId: "thread-abc-123",
+        projectId: "t3-proj-bitig",
+        status: "running",
+        activeRunId: "run-resumed",
+        pendingRequestCount: 0,
+        settled: false,
+      },
+    ];
+    mockState.pendingRequestCount = 0;
+    mockState.pendingRequestIds = [];
+    mockState.pendingQuestions = [];
+
+    await request("/api/t3/runs");
+    const taskAfterExternalResume = await (await request(`/api/tasks/${task.id}`)).json<Task>();
+    expect(taskAfterExternalResume.needsHuman).toBeUndefined();
+
+    // 5. Manually-authored needsHuman is NOT clobbered when a non-question approval prompt resumes.
+    await request(`/api/tasks/${task.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ needsHuman: "Human note kept on resume" }),
+    });
+    mockState.threadList = [
+      {
+        threadId: "thread-abc-123",
+        projectId: "t3-proj-bitig",
+        status: "waiting",
+        activeRunId: null,
+        pendingRequestCount: 1,
+        settled: false,
+      },
+    ];
+    await request("/api/t3/runs");
+    mockState.threadList = [
+      {
+        threadId: "thread-abc-123",
+        projectId: "t3-proj-bitig",
+        status: "running",
+        activeRunId: "run-resumed-2",
+        pendingRequestCount: 0,
+        settled: false,
+      },
+    ];
+    await request("/api/t3/runs");
+    const taskWithManualNeedsHuman = await (await request(`/api/tasks/${task.id}`)).json<Task>();
+    expect(taskWithManualNeedsHuman.needsHuman).toBe("Human note kept on resume");
+  });
+
+  it("marks an umbrella child as needs_human when T3 asks a pending question and restores it to running when answered in Bitig (#BIT-255)", async () => {
+    await connectT3Host();
+    const project = await createMappedBitigProject();
+    const store = new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID);
+    const now = Date.now();
+
+    const umbrella = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: project.id, title: "Umbrella", status: "in_progress" }),
+      })
+    ).json<Task>();
+    const childA = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: project.id, title: "Child A", parentId: umbrella.id, status: "in_progress" }),
+      })
+    ).json<Task>();
+    const childB = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: project.id, title: "Child B", parentId: umbrella.id, status: "in_progress" }),
+      })
+    ).json<Task>();
+
+    const [connection] = await store.listConnections();
+    if (!connection) throw new Error("Expected connected T3 host");
+
+    await store.saveAgentRun({
+      id: defaultIdGenerator(),
+      taskId: umbrella.id,
+      hostId: connection.id,
+      t3ProjectId: "t3-proj-bitig",
+      threadId: "thread-umb",
+      state: "waiting_subagent",
+      startedAt: now,
+      updatedAt: now,
+    });
+    await store.setAgentRunWaitingFor(umbrella.id, { childTaskId: childA.id, now });
+    await store.saveAgentRun({
+      id: defaultIdGenerator(),
+      taskId: childA.id,
+      hostId: connection.id,
+      t3ProjectId: "t3-proj-bitig",
+      threadId: "thread-child-a",
+      parentTaskId: umbrella.id,
+      state: "working",
+      startedAt: now,
+      updatedAt: now,
+    });
+    await store.saveAgentRun({
+      id: defaultIdGenerator(),
+      taskId: childB.id,
+      hostId: connection.id,
+      t3ProjectId: "t3-proj-bitig",
+      threadId: "thread-child-b",
+      parentTaskId: umbrella.id,
+      state: "working",
+      startedAt: now,
+      updatedAt: now,
+    });
+    await store.addAgentRunChild({ parentTaskId: umbrella.id, childTaskId: childA.id, startedAt: now });
+    await store.addAgentRunChild({ parentTaskId: umbrella.id, childTaskId: childB.id, startedAt: now });
+
+    // Child A asks an interactive question while Child B keeps working.
+    mockState.pendingRequestIds = ["req-child-a"];
+    mockState.pendingQuestions = [{ id: "q-a", header: "API", question: "Use v2 endpoint?" }];
+    mockState.threadList = [
+      { threadId: "thread-umb", projectId: "t3-proj-bitig", status: "idle", activeRunId: null, pendingRequestCount: 0, settled: false },
+      { threadId: "thread-child-a", projectId: "t3-proj-bitig", status: "waiting", activeRunId: null, pendingRequestCount: 1, settled: false },
+      { threadId: "thread-child-b", projectId: "t3-proj-bitig", status: "running", activeRunId: "run-b", pendingRequestCount: 0, settled: false },
+    ];
+
+    await request("/api/t3/runs");
+
+    const childAAfterSync = await (await request(`/api/tasks/${childA.id}`)).json<Task>();
+    expect(childAAfterSync.needsHuman).toBe("API: Use v2 endpoint?");
+    expect((await store.getAgentRunChild(umbrella.id, childA.id))?.state).toBe("needs_human");
+    expect((await store.getAgentRunByTaskId(umbrella.id))?.state).toBe("waiting_subagent");
+
+    // Answering Child A in Bitig clears needsHuman and restores Child A's umbrella row to running.
+    const respondRes = await request(`/api/tasks/${childA.id}/t3-run/respond`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: "req-child-a", answers: { "q-a": "Yes" } }),
+    });
+    expect(respondRes.status).toBe(200);
+    const childAAfterAnswer = await (await request(`/api/tasks/${childA.id}`)).json<Task>();
+    expect(childAAfterAnswer.needsHuman).toBeUndefined();
+    expect((await store.getAgentRunChild(umbrella.id, childA.id))?.state).toBe("running");
+    expect((await store.getAgentRunByTaskId(umbrella.id))?.state).toBe("waiting_subagent");
   });
 
   it("keeps a failed host's sessions as stale and reports the host error (BIT-218)", async () => {

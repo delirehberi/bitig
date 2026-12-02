@@ -440,13 +440,16 @@ export async function exchangeT3OAuthCode(input: {
   };
 }
 
-export interface T3LiveThreadReadout {
-  gitMetadata?: T3GitMetadata | undefined;
-  thread?: T3ThreadSummary | undefined;
-  recentRuns?: T3RunSummary[] | undefined;
+export interface T3PendingQuestionsReadout {
   pendingRequestIds: string[];
   pendingQuestions: T3PendingQuestion[];
   pendingRequestId?: string | undefined;
+}
+
+export interface T3LiveThreadReadout extends T3PendingQuestionsReadout {
+  gitMetadata?: T3GitMetadata | undefined;
+  thread?: T3ThreadSummary | undefined;
+  recentRuns?: T3RunSummary[] | undefined;
   /** Why the thread stopped or failed (e.g. usage limit, credit exhaustion, runtime error, #BIT-132). */
   stopReason?: string | undefined;
   /** Timing and provider-reported usage of the latest run, only once that run has completed (#BIT-163). */
@@ -810,6 +813,44 @@ export interface T3ThreadMessagesReadout {
   nextPosition: number | null;
   hasMore: boolean;
   stopReason?: string | undefined;
+}
+
+async function readPendingQuestionsFromListPayload(
+  callTool: (name: T3AllowedMcpTool, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
+  pendingListPayload: Record<string, unknown>,
+): Promise<T3PendingQuestionsReadout> {
+  const rawRequestIds: unknown[] = Array.isArray(pendingListPayload.requestIds)
+    ? pendingListPayload.requestIds
+    : [];
+  const pendingRequestIds = rawRequestIds.filter(
+    (id: unknown): id is string => typeof id === "string" && id.trim().length > 0,
+  );
+
+  let pendingRequestId: string | undefined = pendingRequestIds[0];
+  const pendingQuestions: T3PendingQuestion[] = [];
+
+  if (pendingRequestId) {
+    const readPending = await callTool("t3_pending_request", {
+      action: "read",
+      requestId: pendingRequestId,
+    }).catch((): Record<string, unknown> => ({}));
+    if (typeof readPending.requestId === "string" && readPending.requestId.trim().length > 0) {
+      pendingRequestId = readPending.requestId.trim();
+    }
+    const rawQuestions: unknown[] = Array.isArray(readPending.questions) ? readPending.questions : [];
+    for (const q of rawQuestions) {
+      const parsed = T3PendingQuestionSchema.safeParse(q);
+      if (parsed.success) {
+        pendingQuestions.push(parsed.data);
+      }
+    }
+  }
+
+  return {
+    pendingRequestIds,
+    pendingQuestions,
+    ...(pendingRequestId ? { pendingRequestId } : {}),
+  };
 }
 
 async function fetchStopReasonFromActivity(
@@ -1307,32 +1348,10 @@ export class T3McpClient {
       }
       const recentRuns = parseRecentRuns(threadPayload.recentRuns);
 
-      const rawRequestIds: unknown[] = Array.isArray(pendingListPayload.requestIds)
-        ? pendingListPayload.requestIds
-        : [];
-      const pendingRequestIds = rawRequestIds.filter(
-        (id: unknown): id is string => typeof id === "string" && id.trim().length > 0,
+      const { pendingRequestIds, pendingQuestions, pendingRequestId } = await readPendingQuestionsFromListPayload(
+        callTool,
+        pendingListPayload,
       );
-
-      let pendingRequestId: string | undefined = pendingRequestIds[0];
-      const pendingQuestions: T3PendingQuestion[] = [];
-
-      if (pendingRequestId) {
-        const readPending = await callTool("t3_pending_request", {
-          action: "read",
-          requestId: pendingRequestId,
-        }).catch((): Record<string, unknown> => ({}));
-        if (typeof readPending.requestId === "string" && readPending.requestId.trim().length > 0) {
-          pendingRequestId = readPending.requestId.trim();
-        }
-        const rawQuestions: unknown[] = Array.isArray(readPending.questions) ? readPending.questions : [];
-        for (const q of rawQuestions) {
-          const parsed = T3PendingQuestionSchema.safeParse(q);
-          if (parsed.success) {
-            pendingQuestions.push(parsed.data);
-          }
-        }
-      }
 
       const liveState = deriveLiveAgentRunState({
         thread,
@@ -1355,6 +1374,20 @@ export class T3McpClient {
         ...(stopReason ? { stopReason } : {}),
         ...(runUsage ? { runUsage } : {}),
       };
+    });
+  }
+
+  /**
+   * Reads pending interactive user questions for a waiting T3 thread (`t3_pending_request`
+   * `list` + `read`) without needing a full `t3_thread_read` (#BIT-255).
+   */
+  async readThreadPendingQuestions(threadId: string): Promise<T3PendingQuestionsReadout> {
+    return this.withSession(async (callTool) => {
+      const pendingListPayload = await callTool("t3_pending_request", {
+        action: "list",
+        threadId,
+      }).catch((): Record<string, unknown> => ({}));
+      return await readPendingQuestionsFromListPayload(callTool, pendingListPayload);
     });
   }
 

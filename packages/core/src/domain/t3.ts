@@ -3,7 +3,7 @@ import { formatT3CommentAttachmentContext, type T3CommentAttachmentInfo } from "
 import { CommentAuthorSchema, CommentBodySchema, HierarchyModeSchema, IdSchema, TaskActorSchema, TimestampSchema } from "./schemas";
 import type { Checkpoint, Comment, Task } from "./types";
 import type { AgentRunChild } from "./run-profile";
-import { COMMENT_BODY_MAX } from "./constants";
+import { COMMENT_BODY_MAX, NEEDS_HUMAN_MAX } from "./constants";
 import { BitigError, ERROR_CODES, ValidationError } from "./errors";
 import { HOST_PROJECTS_ROOT_CONTAINER, HOST_PROJECTS_ROOT_USER, HostFolderPathSchema } from "./host-folder";
 
@@ -364,6 +364,8 @@ export const T3_STOP_REASON_MAX = 500;
 export interface T3TaskRunLiveResponse {
   /** Persisted Git/PR metadata is included on `run`, including when the host is offline. */
   readonly run: AgentRun | null;
+  /** Updated task when the live check or response mutated task state such as `needsHuman` (#BIT-255). */
+  readonly task?: Task | undefined;
   readonly pendingRequestId?: string | undefined;
   readonly pendingQuestions: T3PendingQuestion[];
   /** Why the thread stopped or failed (e.g. usage limit, credit exhaustion, runtime error, #BIT-132). */
@@ -1296,6 +1298,24 @@ export const T3_HANDBACK_CHECKLIST_MAX = 30;
 function truncateText(text: string, max: number): string {
   const trimmed = text.trim();
   return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max - ELLIPSIS.length).trimEnd()}${ELLIPSIS}`;
+}
+
+/**
+ * Formats pending interactive T3 questions into the text stored on `task.needsHuman` (#BIT-255),
+ * returning `undefined` when there are no questions.
+ */
+export function formatT3PendingQuestionsNeedsHuman(
+  questions: readonly T3PendingQuestion[],
+): string | undefined {
+  const lines: string[] = [];
+  for (const item of questions) {
+    const question = item.question.trim();
+    if (!question) continue;
+    const header = item.header?.trim();
+    lines.push(header ? `${header}: ${question}` : question);
+  }
+  if (lines.length === 0) return undefined;
+  return truncateText(lines.join("\n"), NEEDS_HUMAN_MAX);
 }
 
 /** The comment Bitig records on an umbrella task when its session starts a child session (#BIT-141). */

@@ -1,5 +1,5 @@
 import { InMemoryStorage, type AgentRun, type AgentRunState, type Project, type Task } from "@bitig/core";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -9,11 +9,13 @@ import {
   fetchT3ProjectMappings,
   fetchT3Runs,
   fetchTaskT3Run,
+  respondToTaskT3PendingRequest,
   startTaskT3Run,
   stopTaskT3Run,
   T3WorkspaceBusyApiError,
 } from "../../services/t3";
 import type * as T3Service from "../../services/t3";
+import { dispatchRealtimeEvent } from "../../hooks/useRealtime";
 import { TaskT3Section } from "./TaskT3Section";
 
 vi.mock("../../services/t3", async (importActual) => ({
@@ -362,6 +364,72 @@ describe("TaskT3Section", () => {
         model: "claude-opus-4-7",
         runtimeMode: "approval-required",
       });
+    });
+  });
+
+  describe("interactive pending questions (#BIT-255)", () => {
+    it("refreshes pending questions when agent_run.updated transitions to waiting_for_approval, and clears needsHuman on answer", async () => {
+      const user = userEvent.setup();
+      const onTaskUpdated = vi.fn();
+      const workingRun = makeRun(task.id, "working");
+      const waitingRun = makeRun(task.id, "waiting_for_approval");
+      const resumedRun = makeRun(task.id, "working");
+      const askingTask: Task = { ...task, needsHuman: "Scope: Include migration?" };
+      const clearedTask: Task = { ...task };
+
+      vi.mocked(fetchTaskT3Run)
+        .mockResolvedValueOnce({ run: workingRun, pendingQuestions: [] })
+        .mockResolvedValueOnce({
+          run: waitingRun,
+          task: askingTask,
+          pendingRequestId: "req-99",
+          pendingQuestions: [
+            {
+              id: "q-scope",
+              header: "Scope",
+              question: "Include migration?",
+              options: [{ label: "Yes" }, { label: "No" }],
+            },
+          ],
+        });
+      vi.mocked(respondToTaskT3PendingRequest).mockResolvedValue({
+        run: resumedRun,
+        task: clearedTask,
+        pendingQuestions: [],
+      });
+
+      render(
+        <TaskT3Section
+          task={task}
+          project={project}
+          initialRun={workingRun}
+          hasUnfinishedDependencies={false}
+          onTaskUpdated={onTaskUpdated}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(fetchTaskT3Run).toHaveBeenCalledTimes(1);
+      });
+
+      act(() => {
+        dispatchRealtimeEvent({ type: "agent_run.updated", run: waitingRun });
+      });
+
+      const select = await screen.findByLabelText("Scope: Include migration?");
+      expect(onTaskUpdated).toHaveBeenCalledWith(askingTask);
+
+      await user.selectOptions(select, "Yes");
+      await user.click(screen.getByRole("button", { name: /submit answer/i }));
+
+      await waitFor(() => {
+        expect(respondToTaskT3PendingRequest).toHaveBeenCalledWith(task.id, {
+          requestId: "req-99",
+          answers: { "q-scope": "Yes" },
+        });
+      });
+      expect(onTaskUpdated).toHaveBeenCalledWith(clearedTask);
+      expect(screen.queryByLabelText("Scope: Include migration?")).not.toBeInTheDocument();
     });
   });
 });
