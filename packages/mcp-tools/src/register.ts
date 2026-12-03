@@ -53,6 +53,7 @@ import {
   buildMentionIndex,
   buildProjectWorkContext,
   canOverwriteRunProfile,
+  checkpointMilestone,
   checkNewTaskStatus,
   checkStatusChange,
   decodeBase64,
@@ -63,6 +64,7 @@ import {
   hierarchyLinks,
   isPendingFeedbackTask,
   isTextAttachmentMimeType,
+  planMilestones,
   resolveProjectRef,
   resolveRunSelection,
   resolveTaskRef,
@@ -94,6 +96,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { formatErrorResult, formatSuccessResult } from "./errors";
 import { registerPlanTools } from "./plan-tools";
+import { registerRunTools, type RecordRunMilestones, type ReportChecks } from "./run-tools";
 import { serializeProjectLink } from "./project-link";
 
 const RESOURCES_DESCRIPTION =
@@ -273,6 +276,13 @@ export interface ListWorkQueuesToolInput {
 }
 
 export interface RegisterBitigToolsOptions {
+  /**
+   * Optional callback to save timeline milestones of a task's run after a plan, checkpoint or
+   * needsHuman change (#BIT-285). It must report its own failures rather than throw.
+   */
+  readonly recordRunMilestones?: RecordRunMilestones | undefined;
+  /** Optional callback behind `report_checks` (#BIT-285). */
+  readonly reportChecks?: ReportChecks | undefined;
   readonly reportT3GitMetadata?: ((input: ReportT3GitMetadataInput, signal: AbortSignal) => Promise<AgentRun>) | undefined;
   /**
    * Optional callback to record that an umbrella session merged a finished child task's branch (#BIT-190).
@@ -1102,6 +1112,7 @@ export function registerBitigTools(
         const patch =
           projectRef === undefined ? fields : { ...fields, projectId: await resolveProjectRef(storage, projectRef, opts) };
         const hasTaskPatch = Object.values(patch).some((value) => value !== undefined);
+        const planBefore = patch.checklist === undefined ? undefined : await storage.getTask(id, opts);
         let task: Task;
         if (hasTaskPatch || runProfile === undefined) {
           task = await storage.updateTask(id, patch, opts);
@@ -1120,6 +1131,10 @@ export function registerBitigTools(
         if (typeof rest.needsHuman === "string" && rest.needsHuman.trim().length > 0) {
           await options?.onTaskNeedsHuman?.(task);
         }
+        await options?.recordRunMilestones?.(task.id, [
+          ...(planBefore ? planMilestones(planBefore.checklist, task.checklist) : []),
+          ...(rest.needsHuman ? [{ kind: "blocked" as const, reason: rest.needsHuman }] : []),
+        ]);
         const coded = await withCode(task, opts);
         return formatSuccessResult(
           savedProfile !== undefined ? { ...coded, runProfile: savedProfile } : coded,
@@ -1131,7 +1146,8 @@ export function registerBitigTools(
   );
 
   // 8a, 8b. set_plan and set_plan_step
-  registerPlanTools({ server, storage, taskRef: TASK_REF, resolveActor: (extra) => resolveMcpActor(server, extra, options?.fallbackActor), withCode });
+  registerPlanTools({ server, storage, taskRef: TASK_REF, resolveActor: (extra) => resolveMcpActor(server, extra, options?.fallbackActor), withCode, recordRunMilestones: options?.recordRunMilestones });
+  registerRunTools({ server, taskRef: TASK_REF, reportChecks: options?.reportChecks });
 
   // 9. complete_task
   server.registerTool(
@@ -1268,6 +1284,7 @@ export function registerBitigTools(
         const opts: OperationOptions = { signal: extra.signal, actor };
         const taskId = await resolveTaskRef(storage, args.taskId, opts);
         const checkpoint = await storage.saveCheckpoint({ ...args, taskId }, opts);
+        await options?.recordRunMilestones?.(taskId, [checkpointMilestone(checkpoint)]);
         return formatSuccessResult({
           success: true,
           taskId: args.taskId,

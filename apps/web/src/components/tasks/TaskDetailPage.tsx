@@ -41,6 +41,7 @@ import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { taskRef } from "../../domain/task-ref";
 import { useCheckpoints } from "../../hooks/useCheckpoints";
 import { useComments } from "../../hooks/useComments";
+import { useRunMilestones } from "../../hooks/useRunMilestones";
 import { Link } from "../../routing/Link";
 import { hrefFor, taskHref, taskPageHref, useLocationHref } from "../../routing/router";
 import { Markdown } from "../Markdown";
@@ -970,6 +971,7 @@ function ThreadWithStorage({
     [addComment],
   );
   const { checkpoints } = useCheckpoints(storage, task.id);
+  const { milestones, error: milestonesError } = useRunMilestones(task.id, t3 !== undefined);
 
   const lastAgentAuthor = useMemo(() => {
     for (let i = comments.length - 1; i >= 0; i--) {
@@ -998,8 +1000,10 @@ function ThreadWithStorage({
         run: t3?.run ?? null,
         agentName,
         needsHumanClearedAt,
+        milestones,
+        now,
       }),
-    [task, comments, checkpoints, t3?.run, agentName, needsHumanClearedAt],
+    [task, comments, checkpoints, t3?.run, agentName, needsHumanClearedAt, milestones, now],
   );
 
   return (
@@ -1025,6 +1029,12 @@ function ThreadWithStorage({
           lastActivityAt={chatLastActivityAt}
           now={now}
         />
+
+        {milestonesError !== null && (
+          <p role="alert" className="m-0 ml-9 text-2xs text-danger">
+            {milestonesError}
+          </p>
+        )}
 
         <TimelineList
           items={timelineItems}

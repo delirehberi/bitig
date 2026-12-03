@@ -5,6 +5,7 @@ import { formatFullTimestamp, formatTimeAgo } from "../../../domain/time-ago";
 import { Markdown } from "../../Markdown";
 import type { TimelineItem } from "./items";
 import { initialsFor } from "./labels";
+import { RunGroupItem } from "./RunGroupItem";
 
 export function TimelineList({
   items,
@@ -35,6 +36,9 @@ export function TimelineList({
   return (
     <>
       {items.map((item) => {
+        if (item.kind === "run") {
+          return <RunGroupItem key={item.id} group={item.group} defaultOpen={item.defaultOpen} />;
+        }
         if (item.kind === "event") {
           return (
             <div

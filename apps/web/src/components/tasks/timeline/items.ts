@@ -1,6 +1,7 @@
-import type { AgentRun, Checkpoint, Comment, Task, TaskActivityEntry } from "@bitig/core";
+import type { AgentRun, Checkpoint, Comment, RunMilestone, Task, TaskActivityEntry } from "@bitig/core";
 import { STATE_LABELS } from "../t3-run-state";
 import { STATUS_LABELS } from "./labels";
+import { groupRunMilestones, isDuringRun, type RunGroup } from "./run-groups";
 
 function formatActivityAction(entry: TaskActivityEntry): string {
   switch (entry.action) {
@@ -33,6 +34,14 @@ export type TimelineItem =
       readonly comment: Comment;
     }
   | {
+      readonly kind: "run";
+      readonly id: string;
+      readonly timestamp: string;
+      readonly sortOrder: number;
+      readonly group: RunGroup;
+      readonly defaultOpen: boolean;
+    }
+  | {
       readonly kind: "event";
       readonly id: string;
       readonly timestamp: string;
@@ -54,6 +63,51 @@ function parseTimeMs(iso: string): number {
   return Number.isNaN(ms) ? 0 : ms;
 }
 
+/** The start and end lines of a run that saved no milestones; a grouped run's header replaces them. */
+function runEvents(run: AgentRun, agentName: string): TimelineItem[] {
+  const items: TimelineItem[] = [];
+  const details = [
+    ...(run.model ? [run.model] : []),
+    ...(run.workspaceStrategy === "worktree" ? ["worktree"] : []),
+  ].join(" · ");
+  items.push({
+    kind: "event",
+    id: `run-started-${run.id}`,
+    timestamp: run.startedAt,
+    sortOrder: 1,
+    eventType: "run_started",
+    actor: agentName,
+    text: "started a T3 run",
+    ...(details ? { monoDetail: details } : {}),
+  });
+
+  if (run.state === "finished" || run.state === "failed" || run.state === "stopped") {
+    items.push({
+      kind: "event",
+      id: `run-ended-${run.id}-${run.state}`,
+      timestamp: run.updatedAt,
+      sortOrder: 4,
+      eventType: "run_ended",
+      actor: agentName,
+      text: `run ${STATE_LABELS[run.state]}`,
+    });
+  }
+  return items;
+}
+
+/** One entry per run with milestones, at the time of its latest one; the newest starts open. */
+function runGroupItems(groups: readonly RunGroup[]): TimelineItem[] {
+  const newest = Math.max(...groups.map((group) => Date.parse(group.startedAt)));
+  return groups.map((group) => ({
+    kind: "run",
+    id: `run-${group.runId}`,
+    timestamp: group.lastEventAt,
+    sortOrder: 4,
+    group,
+    defaultOpen: Date.parse(group.startedAt) === newest,
+  }));
+}
+
 export function buildTimelineItems({
   task,
   comments,
@@ -61,6 +115,8 @@ export function buildTimelineItems({
   run,
   agentName,
   needsHumanClearedAt,
+  milestones = [],
+  now = new Date(),
 }: {
   readonly task: Task;
   readonly comments: readonly Comment[];
@@ -68,40 +124,19 @@ export function buildTimelineItems({
   readonly run: AgentRun | null;
   readonly agentName: string;
   readonly needsHumanClearedAt: string | null;
+  readonly milestones?: readonly RunMilestone[] | undefined;
+  readonly now?: Date | undefined;
 }): TimelineItem[] {
   const items: TimelineItem[] = [];
 
-  if (run) {
-    const details = [
-      ...(run.model ? [run.model] : []),
-      ...(run.workspaceStrategy === "worktree" ? ["worktree"] : []),
-    ].join(" · ");
-    items.push({
-      kind: "event",
-      id: `run-started-${run.id}`,
-      timestamp: run.startedAt,
-      sortOrder: 1,
-      eventType: "run_started",
-      actor: agentName,
-      text: "started a T3 run",
-      ...(details ? { monoDetail: details } : {}),
-    });
-
-    if (run.state === "finished" || run.state === "failed" || run.state === "stopped") {
-      items.push({
-        kind: "event",
-        id: `run-ended-${run.id}-${run.state}`,
-        timestamp: run.updatedAt,
-        sortOrder: 4,
-        eventType: "run_ended",
-        actor: agentName,
-        text: `run ${STATE_LABELS[run.state]}`,
-      });
-    }
-  }
+  const groups = groupRunMilestones(milestones, run, now);
+  items.push(...runGroupItems(groups));
+  if (run && !groups.some((group) => group.runId === run.id)) items.push(...runEvents(run, agentName));
 
   for (const [idx, entry] of (task.activity ?? []).entries()) {
     if (entry.action === "created") continue;
+    // "updated task" says nothing; during a grouped run the milestones say what changed.
+    if (entry.action === "updated" && isDuringRun(groups, entry.timestamp)) continue;
     items.push({
       kind: "event",
       id: `activity-${entry.timestamp}-${entry.action}-${String(idx)}`,
@@ -114,6 +149,7 @@ export function buildTimelineItems({
   }
 
   for (const cp of checkpoints) {
+    if (isDuringRun(groups, cp.createdAt)) continue;
     items.push({
       kind: "event",
       id: `checkpoint-${cp.id}`,

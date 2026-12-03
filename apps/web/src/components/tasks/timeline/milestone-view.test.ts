@@ -1,0 +1,53 @@
+import type { RunMilestoneDetail, RunMilestoneKind } from "@bitig/core";
+import { describe, expect, it } from "vitest";
+import { milestoneView } from "./milestone-view";
+
+type Case = [RunMilestoneDetail, string, readonly string[]];
+
+const CASES: Readonly<Record<RunMilestoneKind, Case>> = {
+  plan_set: [{ kind: "plan_set", steps: ["Read", "Write"] }, "Plan set · 2 steps", ["1. Read", "2. Write"]],
+  plan_changed: [{ kind: "plan_changed", steps: ["Read"] }, "Plan changed · 1 step", ["1. Read"]],
+  step_done: [
+    { kind: "step_done", index: 2, total: 5, text: "Write", skipped: true, note: "not needed" },
+    "Step 2/5 skipped · Write",
+    ["not needed"],
+  ],
+  checks_result: [
+    { kind: "checks_result", command: "make check", status: "passed", summary: "640 passed" },
+    "make check · 640 passed",
+    ["640 passed"],
+  ],
+  blocked: [{ kind: "blocked", reason: "Need a token\nfor production" }, "Blocked · Need a token", ["Need a token\nfor production"]],
+  question: [{ kind: "question", question: "Ship it?" }, "Question · Ship it?", ["Ship it?"]],
+  checkpoint: [
+    { kind: "checkpoint", checkpointId: "01940000-0000-7000-8000-000000000001", stepIndex: 3, status: "IN_PROGRESS", summary: "Halfway" },
+    "Checkpoint · Halfway",
+    ["Step index 3 · IN_PROGRESS", "Halfway"],
+  ],
+  run_summary: [
+    {
+      kind: "run_summary",
+      state: "finished",
+      elapsedMs: 125_000,
+      diffStat: { filesChanged: 4, insertions: 120, deletions: 30 },
+      branch: "bitig/BIT-285",
+      headSha: "a".repeat(40),
+      changedPaths: ["README.md"],
+    },
+    "Run finished · 4 files +120 −30 · 2m 05s",
+    ["Branch bitig/BIT-285", "Commit aaaaaaaaaaaa", "README.md"],
+  ],
+};
+
+describe("milestone renderers (BIT-285)", () => {
+  it.each(Object.values(CASES))("renders $0.kind as one line with its details", (detail, line, more) => {
+    expect(milestoneView(detail)).toMatchObject({ line, more });
+  });
+
+  it("says a check failed even when the summary only holds counts", () => {
+    expect(milestoneView({ kind: "checks_result", command: "make test", status: "failed", summary: "2 of 640" }).line).toBe(
+      "make test failed · 2 of 640",
+    );
+    expect(milestoneView({ kind: "checks_result", command: "make test", status: "failed" }).line).toBe("make test failed");
+  });
+});

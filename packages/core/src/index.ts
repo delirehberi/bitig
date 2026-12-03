@@ -34,6 +34,7 @@ export * from "./domain/run-profile";
 export * from "./domain/umbrella";
 export * from "./domain/host-folder";
 export * from "./domain/realtime";
+export * from "./domain/run-milestone";
 export * from "./domain/mcp-tokens";
 export * from "./domain/users";
 export * from "./domain/organisations";

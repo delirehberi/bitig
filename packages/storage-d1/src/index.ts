@@ -35,6 +35,8 @@ export {
   type SetModelLevelInput,
 } from "./provider-failover-store";
 export * from "./schema";
+export * from "./run-milestone-schema";
+export { D1RunMilestoneStore, type SaveRunMilestoneInput } from "./run-milestone-store";
 export { McpTokenStore } from "./mcp-token-store";
 export { D1UserStore } from "./user-store";
 export { D1OrganisationStore } from "./organisation-store";

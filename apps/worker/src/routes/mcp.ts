@@ -24,6 +24,7 @@ import {
   startReadyChildrenInT3,
   suggestTaskRunProfile,
 } from "../t3/service";
+import { recordRunMilestones, reportRunChecks } from "../t3/run-milestones";
 import { buildHostFolderDeps, buildServiceDeps, requireOrgOwner } from "./t3";
 import { handBackFinishedTaskInBackground, handBackNeedsHumanTaskInBackground } from "./tasks";
 
@@ -62,6 +63,14 @@ export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
         throw new ForbiddenRoleError("Forbidden: editor role required to report a child merge");
       }
       return reportChildMerge(t3Deps, input, signal);
+    },
+    recordRunMilestones: (taskId, details) => recordRunMilestones(t3Deps, taskId, details),
+    reportChecks: (input, signal) => {
+      const role = c.get("orgRole");
+      if (!role || !hasMinimumOrgRole(role, "editor")) {
+        throw new ForbiddenRoleError("Forbidden: editor role required to report check results");
+      }
+      return reportRunChecks(t3Deps, input, signal);
     },
     fallbackActor: () => lastInitializedClientName,
     startT3Thread: (input) => {

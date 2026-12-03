@@ -66,6 +66,7 @@ import {
 import * as schema from "./schema";
 import { D1ProviderFailoverStore } from "./provider-failover-store";
 import { hostHasFreeSlotCondition } from "./host-slot";
+import { D1RunMilestoneStore } from "./run-milestone-store";
 import { T3RequestStore } from "./t3-request-store";
 import {
   agentRunChildren,
@@ -345,6 +346,7 @@ function toProjectMapping(row: T3ProjectMappingRecord): T3ProjectMapping {
  */
 export class T3D1Store {
   readonly requests: T3RequestStore;
+  readonly milestones: D1RunMilestoneStore;
   /** Provider health, model levels and failover order for the same organisation. */
   readonly providerFailover: D1ProviderFailoverStore;
   private readonly db: DrizzleD1Database<typeof schema>;
@@ -355,6 +357,7 @@ export class T3D1Store {
     this.db = drizzle(d1, { schema });
     this.orgId = orgId ?? DEFAULT_ORGANISATION_ID;
     this.requests = new T3RequestStore(d1, this.orgId);
+    this.milestones = new D1RunMilestoneStore(d1);
     this.providerFailover = new D1ProviderFailoverStore(d1, this.orgId);
     this.explicitOrgScope = orgId !== undefined;
   }

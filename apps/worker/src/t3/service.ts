@@ -105,6 +105,7 @@ import {
   type UmbrellaLaunchReadiness,
   type UmbrellaReadyBatchItem,
 } from "@bitig/core";
+import { recordRunMilestones, recordRunSummary } from "./run-milestones";
 import type { SaveRunLevelsInput, T3ConnectionRecord, T3D1Store } from "@bitig/storage-d1";
 import { T3McpClient, T3McpError } from "./client";
 import { decryptT3Token } from "./crypto";
@@ -1743,6 +1744,7 @@ export async function reportTaskT3GitMetadata(
     );
   }
   await syncAgentRunChildGitMetadata(deps, run, now);
+  await recordRunSummary(deps, run);
   if (deps.publishRealtime) {
     await deps.publishRealtime({ type: "agent_run.updated", run }).catch((err: unknown) => {
       console.warn("Could not publish T3 Git metadata update", err);
@@ -1818,7 +1820,9 @@ async function persistLiveRunUsage(
     (key) => readout[key] !== run[key],
   );
   if (!changed) return run;
-  return (await deps.store.updateAgentRunUsage(run.taskId, run.id, run.threadId, readout, now)) ?? run;
+  const updated = (await deps.store.updateAgentRunUsage(run.taskId, run.id, run.threadId, readout, now)) ?? run;
+  await recordRunSummary(deps, updated);
+  return updated;
 }
 
 async function resolveNextLevelUpForTask(
@@ -2927,6 +2931,7 @@ async function syncPendingRequestNeedsHuman(
         error,
       });
     }
+    await recordRunMilestones(deps, updatedTask.id, [{ kind: "question", question: formatted }]);
     return { task: updatedTask, changed: true };
   }
 
@@ -3151,6 +3156,7 @@ async function afterRunStateChange(
     }
   }
   if (!stateChanged && !options?.forceWorkQueueDispatch) return updated;
+  if (stateChanged) await recordRunSummary(deps, updated);
   await dispatchWorkQueuesForT3(deps);
   if (!stateChanged || !ENDED_CHILD_RUN_STATES.has(updated.state)) return updated;
   try {
@@ -3408,6 +3414,7 @@ export async function settleTaskT3Run(deps: T3ServiceDeps, taskId: string): Prom
   if (existingRun.state !== "finished") {
     const updatedRun =
       (await deps.store.updateAgentRunState(taskId, { state: "finished", now })) ?? existingRun;
+    await recordRunSummary(deps, updatedRun);
     if (updatedRun.state !== existingRun.state && deps.publishRealtime) {
       await deps.publishRealtime({ type: "agent_run.updated", run: updatedRun }).catch(() => undefined);
     }
@@ -4081,6 +4088,7 @@ export async function stopAllUmbrellaChildren(
     if (deps.publishRealtime) {
       await deps.publishRealtime({ type: "agent_run.updated", run: updatedRun }).catch(() => undefined);
     }
+    await recordRunSummary(deps, updatedRun);
     stoppedPairs.push({ existing: existingRun, updated: updatedRun });
   }
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AttachmentSchema, CommentSchema, IdSchema, ProjectSchema, TaskSchema, TimestampSchema, WebhookSchema } from "./schemas";
+import { RunMilestoneSchema } from "./run-milestone";
 import { AgentRunChildSchema } from "./run-profile";
 import { AgentRunSchema } from "./t3";
 import { WorkQueueSchema, WorkQueueEntrySchema } from "./work-queue";
@@ -89,6 +90,10 @@ export const RealtimeEventSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("agent_run.updated"),
     run: AgentRunSchema,
+  }),
+  z.strictObject({
+    type: z.literal("run_milestone.saved"),
+    milestone: RunMilestoneSchema,
   }),
   z.strictObject({
     type: z.literal("agent_run_child.updated"),

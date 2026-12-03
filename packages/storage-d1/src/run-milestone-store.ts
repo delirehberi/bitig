@@ -1,0 +1,84 @@
+import { asc, desc, eq } from "drizzle-orm";
+import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
+import {
+  RunMilestoneDetailSchema,
+  RunMilestoneSchema,
+  defaultIdGenerator,
+  runMilestoneKey,
+  toTimestamp,
+  type AgentRun,
+  type RunMilestone,
+  type RunMilestoneDetail,
+} from "@bitig/core";
+import { runMilestones } from "./run-milestone-schema";
+
+/** Newest milestones returned for one task; older runs beyond it are not shown. */
+const RUN_MILESTONE_LIST_LIMIT = 300;
+
+export interface SaveRunMilestoneInput {
+  readonly run: Pick<AgentRun, "id" | "taskId" | "startedAt" | "model">;
+  readonly detail: RunMilestoneDetail;
+  /** Epoch milliseconds. */
+  readonly now: number;
+}
+
+function isoAt(epochMs: number): string {
+  return toTimestamp(new Date(epochMs));
+}
+
+function toRunMilestone(row: typeof runMilestones.$inferSelect): RunMilestone {
+  return RunMilestoneSchema.parse({
+    id: row.id,
+    taskId: row.taskId,
+    runId: row.runId,
+    runStartedAt: isoAt(row.runStartedAt),
+    ...(row.runModel !== null ? { runModel: row.runModel } : {}),
+    createdAt: isoAt(row.createdAt),
+    updatedAt: isoAt(row.updatedAt),
+    detail: row.detail,
+  });
+}
+
+/**
+ * Worker-only D1 store for run milestones (#BIT-285). It does not scope by organisation: callers
+ * check access to the task through the organisation-scoped storage first.
+ */
+export class D1RunMilestoneStore {
+  private readonly db: DrizzleD1Database;
+
+  constructor(d1: D1Database) {
+    this.db = drizzle(d1);
+  }
+
+  /** Upserts the run's milestone with this detail's key, keeping its ID and creation time. */
+  async save({ run, detail, now }: SaveRunMilestoneInput): Promise<RunMilestone> {
+    const parsed = RunMilestoneDetailSchema.parse(detail);
+    const latest = { detail: parsed, runModel: run.model ?? null, updatedAt: now };
+    const [row] = await this.db
+      .insert(runMilestones)
+      .values({
+        ...latest,
+        id: defaultIdGenerator(),
+        taskId: run.taskId,
+        runId: run.id,
+        key: runMilestoneKey(parsed),
+        runStartedAt: Date.parse(run.startedAt),
+        createdAt: now,
+      })
+      .onConflictDoUpdate({ target: [runMilestones.runId, runMilestones.key], set: latest })
+      .returning();
+    if (!row) throw new Error(`saving a run milestone for task ${run.taskId} returned no row`);
+    return toRunMilestone(row);
+  }
+
+  /** The task's milestones, oldest first. */
+  async listByTask(taskId: string): Promise<RunMilestone[]> {
+    const rows = await this.db
+      .select()
+      .from(runMilestones)
+      .where(eq(runMilestones.taskId, taskId))
+      .orderBy(desc(runMilestones.createdAt), asc(runMilestones.id))
+      .limit(RUN_MILESTONE_LIST_LIMIT);
+    return rows.reverse().map(toRunMilestone);
+  }
+}

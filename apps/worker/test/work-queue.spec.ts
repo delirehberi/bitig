@@ -22,6 +22,7 @@ const STATEMENTS = [
   "DROP TABLE IF EXISTS `run_levels`",
   "DROP TABLE IF EXISTS `t3_run_requests`",
   "DROP TABLE IF EXISTS `project_t3_threads`",
+  "DROP TABLE IF EXISTS `run_milestones`",
   "DROP TABLE IF EXISTS `agent_runs`",
   "DROP TABLE IF EXISTS `t3_project_mappings`",
   "DROP TABLE IF EXISTS `t3_oauth_states`",
@@ -110,6 +111,8 @@ const STATEMENTS = [
   )`,
   "CREATE INDEX `attachments_task_id_idx` ON `attachments` (`task_id`)",
   "CREATE TABLE `checkpoints` (`id` text PRIMARY KEY NOT NULL, `task_id` text NOT NULL, `step_index` integer NOT NULL, `status` text NOT NULL, `state_snapshot` text NOT NULL, `created_at` integer NOT NULL, `created_by` text, FOREIGN KEY (`task_id`) REFERENCES `tasks`(`id`) ON UPDATE no action ON DELETE cascade)",
+  "CREATE TABLE `run_milestones` (`id` text PRIMARY KEY NOT NULL, `task_id` text NOT NULL, `run_id` text NOT NULL, `key` text NOT NULL, `detail` text NOT NULL, `run_started_at` integer NOT NULL, `run_model` text, `created_at` integer NOT NULL, `updated_at` integer NOT NULL, FOREIGN KEY (`task_id`) REFERENCES `tasks`(`id`) ON UPDATE no action ON DELETE cascade)",
+  "CREATE UNIQUE INDEX `run_milestones_run_key_idx` ON `run_milestones` (`run_id`,`key`)",
   "CREATE UNIQUE INDEX `checkpoints_task_step_idx` ON `checkpoints` (`task_id`,`step_index`)",
   `CREATE TABLE \`webhooks\` (
     \`id\` text PRIMARY KEY NOT NULL,

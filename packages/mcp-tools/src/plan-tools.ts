@@ -5,6 +5,7 @@ import {
   PlanStepStatusSchema,
   PlanStepsSchema,
   ValidationError,
+  planMilestones,
   resolveTaskRef,
   setChecklistItemStatus,
   type OperationOptions,
@@ -16,6 +17,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { formatErrorResult, formatSuccessResult } from "./errors";
 import type { McpExtraLike } from "./register";
+import type { RecordRunMilestones } from "./run-tools";
 
 export interface PlanToolsContext {
   readonly server: McpServer;
@@ -23,9 +25,11 @@ export interface PlanToolsContext {
   readonly taskRef: z.ZodString;
   readonly resolveActor: (extra: McpExtraLike) => string;
   readonly withCode: (task: Task, opts: OperationOptions) => Promise<TaskWithCode>;
+  readonly recordRunMilestones: RecordRunMilestones | undefined;
 }
 
-export function registerPlanTools({ server, storage, taskRef, resolveActor, withCode }: PlanToolsContext): void {
+export function registerPlanTools(context: PlanToolsContext): void {
+  const { server, storage, taskRef, resolveActor, withCode, recordRunMilestones } = context;
   // set_plan
   server.registerTool(
     "set_plan",
@@ -59,6 +63,7 @@ export function registerPlanTools({ server, storage, taskRef, resolveActor, with
           { checklist: args.steps.map((text) => ({ text, done: false })) },
           opts,
         );
+        await recordRunMilestones?.(id, planMilestones(task.checklist, updated.checklist));
         return formatSuccessResult(await withCode(updated, opts));
       } catch (err) {
         return formatErrorResult(err);
@@ -93,6 +98,8 @@ export function registerPlanTools({ server, storage, taskRef, resolveActor, with
           new Date().toISOString(),
         );
         const updated = await storage.updateTask(id, { checklist }, opts);
+        const skipped = args.status === "skipped" ? { index: args.index - 1, note: args.note } : undefined;
+        await recordRunMilestones?.(id, planMilestones(task.checklist, updated.checklist, skipped));
         if (args.note !== undefined) {
           await storage.addComment(
             {

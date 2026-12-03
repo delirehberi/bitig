@@ -17,6 +17,7 @@ import { parseConfig, type AppConfig } from "./config";
 import { ForbiddenRoleError, apiAuth, bearerAuth } from "./auth";
 import { MailerError, createMailer, type Mailer } from "./mailer";
 import { createNostrProfileFetcher, type NostrProfileFetcher } from "./nostr-profile";
+import { taskRunMilestonesRouter } from "./routes/run-milestones";
 import { projectsRouter } from "./routes/projects";
 import { tasksRouter } from "./routes/tasks";
 import { commentsRouter } from "./routes/comments";
@@ -247,6 +248,7 @@ export function createApp(options?: CreateAppOptions): Hono<AppEnv> {
   app.route("/api/tasks", tasksRouter);
   app.route("/api/tasks", taskFeedbackRouter);
   app.route("/api/tasks", t3TaskRunsRouter);
+  app.route("/api/tasks", taskRunMilestonesRouter);
   app.route("/api/comments", commentsRouter);
   app.route("/api/attachments", attachmentsRouter);
   app.route("/api/webhooks", webhooksApiRouter);
