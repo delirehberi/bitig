@@ -166,8 +166,10 @@ export function taskRunBadge(input: TaskRunActivityInput): TaskRunBadge | undefi
   if (!run) return undefined;
   const lastActivityAt = runLastActivityAt(input);
   switch (run.state) {
+    // A limited run waits for Bitig to resume it at `resumeAt`, so a person has nothing to do (BIT-294).
     case "queued":
     case "waiting_subagent":
+    case "limited":
       return { kind: "working", lastActivityAt };
     case "working":
       return {

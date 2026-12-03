@@ -32,6 +32,8 @@ export const AGENT_RUN_STATES = [
   "waiting_for_approval",
   /** The session handed a related task to a child T3 session and waits for it to finish (#BIT-141). */
   "waiting_subagent",
+  /** Every provider at the run's level is out of usage or cooling down; Bitig resumes it at `resume_at` (BIT-294). */
+  "limited",
   "finished",
   "failed",
   "stopped",

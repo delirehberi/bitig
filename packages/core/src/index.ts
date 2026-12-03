@@ -27,6 +27,7 @@ export * from "./domain/schemas";
 export * from "./domain/t3";
 export * from "./domain/agent-runtime";
 export * from "./domain/run-failure";
+export * from "./domain/provider-failover";
 export * from "./domain/run-profile";
 export * from "./domain/umbrella";
 export * from "./domain/host-folder";

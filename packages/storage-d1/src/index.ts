@@ -25,6 +25,14 @@ export {
   T3_REQUEST_LEASE_MS,
   type T3QueuedRequest,
 } from "./t3-request-store";
+export {
+  D1ProviderFailoverStore,
+  DEFAULT_PROVIDER_POOL,
+  type ModelLevelEntry,
+  type ProviderHealthEntry,
+  type RecordProviderHealthInput,
+  type SetModelLevelInput,
+} from "./provider-failover-store";
 export * from "./schema";
 export { McpTokenStore } from "./mcp-token-store";
 export { D1UserStore } from "./user-store";
