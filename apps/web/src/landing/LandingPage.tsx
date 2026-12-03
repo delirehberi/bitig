@@ -3,6 +3,8 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "../routing/Link";
 import { hrefFor } from "../routing/router";
+import { RoadmapTimeline } from "./RoadmapTimeline";
+import { ROADMAP_CHOICES, ROADMAP_MILESTONES, ROADMAP_SECTION } from "./roadmap";
 
 /*
  * The public landing page served at `/`. It is static: it makes no API calls,
@@ -13,12 +15,15 @@ import { hrefFor } from "../routing/router";
 const REPO_URL = "https://github.com/delirehberi/bitig";
 const DOCS_URL = `${REPO_URL}#readme`;
 const APP_HREF = hrefFor({ name: "overview" });
+const REGISTER_HREF = hrefFor({ name: "register" });
+const SETTINGS_HREF = hrefFor({ name: "settings" });
 const FREE_MCP_REQUESTS = 100;
 
 const NAV_LINKS = [
   { label: "How it works", href: "#how-it-works" },
   { label: "Hosting", href: "#hosting" },
   { label: "Pricing", href: "#pricing" },
+  { label: "Roadmap", href: "#roadmap" },
   { label: "Docs", href: DOCS_URL },
   { label: "GitHub", href: REPO_URL },
 ] as const;
@@ -69,7 +74,7 @@ const STATS = [
 const BACKENDS = [
   { name: "Markdown files", detail: "Plain .md on disk, local CLI and STDIO MCP" },
   { name: "Cloudflare D1", detail: "Deploy the Worker to your own account" },
-  { name: "Nostr identity", detail: "Allowlisted NIP-07 sign-in" },
+  { name: "Nostr identity", detail: "Anyone can register or sign in with Nostr. Only admin access is allowlisted." },
 ] as const;
 
 interface Plan {
@@ -104,10 +109,9 @@ const PLANS: readonly Plan[] = [
     name: "T3 Cloud Hosts",
     price: "Cloud",
     note: "T3 Code Cloud",
-    badge: "Upcoming",
-    description: "Managed T3 Code sandboxes that run your agents against your repos in the cloud.",
+    description: "Connect multiple T3 Code hosts to run agents against your repositories.",
     features: CLOUD_HOST_FEATURES,
-    cta: { label: "Connect in Settings", href: APP_HREF, external: false },
+    cta: { label: "Connect in Settings", href: SETTINGS_HREF, external: false },
     featured: false,
   },
   {
@@ -122,6 +126,7 @@ const PLANS: readonly Plan[] = [
 ];
 
 const FOOTER_LINKS = [
+  { label: "Roadmap", href: "#roadmap" },
   { label: "Docs", href: DOCS_URL },
   { label: "GitHub", href: REPO_URL },
   { label: "Security", href: `${REPO_URL}/blob/master/docs/security.md` },
@@ -274,7 +279,7 @@ export function LandingPage() {
           <Logo />
         </a>
         <nav aria-label="Landing" className="hidden lg:block">
-          <ul className="flex items-center gap-9">
+          <ul className="flex items-center gap-7 xl:gap-9">
             {NAV_LINKS.map(({ label, href }) => (
               <li key={label}>
                 <a href={href} className="text-[15px] font-semibold text-ink-2 hover:text-ink">
@@ -481,11 +486,11 @@ export function LandingPage() {
                 <Tag>T3 Code Cloud</Tag>
                 <h3 className="text-2xl font-bold tracking-tight">T3 Cloud Hosts</h3>
                 <p className="leading-relaxed text-ink-2">
-                  Pair our hosted client with dedicated cloud hosts so T3 Code agents can pick up tasks and ship PRs
+                  Connect one or more T3 Cloud Hosts so T3 Code agents can pick up tasks and ship PRs
                   without keeping your laptop awake.
                 </p>
                 <CheckList items={CLOUD_HOST_FEATURES} />
-                <ButtonLink href={APP_HREF} variant="secondary" className="mt-auto">
+                <ButtonLink href={SETTINGS_HREF} variant="secondary" className="mt-auto">
                   Connect in Settings
                 </ButtonLink>
               </article>
@@ -553,7 +558,40 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section aria-labelledby="cta-title" className="pb-24">
+        <section id="roadmap" aria-labelledby="roadmap-title" className="scroll-mt-6 bg-paper-2 py-24">
+          <div className={`${CONTAINER} grid items-start gap-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16`}>
+            <div className="flex flex-col items-start gap-6 lg:sticky lg:top-10">
+              <SectionHeading
+                id="roadmap-title"
+                eyebrow={ROADMAP_SECTION.eyebrow}
+                title={ROADMAP_SECTION.title}
+                lead={ROADMAP_SECTION.lead}
+              />
+              <p className="font-display text-lg font-extrabold tracking-tight text-ink">
+                {ROADMAP_SECTION.tagline}
+              </p>
+              <div className="flex w-full flex-col gap-3 rounded-lg border border-rule bg-paper p-5">
+                <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-3">
+                  {ROADMAP_SECTION.choiceHeading}
+                </p>
+                <dl className="flex flex-col gap-3">
+                  {ROADMAP_CHOICES.map(({ label, detail }) => (
+                    <div key={label} className="flex flex-col gap-0.5">
+                      <dt className="text-sm font-bold text-ink">{label}</dt>
+                      <dd className="text-sm leading-relaxed text-ink-2">{detail}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+              <ButtonLink href={REGISTER_HREF} variant="primary">
+                {ROADMAP_SECTION.ctaLabel}
+              </ButtonLink>
+            </div>
+            <RoadmapTimeline milestones={ROADMAP_MILESTONES} />
+          </div>
+        </section>
+
+        <section aria-labelledby="cta-title" className="py-24">
           <div className={CONTAINER}>
             <div className="flex flex-col items-center gap-5 rounded-lg bg-ink px-8 py-16 text-center md:px-16 md:py-18">
               <h2 id="cta-title" className="text-[2rem] font-extrabold tracking-tight text-paper md:text-[2.75rem]">
