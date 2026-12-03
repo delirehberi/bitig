@@ -52,6 +52,8 @@ Whenever Bitig launches a T3 session — from the **Start in T3** dialog (`POST 
 
 **Fall-through and `skippedReason`:** If a referenced level key no longer exists, or if that level has no model mapped for the target host (neither a host-specific binding nor an organisation-wide default binding), Bitig records a human-readable `skippedReason` (for example, `Level "low" (profile_level) has no model mapped`) and falls through to the next rule in the table.
 
+**Provider check:** after resolution, a selection whose provider is `limited` or `degraded` on the target host is replaced by an equivalent confirmed model, even when the model was picked explicitly; see [Provider failover](#8-provider-failover-bit-291).
+
 The resolved `providerInstanceId`, `model`, `modelOptions`, `modelSource`, `levelKey`, and `skippedReason` are stored on `agent_runs` (and `t3_run_requests` while offline) and returned by `GET /api/tasks/:id/run-profile`, `GET /api/tasks/:id/t3-run`, and MCP `get_task`.
 
 ---
@@ -271,7 +273,7 @@ For each parsed code, `planWorkQueue` classifies live task state:
 Each Bitig project forms an independent **lane** (`work_queue_items.lane = projectId`):
 
 - **Parallel across project lanes:** Tasks in different projects (e.g. `BIT`, `WOR`, `KMZ`) touch separate repositories and T3 projects, so lanes run concurrently side by side, bounded only by each T3 host's `maxParallelRuns`.
-- **Per-host parallel run cap (`maxParallelRuns`):** Stored per T3 host on `t3_connections.max_parallel_runs` (`1..20`, default `3` via `DEFAULT_HOST_MAX_PARALLEL_RUNS` when `null`, read/written via `D1WorkQueueStore` and preserved when reauthorising a host; there is no REST or Settings UI editor for `maxParallelRuns` yet). The cap counts **every** active session (`queued`, `working`, `waiting_for_approval`, `waiting_subagent`, `offline`) on that host across both `agent_runs` (including manual runs and running umbrella children) and `project_t3_threads`. `reserveWorkQueueLaunch` arbitrates the last slot in a single conditional SQL `INSERT ... SELECT` (using idempotent `clientRequestId` `wq:<entryId>` or `wq:<entryId>:child` and releasing stale reservations older than `10` minutes).
+- **Per-host parallel run cap (`maxParallelRuns`):** Stored per T3 host on `t3_connections.max_parallel_runs` (`1..20`, default `3` via `DEFAULT_HOST_MAX_PARALLEL_RUNS` when `null`, read/written via `D1WorkQueueStore` and preserved when reauthorising a host; there is no REST or Settings UI editor for `maxParallelRuns` yet). The cap counts **every** active session (`queued`, `working`, `waiting_for_approval`, `waiting_subagent`, `offline`, and a `limited` run only while a failover continuation is in flight) on that host across both `agent_runs` (including manual runs and running umbrella children) and `project_t3_threads`. `reserveWorkQueueLaunch` arbitrates the last slot in a single conditional SQL `INSERT ... SELECT` (using idempotent `clientRequestId` `wq:<entryId>` or `wq:<entryId>:child` and releasing stale reservations older than `10` minutes).
 - **Single-task lane (1 queued task in a project):** Launches directly on its own worktree branch `bitig/<code>` (`umbrellaTaskId: null`) with its snapshotted `resolvedSelection`, and opens its own pull request when finished.
 - **Multi-task lane (2+ queued tasks in a project):** Confirm creates an approved queue umbrella task in that project (`Queue: BIT-92..BIT-102` when contiguous, `Queue: BIT-92, BIT-95` up to 5 codes, or `Queue: BIT-92..BIT-110 (N tasks)` above 5; labelled `work-queue`), sets explicit `task.parentId = umbrella.id` on every queued task in that lane (never setting `dependsOn` on the umbrella), and records `umbrellaTaskId = umbrella.id` on each queue item.
   - The dispatcher launches **only** the queue umbrella session; the umbrella agent drives its children through the standard Section 6 flow (`start_ready_children` → `bitig/<child-code>` worktrees → ordered merges → `make check` → `report_child_merge` → **one pull request** for the lane).
@@ -291,7 +293,7 @@ Each Bitig project forms an independent **lane** (`work_queue_items.lane = proje
 - **Failure isolation across lanes and unrelated tasks:** If a task run fails, stops, or finishes without completing the task (or throws on launch), its queue item moves to `failed`. Items that `dependsOn` the failed task remain `waiting` (`Dependency <id> failed`), while unrelated items and other project lanes keep running normally. While a failed item remains unretried, the queue stays `active` rather than closing as `done`.
 - **Umbrella `needsHuman` (merge conflict or failing `make check`):** If a lane's queue umbrella sets `needsHuman`, only that lane pauses (`Lane paused: <reason>`); other project lanes continue.
 - **T3 host offline:** Launches fall back to `agent_runs.state = "queued"` (`t3_run_requests`) while the queue item becomes `ready` (`T3 host offline or waiting to dispatch`), draining automatically on reconnect after re-running `checkWorkQueueLaunch`.
-- **Host/provider usage limits:** Errors matching usage, rate, credit, or quota limits stamp `Host usage limit: <reason>` onto open items mapped to **that host**, holding further launches on that host while other connected hosts continue. Explicitly pausing and resuming the queue (`queue.updatedAt > entry.updatedAt`) clears the hold without automatic paid escalation.
+- **Provider usage limits:** There is no host-wide hold. A usage-limit launch error records that provider in the host's health ledger and the dispatcher retries once, which substitutes an equivalent model. An item waits (`All providers at limit until HH:MM`, UTC) only when no provider at its level or one up is available. A running item whose run is paused as `limited` stays `running` with the same reason, and a queue umbrella is not handed a child back as failed while it fails over or is paused.
 - **Expired T3 OAuth sign-in:** An expired host token (`expiresAt <= now` or `401`) records `T3 sign-in expired; reconnect before resuming the queue` on the item, pauses the queue (`state: "paused"`), and broadcasts `work_queue.updated`.
 - **Mid-queue task edits:** Before launching (and before draining an offline run), the dispatcher re-checks live task state: tasks archived, completed externally, deleted, moved across projects, or reparented elsewhere are `skipped` with the reason; tasks whose approval was revoked or that gained `needsHuman` are held as `waiting`.
 - **Dashboard controls (`WorkQueuePanel`):**
@@ -309,20 +311,49 @@ Each Bitig project forms an independent **lane** (`work_queue_items.lane = proje
 
 ---
 
-## 8. What needs a person
+## 8. Provider failover (#BIT-291)
+
+How failover decides is described in [`architecture.md`](architecture.md#7-provider-failover-cloudflare-mode). This section covers setup and operation.
+
+### Host setup
+
+**Turn off T3's "auto resume at reset" on every host Bitig orchestrates.** Bitig resumes paused runs itself.
+
+### Model map and failover order
+
+**Settings → Organisation → Model levels** (organisation `owner`, for the active organisation) shows the model map for one host or for the organisation-wide default.
+
+1. **Suggest levels for new models** places unmapped catalog models with built-in family rules, then asks the AI router about the rest. Suggestions are not used until confirmed.
+2. Confirm, reject or move models. Order within a level is the rank; the first confirmed model of the first provider is also the level's launch model.
+3. On a host, edit the **Failover order**.
+
+A level needs confirmed models from at least two providers before a run at that level can move. With only one, a limited run waits for that provider to return.
+
+### While a run is failing over
+
+- Each move or pause is recorded as a task comment.
+- The task shows a badge such as `On GPT Codex (Claude at limit)`, `Retrying after network error` or `Paused until 15:00, all providers at limit`.
+- **Resume now** tries a paused or retry-waiting run immediately. **Continue on …** moves a `limited`, `failed` or `stopped` run to a confirmed model at its level or higher.
+- **Settings** lists active limits and cooldowns under **Provider Health**; an owner can clear an entry recorded in error.
+- When no provider can take a new launch: **Start in T3** is refused with the reason, `start_ready_children` reports the child as skipped, an offline queued launch stays queued, and a work queue item waits.
+
+---
+
+## 9. What needs a person
 
 Bitig keeps humans in control of every privilege boundary, cost escalation, and irreversible git action:
 
 - **Approving agent-created tasks (`pendingApproval`):** Every task an agent creates via `add_task` starts with `pendingApproval: true`. Agents cannot approve tasks (including via MCP `queue_tasks`) or start T3 runs for unapproved tasks; a person approves them in the web UI (task detail or the work-queue plan preview), CLI (`bitig tasks approve`), or REST (`PATCH /api/tasks/:id` with `{ "pendingApproval": null }` or `POST /api/work-queue` with `approvals`).
 - **Owner-only administration:** Connecting T3 hosts, registering host folders, editing organisation task levels and model mappings (`/api/orgs/:id/run-levels`), and configuring the AI router endpoint and token (`/api/orgs/:id/ai-router`) require the organisation `owner` role.
-- **Retry on the next level up (`nextLevelUp`):** When a run fails (`state: "failed"`) or a task sets `needsHuman` while assigned to a level below the organisation's highest level, Bitig includes `nextLevelUp` on `GET /api/tasks/:id/run-profile`, `GET /api/tasks/:id/t3-run`, and MCP `get_task`, and offers one-click **Retry on <Next Level>** / **Retry on next level up** buttons in the task's T3 section and the dashboard work-queue panel. **Nothing escalates to a higher level automatically.**
+- **Failover that cannot continue:** Bitig sets `needsHuman` when a provider is out of paid credit, a switch or relaunch fails, the run's level is unknown, or temporary errors caused 3 provider switches without a new checkpoint or commit.
+- **Retry on the next level up (`nextLevelUp`):** When a run fails (`state: "failed"`) or a task sets `needsHuman` while assigned to a level below the organisation's highest level, Bitig includes `nextLevelUp` on `GET /api/tasks/:id/run-profile`, `GET /api/tasks/:id/t3-run`, and MCP `get_task`, and offers one-click **Retry on <Next Level>** / **Retry on next level up** buttons in the task's T3 section and the dashboard work-queue panel. It is not offered for usage-limit or temporary-error stops. **A failed run is never retried on a higher level automatically**; the only automatic step up is provider failover when no provider is available at the run's level.
 - **Child task blockers (`needsHuman` or failed session):** If a child task sets `needsHuman` or its T3 session fails/stops, its sibling tasks finish normally and the batch resume message reports the blocked or failed child to the umbrella. Either a person resolves the child's question/failure and retries it, or the umbrella stops and sets `needsHuman` on the umbrella task if it cannot proceed.
 - **Unsafe merge conflicts or failing checks:** If merging a child branch into the integration branch produces a conflict the umbrella agent cannot resolve with confidence, or if `make check` fails after the merge, the umbrella aborts the conflicting merge, posts a comment with the exact conflict or failure output, and sets `needsHuman` on the umbrella task.
 - **Pull request review and task archiving:** People review and merge the umbrella's (or single-task lane's) pull request into the default branch and move completed tasks from `done` to `archived`. Agents never merge into the default branch or archive tasks.
 
 ---
 
-## 9. API & MCP reference
+## 10. API & MCP reference
 
 ### REST endpoints
 
@@ -330,6 +361,13 @@ Bitig keeps humans in control of every privilege boundary, cost escalation, and 
 | --- | --- | --- |
 | `GET /api/orgs/:id/run-levels` | Member | List the organisation's ordered run levels and model bindings (`?hostId=<id>` resolves host-specific bindings) |
 | `PUT /api/orgs/:id/run-levels` | Owner | Save ordered run levels, default/per-host model bindings, and `replacementKeys` for removed levels |
+| `GET /api/orgs/:id/model-levels` | Owner | Read the model map, catalog and failover order (`?hostId=<id>`; omit for the organisation-wide default) |
+| `PUT /api/orgs/:id/model-levels` | Owner | Save one scope's model mappings and, for a host, its failover order |
+| `POST /api/orgs/:id/model-levels/suggest` | Owner | Suggest levels for unmapped models in a scope |
+| `GET /api/t3/provider-health` | Member | List active provider limits and cooldowns (`?hostId=<id>`) |
+| `DELETE /api/t3/hosts/:hostId/provider-health/:providerInstanceId` | Owner | Clear a provider's health entries on a host (`?pool=<pool>`) |
+| `POST /api/tasks/:id/t3-run/resume` | Editor / Owner | Resume a paused or retry-waiting run now |
+| `POST /api/tasks/:id/t3-run/continue` | Editor / Owner | Continue a paused or stopped run on `{ selection }` |
 | `GET /api/orgs/:id/ai-router` | Owner | Read AI router configuration (`baseUrl`, `model`, `apiStyle`, `hasToken`, `tokenStatus`, `tokenLast4`, `enabled`, `configured`) |
 | `PUT /api/orgs/:id/ai-router` | Owner | Configure AI router endpoint, model, style, encrypted token, or enabled state |
 | `DELETE /api/orgs/:id/ai-router` | Owner | Delete AI router configuration and stored token |

@@ -314,6 +314,26 @@ default_project: bitig
 
 ---
 
+## Provider Failover (Cloudflare Mode)
+
+When a T3 task run stops because a provider hit its usage limit or had a temporary error, Bitig continues the same task on another provider. It is on by default.
+
+- **Before launch:** a provider that is limited or degraded on the host is skipped, and the task starts on an equivalent model.
+- **Failover order:** Claude → OpenAI → Gemini by default (Antigravity where that is how the host reaches Gemini). An organisation owner can change it per host.
+- **Model levels:** models on the same run level count as equivalent. If no provider has one available, Bitig goes one level up, never down. Only mappings a person has confirmed are used.
+- **Provider health:** limits and cooldowns are recorded per organisation **and host**, and shared by every task on that host.
+- **Timing:** a temporary error is retried once on the same provider after about 30 seconds; a second failure switches providers and cools the first down for 15 minutes. A usage limit with no stated reset time is assumed to last 5 hours.
+- **All providers out:** the run is paused as `limited` and Bitig resumes it at the nearest reset. A run does not switch back just because its earlier provider recovered.
+
+**Setup:**
+
+1. **Turn off T3's "auto resume at reset" on every host Bitig orchestrates.** Bitig does the resuming; leaving it on can continue the same task twice.
+2. Connect the host in **Settings**, then open **Settings → Organisation → Model levels**, pick the host, click **Suggest levels for new models**, and confirm the mappings for at least two providers. Check the **Failover order** and save.
+
+Details: [`docs/architecture.md`](./docs/architecture.md#7-provider-failover-cloudflare-mode) and [`docs/run-orchestration.md`](./docs/run-orchestration.md#8-provider-failover-bit-291).
+
+---
+
 ## Development & Testing
 
 ```bash
