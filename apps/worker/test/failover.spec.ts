@@ -1,0 +1,420 @@
+import { env } from "cloudflare:workers";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_ORGANISATION_ID, defaultIdGenerator, type AgentRun, type Task } from "@bitig/core";
+import { D1Storage, T3D1Store } from "@bitig/storage-d1";
+import {
+  CONTINUATION_LEASE_MS,
+  DEGRADED_COOLDOWN_MS,
+  TRANSIENT_RETRY_DELAY_MS,
+  TRANSIENT_RETRY_PROMPT,
+  UNKNOWN_RESET_MS,
+  continueAfterStop,
+  isFailoverRun,
+  isFailoverStop,
+  resumeLimitedRun,
+  type FailoverDeps,
+} from "../src/failover/continue";
+import { applyD1Migrations } from "./helpers/d1-migrations";
+
+const HOST = "host-failover";
+const START = Date.parse("2026-12-03T10:00:00.000Z");
+const HOUR_MS = 60 * 60_000;
+const AUTHOR = "bitig";
+
+/** Default chain order is Claude, then OpenAI, then Gemini; instances of one family keep their listed order. */
+const MODELS = [
+  { providerInstanceId: "claudeAgent", model: "claude-opus" },
+  { providerInstanceId: "claudeBackup", model: "claude-opus-backup" },
+  { providerInstanceId: "codex", model: "gpt-codex", options: [{ id: "reasoningEffort", value: "high" }] },
+  { providerInstanceId: "antigravity", model: "gemini-pro" },
+] as const;
+
+const USAGE_LIMIT_TEXT = "Claude usage limit reached. This turn is paused until the limit resets in 2h.";
+const UNKNOWN_RESET_LIMIT_TEXT = "You've hit your usage limit.";
+const TRANSIENT_TEXT = "API Error: 529 overloaded";
+
+type Runtime = FailoverDeps["runtime"] & {
+  switchModel: ReturnType<typeof vi.fn<FailoverDeps["runtime"]["switchModel"]>>;
+  send: ReturnType<typeof vi.fn<FailoverDeps["runtime"]["send"]>>;
+};
+
+interface Fixture {
+  deps: FailoverDeps;
+  runtime: Runtime;
+  store: T3D1Store;
+  storage: D1Storage;
+  task: Task;
+  advance(milliseconds: number): void;
+  now(): number;
+  read(): Promise<AgentRun>;
+  /** Stores the run as stopped, the way a live poll does, and hands the stop to failover. */
+  stop(text: string): Promise<AgentRun | undefined>;
+  /** Runs the scheduled step of a `limited` run once it is due. */
+  resumeWhenDue(): Promise<AgentRun>;
+}
+
+async function setup(models: readonly (typeof MODELS)[number][] = MODELS): Promise<Fixture> {
+  const storage = new D1Storage(env.DB);
+  const store = new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID);
+  const project = await storage.createProject({ name: `Failover ${defaultIdGenerator()}` });
+  const created = await storage.saveTask({ projectId: project.id, title: "Continue safely" });
+  await env.DB.prepare("UPDATE tasks SET pending_approval = 0, status = 'in_progress' WHERE id = ?").bind(created.id).run();
+  const task = (await storage.getTask(created.id)) ?? created;
+
+  let clock = START;
+  await store.saveAgentRun({
+    id: defaultIdGenerator(),
+    taskId: task.id,
+    hostId: HOST,
+    t3ProjectId: "t3-project",
+    threadId: "thread-1",
+    state: "working",
+    providerInstanceId: "claudeAgent",
+    model: "claude-opus",
+    modelOptions: [{ id: "effort", value: "high" }],
+    modelSource: "profile_level",
+    levelKey: "strong",
+    workspaceStrategy: "worktree",
+    startedAt: clock,
+    updatedAt: clock,
+  });
+  for (const entry of models) {
+    await store.providerFailover.setModelLevel({
+      hostId: HOST,
+      providerInstanceId: entry.providerInstanceId,
+      model: entry.model,
+      options: "options" in entry ? entry.options.map((option) => ({ ...option })) : null,
+      levelKey: "strong",
+      rank: 0,
+      status: "confirmed",
+      source: "manual",
+      now: clock,
+    });
+  }
+
+  const runtime: Runtime = {
+    capabilities: { inPlaceModelSwitch: true, structuredFailures: false },
+    listModels: vi.fn<FailoverDeps["runtime"]["listModels"]>().mockResolvedValue([]),
+    switchModel: vi.fn<FailoverDeps["runtime"]["switchModel"]>().mockResolvedValue(undefined),
+    send: vi.fn<FailoverDeps["runtime"]["send"]>().mockResolvedValue(undefined),
+  };
+  const deps: FailoverDeps = { store, storage, runtime, commentAuthor: AUTHOR, now: () => clock };
+  const read = async (): Promise<AgentRun> => {
+    const run = await store.getAgentRunByTaskId(task.id);
+    if (!run) throw new Error("Missing test run");
+    return run;
+  };
+  return {
+    deps,
+    runtime,
+    store,
+    storage,
+    task,
+    advance: (milliseconds) => {
+      clock += milliseconds;
+    },
+    now: () => clock,
+    read,
+    stop: async (text) => {
+      clock += 1_000;
+      const stopped = await store.updateAgentRunState(task.id, { state: "failed", now: clock });
+      if (!stopped) throw new Error("Missing test run");
+      return continueAfterStop(deps, stopped, text);
+    },
+    resumeWhenDue: async () => {
+      const run = await read();
+      if (run.resumeAt) clock = Math.max(clock, Date.parse(run.resumeAt));
+      return resumeLimitedRun(deps, run);
+    },
+  };
+}
+
+async function health(store: T3D1Store, now: number) {
+  return store.providerFailover.listActiveProviderHealth(HOST, now);
+}
+
+async function comments(storage: D1Storage, taskId: string): Promise<string[]> {
+  return (await storage.getComments(taskId)).map((comment) => comment.body);
+}
+
+describe("continuing a stopped run on the next provider (BIT-297)", () => {
+  beforeEach(async () => {
+    await applyD1Migrations(env.DB);
+    await env.DB.prepare("DELETE FROM provider_health").run();
+    await env.DB.prepare("DELETE FROM model_levels").run();
+    await env.DB.prepare("DELETE FROM host_provider_orders").run();
+  });
+
+  it("marks a provider at its usage limit until the parsed reset and continues in place on the next provider", async () => {
+    const fixture = await setup();
+    const continued = await fixture.stop(USAGE_LIMIT_TEXT);
+    const stoppedAt = fixture.now();
+
+    expect(await health(fixture.store, stoppedAt)).toEqual([
+      expect.objectContaining({
+        providerInstanceId: "claudeAgent",
+        status: "limited",
+        untilSource: "parsed",
+        until: new Date(stoppedAt + 2 * HOUR_MS).toISOString(),
+      }),
+    ]);
+    // Claude's other instance comes next in the default chain and keeps the effort value it maps to.
+    expect(fixture.runtime.switchModel).toHaveBeenCalledExactlyOnceWith(
+      { hostId: HOST, sessionId: "thread-1" },
+      { providerInstanceId: "claudeBackup", model: "claude-opus-backup" },
+    );
+    const message = fixture.runtime.send.mock.calls[0]?.[1];
+    expect(message?.prompt).toContain("Continue where you left off");
+    expect(message?.prompt).toContain("git status");
+    expect(message?.prompt).toContain("claude-opus (claudeAgent) hit its usage limit");
+
+    const run = await fixture.read();
+    expect(continued).toEqual(run);
+    expect(run).toMatchObject({
+      state: "working",
+      providerInstanceId: "claudeBackup",
+      model: "claude-opus-backup",
+      levelKey: "strong",
+      modelSource: "profile_level",
+      failoverAttempt: 1,
+      providerHistory: [
+        { providerInstanceId: "claudeAgent", model: "claude-opus", leftReason: "usage_limit" },
+        { providerInstanceId: "claudeBackup", model: "claude-opus-backup", levelKey: "strong" },
+      ],
+    });
+    expect(run).not.toHaveProperty("resumeAt");
+    expect(run).not.toHaveProperty("transientFailures");
+    expect(await comments(fixture.storage, fixture.task.id)).toEqual([
+      "claude-opus (claudeAgent) hit its usage limit. Continued in place on claude-opus-backup (claudeBackup) at level strong.",
+    ]);
+    expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toBeUndefined();
+  });
+
+  it("assumes a 5 hour limit when the stop text names no reset time", async () => {
+    const fixture = await setup();
+    await fixture.stop(UNKNOWN_RESET_LIMIT_TEXT);
+    expect(await health(fixture.store, fixture.now())).toEqual([
+      expect.objectContaining({
+        providerInstanceId: "claudeAgent",
+        status: "limited",
+        untilSource: "default",
+        until: new Date(fixture.now() + UNKNOWN_RESET_MS).toISOString(),
+      }),
+    ]);
+  });
+
+  it("never switches back, then asks a person when no provider at the level is left", async () => {
+    const fixture = await setup();
+    await fixture.stop(USAGE_LIMIT_TEXT);
+    // Long after Claude's limit window ended, the run still never returns to Claude.
+    fixture.advance(6 * HOUR_MS);
+    await fixture.stop(USAGE_LIMIT_TEXT);
+    await fixture.stop("usage_limit_exceeded");
+    expect(fixture.runtime.switchModel.mock.calls.map(([, selection]) => selection.providerInstanceId)).toEqual([
+      "claudeBackup",
+      "codex",
+      "antigravity",
+    ]);
+    // Codex keeps the run's effort under its own option name, as mapped.
+    expect(fixture.runtime.switchModel.mock.calls[1]?.[1].options).toEqual([{ id: "reasoningEffort", value: "high" }]);
+
+    const result = await fixture.stop("Quota exceeded for gemini. Rate limit reached.");
+    expect(result).toBeUndefined();
+    expect(fixture.runtime.switchModel).toHaveBeenCalledTimes(3);
+    const task = await fixture.storage.getTask(fixture.task.id);
+    expect(task?.needsHuman).toMatch(/no other provider has a confirmed model at level strong/);
+    const run = await fixture.read();
+    expect(run).toMatchObject({ state: "failed", providerInstanceId: "antigravity", failoverAttempt: 3 });
+    expect(run.providerHistory?.map((visit) => visit.leftReason)).toEqual([
+      "usage_limit",
+      "usage_limit",
+      "usage_limit",
+      "usage_limit",
+    ]);
+    expect(isFailoverRun(run)).toBe(true);
+  });
+
+  it("retries the same provider once about 30s after a temporary error, then fails over and marks it degraded", async () => {
+    const fixture = await setup();
+    const waiting = await fixture.stop(TRANSIENT_TEXT);
+    const stoppedAt = fixture.now();
+    expect(waiting).toMatchObject({
+      state: "limited",
+      resumeAt: new Date(stoppedAt + TRANSIENT_RETRY_DELAY_MS).toISOString(),
+      providerInstanceId: "claudeAgent",
+    });
+    expect(isFailoverRun(await fixture.read())).toBe(true);
+    expect(await health(fixture.store, stoppedAt)).toEqual([]);
+
+    // Not due yet: nothing is sent.
+    fixture.advance(TRANSIENT_RETRY_DELAY_MS - 1);
+    expect(await resumeLimitedRun(fixture.deps, await fixture.read())).toMatchObject({ state: "limited" });
+    expect(fixture.runtime.send).not.toHaveBeenCalled();
+
+    const retried = await fixture.resumeWhenDue();
+    expect(retried).toMatchObject({ state: "working", providerInstanceId: "claudeAgent" });
+    expect(retried).not.toHaveProperty("resumeAt");
+    expect(fixture.runtime.switchModel).not.toHaveBeenCalled();
+    expect(fixture.runtime.send).toHaveBeenCalledExactlyOnceWith(
+      { hostId: HOST, sessionId: "thread-1" },
+      expect.objectContaining({ prompt: TRANSIENT_RETRY_PROMPT }),
+    );
+
+    await fixture.stop(TRANSIENT_TEXT);
+    expect(await health(fixture.store, fixture.now())).toEqual([
+      expect.objectContaining({
+        providerInstanceId: "claudeAgent",
+        status: "degraded",
+        untilSource: "default",
+        until: new Date(fixture.now() + DEGRADED_COOLDOWN_MS).toISOString(),
+      }),
+    ]);
+    expect(await fixture.read()).toMatchObject({
+      state: "working",
+      providerInstanceId: "claudeBackup",
+      failoverAttempt: 1,
+      transientFailures: 1,
+    });
+    expect(await comments(fixture.storage, fixture.task.id)).toEqual([
+      "claude-opus (claudeAgent) stopped with a temporary provider error. Bitig retried it once on the same provider.",
+      "claude-opus (claudeAgent) failed twice with a temporary provider error. Continued in place on claude-opus-backup (claudeBackup) at level strong.",
+    ]);
+  });
+
+  it("treats a new checkpoint as progress, so the next temporary error is retried instead of failing over", async () => {
+    const fixture = await setup();
+    await fixture.stop(TRANSIENT_TEXT);
+    await fixture.resumeWhenDue();
+    await fixture.storage.saveCheckpoint({
+      taskId: fixture.task.id,
+      stepIndex: 0,
+      status: "IN_PROGRESS",
+      stateSnapshot: { summary: "Step done", modifiedArtifacts: [], decisionsMade: [], nextStepInstructions: "Next" },
+    });
+
+    const waiting = await fixture.stop(TRANSIENT_TEXT);
+    expect(waiting).toMatchObject({ state: "limited", providerInstanceId: "claudeAgent" });
+    expect(fixture.runtime.switchModel).not.toHaveBeenCalled();
+    expect(await health(fixture.store, fixture.now())).toEqual([]);
+  });
+
+  it("stops after 3 temporary-error failovers without progress and asks a person", async () => {
+    const fixture = await setup();
+    for (let failover = 0; failover < 3; failover += 1) {
+      await fixture.stop(TRANSIENT_TEXT);
+      await fixture.resumeWhenDue();
+      await fixture.stop(TRANSIENT_TEXT);
+    }
+    expect(await fixture.read()).toMatchObject({ providerInstanceId: "antigravity", failoverAttempt: 3, transientFailures: 3 });
+
+    await fixture.stop(TRANSIENT_TEXT);
+    await fixture.resumeWhenDue();
+    const result = await fixture.stop(TRANSIENT_TEXT);
+    expect(result).toBeUndefined();
+    expect(fixture.runtime.switchModel).toHaveBeenCalledTimes(3);
+    expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toMatch(
+      /after 3 provider switches without a new checkpoint or commit/,
+    );
+    expect(await fixture.read()).toMatchObject({ state: "failed", providerInstanceId: "antigravity" });
+  });
+
+  it("asks a person on a credit stop and leaves sign-in and other stops to the normal stop handling", async () => {
+    const fixture = await setup();
+    for (const text of ["Please run /login · API Error: 401 authentication_error", "Tests failed: 3 assertions"]) {
+      expect(await fixture.stop(text)).toBeUndefined();
+      expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toBeUndefined();
+    }
+
+    expect(await fixture.stop("Credit balance is too low")).toBeUndefined();
+    expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toMatch(/Add credit/);
+    expect(fixture.runtime.switchModel).not.toHaveBeenCalled();
+    expect(fixture.runtime.send).not.toHaveBeenCalled();
+    expect(await health(fixture.store, fixture.now())).toEqual([]);
+    const run = await fixture.read();
+    expect(run).toMatchObject({ state: "failed", providerInstanceId: "claudeAgent" });
+    expect(run).not.toHaveProperty("providerHistory");
+  });
+
+  it("leaves a stop alone while the task waits on a person or is no longer in progress", async () => {
+    const fixture = await setup();
+    await fixture.storage.updateTask(fixture.task.id, { needsHuman: "Answer the question" });
+    expect(await fixture.stop(USAGE_LIMIT_TEXT)).toBeUndefined();
+    await fixture.storage.updateTask(fixture.task.id, { needsHuman: null, status: "done" });
+    expect(await fixture.stop(USAGE_LIMIT_TEXT)).toBeUndefined();
+    expect(fixture.runtime.switchModel).not.toHaveBeenCalled();
+    expect(await health(fixture.store, fixture.now())).toEqual([]);
+  });
+
+  it("continues a stop once when two polls handle it at the same time", async () => {
+    const fixture = await setup();
+    const stopped = await fixture.store.updateAgentRunState(fixture.task.id, { state: "failed", now: fixture.now() });
+    if (!stopped) throw new Error("Missing test run");
+    await Promise.all([
+      continueAfterStop(fixture.deps, stopped, USAGE_LIMIT_TEXT),
+      continueAfterStop(fixture.deps, stopped, USAGE_LIMIT_TEXT),
+    ]);
+    expect(fixture.runtime.switchModel).toHaveBeenCalledTimes(1);
+    expect(fixture.runtime.send).toHaveBeenCalledTimes(1);
+    expect(await fixture.read()).toMatchObject({ state: "working", failoverAttempt: 1 });
+  });
+
+  it("asks a person when the runtime refuses the switch, without offering a stronger level", async () => {
+    const fixture = await setup();
+    fixture.runtime.switchModel.mockRejectedValueOnce(new Error("The T3 thread is working."));
+    const result = await fixture.stop(USAGE_LIMIT_TEXT);
+    expect(result).toBeUndefined();
+    expect(fixture.runtime.send).not.toHaveBeenCalled();
+    expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toMatch(
+      /could not continue the run on claude-opus-backup \(claudeBackup\): The T3 thread is working\./,
+    );
+    const run = await fixture.read();
+    // The run is still on the provider it left, so its stop stays a failover stop.
+    expect(run).toMatchObject({ state: "failed", providerInstanceId: "claudeAgent", failoverAttempt: 1 });
+    expect(isFailoverRun(run)).toBe(true);
+  });
+
+  it("repeats a step whose lease expired with the same idempotency key", async () => {
+    const fixture = await setup();
+    const store = fixture.store;
+    // The worker dies after sending, before it records the run as working.
+    const crashing: FailoverDeps = {
+      ...fixture.deps,
+      store: {
+        claimAgentRunFailover: (observed, patch, now) =>
+          patch.state === "working" ? Promise.resolve(undefined) : store.claimAgentRunFailover(observed, patch, now),
+        getAgentRunByTaskId: (taskId) => store.getAgentRunByTaskId(taskId),
+        listRunLevels: (options) => store.listRunLevels(options),
+        getProjectRunSettings: (projectId) => store.getProjectRunSettings(projectId),
+        providerFailover: store.providerFailover,
+      },
+    };
+    const stopped = await store.updateAgentRunState(fixture.task.id, { state: "failed", now: fixture.now() });
+    if (!stopped) throw new Error("Missing test run");
+    const leased = await continueAfterStop(crashing, stopped, USAGE_LIMIT_TEXT);
+    expect(leased).toMatchObject({
+      state: "limited",
+      resumeAt: new Date(fixture.now() + CONTINUATION_LEASE_MS).toISOString(),
+    });
+
+    // Inside the lease nothing is repeated.
+    await resumeLimitedRun(fixture.deps, await fixture.read());
+    expect(fixture.runtime.send).toHaveBeenCalledTimes(1);
+
+    const resumed = await fixture.resumeWhenDue();
+    expect(resumed).toMatchObject({ state: "working", providerInstanceId: "claudeBackup" });
+    expect(fixture.runtime.switchModel).toHaveBeenCalledTimes(2);
+    const [first, second] = fixture.runtime.send.mock.calls.map(([, message]) => message);
+    expect(second?.clientRequestId).toBe(first?.clientRequestId);
+    expect(second?.prompt).toBe(first?.prompt);
+  });
+
+  it("recognises failover stops from their text", () => {
+    const claude = { providerInstanceId: "claudeAgent", model: "claude-opus" };
+    expect(isFailoverStop(claude, USAGE_LIMIT_TEXT, START)).toBe(true);
+    expect(isFailoverStop(claude, TRANSIENT_TEXT, START)).toBe(true);
+    expect(isFailoverStop(claude, "Credit balance is too low", START)).toBe(false);
+    expect(isFailoverStop(claude, "Tests failed", START)).toBe(false);
+    expect(isFailoverStop(claude, undefined, START)).toBe(false);
+    expect(isFailoverStop({ providerInstanceId: "custom", model: "local" }, USAGE_LIMIT_TEXT, START)).toBe(false);
+  });
+});

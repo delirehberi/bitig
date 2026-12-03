@@ -431,6 +431,109 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
     expect((await store.getAgentRunByTaskId(CHILD_TASK_ID))?.parentTaskId).toBeUndefined();
   });
 
+  describe("failover state (BIT-297)", () => {
+    const HISTORY = [
+      { providerInstanceId: "claude", model: "opus", levelKey: "strong", startedAt: "2026-11-03T10:00:00.000Z", leftAt: "2026-11-03T11:00:00.000Z", leftReason: "usage_limit" as const },
+      { providerInstanceId: "codex", model: "gpt-codex", options: [{ id: "reasoningEffort", value: "high" }], levelKey: "strong", startedAt: "2026-11-03T11:00:00.000Z" },
+    ];
+
+    async function savedRun(store: T3D1Store) {
+      return store.saveAgentRun({
+        ...runInput(PARENT_TASK_ID, "thread-parent"),
+        state: "failed",
+        providerInstanceId: "claude",
+        model: "opus",
+        modelSource: "profile_level",
+        levelKey: "strong",
+      });
+    }
+
+    it("omits failover fields until set, then keeps the run's level and source when failover moves the model", async () => {
+      const store = new T3D1Store(env.DB);
+      const run = await savedRun(store);
+      expect(run).not.toHaveProperty("resumeAt");
+      expect(run).not.toHaveProperty("failoverAttempt");
+      expect(run).not.toHaveProperty("transientFailures");
+      expect(run).not.toHaveProperty("providerHistory");
+
+      const claimed = await store.claimAgentRunFailover(
+        run,
+        {
+          state: "working",
+          resumeAt: "2026-11-03T11:00:30.000Z",
+          failoverAttempt: 1,
+          transientFailures: 2,
+          providerHistory: HISTORY,
+          selection: { providerInstanceId: "codex", model: "gpt-codex", options: [{ id: "reasoningEffort", value: "high" }] },
+          levelKey: "strong",
+        },
+        LATER,
+      );
+
+      expect(claimed).toMatchObject({
+        state: "working",
+        resumeAt: "2026-11-03T11:00:30.000Z",
+        failoverAttempt: 1,
+        transientFailures: 2,
+        providerHistory: HISTORY,
+        providerInstanceId: "codex",
+        model: "gpt-codex",
+        modelOptions: [{ id: "reasoningEffort", value: "high" }],
+        modelSource: "profile_level",
+        levelKey: "strong",
+        updatedAt: new Date(LATER).toISOString(),
+      });
+      expect(await store.getAgentRunByTaskId(PARENT_TASK_ID)).toEqual(claimed);
+    });
+
+    it("applies a claim once: concurrent, stale and replaced-thread claims are refused", async () => {
+      const store = new T3D1Store(env.DB);
+      const run = await savedRun(store);
+
+      const results = await Promise.all([
+        store.claimAgentRunFailover(run, { state: "limited", resumeAt: "2026-11-03T11:00:30.000Z" }, LATER),
+        store.claimAgentRunFailover(run, { state: "limited", resumeAt: "2026-11-03T11:01:00.000Z" }, LATER),
+      ]);
+      const winners = results.filter((result) => result !== undefined);
+      expect(winners).toHaveLength(1);
+
+      // The original observation is stale now (state and resumeAt changed).
+      expect(await store.claimAgentRunFailover(run, { failoverAttempt: 1 }, LATER)).toBeUndefined();
+      const current = winners[0];
+      if (!current) throw new Error("Expected one claim to win");
+      expect(await store.claimAgentRunFailover({ ...current, threadId: "replaced" }, { failoverAttempt: 1 }, LATER)).toBeUndefined();
+      expect(await store.claimAgentRunFailover({ ...current, failoverAttempt: 3 }, { failoverAttempt: 4 }, LATER)).toBeUndefined();
+
+      const cleared = await store.claimAgentRunFailover(current, { state: "working", resumeAt: null }, LATER);
+      expect(cleared?.state).toBe("working");
+      expect(cleared).not.toHaveProperty("resumeAt");
+    });
+
+    it("refuses claims for another organisation's run", async () => {
+      const store = new T3D1Store(env.DB);
+      const run = await savedRun(store);
+      const otherOrg = new T3D1Store(env.DB, "01a10000-0000-7000-8000-0000000000ff");
+      expect(await otherOrg.claimAgentRunFailover(run, { state: "limited" }, LATER)).toBeUndefined();
+      expect((await store.getAgentRunByTaskId(PARENT_TASK_ID))?.state).toBe("failed");
+    });
+
+    it("starts a relaunched run without the previous run's failover state", async () => {
+      const store = new T3D1Store(env.DB);
+      const run = await savedRun(store);
+      await store.claimAgentRunFailover(
+        run,
+        { state: "limited", resumeAt: "2026-11-03T11:00:30.000Z", failoverAttempt: 2, transientFailures: 1, providerHistory: HISTORY },
+        LATER,
+      );
+
+      const relaunched = await store.saveAgentRun(runInput(PARENT_TASK_ID, "thread-parent-2"));
+      for (const key of ["resumeAt", "failoverAttempt", "transientFailures", "providerHistory"]) {
+        expect(relaunched).not.toHaveProperty(key);
+        expect(await store.getAgentRunByTaskId(PARENT_TASK_ID)).not.toHaveProperty(key);
+      }
+    });
+  });
+
   it("enqueues launches and replies in order, enforces single-flight claims with token fencing, and cancels unattempted requests (BIT-161)", async () => {
     const store = new T3D1Store(env.DB);
     const runId = defaultIdGenerator();

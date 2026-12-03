@@ -1186,23 +1186,23 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     });
   });
 
+  // The shared DDL predates migration 0032; failover tests create the tables they read and drop them after.
+  const dropFailoverTables = [
+    "DROP TABLE IF EXISTS provider_health",
+    "DROP TABLE IF EXISTS model_levels",
+    "DROP TABLE IF EXISTS host_provider_orders",
+  ];
+  const createFailoverTables = [
+    ...dropFailoverTables,
+    "CREATE TABLE provider_health (org_id text NOT NULL, host_id text NOT NULL, provider_instance_id text NOT NULL, pool text DEFAULT '' NOT NULL, status text NOT NULL, since integer NOT NULL, until integer NOT NULL, until_source text NOT NULL, reason text, updated_at integer NOT NULL)",
+    "CREATE UNIQUE INDEX provider_health_scope_unique ON provider_health (org_id, host_id, provider_instance_id, pool)",
+    "CREATE TABLE model_levels (org_id text NOT NULL, host_id text, provider_instance_id text NOT NULL, model text NOT NULL, options text, level_key text NOT NULL, rank integer NOT NULL, status text NOT NULL, source text NOT NULL, updated_at integer NOT NULL)",
+    "CREATE UNIQUE INDEX model_levels_org_host_model_unique ON model_levels (org_id, host_id, provider_instance_id, model)",
+    "CREATE TABLE host_provider_orders (org_id text NOT NULL, host_id text NOT NULL, provider_instance_id text NOT NULL, position integer NOT NULL, updated_at integer NOT NULL)",
+  ];
+
   it("skips a provider at its limit at launch and refuses when every provider at the level is limited (#BIT-295)", async () => {
-    // The shared DDL predates migration 0032; create the failover tables this test reads and drop them after.
-    const dropFailoverTables = [
-      "DROP TABLE IF EXISTS provider_health",
-      "DROP TABLE IF EXISTS model_levels",
-      "DROP TABLE IF EXISTS host_provider_orders",
-    ];
-    await env.DB.batch(
-      [
-        ...dropFailoverTables,
-        "CREATE TABLE provider_health (org_id text NOT NULL, host_id text NOT NULL, provider_instance_id text NOT NULL, pool text DEFAULT '' NOT NULL, status text NOT NULL, since integer NOT NULL, until integer NOT NULL, until_source text NOT NULL, reason text, updated_at integer NOT NULL)",
-        "CREATE UNIQUE INDEX provider_health_scope_unique ON provider_health (org_id, host_id, provider_instance_id, pool)",
-        "CREATE TABLE model_levels (org_id text NOT NULL, host_id text, provider_instance_id text NOT NULL, model text NOT NULL, options text, level_key text NOT NULL, rank integer NOT NULL, status text NOT NULL, source text NOT NULL, updated_at integer NOT NULL)",
-        "CREATE UNIQUE INDEX model_levels_org_host_model_unique ON model_levels (org_id, host_id, provider_instance_id, model)",
-        "CREATE TABLE host_provider_orders (org_id text NOT NULL, host_id text NOT NULL, provider_instance_id text NOT NULL, position integer NOT NULL, updated_at integer NOT NULL)",
-      ].map((sql) => env.DB.prepare(sql)),
-    );
+    await env.DB.batch(createFailoverTables.map((sql) => env.DB.prepare(sql)));
     try {
       await connectT3Host();
       const [connection] = await new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID).listConnections();
@@ -1261,6 +1261,89 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       expect(mockState.toolCalls.filter((call) => call.name === "t3_thread_launch")).toHaveLength(launchCount);
       const refusedTask = await (await request(`/api/tasks/${refused.id}`)).json<Task>();
       expect(refusedTask.status).toBe("todo");
+    } finally {
+      await env.DB.batch(dropFailoverTables.map((sql) => env.DB.prepare(sql)));
+    }
+  });
+
+  it("continues a run that stops on a usage limit on the next provider in place, without offering a stronger level (#BIT-297)", async () => {
+    await env.DB.batch(createFailoverTables.map((sql) => env.DB.prepare(sql)));
+    try {
+      await connectT3Host();
+      const [connection] = await new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID).listConnections();
+      if (!connection) throw new Error("T3 host was not connected");
+      const failover = new D1ProviderFailoverStore(env.DB, connection.orgId);
+      for (const [providerInstanceId, model] of [["prov-claude", "claude-opus-4-7"], ["prov-codex", "gpt-codex-max"]] as const) {
+        await failover.setModelLevel({
+          hostId: connection.id, providerInstanceId, model, levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: Date.now(),
+        });
+      }
+      const project = await (await request("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Bitig", key: "BIT" }),
+      })).json<Project>();
+      await request(`/api/t3/mappings/${project.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ t3ProjectId: "t3-proj-bitig", t3ProjectTitle: "Bitig Workspace" }),
+      });
+      const task = await (await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: project.id, title: "Keeps going on another provider" }),
+      })).json<Task>();
+      mockState.launchThreadId = "thread-usage-limit";
+      const launchRes = await request(`/api/tasks/${task.id}/t3-run`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceStrategy: "worktree", providerInstanceId: "prov-claude", model: "claude-opus-4-7" }),
+      });
+      expect(launchRes.status).toBe(201);
+
+      mockState.threadStatus = "failed";
+      mockState.activeRunId = null;
+      mockState.recentRunStatus = "failed";
+      mockState.threadItems = [
+        { position: 0, type: "user_message", text: "Implement it" },
+        { position: 1, type: "error", title: "Usage limit reached", text: "Claude usage limit reached. Resets in 2h." },
+      ];
+      const liveRes = await request(`/api/tasks/${task.id}/t3-run`);
+      expect(liveRes.status).toBe(200);
+      const live = await liveRes.json<T3TaskRunLiveResponse>();
+      expect(live.run).toMatchObject({
+        state: "working",
+        threadId: "thread-usage-limit",
+        providerInstanceId: "prov-codex",
+        model: "gpt-codex-max",
+        failoverAttempt: 1,
+      });
+      expect(live.nextLevelUp).toBeUndefined();
+      expect(await failover.listActiveProviderHealth(connection.id, Date.now())).toEqual([
+        expect.objectContaining({ providerInstanceId: "prov-claude", status: "limited", untilSource: "parsed" }),
+      ]);
+      const switches = (): number =>
+        mockState.toolCalls.filter((call) => call.name === "t3_thread_configure" && call.arguments.modelSelection).length;
+      expect(mockState.toolCalls.findLast((call) => call.name === "t3_thread_configure")?.arguments).toMatchObject({
+        threadId: "thread-usage-limit",
+        modelSelection: { instanceId: "prov-codex", model: "gpt-codex-max" },
+      });
+      expect(String(mockState.toolCalls.findLast((call) => call.name === "t3_thread_send")?.arguments.message)).toContain(
+        "Run `git status` first",
+      );
+      const comments = await (await request(`/api/tasks/${task.id}/comments`)).json<{ body: string }[]>();
+      expect(comments.map((comment) => comment.body)).toContain(
+        "claude-opus-4-7 (prov-claude) hit its usage limit. Continued in place on gpt-codex-max (prov-codex) at level strong.",
+      );
+
+      // The thread runs on the new provider; later polls neither switch again nor switch back.
+      mockState.threadStatus = "running";
+      mockState.activeRunId = "run-after-failover";
+      mockState.recentRunStatus = "running";
+      const switchCount = switches();
+      const again = await (await request(`/api/tasks/${task.id}/t3-run`)).json<T3TaskRunLiveResponse>();
+      expect(again.run).toMatchObject({ state: "working", providerInstanceId: "prov-codex" });
+      expect(switches()).toBe(switchCount);
     } finally {
       await env.DB.batch(dropFailoverTables.map((sql) => env.DB.prepare(sql)));
     }

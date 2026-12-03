@@ -105,7 +105,14 @@ import {
 import type { SaveRunLevelsInput, T3ConnectionRecord, T3D1Store } from "@bitig/storage-d1";
 import { T3McpClient, T3McpError } from "./client";
 import { decryptT3Token } from "./crypto";
-import { T3ModelSwitchConflictError, configureIdleT3Thread } from "./runtime";
+import { T3AgentRuntime, T3ModelSwitchConflictError, configureIdleT3Thread } from "./runtime";
+import {
+  continueAfterStop,
+  isFailoverRun,
+  isFailoverStop,
+  resumeLimitedRun,
+  type FailoverDeps,
+} from "../failover/continue";
 import { ProvidersUnavailableError, applyProviderAvailability, ignoreMissingT3Table } from "./provider-availability";
 import {
   checkWorkQueueLaunch,
@@ -1784,7 +1791,12 @@ async function resolveNextLevelUpForTask(
   taskId: string,
   run: AgentRun | null,
   hostId?: string,
+  stopReason?: string,
 ): Promise<RunLevel | undefined> {
+  // Failover owns usage-limit and temporary-error stops, so a stronger level is not offered for them (#BIT-297).
+  if (run && (isFailoverRun(run) || isFailoverStop(run, stopReason, deps.now ? deps.now() : Date.now()))) {
+    return undefined;
+  }
   const task = await deps.storage.getTask(taskId);
   const isFailedOrNeedsHuman = run?.state === "failed" || Boolean(task?.needsHuman);
   if (!isFailedOrNeedsHuman) {
@@ -1833,7 +1845,7 @@ export async function getTaskT3RunLiveStatus(
     base: T3TaskRunLiveResponse,
     hostId?: string,
   ): Promise<T3TaskRunLiveResponse> => {
-    const nextLevel = await resolveNextLevelUpForTask(deps, taskId, base.run, hostId);
+    const nextLevel = await resolveNextLevelUpForTask(deps, taskId, base.run, hostId, base.stopReason);
     return nextLevel ? { ...base, nextLevelUp: nextLevel } : base;
   };
 
@@ -1843,6 +1855,9 @@ export async function getTaskT3RunLiveStatus(
       run: null,
       pendingQuestions: [],
     });
+  }
+  if (existingRun.state === "limited") {
+    return await withNextLevel({ run: await reconcileLimitedRun(deps, existingRun), pendingQuestions: [] });
   }
 
   const now = deps.now ? deps.now() : Date.now();
@@ -1930,7 +1945,7 @@ export async function getTaskT3RunLiveStatus(
         ? existingRun
         : ((await deps.store.updateAgentRunState(taskId, { state: nextState, now })) ?? existingRun);
 
-    const updatedRun = await persistLiveRunUsage(
+    let updatedRun = await persistLiveRunUsage(
       deps,
       await persistLiveGitMetadata(deps, stateUpdatedRun, live.gitMetadata, now),
       live.runUsage,
@@ -1946,7 +1961,7 @@ export async function getTaskT3RunLiveStatus(
       pendingQuestions: live.pendingQuestions,
       now,
     });
-    await afterRunStateChange(deps, existingRun, updatedRun, live.stopReason, {
+    updatedRun = await afterRunStateChange(deps, existingRun, updatedRun, live.stopReason, {
       forceWorkQueueDispatch: needsHumanSync.changed,
     });
 
@@ -2090,6 +2105,10 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
       pushRun(existingRun, snapshotRun);
       continue;
     }
+    if (existingRun.state === "limited") {
+      pushRun(await reconcileLimitedRun(deps, existingRun), snapshotRun);
+      continue;
+    }
 
     const runHostId = resolveRunHostId(existingRun);
     const mcpClient = runHostId ? clientsByHostId.get(runHostId) : undefined;
@@ -2139,7 +2158,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
               : {}),
           }
         : undefined;
-      const updatedRun = await persistLiveGitMetadata(deps, stateUpdatedRun, listedGitMetadata, now);
+      let updatedRun = await persistLiveGitMetadata(deps, stateUpdatedRun, listedGitMetadata, now);
       if (updatedRun.state !== snapshotRun.state && deps.publishRealtime) {
         await deps.publishRealtime({ type: "agent_run.updated", run: updatedRun }).catch(() => undefined);
       }
@@ -2165,7 +2184,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
       if (needsHumanSync.task) {
         tasksById.set(existingRun.taskId, needsHumanSync.task);
       }
-      await afterRunStateChange(deps, existingRun, updatedRun, undefined, {
+      updatedRun = await afterRunStateChange(deps, existingRun, updatedRun, undefined, {
         forceWorkQueueDispatch: needsHumanSync.changed,
       });
       pushRun(updatedRun, snapshotRun);
@@ -2186,7 +2205,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
           nextState === refreshedAfterUmbrella.state
             ? refreshedAfterUmbrella
             : ((await deps.store.updateAgentRunState(existingRun.taskId, { state: nextState, now })) ?? refreshedAfterUmbrella);
-        const updatedRun = await persistLiveGitMetadata(deps, stateUpdatedRun, live.gitMetadata, now);
+        let updatedRun = await persistLiveGitMetadata(deps, stateUpdatedRun, live.gitMetadata, now);
         if (updatedRun !== snapshotRun && deps.publishRealtime) {
           await deps.publishRealtime({ type: "agent_run.updated", run: updatedRun }).catch(() => undefined);
         }
@@ -2201,7 +2220,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
         if (needsHumanSync.task) {
           tasksById.set(existingRun.taskId, needsHumanSync.task);
         }
-        await afterRunStateChange(deps, existingRun, updatedRun, live.stopReason, {
+        updatedRun = await afterRunStateChange(deps, existingRun, updatedRun, live.stopReason, {
           forceWorkQueueDispatch: needsHumanSync.changed,
         });
         pushRun(updatedRun, snapshotRun);
@@ -2853,10 +2872,72 @@ async function syncPendingRequestNeedsHuman(
   return { task, changed: false };
 }
 
+/** Failover through the runtime interface, connecting to a run's host only when a step needs it (#BIT-297). */
+function failoverDeps(deps: T3ServiceDeps): FailoverDeps {
+  return {
+    store: deps.store,
+    storage: deps.storage,
+    runtime: new T3AgentRuntime((hostId) =>
+      createActiveT3McpClient({
+        store: deps.store,
+        encryptionKey: deps.encryptionKey,
+        hostId,
+        fetchFn: deps.fetchFn,
+        now: deps.now ? deps.now() : Date.now(),
+      }),
+    ),
+    commentAuthor: T3_BITIG_COMMENT_AUTHOR,
+    now: deps.now,
+  };
+}
+
 /**
- * Runs after a run's stored state changed: when a child session just failed or stopped, its
- * umbrella session is told (#BIT-141). A failed handback is logged, never thrown, so reading live
- * status or stopping a thread does not fail because of the umbrella task.
+ * Continues a run that just stopped on a usage limit or a temporary provider error on the next
+ * provider (#BIT-297). Resolves to the run when failover took it over. A failing step is logged and
+ * the normal stop handling applies.
+ */
+async function continueStoppedRun(
+  deps: T3ServiceDeps,
+  run: AgentRun,
+  stopReason: string | undefined,
+): Promise<AgentRun | undefined> {
+  try {
+    const continued = await continueAfterStop(failoverDeps(deps), run, stopReason);
+    if (continued && deps.publishRealtime) {
+      await deps.publishRealtime({ type: "agent_run.updated", run: continued }).catch(() => undefined);
+    }
+    return continued;
+  } catch (error) {
+    console.error("continuing a stopped run on another provider failed", { taskId: run.taskId, error });
+    return undefined;
+  }
+}
+
+/**
+ * A `limited` run is Bitig's until its `resumeAt` (#BIT-297): live T3 state is not read for it.
+ * Once due, its scheduled step runs; a step that ends the run goes through the normal stop handling.
+ */
+async function reconcileLimitedRun(deps: T3ServiceDeps, run: AgentRun): Promise<AgentRun> {
+  let resumed: AgentRun;
+  try {
+    resumed = await resumeLimitedRun(failoverDeps(deps), run);
+  } catch (error) {
+    console.error("resuming a limited run failed", { taskId: run.taskId, error });
+    return run;
+  }
+  if (resumed === run) return run;
+  if (deps.publishRealtime) {
+    await deps.publishRealtime({ type: "agent_run.updated", run: resumed }).catch(() => undefined);
+  }
+  return afterRunStateChange(deps, run, resumed);
+}
+
+/**
+ * Runs after a run's stored state changed. A run that just stopped on a usage limit or a temporary
+ * provider error continues on another provider (#BIT-297) and skips the rest. Otherwise, when a child
+ * session just failed or stopped, its umbrella session is told (#BIT-141). A failed handback is
+ * logged, never thrown, so reading live status or stopping a thread does not fail because of the
+ * umbrella task. Resolves to the run as stored afterwards.
  */
 async function afterRunStateChange(
   deps: T3ServiceDeps,
@@ -2864,9 +2945,13 @@ async function afterRunStateChange(
   updated: AgentRun,
   stopReason?: string,
   options?: { forceWorkQueueDispatch?: boolean | undefined },
-): Promise<void> {
+): Promise<AgentRun> {
   const stateChanged = updated.state !== previous.state;
-  if (!stateChanged && !options?.forceWorkQueueDispatch) return;
+  if (stateChanged) {
+    const continued = await continueStoppedRun(deps, updated, stopReason);
+    if (continued) return continued;
+  }
+  if (!stateChanged && !options?.forceWorkQueueDispatch) return updated;
   if (stateChanged) {
     try {
       await recordWorkQueueFailure(deps, updated, stopReason);
@@ -2875,7 +2960,7 @@ async function afterRunStateChange(
     }
   }
   await dispatchWorkQueuesForT3(deps);
-  if (!stateChanged || !ENDED_CHILD_RUN_STATES.has(updated.state)) return;
+  if (!stateChanged || !ENDED_CHILD_RUN_STATES.has(updated.state)) return updated;
   try {
     await handBackEndedChildRun(deps, updated, stopReason);
   } catch (error) {
@@ -2885,6 +2970,7 @@ async function afterRunStateChange(
       error,
     });
   }
+  return updated;
 }
 
 /**

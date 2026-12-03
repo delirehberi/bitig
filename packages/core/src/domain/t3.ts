@@ -32,7 +32,10 @@ export const AGENT_RUN_STATES = [
   "waiting_for_approval",
   /** The session handed a related task to a child T3 session and waits for it to finish (#BIT-141). */
   "waiting_subagent",
-  /** Every provider at the run's level is out of usage or cooling down; Bitig resumes it at `resume_at` (BIT-294). */
+  /**
+   * Bitig owns the run until `resume_at` (BIT-294): it waits for a same-provider retry or a provider
+   * switch (#BIT-297), or for every provider at its level to come back (#BIT-299).
+   */
   "limited",
   "finished",
   "failed",
@@ -187,9 +190,56 @@ export const AgentRunUsageSchema = z.strictObject({
 });
 export type AgentRunUsage = z.output<typeof AgentRunUsageSchema>;
 
+/** Why a run left a provider during failover (#BIT-297). */
+export const AGENT_RUN_FAILOVER_REASONS = ["usage_limit", "transient"] as const;
+export type AgentRunFailoverReason = (typeof AGENT_RUN_FAILOVER_REASONS)[number];
+
+/**
+ * One provider a run has been on (#BIT-297). The last entry is the provider the run is on, or the one
+ * Bitig is moving it to while the run is `limited`. Earlier entries are never picked again.
+ */
+export const AgentRunProviderVisitSchema = z.strictObject({
+  providerInstanceId: z.string().trim().min(1).max(200),
+  model: z.string().trim().min(1).max(200),
+  options: T3ModelSelectionOptionsSchema.exactOptional(),
+  /** The run level the model was picked at. */
+  levelKey: z.string().trim().min(1).max(64).exactOptional(),
+  /** When the run started on this provider. */
+  startedAt: TimestampSchema,
+  /** Progress baseline: the run's head commit when the visit started or last made progress. */
+  headSha: T3GitCommitShaSchema.exactOptional(),
+  /** Progress baseline: the task's latest checkpoint time when the visit started or last made progress. */
+  checkpointAt: TimestampSchema.exactOptional(),
+  /** When the one same-provider retry after a temporary provider error was scheduled. */
+  retriedAt: TimestampSchema.exactOptional(),
+  /** When the run left this provider; absent on the current provider. */
+  leftAt: TimestampSchema.exactOptional(),
+  leftReason: z.enum(AGENT_RUN_FAILOVER_REASONS).exactOptional(),
+});
+export type AgentRunProviderVisit = z.output<typeof AgentRunProviderVisitSchema>;
+
+export const AgentRunFailoverSchema = z.strictObject({
+  /**
+   * While `limited`: when Bitig next acts on the run. That is a scheduled same-provider retry or a
+   * continuation lease (#BIT-297), or the nearest provider reset (#BIT-299).
+   */
+  resumeAt: TimestampSchema.exactOptional(),
+  /** How many times Bitig moved the run to another provider (#BIT-297). Omitted while 0. */
+  failoverAttempt: z.number().int().positive().exactOptional(),
+  /**
+   * Failovers caused by temporary provider errors since the run last made progress (a new checkpoint
+   * or commit). The loop guard stops at 3 (#BIT-297). Omitted while 0.
+   */
+  transientFailures: z.number().int().positive().exactOptional(),
+  /** Every provider the run has been on, oldest first (#BIT-297). Omitted until the first failover step. */
+  providerHistory: z.array(AgentRunProviderVisitSchema).min(1).exactOptional(),
+});
+export type AgentRunFailover = z.output<typeof AgentRunFailoverSchema>;
+
 export const AgentRunSchema = z.strictObject({
   ...T3GitMetadataSchema.shape,
   ...AgentRunUsageSchema.shape,
+  ...AgentRunFailoverSchema.shape,
   id: IdSchema,
   taskId: IdSchema,
   hostId: T3HostIdSchema.exactOptional(),
