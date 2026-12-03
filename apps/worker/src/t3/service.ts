@@ -105,6 +105,7 @@ import {
 import type { SaveRunLevelsInput, T3ConnectionRecord, T3D1Store } from "@bitig/storage-d1";
 import { T3McpClient, T3McpError } from "./client";
 import { decryptT3Token } from "./crypto";
+import { T3ModelSwitchConflictError, configureIdleT3Thread } from "./runtime";
 import {
   checkWorkQueueLaunch,
   dispatchWorkQueuesForT3,
@@ -128,22 +129,7 @@ export const T3_CAPABILITIES_CACHE_TTL_SECONDS = 5 * 60;
 /** Synthetic origin for Cache API keys; it is never fetched. */
 const T3_CAPABILITIES_CACHE_ORIGIN = "https://t3-capabilities.bitig.internal";
 
-/**
- * A model switch was refused because the thread is mid-turn or unreachable (#BIT-119).
- * The route maps it to HTTP 409.
- */
-export class T3ModelSwitchConflictError extends Error {
-  override readonly name = "T3ModelSwitchConflictError";
-  readonly code = "thread_busy";
-  readonly state: AgentRunState;
-
-  constructor(state: AgentRunState) {
-    super(
-      `The T3 thread is ${state.replaceAll("_", " ")}. Switch models only while it waits for you or after its turn ends.`,
-    );
-    this.state = state;
-  }
-}
+export { T3ModelSwitchConflictError };
 
 export interface T3ServiceDeps {
   store: T3D1Store;
@@ -3975,20 +3961,7 @@ async function switchT3ThreadModel(
     return undefined;
   }
 
-  const live = await mcpClient.readThreadLiveStatus(threadId);
-  const liveState = deriveLiveAgentRunState({
-    thread: live.thread,
-    recentRuns: live.recentRuns,
-    pendingRequestIds: live.pendingRequestIds,
-  });
-  // A pending request keeps a run id open while the thread waits on a person, so only an
-  // active run outside the waiting state counts as mid-turn.
-  const midTurn = Boolean(live.thread?.activeRunId) && liveState !== "waiting_for_approval";
-  if (!canSwitchT3Model(liveState) || midTurn) {
-    throw new T3ModelSwitchConflictError(midTurn ? "working" : liveState);
-  }
-
-  await mcpClient.configureThreadModel(threadId, selection);
+  await configureIdleT3Thread(mcpClient, threadId, selection);
   return {
     from: formatT3ModelSelection(known ?? { ...(stored.model ? { model: stored.model } : {}) }),
     to: formatT3ModelSelection(selection),
