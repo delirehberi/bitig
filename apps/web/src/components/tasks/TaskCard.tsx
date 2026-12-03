@@ -25,7 +25,7 @@ import {
   type TaskStatus,
   type UmbrellaProgressSummary,
 } from "@bitig/core";
-import { ChecklistProgressBadge } from "./Checklist";
+import { ChecklistProgressBadge, CurrentChecklistStep } from "./Checklist";
 import { ApprovalNote } from "./Approval";
 import { BlockedBadge } from "./Blocked";
 import { NeedsHumanNote } from "./NeedsHuman";
@@ -378,6 +378,7 @@ export function TaskCard({
             </div>
           )}
           <ChecklistProgressBadge checklist={task.checklist} />
+          <CurrentChecklistStep checklist={task.checklist} />
           <BlockedBadge task={task} />
           {task.commentCount !== undefined && task.commentCount > 0 && (
             <div

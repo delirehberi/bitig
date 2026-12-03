@@ -12,6 +12,7 @@ import {
   CHECKPOINT_KEY_MAX,
   CHECKLIST_ITEM_TEXT_MAX,
   CHECKLIST_MAX_ITEMS,
+  PLAN_STEP_STATUSES,
   COMMENT_AUTHOR_MAX,
   COMMENT_AUTHOR_TYPES,
   COMMENT_BODY_MAX,
@@ -142,6 +143,11 @@ export const ChecklistItemSchema = z.strictObject({
 });
 
 export const ChecklistSchema = z.array(ChecklistItemSchema).max(CHECKLIST_MAX_ITEMS);
+
+export const PlanStepStatusSchema = z.enum(PLAN_STEP_STATUSES);
+
+/** Steps for a new run plan, in order. Each step is one checklist item's text. */
+export const PlanStepsSchema = z.array(ChecklistItemSchema.shape.text).min(1).max(CHECKLIST_MAX_ITEMS);
 
 /** Why a task needs a person, e.g. a decision or an approval. Set means the task waits on a human. */
 export const NeedsHumanSchema = z.string().trim().min(1).max(NEEDS_HUMAN_MAX);

@@ -41,7 +41,7 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Link } from "../../routing/Link";
 import { taskPageHref } from "../../routing/router";
 import { Markdown } from "../Markdown";
-import { ChecklistProgressBadge, ChecklistView } from "./Checklist";
+import { ChecklistProgressBadge, ChecklistView, CurrentChecklistStep } from "./Checklist";
 import { ApprovalNote } from "./Approval";
 import { NeedsHumanNote } from "./NeedsHuman";
 import { TaskCode } from "./TaskCode";
@@ -388,6 +388,7 @@ export function TaskDetailModal({
             >
               Subtasks <ChecklistProgressBadge checklist={checklist} />
             </h3>
+            <CurrentChecklistStep checklist={checklist} />
             <ChecklistView
               checklist={checklist}
               task={task}

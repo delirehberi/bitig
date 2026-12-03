@@ -4,7 +4,10 @@
  * these and sends it back. Positions are 0-based; out-of-range positions throw
  * `RangeError` so a stale index never edits the wrong item.
  */
+import type { PLAN_STEP_STATUSES } from "./constants";
 import type { ChecklistItem } from "./types";
+
+export type PlanStepStatus = (typeof PLAN_STEP_STATUSES)[number];
 
 export interface ChecklistProgress {
   readonly done: number;
@@ -20,6 +23,11 @@ function assertIndex(checklist: readonly ChecklistItem[], index: number): void {
   if (!Number.isInteger(index) || index < 0 || index >= checklist.length) {
     throw new RangeError(`No checklist item at position ${String(index + 1)} (the list has ${String(checklist.length)})`);
   }
+}
+
+/** The step being worked on now: the first unchecked step that has a start time. */
+export function currentChecklistStep(checklist: readonly ChecklistItem[] | undefined): ChecklistItem | undefined {
+  return checklist?.find((item) => !item.done && item.startedAt !== undefined);
 }
 
 export function addChecklistItem(checklist: readonly ChecklistItem[] | undefined, text: string): ChecklistItem[] {
@@ -48,6 +56,36 @@ export function startChecklistItem(
 ): ChecklistItem[] {
   assertIndex(checklist, index);
   return checklist.map((item, i) => (i === index ? { ...item, startedAt } : { ...item }));
+}
+
+/**
+ * Sets one step's plan state from the existing fields: `doing` is unchecked with
+ * `startedAt`, `done` and `skipped` are checked with `completedAt`, and `todo` is
+ * unchecked with neither. `now` is only used for timestamps not already set.
+ */
+export function setChecklistItemStatus(
+  checklist: readonly ChecklistItem[],
+  index: number,
+  status: PlanStepStatus,
+  now: string,
+): ChecklistItem[] {
+  assertIndex(checklist, index);
+  return checklist.map((item, i) => {
+    if (i !== index) return { ...item };
+    const { text } = item;
+    switch (status) {
+      case "todo":
+        return { text, done: false };
+      case "doing":
+        return { text, done: false, startedAt: item.startedAt ?? now };
+      case "done":
+      case "skipped": {
+        const next: ChecklistItem = { text, done: true, completedAt: item.completedAt ?? now };
+        if (item.startedAt !== undefined) next.startedAt = item.startedAt;
+        return next;
+      }
+    }
+  });
 }
 
 export function renameChecklistItem(checklist: readonly ChecklistItem[], index: number, text: string): ChecklistItem[] {

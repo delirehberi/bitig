@@ -46,6 +46,8 @@ describe("MCP Tools integration", () => {
       "get_task",
       "add_task",
       "update_task",
+      "set_plan",
+      "set_plan_step",
       "complete_task",
       "delete_task",
       "backfill_ticket_codes",
@@ -411,6 +413,58 @@ describe("MCP Tools integration", () => {
 
     await call("delete_comment", { id: asked.id });
     expect(await storage.getComments(task.id)).toMatchObject([{ body: "The staging one." }]);
+  });
+
+  describe("run plan checklist", () => {
+    beforeEach(async () => {
+      await call("create_project", { name: "Bitig", key: "BIT" });
+    });
+
+    it("refuses set_plan over a checklist a person wrote and leaves it unchanged", async () => {
+      const created = await task("add_task", { projectId: "BIT", title: "Person plan" });
+      await storage.updateTask(created.id, { checklist: [{ text: "Ask the person first", done: false }] });
+
+      const refused = await call("set_plan", { task: created.code, steps: ["Agent step"] });
+      expect(refused.isError).toBe(true);
+      expect((await storage.getTask(created.id))?.checklist).toEqual([{ text: "Ask the person first", done: false }]);
+    });
+
+    it("writes an empty checklist, then ticks steps one at a time with start and finish stamps and a skip note", async () => {
+      const created = await task("add_task", { projectId: "BIT", title: "Stepwise run" });
+      const written = await task("set_plan", { task: created.code, steps: ["First", "Second", "Third"] });
+      expect(written.code).toBe("BIT-1");
+      expect((await storage.getTask(created.id))?.checklist).toEqual([
+        { text: "First", done: false },
+        { text: "Second", done: false },
+        { text: "Third", done: false },
+      ]);
+
+      await task("set_plan_step", { task: created.code, index: 1, status: "doing" });
+      const doing = (await storage.getTask(created.id))?.checklist?.[0];
+      expect(doing).toMatchObject({ text: "First", done: false });
+      expect(doing?.startedAt).toBeDefined();
+
+      await task("set_plan_step", { task: created.code, index: 1, status: "done" });
+      const first = (await storage.getTask(created.id))?.checklist?.[0];
+      expect(first).toMatchObject({ text: "First", done: true });
+      expect(first?.startedAt).toBeDefined();
+      expect(first?.completedAt).toBeDefined();
+
+      await task("set_plan_step", { task: created.code, index: 2, status: "skipped", note: "Not needed for this run" });
+      const second = (await storage.getTask(created.id))?.checklist?.[1];
+      expect(second).toMatchObject({ text: "Second", done: true });
+      expect(second?.completedAt).toBeDefined();
+      expect(await storage.getComments(created.id)).toMatchObject([
+        { body: "Step 2 is skipped: Not needed for this run", authorType: "agent" },
+      ]);
+
+      await task("set_plan_step", { task: created.code, index: 3, status: "doing" });
+      await task("set_plan_step", { task: created.code, index: 3, status: "todo" });
+      const third = (await storage.getTask(created.id))?.checklist?.[2];
+      expect(third).toEqual({ text: "Third", done: false });
+
+      expect((await call("set_plan_step", { task: created.code, index: 4, status: "done" })).isError).toBe(true);
+    });
   });
 
   describe("next_task", () => {

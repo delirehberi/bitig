@@ -17,6 +17,8 @@ import {
   IdSchema,
   NeedsHumanSchema,
   NotFoundError,
+  PlanStepStatusSchema,
+  PlanStepsSchema,
   ProjectKeySchema,
   ProjectKindSchema,
   ProjectNameSchema,
@@ -55,6 +57,7 @@ import {
   canOverwriteRunProfile,
   checkNewTaskStatus,
   checkStatusChange,
+  setChecklistItemStatus,
   decodeBase64,
   decodeUtf8,
   dependencyLinks,
@@ -1123,6 +1126,90 @@ export function registerBitigTools(
         return formatSuccessResult(
           savedProfile !== undefined ? { ...coded, runProfile: savedProfile } : coded,
         );
+      } catch (err) {
+        return formatErrorResult(err);
+      }
+    },
+  );
+
+  // 8a. set_plan
+  server.registerTool(
+    "set_plan",
+    {
+      description:
+        "Write the run plan as the task's checklist, one unchecked step per entry, in order. Only an empty checklist can be written: a checklist that already has steps, from a person or an earlier run, is never replaced. Work against those steps, and ask a person before changing them.",
+      inputSchema: {
+        task: TASK_REF,
+        steps: PlanStepsSchema.describe("Plan steps in order, one short sentence each"),
+      },
+    },
+    async (args, extra) => {
+      try {
+        const opts = { signal: extra.signal };
+        const id = await resolveTaskRef(storage, args.task, opts);
+        const task = await storage.getTask(id, opts);
+        if (!task) throw new NotFoundError("task", args.task);
+        const existing = task.checklist?.length ?? 0;
+        if (existing > 0) {
+          throw new ValidationError("set_plan", [
+            {
+              code: "custom",
+              path: ["checklist"],
+              input: existing,
+              message: `the checklist already has ${String(existing)} steps; work against them and do not replace them`,
+            },
+          ]);
+        }
+        const updated = await storage.updateTask(
+          id,
+          { checklist: args.steps.map((text) => ({ text, done: false })) },
+          opts,
+        );
+        return formatSuccessResult(await withCode(updated, opts));
+      } catch (err) {
+        return formatErrorResult(err);
+      }
+    },
+  );
+
+  // 8b. set_plan_step
+  server.registerTool(
+    "set_plan_step",
+    {
+      description:
+        "Set one step of the task's checklist (the run plan) to todo, doing, done or skipped without resending the list. index is the 1-based position in the checklist. doing stamps the start time; done and skipped stamp the finish time. skipped is stored as a finished step, so pass a note saying why; a note is saved as an agent comment on the task.",
+      inputSchema: {
+        task: TASK_REF,
+        index: z.number().int().min(1).describe("1-based position of the step in the checklist"),
+        status: PlanStepStatusSchema,
+        note: CommentBodySchema.optional().describe("Saved as a comment on the task, e.g. why a step was skipped"),
+      },
+    },
+    async (args, extra) => {
+      try {
+        const actor = resolveMcpActor(server, extra, options?.fallbackActor);
+        const opts: OperationOptions = { signal: extra.signal, actor };
+        const id = await resolveTaskRef(storage, args.task, opts);
+        const task = await storage.getTask(id, opts);
+        if (!task) throw new NotFoundError("task", args.task);
+        const checklist = setChecklistItemStatus(
+          task.checklist ?? [],
+          args.index - 1,
+          args.status,
+          new Date().toISOString(),
+        );
+        const updated = await storage.updateTask(id, { checklist }, opts);
+        if (args.note !== undefined) {
+          await storage.addComment(
+            {
+              taskId: id,
+              body: `Step ${String(args.index)} is ${args.status}: ${args.note}`,
+              authorType: "agent",
+            },
+            opts,
+          );
+        }
+        return formatSuccessResult(await withCode(updated, opts));
       } catch (err) {
         return formatErrorResult(err);
       }

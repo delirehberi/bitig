@@ -24,7 +24,9 @@ Use the \`bitig\` MCP server tools whenever you are working on a Bitig task or t
 
 ## 3. Executing & Checking Off Subtasks
 - Work through the task's acceptance criteria and checklist items methodically.
-- As each subtask is completed and verified, update the checklist via \`update_task({ id: "<TICKET_CODE>", checklist: [...] })\` and record a deterministic checkpoint via \`save_checkpoint({ taskId: "<TICKET_CODE>", stepIndex, status: "IN_PROGRESS", stateSnapshot: { summary, modifiedArtifacts, decisionsMade, nextStepInstructions } })\`.
+- At run start, if the checklist is empty, write the plan once with \`set_plan({ task: "<TICKET_CODE>", steps: [...] })\`. If it already has steps, work against them: a person wrote them, so never replace them; ask with \`needsHuman\` to change them.
+- Mark each step \`set_plan_step({ task: "<TICKET_CODE>", index, status: "doing" })\` when you start it (index is 1-based) and \`status: "done"\` when it is verified. A step you do not do gets \`status: "skipped"\` with a \`note\`.
+- After each milestone, record a deterministic checkpoint via \`save_checkpoint({ taskId: "<TICKET_CODE>", stepIndex, status: "IN_PROGRESS", stateSnapshot: { summary, modifiedArtifacts, decisionsMade, nextStepInstructions } })\`.
 - If blocked by a human decision, credentials, or clarification, post a clear question with \`add_comment({ taskId: "<TICKET_CODE>", body: "..." })\` and set \`update_task({ id: "<TICKET_CODE>", needsHuman: "<what you need>" })\`, then stop and wait for human input.
 
 ## 4. Opening a PR & Finishing Implementation (\`in_review\` / \`done\`)

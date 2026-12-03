@@ -190,13 +190,15 @@ export type { DependencyLinks, HierarchyLinks, MentionIndex, TaskLinks, TaskLink
 export {
   addChecklistItem,
   checklistProgress,
+  currentChecklistStep,
   moveChecklistItem,
   removeChecklistItem,
   renameChecklistItem,
   setChecklistItemDone,
+  setChecklistItemStatus,
   startChecklistItem,
 } from "./domain/checklist";
-export type { ChecklistProgress } from "./domain/checklist";
+export type { ChecklistProgress, PlanStepStatus } from "./domain/checklist";
 export {
   aggregateTimeByProject,
   aggregateTimeByProjectAndWeek,

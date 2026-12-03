@@ -44,6 +44,30 @@ function renderTaskModal(task: Task | null) {
 }
 
 describe("task checklist", () => {
+  it("shows the step being worked on on the card and in the detail view", () => {
+    const started: Task = {
+      ...TASK,
+      checklist: [
+        { text: "Write notes", done: true, completedAt: TIMESTAMP },
+        { text: "Tag", done: false, startedAt: TIMESTAMP },
+      ],
+    };
+    render(
+      <FeatureFlagsProvider mode="local">
+        <TaskCard
+          task={started}
+          projects={[PROJECT]}
+          onView={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          onComplete={vi.fn()}
+          onStatusChange={vi.fn()}
+        />
+      </FeatureFlagsProvider>,
+    );
+    expect(screen.getByTitle("Working on: Tag")).toHaveTextContent("Tag");
+  });
+
   it("shows progress on the card", () => {
     render(
       <FeatureFlagsProvider mode="local">

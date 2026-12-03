@@ -174,7 +174,9 @@ function stampChecklistOnUpdate(
     const matched = matchedIndex !== undefined ? prevItems[matchedIndex] : undefined;
 
     const next: ChecklistItem = { text: item.text, done: item.done };
-    const startedAt = item.startedAt ?? matched?.startedAt;
+    // Only a finished step keeps its start time from the stored item; an unchecked
+    // step takes exactly what the client sent, so `todo` can clear `startedAt`.
+    const startedAt = item.startedAt ?? (item.done ? matched?.startedAt : undefined);
     if (startedAt !== undefined) next.startedAt = startedAt;
     if (item.done) {
       next.completedAt = item.completedAt ?? (matched?.done ? matched.completedAt : undefined) ?? now;

@@ -50,6 +50,8 @@ export const DEPENDS_ON_MAX_COUNT = 100;
 /** Subtasks: a task's checklist. Items are ordered by position; an empty list is stored as no list. */
 export const CHECKLIST_ITEM_TEXT_MAX = 500;
 export const CHECKLIST_MAX_ITEMS = 200;
+/** Run plan step states. `skipped` has no field of its own: it is stored as a done step with the reason in a comment. */
+export const PLAN_STEP_STATUSES = ["todo", "doing", "done", "skipped"] as const;
 
 /** Human in the loop: what a task needs from a person. A task without it needs nobody. */
 export const NEEDS_HUMAN_MAX = 2000;

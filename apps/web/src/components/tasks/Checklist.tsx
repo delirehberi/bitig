@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   addChecklistItem,
   checklistProgress,
+  currentChecklistStep,
   formatDuration,
   getSubtaskTimings,
   moveChecklistItem,
@@ -32,6 +33,18 @@ export function ChecklistProgressBadge({ checklist }: { readonly checklist: read
     >
       <ListChecks size={12} aria-hidden="true" />
       {done}/{total}
+    </span>
+  );
+}
+
+/** The step being worked on now, beside the `x/y` badge; renders nothing when no step is started. */
+export function CurrentChecklistStep({ checklist }: { readonly checklist: readonly ChecklistItem[] | undefined }) {
+  const step = currentChecklistStep(checklist);
+  if (!step) return null;
+  return (
+    <span title={`Working on: ${step.text}`} className="inline-flex min-w-0 max-w-xs items-center gap-1 text-2xs text-ink-2">
+      <Play size={11} aria-hidden="true" />
+      <span className="truncate">{step.text}</span>
     </span>
   );
 }

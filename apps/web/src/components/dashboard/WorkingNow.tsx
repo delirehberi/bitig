@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ExternalLink, Loader, Play, RefreshCw, Square } from "lucide-react";
-import { taskCode, type Project, type T3RunsLiveHostError, type Task } from "@bitig/core";
+import { currentChecklistStep, taskCode, type Project, type T3RunsLiveHostError, type Task } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { Link } from "../../routing/Link";
 import { taskHref, useLocationHref } from "../../routing/router";
@@ -33,8 +33,9 @@ interface WorkingNowProps {
   readonly onStopRun?: ((taskId: string) => Promise<void>) | undefined;
 }
 
+/** The step being worked on, else the next unchecked step. */
 function nextSubtask(task: Task | undefined): string | undefined {
-  return task?.checklist?.find((item) => !item.done)?.text;
+  return currentChecklistStep(task?.checklist)?.text ?? task?.checklist?.find((item) => !item.done)?.text;
 }
 
 /** Every T3 thread an agent is working on, across projects. */
