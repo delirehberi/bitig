@@ -29,6 +29,7 @@ import {
   type AgentRuntime,
   type HostProviderInstance,
   type ModelLevelCandidate,
+  type PickAvailableModelInput,
   type PickAvailableModelResult,
   type RunStopClassification,
   type RuntimeModel,
@@ -197,17 +198,14 @@ function hostProviders(
   return [...providers.values()];
 }
 
+/** What `pickAvailableModel` needs for a run, short of `preferred` and `exclude`. */
+type PickInput = Omit<PickAvailableModelInput, "preferred" | "exclude">;
+
 /**
- * The next model at the run's level (or one up) on a provider the run has not been on and that has
- * no active health row, so each provider gets at most one attempt per limit or cooldown window.
+ * Loads the run's level, the host's chain and its active health rows, or `undefined` when the
+ * run's level is unknown (so no equivalent model can be picked).
  */
-async function pickNextProvider(
-  deps: FailoverDeps,
-  run: PlacedRun,
-  projectId: string,
-  history: readonly AgentRunProviderVisit[],
-  now: number,
-): Promise<PickAvailableModelResult | undefined> {
+async function loadPickInput(deps: FailoverDeps, run: PlacedRun, projectId: string, now: number): Promise<PickInput | undefined> {
   const failover = deps.store.providerFailover;
   const [modelLevels, unavailable, levels, settings, catalog] = await Promise.all([
     failover.listModelLevels(run.hostId),
@@ -219,28 +217,46 @@ async function pickNextProvider(
   const levelKey = run.levelKey ?? levelForSelection(run, modelLevels, settings?.defaultRunLevel);
   if (!levelKey) return undefined;
   const providerOrder = await failover.getHostProviderOrder(run.hostId, hostProviders(modelLevels, catalog));
-  return pickAvailableModel({
-    levels,
-    levelKey,
-    providerOrder,
-    modelLevels,
-    unavailable,
-    catalog,
-    effort: readEffortOption(run.modelOptions),
-    exclude: history.map((visit) => visit.providerInstanceId),
-  });
-}
-
-function continuePrompt(stopMessage: string): string {
-  return (
-    `Continue where you left off. The previous provider stopped (${stopMessage}). ` +
-    "Run `git status` first, because the last turn may have left uncommitted edits."
-  );
+  return { levels, levelKey, providerOrder, modelLevels, unavailable, catalog, effort: readEffortOption(run.modelOptions) };
 }
 
 /**
+ * The next model for a run that just left `current`. A provider the run has not been on comes
+ * first, so the run never switches back while another provider can take it. Otherwise a provider it
+ * has been on whose limit or cooldown window has ended gets a new attempt: the health ledger allows
+ * one attempt per provider per window. When nothing is available, `until` is the nearest moment a
+ * provider at the run's level or one up (including `current`) is available again.
+ */
+function pickNextProvider(
+  input: PickInput,
+  current: AgentRunProviderVisit,
+  history: readonly AgentRunProviderVisit[],
+): PickAvailableModelResult {
+  const unvisited = pickAvailableModel({ ...input, exclude: history.map((visit) => visit.providerInstanceId) });
+  if (unvisited.available) return unvisited;
+  return pickAvailableModel({ ...input, preferred: selectionOf(current) });
+}
+
+const GIT_STATUS_HINT = "Run `git status` first, because the last turn may have left uncommitted edits.";
+
+function continuePrompt(stopMessage: string): string {
+  return `Continue where you left off. The previous provider stopped (${stopMessage}). ${GIT_STATUS_HINT}`;
+}
+
+function resumePrompt(stopMessage: string): string {
+  return (
+    `Continue where you left off. Bitig paused this run because ${stopMessage}; the provider is available again. ` +
+    GIT_STATUS_HINT
+  );
+}
+
+/** What a continuation step sends to the run's last provider visit. */
+type ContinuationKind = "switch" | "retry" | "resume";
+
+/**
  * Sends the continuation the run's last provider visit stands for: a switch to that provider plus
- * a continue message, or (when the run is already on it) the one same-provider retry.
+ * a continue message, the one same-provider retry after a temporary error, or (when the run waited
+ * for its own provider to reset) a resume on the same provider (#BIT-299).
  */
 async function performContinuation(deps: FailoverDeps, run: AgentRun, now: number): Promise<AgentRun> {
   const history = run.providerHistory ?? [];
@@ -251,6 +267,7 @@ async function performContinuation(deps: FailoverDeps, run: AgentRun, now: numbe
 
   const previous = history.at(-2);
   const switching = target.providerInstanceId !== run.providerInstanceId || target.model !== run.model;
+  const kind: ContinuationKind = switching ? "switch" : target.retriedAt ? "retry" : "resume";
   const handle = { hostId: run.hostId, sessionId: run.threadId };
   const stopMessage = previous?.leftReason ? `${label(previous)} ${REASON_TEXT[previous.leftReason]}` : "a provider error";
   const clientRequestId = `failover:${run.id}:${String(history.length)}:${String(Date.parse(target.retriedAt ?? target.startedAt))}`;
@@ -260,7 +277,7 @@ async function performContinuation(deps: FailoverDeps, run: AgentRun, now: numbe
       if (replacement) return replacement;
     }
     await deps.runtime.send(handle, {
-      prompt: switching ? continuePrompt(stopMessage) : TRANSIENT_RETRY_PROMPT,
+      prompt: kind === "switch" ? continuePrompt(stopMessage) : kind === "retry" ? TRANSIENT_RETRY_PROMPT : resumePrompt(stopMessage),
       // Stable per step, so repeating a step after an expired lease never posts the message twice.
       clientRequestId,
     });
@@ -288,9 +305,12 @@ async function performContinuation(deps: FailoverDeps, run: AgentRun, now: numbe
     taskId: run.taskId,
     authorType: "agent",
     author: deps.commentAuthor,
-    body: switching
-      ? `${stopMessage}. Continued in place on ${label(target)}${target.levelKey ? ` at level ${target.levelKey}` : ""}.`
-      : `${label(target)} stopped with a temporary provider error. Bitig retried it once on the same provider.`,
+    body:
+      kind === "switch"
+        ? `${stopMessage}. Continued in place on ${label(target)}${target.levelKey ? ` at level ${target.levelKey}` : ""}.`
+        : kind === "retry"
+          ? `${label(target)} stopped with a temporary provider error. Bitig retried it once on the same provider.`
+          : `${label(target)} is available again. Bitig resumed the paused run on it.`,
   });
   return working ?? reread(deps, leased);
 }
@@ -372,31 +392,39 @@ export async function continueAfterStop(
     return undefined;
   }
 
-  const picked = await pickNextProvider(deps, run, task.projectId, history, now);
-  if (!picked?.available) {
+  const pickInput = await loadPickInput(deps, run, task.projectId, now);
+  if (!pickInput) {
     await recordLeft();
-    const level = picked?.levelKey ?? run.levelKey;
     await requireHuman(
       deps,
       run.taskId,
-      `${label(visit)} ${REASON_TEXT[reason]} (available again ${until}), and ` +
-        (picked
-          ? `no other provider has a confirmed model at level ${level ?? "unknown"} or one level up${picked.until ? ` until ${picked.until}` : ""}.`
-          : "the run's level is unknown, so Bitig cannot pick an equivalent model.") +
-        " Resume the task when a provider is available.",
+      `${label(visit)} ${REASON_TEXT[reason]} (available again ${until}), and the run's level is unknown, ` +
+        "so Bitig cannot pick an equivalent model. Resume the task when a provider is available.",
     );
     return undefined;
   }
 
-  const options = picked.selection.options;
-  history.push({
-    providerInstanceId: picked.selection.providerInstanceId,
-    model: picked.selection.model,
-    ...(options && options.length > 0 ? { options: options.map((option) => ({ ...option })) } : {}),
-    levelKey: picked.levelKey,
-    startedAt: iso(now),
-    ...baseline(run.headSha, checkpointAt),
-  });
+  const picked = pickNextProvider(pickInput, visit, history);
+  if (!picked.available) {
+    // Every provider at the level and one up is out: Bitig owns the run until the nearest reset (#BIT-299).
+    const resumeAt = picked.until ?? until;
+    const paused = await deps.store.claimAgentRunFailover(
+      run,
+      { state: "limited", resumeAt, transientFailures: nextTransientFailovers, providerHistory: history },
+      now,
+    );
+    if (!paused) return reread(deps, run);
+    await deps.storage.addComment({
+      taskId: run.taskId,
+      authorType: "agent",
+      author: deps.commentAuthor,
+      body:
+        `${label(visit)} ${REASON_TEXT[reason]} (available again ${until}). No provider has a confirmed model at level ` +
+        `${picked.levelKey} or one level up right now, so the run is paused until ${resumeAt}. Bitig resumes it then.`,
+    });
+    return paused;
+  }
+
   const claimed = await deps.store.claimAgentRunFailover(
     run,
     {
@@ -404,7 +432,7 @@ export async function continueAfterStop(
       resumeAt: iso(now),
       failoverAttempt: (run.failoverAttempt ?? 0) + 1,
       transientFailures: nextTransientFailovers,
-      providerHistory: history,
+      providerHistory: [...history, nextVisit(picked, now, run.headSha, checkpointAt)],
     },
     now,
   );
@@ -413,18 +441,74 @@ export async function continueAfterStop(
   return continued.state === "failed" ? undefined : continued;
 }
 
+/** The visit a picked model starts, with the run's current progress as its baseline. */
+function nextVisit(
+  picked: Extract<PickAvailableModelResult, { available: true }>,
+  now: number,
+  headSha: string | null | undefined,
+  checkpointAt: string | undefined,
+): AgentRunProviderVisit {
+  const options = picked.selection.options;
+  return {
+    providerInstanceId: picked.selection.providerInstanceId,
+    model: picked.selection.model,
+    ...(options && options.length > 0 ? { options: options.map((option) => ({ ...option })) } : {}),
+    levelKey: picked.levelKey,
+    startedAt: iso(now),
+    ...baseline(headSha, checkpointAt),
+  };
+}
+
 /**
- * Acts on a `limited` run whose `resumeAt` has passed: sends its scheduled retry or switch, or
- * repeats one whose lease expired. A run waiting for every provider to come back is left alone
- * (its last provider has already been left), as is a run whose task waits on a person.
+ * Picks up a run paused until the nearest provider reset (#BIT-299). The provider it was on stays
+ * first while it is available again; otherwise the chain is walked at the run's level and one up.
+ * The run continues in place (or through the relaunch fallback), or waits again until the next
+ * reset when the ledger still blocks every provider, e.g. because another task hit a limit meanwhile.
+ */
+async function resumePausedRun(deps: FailoverDeps, run: PlacedRun, left: AgentRunProviderVisit, projectId: string, now: number): Promise<AgentRun> {
+  const pickInput = await loadPickInput(deps, run, projectId, now);
+  if (!pickInput) {
+    await requireHuman(
+      deps,
+      run.taskId,
+      `Bitig cannot resume the paused run: its level is unknown, so no equivalent model can be picked. ` +
+        "Pick a model, then resume the task.",
+    );
+    return (await deps.store.claimAgentRunFailover(run, { state: "failed", resumeAt: null }, now)) ?? reread(deps, run);
+  }
+  const picked = pickAvailableModel({ ...pickInput, preferred: selectionOf(left) });
+  if (!picked.available) {
+    const resumeAt = picked.until ?? iso(now + UNKNOWN_RESET_MS);
+    return (await deps.store.claimAgentRunFailover(run, { resumeAt }, now)) ?? reread(deps, run);
+  }
+  const switching = picked.selection.providerInstanceId !== run.providerInstanceId || picked.selection.model !== run.model;
+  const checkpointAt = await latestCheckpointAt(deps, run.taskId);
+  const claimed = await deps.store.claimAgentRunFailover(
+    run,
+    {
+      resumeAt: iso(now),
+      ...(switching ? { failoverAttempt: (run.failoverAttempt ?? 0) + 1 } : {}),
+      providerHistory: [...historyOf(run), nextVisit(picked, now, run.headSha, checkpointAt)],
+    },
+    now,
+  );
+  if (!claimed) return reread(deps, run);
+  return performContinuation(deps, claimed, now);
+}
+
+/**
+ * Acts on a `limited` run whose `resumeAt` has passed: sends its scheduled retry or switch, repeats
+ * one whose lease expired, or resumes a run that waited for every provider to come back (its last
+ * provider has been left). A run whose task waits on a person or is no longer in progress is left alone.
  */
 export async function resumeLimitedRun(deps: FailoverDeps, run: AgentRun): Promise<AgentRun> {
   if (run.state !== "limited" || !run.resumeAt) return run;
   const now = deps.now?.() ?? Date.now();
   if (Date.parse(run.resumeAt) > now) return run;
   const target = run.providerHistory?.at(-1);
-  if (!target || target.leftAt) return run;
+  if (!target) return run;
   const task = await deps.storage.getTask(run.taskId);
   if (task?.status !== "in_progress" || task.needsHuman) return run;
+  if (target.leftAt) return isPlaced(run) ? resumePausedRun(deps, run, target, task.projectId, now) : run;
   return performContinuation(deps, run, now);
 }

@@ -1,6 +1,12 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_ORGANISATION_ID, ModelSwitchRefusedError, defaultIdGenerator, type AgentRun, type Task } from "@bitig/core";
+import {
+  DEFAULT_ORGANISATION_ID,
+  ModelSwitchRefusedError,
+  defaultIdGenerator,
+  type AgentRun,
+  type Task,
+} from "@bitig/core";
 import { D1Storage, T3D1Store } from "@bitig/storage-d1";
 import {
   CONTINUATION_LEASE_MS,
@@ -196,10 +202,10 @@ describe("continuing a stopped run on the next provider (BIT-297)", () => {
     ]);
   });
 
-  it("never switches back, then asks a person when no provider at the level is left", async () => {
+  it("never switches back while an unvisited provider is free, then gives a provider whose window ended a new attempt", async () => {
     const fixture = await setup();
     await fixture.stop(USAGE_LIMIT_TEXT);
-    // Long after Claude's limit window ended, the run still never returns to Claude.
+    // Long after Claude's limit window ended, the run still prefers providers it has not been on.
     fixture.advance(6 * HOUR_MS);
     await fixture.stop(USAGE_LIMIT_TEXT);
     await fixture.stop("usage_limit_exceeded");
@@ -211,20 +217,94 @@ describe("continuing a stopped run on the next provider (BIT-297)", () => {
     // Codex keeps the run's effort under its own option name, as mapped.
     expect(fixture.runtime.switchModel.mock.calls[1]?.[1].options).toEqual([{ id: "reasoningEffort", value: "high" }]);
 
+    // Every provider has now been visited; Claude's window ended, so it gets one new attempt.
     const result = await fixture.stop("Quota exceeded for gemini. Rate limit reached.");
-    expect(result).toBeUndefined();
-    expect(fixture.runtime.switchModel).toHaveBeenCalledTimes(3);
-    const task = await fixture.storage.getTask(fixture.task.id);
-    expect(task?.needsHuman).toMatch(/no other provider has a confirmed model at level strong/);
+    expect(result).toMatchObject({ state: "working", providerInstanceId: "claudeAgent", failoverAttempt: 4 });
+    expect(fixture.runtime.switchModel).toHaveBeenCalledTimes(4);
+    expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toBeUndefined();
     const run = await fixture.read();
-    expect(run).toMatchObject({ state: "failed", providerInstanceId: "antigravity", failoverAttempt: 3 });
     expect(run.providerHistory?.map((visit) => visit.leftReason)).toEqual([
       "usage_limit",
       "usage_limit",
       "usage_limit",
       "usage_limit",
+      undefined,
     ]);
-    expect(isFailoverRun(run)).toBe(true);
+  });
+
+  it("pauses at the nearest reset when every provider is out, then resumes on the first provider back (BIT-299)", async () => {
+    const fixture = await setup();
+    await fixture.stop(USAGE_LIMIT_TEXT);
+    const claudeReset = fixture.now() + 2 * HOUR_MS;
+    await fixture.stop(USAGE_LIMIT_TEXT);
+    await fixture.stop("usage_limit_exceeded");
+
+    const paused = await fixture.stop("Quota exceeded for gemini. Rate limit reached.");
+    expect(paused).toMatchObject({
+      state: "limited",
+      providerInstanceId: "antigravity",
+      failoverAttempt: 3,
+      resumeAt: new Date(claudeReset).toISOString(),
+    });
+    expect(paused?.providerHistory?.at(-1)).toMatchObject({ providerInstanceId: "antigravity", leftReason: "usage_limit" });
+    expect(isFailoverRun(await fixture.read())).toBe(true);
+    // Paused, not handed to a person.
+    expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toBeUndefined();
+    expect((await comments(fixture.storage, fixture.task.id)).at(-1)).toBe(
+      "gemini-pro (antigravity) hit its usage limit " +
+        `(available again ${new Date(fixture.now() + UNKNOWN_RESET_MS).toISOString()}). No provider has a confirmed model ` +
+        `at level strong or one level up right now, so the run is paused until ${new Date(claudeReset).toISOString()}. Bitig resumes it then.`,
+    );
+
+    // Not due yet: nothing is sent.
+    fixture.advance(HOUR_MS);
+    expect(await resumeLimitedRun(fixture.deps, await fixture.read())).toMatchObject({ state: "limited" });
+    expect(fixture.runtime.switchModel).toHaveBeenCalledTimes(3);
+
+    const resumed = await fixture.resumeWhenDue();
+    expect(resumed).toMatchObject({ state: "working", providerInstanceId: "claudeAgent", failoverAttempt: 4 });
+    expect(resumed).not.toHaveProperty("resumeAt");
+    expect(fixture.runtime.switchModel).toHaveBeenLastCalledWith(
+      { hostId: HOST, sessionId: "thread-1" },
+      { providerInstanceId: "claudeAgent", model: "claude-opus" },
+    );
+    expect(fixture.runtime.send.mock.calls.at(-1)?.[1].prompt).toContain("gemini-pro (antigravity) hit its usage limit");
+  });
+
+  it("resumes a paused run on its own provider once it resets, and waits again while the ledger still blocks it", async () => {
+    const fixture = await setup([MODELS[0]]);
+    const paused = await fixture.stop(USAGE_LIMIT_TEXT);
+    const reset = fixture.now() + 2 * HOUR_MS;
+    expect(paused).toMatchObject({ state: "limited", providerInstanceId: "claudeAgent", resumeAt: new Date(reset).toISOString() });
+
+    // Another task hit the limit again meanwhile: the run waits for the new reset.
+    const extended = reset + HOUR_MS;
+    await fixture.store.providerFailover.recordProviderHealth({
+      hostId: HOST, providerInstanceId: "claudeAgent", status: "limited", untilSource: "parsed",
+      reason: "limit", until: extended, now: reset - 1,
+    });
+    expect(await fixture.resumeWhenDue()).toMatchObject({ state: "limited", resumeAt: new Date(extended).toISOString() });
+    expect(fixture.runtime.send).not.toHaveBeenCalled();
+
+    const resumed = await fixture.resumeWhenDue();
+    expect(resumed).toMatchObject({ state: "working", providerInstanceId: "claudeAgent", model: "claude-opus" });
+    expect(resumed).not.toHaveProperty("failoverAttempt");
+    expect(fixture.runtime.switchModel).not.toHaveBeenCalled();
+    expect(fixture.runtime.launch).not.toHaveBeenCalled();
+    const message = fixture.runtime.send.mock.calls[0]?.[1];
+    expect(message?.prompt).toContain("Bitig paused this run because claude-opus (claudeAgent) hit its usage limit");
+    expect(message?.prompt).toContain("git status");
+    expect(resumed.providerHistory?.map((visit) => visit.leftReason)).toEqual(["usage_limit", undefined]);
+    expect((await comments(fixture.storage, fixture.task.id)).at(-1)).toBe(
+      "claude-opus (claudeAgent) is available again. Bitig resumed the paused run on it.",
+    );
+
+    // The provider fails again: the ledger is updated and the run waits again.
+    expect(await fixture.stop(UNKNOWN_RESET_LIMIT_TEXT)).toMatchObject({
+      state: "limited",
+      resumeAt: new Date(fixture.now() + UNKNOWN_RESET_MS).toISOString(),
+    });
+    expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toBeUndefined();
   });
 
   it("retries the same provider once about 30s after a temporary error, then fails over and marks it degraded", async () => {

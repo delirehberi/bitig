@@ -496,6 +496,21 @@ describe("Active-run reconciliation (BIT-251)", () => {
     expect(reconciled).toEqual([DEFAULT_ORGANISATION_ID]);
   });
 
+  it("reconciles an org whose only run is paused until a provider resets, so the cron can resume it (#BIT-299)", async () => {
+    await seedOrg({ orgId: DEFAULT_ORGANISATION_ID, key: "PAUSED", hostId: "host-paused", runState: "limited", runUpdatedAt: NOW });
+    const reconciled: string[] = [];
+
+    await runScheduledActiveRunReconciliation(env, {
+      fetchFn: idleT3Host([]),
+      reconcile: (orgId) => {
+        reconciled.push(orgId);
+        return Promise.resolve();
+      },
+    });
+
+    expect(reconciled).toEqual([DEFAULT_ORGANISATION_ID]);
+  });
+
   it("keeps reconciling other organisations when one organisation fails", async () => {
     // The failing organisation's run is older, so it is reconciled first.
     await seedOrg({ orgId: ORG_FAILING, key: "FAILING", hostId: "host-failing", runState: "working", runUpdatedAt: NOW - HOUR_MS });

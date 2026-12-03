@@ -46,12 +46,17 @@ export const AGENT_RUN_STATES = [
 export type AgentRunState = (typeof AGENT_RUN_STATES)[number];
 export const AgentRunStateSchema = z.enum(AGENT_RUN_STATES);
 
-export const ACTIVE_AGENT_RUN_STATES = ["queued", "working", "waiting_for_approval", "waiting_subagent"] as const;
+/**
+ * `limited` counts as active for its task and for umbrella batches (#BIT-299), but it holds no host
+ * slot: the work queue's host cap lists its own slot-holding states.
+ */
+export const ACTIVE_AGENT_RUN_STATES = ["queued", "working", "waiting_for_approval", "waiting_subagent", "limited"] as const;
 export type ActiveAgentRunState = (typeof ACTIVE_AGENT_RUN_STATES)[number];
 
 /**
  * Whether a T3 run state represents an active session: running, waiting on a person (#BIT-126),
- * or waiting on a child task's T3 session (#BIT-141).
+ * waiting on a child task's T3 session (#BIT-141), or paused by Bitig until a provider is
+ * available again (#BIT-299).
  */
 export function isActiveAgentRunState(state: AgentRunState): state is ActiveAgentRunState {
   return (ACTIVE_AGENT_RUN_STATES as readonly AgentRunState[]).includes(state);

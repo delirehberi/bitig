@@ -27,6 +27,7 @@ const SESSION_STATE_LABELS: Record<ActiveAgentRunState, string> = {
   working: "working",
   waiting_for_approval: "waiting for approval",
   waiting_subagent: "waiting for subagent",
+  limited: "paused until a provider is available",
 };
 
 const SESSION_BADGE_CLASSES: Record<ActiveAgentRunState, string> = {
@@ -34,6 +35,7 @@ const SESSION_BADGE_CLASSES: Record<ActiveAgentRunState, string> = {
   working: "border-accent/40 bg-accent-soft text-accent-ink",
   waiting_for_approval: "border-danger/40 bg-danger-soft text-danger",
   waiting_subagent: "border-accent/40 bg-accent-soft text-accent-ink",
+  limited: "border-danger/40 bg-danger-soft text-danger",
 };
 
 export function ProjectActiveSessionsList({
