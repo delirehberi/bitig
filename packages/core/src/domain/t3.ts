@@ -197,7 +197,7 @@ export const AgentRunUsageSchema = z.strictObject({
 export type AgentRunUsage = z.output<typeof AgentRunUsageSchema>;
 
 /** Why a run left a provider during failover (#BIT-297). */
-export const AGENT_RUN_FAILOVER_REASONS = ["usage_limit", "transient"] as const;
+export const AGENT_RUN_FAILOVER_REASONS = ["usage_limit", "transient", "entity_not_found", "stale_session"] as const;
 export type AgentRunFailoverReason = (typeof AGENT_RUN_FAILOVER_REASONS)[number];
 
 /**
@@ -221,6 +221,8 @@ export const AgentRunProviderVisitSchema = T3ModelSelectionSchema.extend({
   sessionId: z.string().trim().min(1).max(256).exactOptional(),
   supersededBySessionId: z.string().trim().min(1).max(256).exactOptional(),
   supersededAt: TimestampSchema.exactOptional(),
+  /** True when the visit starts a new provider session because the resumed one failed at once (#BIT-336). */
+  freshSession: z.literal(true).exactOptional(),
   /** True while Bitig holds an in-flight failover continuation lease (occupies a host slot until `resumeAt`). */
   leasing: z.literal(true).exactOptional(),
 });

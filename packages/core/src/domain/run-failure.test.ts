@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyRunStop } from "./run-failure";
+import { classifyRunStop, isProviderEntityNotFoundMessage } from "./run-failure";
 
 const MORNING_UTC = new Date("2026-12-03T10:00:00.000Z");
 const AFTERNOON_UTC = new Date("2026-12-03T13:00:00.000Z");
@@ -138,6 +138,20 @@ describe("classifyRunStop: model and option rejections", () => {
       message: "Claude rejected the requested model or an option.",
       resetAt: undefined,
     });
+  });
+});
+
+describe("classifyRunStop: provider NOT_FOUND (BIT-336)", () => {
+  it("gives the provider's NOT_FOUND message its own class", () => {
+    expect(classifyRunStop("Requested entity was not found.", "gemini", MORNING_UTC)).toEqual({
+      class: "provider_entity_not_found",
+      message: 'Antigravity answered "Requested entity was not found."',
+    });
+  });
+
+  it("matches a completed turn's reply only when it is the message and nothing else", () => {
+    expect(isProviderEntityNotFoundMessage(" Requested entity was not found. ")).toBe(true);
+    expect(isProviderEntityNotFoundMessage('I fixed the "Requested entity was not found." handling.')).toBe(false);
   });
 });
 

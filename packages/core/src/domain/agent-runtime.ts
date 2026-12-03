@@ -71,6 +71,8 @@ export interface RunReadout {
   /** Free text explaining why a failed or stopped run ended, when the runtime has it. */
   readonly stopText?: string | undefined;
   readonly structuredFailure?: RuntimeFailure | undefined;
+  /** The stopped turn failed before doing any work in a session carried over from an earlier turn. */
+  readonly failedOnResume?: boolean | undefined;
 }
 
 export interface RunMessage {

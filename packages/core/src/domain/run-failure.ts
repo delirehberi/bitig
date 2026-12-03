@@ -11,7 +11,13 @@ export const RUN_FAILURE_SOURCES = ["runtime", "parsed", "bitig"] as const;
 export type RunFailureSource = (typeof RUN_FAILURE_SOURCES)[number];
 
 /** Classes a provider reports. Failover acts on these. */
-export const PROVIDER_RUN_FAILURE_CLASSES = ["usage_limit", "transient", "credit", "provider_sign_in"] as const;
+export const PROVIDER_RUN_FAILURE_CLASSES = [
+  "usage_limit",
+  "transient",
+  "credit",
+  "provider_sign_in",
+  "provider_entity_not_found",
+] as const;
 
 /** Classes read from a runtime's stop text. */
 export const STOP_TEXT_RUN_FAILURE_CLASSES = ["model_unavailable", "context_limit", "agent_error", "unknown"] as const;
@@ -69,11 +75,24 @@ export interface RunStopClassification {
   readonly resetAt?: string | undefined;
 }
 
-const PROVIDER_LABELS: Readonly<Record<ProviderFamily, string>> = {
+export const PROVIDER_LABELS: Readonly<Record<ProviderFamily, string>> = {
   claude: "Claude",
   openai: "OpenAI",
   gemini: "Antigravity",
 };
+
+/** The Google API `NOT_FOUND` message Antigravity ends a turn with (#BIT-336). */
+const ENTITY_NOT_FOUND_PATTERN = /requested entity was not found/i;
+const ENTITY_NOT_FOUND_MESSAGE_PATTERN = /^requested entity was not found\.?$/i;
+
+/**
+ * Whether `text` is the provider's `NOT_FOUND` message and nothing else. Stricter than the stop-text
+ * pattern: it is applied to the last message of a turn that reports success, where an agent may well
+ * quote the message inside a normal reply.
+ */
+export function isProviderEntityNotFoundMessage(text: string): boolean {
+  return ENTITY_NOT_FOUND_MESSAGE_PATTERN.test(text.trim());
+}
 
 interface StopPattern {
   readonly class: StopTextRunFailureClass;
@@ -102,6 +121,8 @@ const SHARED_PATTERNS: readonly StopPattern[] = [
     class: "provider_sign_in",
     pattern: /sign.?in expired|please run \/login|token.*expired|unauthori[sz]ed|authentication_error|\b401\b/i,
   },
+  // The provider does not say what is missing (model, session or another resource), so this is its own class.
+  { class: "provider_entity_not_found", pattern: ENTITY_NOT_FOUND_PATTERN },
   {
     class: "model_unavailable",
     pattern: /did not accept the model|no model\b|model .*(?:not found|does not exist)|unsupported value|invalid (?:model|option)/i,
@@ -257,6 +278,8 @@ function describeClass(
       return `${label} needs to be signed in again.`;
     case "model_unavailable":
       return model === undefined ? `${label} rejected the requested model or an option.` : `${label} has no model ${model}.`;
+    case "provider_entity_not_found":
+      return `${label} answered "Requested entity was not found."`;
     case "context_limit":
       return `The run exceeded the ${label} context window.`;
     case "agent_error":

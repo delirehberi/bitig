@@ -57,6 +57,8 @@ const MODELS = [
 const USAGE_LIMIT_TEXT = "Claude usage limit reached. This turn is paused until the limit resets in 2h.";
 const UNKNOWN_RESET_LIMIT_TEXT = "You've hit your usage limit.";
 const TRANSIENT_TEXT = "API Error: 529 overloaded";
+const NOT_FOUND_TEXT = "Requested entity was not found.";
+const NEON = { providerInstanceId: "antigravity", model: "gemini-4-neon" } as const;
 
 type Runtime = ReturnType<typeof createFailoverRuntime>;
 
@@ -75,7 +77,10 @@ interface Fixture {
   resumeWhenDue(): Promise<AgentRun>;
 }
 
-async function setup(models: readonly (typeof MODELS)[number][] = MODELS): Promise<Fixture> {
+async function setup(
+  models: readonly ((typeof MODELS)[number] | typeof NEON)[] = MODELS,
+  launchedOn: { providerInstanceId: string; model: string } = { providerInstanceId: "claudeAgent", model: "claude-opus" },
+): Promise<Fixture> {
   const storage = new D1Storage(env.DB);
   const store = new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID);
   const project = await storage.createProject({ name: `Failover ${defaultIdGenerator()}` });
@@ -91,8 +96,7 @@ async function setup(models: readonly (typeof MODELS)[number][] = MODELS): Promi
     t3ProjectId: "t3-project",
     threadId: "thread-1",
     state: "working",
-    providerInstanceId: "claudeAgent",
-    model: "claude-opus",
+    ...launchedOn,
     modelOptions: [{ id: "effort", value: "high" }],
     modelSource: "profile_level",
     levelKey: "strong",
@@ -588,6 +592,70 @@ describe("continuing a stopped run on the next provider (BIT-297)", () => {
     expect(run.resumeAt).toBeUndefined();
     expect(run.providerHistory?.every((visit) => visit.leasing === undefined)).toBe(true);
     expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toContain("Host unreachable");
+  });
+});
+
+describe("a provider that answers NOT_FOUND (BIT-336)", () => {
+  beforeEach(async () => {
+    await applyD1Migrations(env.DB);
+    await env.DB.prepare("DELETE FROM agent_runs").run();
+    await env.DB.prepare("DELETE FROM provider_health").run();
+    await env.DB.prepare("DELETE FROM model_levels").run();
+    await env.DB.prepare("DELETE FROM host_provider_orders").run();
+  });
+
+  it("moves to another provider without retrying, marks the provider degraded and says why", async () => {
+    const fixture = await setup([NEON, MODELS[2]], NEON);
+    await fixture.stop(NOT_FOUND_TEXT);
+
+    expect(fixture.runtime.switchModel).toHaveBeenCalledExactlyOnceWith(
+      { hostId: HOST, sessionId: "thread-1" },
+      expect.objectContaining({ providerInstanceId: "codex", model: "gpt-codex" }),
+    );
+    expect(await health(fixture.store, fixture.now())).toEqual([
+      expect.objectContaining({
+        providerInstanceId: "antigravity",
+        status: "degraded",
+        until: new Date(fixture.now() + DEGRADED_COOLDOWN_MS).toISOString(),
+      }),
+    ]);
+    expect(await fixture.read()).toMatchObject({
+      state: "working",
+      providerInstanceId: "codex",
+      providerHistory: [{ model: "gemini-4-neon", leftReason: "entity_not_found" }, { model: "gpt-codex" }],
+    });
+    expect(await comments(fixture.storage, fixture.task.id)).toEqual([
+      'gemini-4-neon not found on Antigravity ("Requested entity was not found."). Continued in place on gpt-codex (codex) at level strong.',
+    ]);
+  });
+
+  it("pauses instead of retrying at once when no other model is available", async () => {
+    const fixture = await setup([NEON], NEON);
+    await fixture.stop(NOT_FOUND_TEXT);
+
+    expect(fixture.runtime.send).not.toHaveBeenCalled();
+    expect(await fixture.read()).toMatchObject({
+      state: "limited",
+      resumeAt: new Date(fixture.now() + DEGRADED_COOLDOWN_MS).toISOString(),
+    });
+  });
+
+  it("starts one fresh session on the same model when a resumed session fails at once", async () => {
+    const fixture = await setup([NEON, MODELS[2]], NEON);
+    fixture.runtime.readRun.mockResolvedValue({ state: "failed", failedOnResume: true });
+    await fixture.stop(NOT_FOUND_TEXT);
+
+    expect(fixture.runtime.switchModel).not.toHaveBeenCalled();
+    expect(fixture.runtime.launch).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ selection: expect.objectContaining(NEON) as unknown, worktreePath: "/worktrees/BIT-1" }),
+    );
+    expect(await health(fixture.store, fixture.now())).toEqual([]);
+    expect(await fixture.read()).toMatchObject({ state: "working", threadId: "replacement-session", ...NEON });
+
+    // The fresh session failing the same way is not a stale session any more.
+    await fixture.stop(NOT_FOUND_TEXT);
+    expect(fixture.runtime.launch).toHaveBeenCalledTimes(1);
+    expect(await fixture.read()).toMatchObject({ providerInstanceId: "codex" });
   });
 });
 

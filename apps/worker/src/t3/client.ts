@@ -10,6 +10,7 @@ import {
   T3PullRequestUrlSchema,
   type T3GitMetadata,
   T3_STOP_REASON_MAX,
+  isProviderEntityNotFoundMessage,
   T3ModelCapabilitySchema,
   T3ModelOptionSchema,
   T3ModelSelectionOptionsSchema,
@@ -456,6 +457,8 @@ export interface T3LiveThreadReadout extends T3PendingQuestionsReadout {
   stopReason?: string | undefined;
   /** Timing and provider-reported usage of the latest run, only once that run has completed (#BIT-163). */
   runUsage?: T3RunUsageReadout | undefined;
+  /** The stopped turn failed before doing any work in a session carried over from an earlier turn (#BIT-336). */
+  failedOnResume?: boolean | undefined;
 }
 
 /** Only parse documented, thread-scoped fields; malformed optional data must not clear saved values. */
@@ -752,6 +755,39 @@ function formatStopItemReason(rec: Record<string, unknown>): string | undefined 
     : `${singleLine.slice(0, T3_STOP_REASON_MAX - 1).trimEnd()}\u2026`;
 }
 
+/** Items that only report how a turn ended; any other item after the user message means the turn did work. */
+const TURN_OUTCOME_ITEM_TYPES: ReadonlySet<string> = new Set([
+  "assistant_message",
+  "error",
+  "system_notice",
+  "checkpoint",
+  "reasoning",
+]);
+
+function itemRecords(rawItems: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(rawItems)) return [];
+  return rawItems.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object");
+}
+
+/** The items after the last `user_message`, and whether that message is among `items`. */
+function latestTurnOf(rawItems: unknown): { items: Record<string, unknown>[]; startsWithUserMessage: boolean } {
+  const records = itemRecords(rawItems);
+  const lastUserIndex = records.findLastIndex((record) => record.type === "user_message");
+  return { items: records.slice(lastUserIndex + 1), startsWithUserMessage: lastUserIndex >= 0 };
+}
+
+/**
+ * The provider `NOT_FOUND` message a turn ended on, if that is its last message (#BIT-336). T3 reports
+ * such a turn as `completed`, with the error as the assistant's reply.
+ */
+export function parseTurnEntityNotFound(rawItems: unknown): string | undefined {
+  const last = latestTurnOf(rawItems).items.findLast(
+    (record) => record.type === "assistant_message" || record.type === "error",
+  );
+  const text = typeof last?.text === "string" ? last.text.trim() : "";
+  return isProviderEntityNotFoundMessage(text) ? text : undefined;
+}
+
 /**
  * Extracts why a T3 thread stopped or failed from `t3_thread_read` `items[]` (#BIT-132).
  * Scans the latest turn (after the last `user_message`) for `error` or `system_notice` items
@@ -759,23 +795,7 @@ function formatStopItemReason(rec: Record<string, unknown>): string | undefined 
  * to a short final assistant message when present.
  */
 export function parseThreadStopReason(rawItems: unknown): string | undefined {
-  if (!Array.isArray(rawItems) || rawItems.length === 0) return undefined;
-  const records: Record<string, unknown>[] = [];
-  for (const item of rawItems) {
-    if (item && typeof item === "object") {
-      records.push(item as Record<string, unknown>);
-    }
-  }
-  if (records.length === 0) return undefined;
-
-  let lastUserIdx = -1;
-  for (let i = records.length - 1; i >= 0; i--) {
-    if (records[i]?.type === "user_message") {
-      lastUserIdx = i;
-      break;
-    }
-  }
-  const latestTurn = lastUserIdx >= 0 ? records.slice(lastUserIdx + 1) : records;
+  const latestTurn = latestTurnOf(rawItems).items;
 
   let errorReason: string | undefined;
   let noticeReason: string | undefined;
@@ -898,12 +918,12 @@ async function readPendingQuestionsFromListPayload(
   };
 }
 
-async function fetchStopReasonFromActivity(
+/** The end of a thread's activity timeline; empty when it cannot be read. */
+async function fetchActivityTail(
   callTool: (name: T3AllowedMcpTool, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
   threadId: string,
   threadSummary: T3ThreadSummary | undefined,
-  fallbackItems: unknown,
-): Promise<string | undefined> {
+): Promise<unknown[]> {
   const itemCount = threadSummary?.itemCount;
   let cursor =
     typeof itemCount === "number" && itemCount > STOP_REASON_TAIL_WINDOW
@@ -936,7 +956,17 @@ async function fetchStopReasonFromActivity(
     }
   }
 
-  return parseThreadStopReason(collected) ?? parseThreadStopReason(fallbackItems);
+  return collected;
+}
+
+async function fetchStopReasonFromActivity(
+  callTool: (name: T3AllowedMcpTool, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
+  threadId: string,
+  threadSummary: T3ThreadSummary | undefined,
+  fallbackItems: unknown,
+): Promise<string | undefined> {
+  const tail = await fetchActivityTail(callTool, threadId, threadSummary);
+  return parseThreadStopReason(tail) ?? parseThreadStopReason(fallbackItems);
 }
 
 function parseRemoteProject(item: unknown): T3RemoteProject | undefined {
@@ -1404,16 +1434,28 @@ export class T3McpClient {
         recentRuns,
         pendingRequestIds,
       });
-      const stopReason =
-        liveState === "failed" || liveState === "stopped"
-          ? await fetchStopReasonFromActivity(callTool, threadId, thread, threadPayload.items)
-          : undefined;
+      const ended = liveState === "failed" || liveState === "stopped";
+      const tail = ended || liveState === "finished" ? await fetchActivityTail(callTool, threadId, thread) : [];
+      // A turn T3 calls completed that ended on the provider's NOT_FOUND message is a failed run (#BIT-336).
+      const completedWithError = liveState === "finished" ? parseTurnEntityNotFound(tail) : undefined;
+      const stopReason = ended
+        ? (parseThreadStopReason(tail) ?? parseThreadStopReason(threadPayload.items))
+        : completedWithError;
+      const turn = latestTurnOf(tail);
+      const failedOnResume =
+        stopReason !== undefined &&
+        recentRuns.length > 1 &&
+        turn.startsWithUserMessage &&
+        turn.items.every((record) => typeof record.type === "string" && TURN_OUTCOME_ITEM_TYPES.has(record.type));
       const runUsage = readRunUsageReadout(recentRuns[0]);
 
       return {
         gitMetadata,
-        ...(thread ? { thread } : {}),
-        recentRuns,
+        ...(thread ? { thread: completedWithError ? { ...thread, status: "failed" } : thread } : {}),
+        recentRuns: completedWithError
+          ? recentRuns.map((run, index) => (index === 0 ? { ...run, status: "failed" } : run))
+          : recentRuns,
+        ...(failedOnResume ? { failedOnResume } : {}),
         pendingRequestIds,
         pendingQuestions,
         ...(pendingRequestId ? { pendingRequestId } : {}),

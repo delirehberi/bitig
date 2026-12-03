@@ -432,6 +432,8 @@ interface MockT3ServerState {
   recentRunStatus: string;
   /** Start/completion timestamps on the latest run in `t3_thread_read` (#BIT-163). */
   recentRunTiming?: { startedAt?: string; completedAt?: string };
+  /** Completed runs `t3_thread_read` lists before the latest one (#BIT-336). */
+  earlierRunCount?: number;
   activeRunId: string | null;
   /** Optional `pendingBackgroundTasks` returned by `t3_thread_read` (#BIT-280). */
   pendingBackgroundTasks?: unknown;
@@ -715,7 +717,10 @@ function createMockT3Fetch(state: MockT3ServerState): typeof fetch {
                   ...(pendingBackgroundTasks !== undefined ? { pendingBackgroundTasks } : {}),
                   itemCount: rawItems.length,
                 },
-                recentRuns: [{ status: state.recentRunStatus, ...(state.recentRunTiming ?? {}) }],
+                recentRuns: [
+                  { status: state.recentRunStatus, ...(state.recentRunTiming ?? {}) },
+                  ...Array.from({ length: state.earlierRunCount ?? 0 }, () => ({ status: "completed" })),
+                ],
                 items: filteredItems,
                 nextPosition: lastPos,
                 hasMore: state.threadHasMore ?? false,
@@ -2514,6 +2519,57 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       expect.objectContaining({ taskId: task.id, state: "waiting_for_approval" }),
     ]);
     mockState.pendingRequestCount = 0;
+  });
+
+  it.each([
+    {
+      name: "fails a completed turn that ends on the provider's NOT_FOUND message after doing work (BIT-336)",
+      runs: 1,
+      items: [
+        { position: 0, type: "user_message", text: "Start the task" },
+        { position: 1, type: "dynamic_tool", text: "Read a file" },
+        { position: 2, type: "assistant_message", text: "Requested entity was not found." },
+        { position: 3, type: "checkpoint", text: "[]" },
+      ],
+      expected: { status: "failed", stopReason: "Requested entity was not found.", failedOnResume: undefined },
+    },
+    {
+      name: "reports a resumed session that fails at once with NOT_FOUND (BIT-336)",
+      runs: 2,
+      items: [
+        { position: 0, type: "user_message", text: "retry" },
+        { position: 1, type: "assistant_message", text: "Requested entity was not found." },
+      ],
+      expected: { status: "failed", stopReason: "Requested entity was not found.", failedOnResume: true },
+    },
+    {
+      name: "keeps a completed turn whose reply only quotes the NOT_FOUND message (BIT-336)",
+      runs: 1,
+      items: [
+        { position: 0, type: "user_message", text: "Start the task" },
+        { position: 1, type: "assistant_message", text: "Handled \"Requested entity was not found.\" and added tests." },
+      ],
+      expected: { status: "completed", stopReason: undefined, failedOnResume: undefined },
+    },
+  ])("$name", async ({ runs, items, expected }) => {
+    mockState.threadStatus = "completed";
+    mockState.activeRunId = null;
+    mockState.pendingRequestCount = 0;
+    mockState.threadItems = items;
+    mockState.earlierRunCount = runs - 1;
+    const mcpClient = new T3McpClient({
+      mcpUrl: T3_MCP_URL,
+      accessToken: "t3-secret-bearer-token-value",
+      fetchFn: createMockT3Fetch(mockState),
+    });
+
+    const readout = await mcpClient.readThreadLiveStatus("thread-abc-123");
+
+    expect({
+      status: readout.thread?.status,
+      stopReason: readout.stopReason,
+      failedOnResume: readout.failedOnResume,
+    }).toEqual(expected);
   });
 
   it("parses pendingBackgroundTasks, ignores pull-request-watch entries, and keeps runs working while background commands run (#BIT-280)", async () => {

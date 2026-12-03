@@ -1,4 +1,9 @@
-import { inferProviderFamily, type AgentRun, type AgentRunProviderVisit } from "@bitig/core";
+import {
+  inferProviderFamily,
+  type AgentRun,
+  type AgentRunFailoverReason,
+  type AgentRunProviderVisit,
+} from "@bitig/core";
 import { formatFullTimestamp } from "../../domain/time-ago";
 
 export type RunFailoverBadgeKind = "failover_active" | "retrying" | "paused_limit";
@@ -69,6 +74,22 @@ function findLastFailoverDeparture(
   return undefined;
 }
 
+function continuedMessage(
+  reason: Exclude<AgentRunFailoverReason, "stale_session">,
+  previousModel: string,
+  previousProvider: string,
+  model: string,
+): string {
+  switch (reason) {
+    case "usage_limit":
+      return `Continued on ${model} after ${previousProvider} hit its usage limit.`;
+    case "transient":
+      return `Continued on ${model} after ${previousProvider} stopped with a temporary provider error.`;
+    case "entity_not_found":
+      return `${previousModel} was not found on ${previousProvider}. Continued on ${model}.`;
+  }
+}
+
 /**
  * Derives the failover/paused badge and banner copy for a run (#BIT-301):
  * - `"On GPT Codex (Claude at limit)"` when an active run has failed over to another provider.
@@ -111,9 +132,9 @@ export function describeRunFailover(
       };
     }
 
-    const isTransientOnly =
-      last?.leftReason === "transient" && !history.some((visit) => visit.leftReason === "usage_limit");
-    const reasonPhrase = isTransientOnly ? "all providers unavailable" : "all providers at limit";
+    const isErrorOnly =
+      last?.leftReason !== undefined && !history.some((visit) => visit.leftReason === "usage_limit");
+    const reasonPhrase = isErrorOnly ? "all providers unavailable" : "all providers at limit";
     const resumeTime = run.resumeAt ? formatLocalResetTime(run.resumeAt, now) : undefined;
     const label = resumeTime ? `Paused until ${resumeTime}, ${reasonPhrase}` : `Paused, ${reasonPhrase}`;
     return {
@@ -137,6 +158,17 @@ export function describeRunFailover(
     if (!previous?.leftReason) return undefined;
     const currentProvider = formatFailoverProviderName(last.providerInstanceId, last.model);
     const previousProvider = formatFailoverProviderName(previous.providerInstanceId, previous.model);
+    if (previous.leftReason === "stale_session") {
+      const title = `Fresh ${currentProvider} session`;
+      return {
+        kind: "failover_active",
+        badgeLabel: title,
+        tooltip: `${title} · ${last.model}`,
+        bannerTone: "info",
+        bannerTitle: title,
+        bannerMessage: `The resumed ${previousProvider} session was not found, so ${last.model} continued from the checkpoint in a new one.`,
+      };
+    }
     const reasonPhrase = previous.leftReason === "usage_limit" ? "at limit" : "unavailable";
     const label = `On ${currentProvider} (${previousProvider} ${reasonPhrase})`;
     return {
@@ -145,10 +177,7 @@ export function describeRunFailover(
       tooltip: `${label} · ${last.model}`,
       bannerTone: "info",
       bannerTitle: label,
-      bannerMessage:
-        previous.leftReason === "usage_limit"
-          ? `Continued on ${last.model} after ${previousProvider} hit its usage limit.`
-          : `Continued on ${last.model} after ${previousProvider} stopped with a temporary provider error.`,
+      bannerMessage: continuedMessage(previous.leftReason, previous.model, previousProvider, last.model),
     };
   }
 

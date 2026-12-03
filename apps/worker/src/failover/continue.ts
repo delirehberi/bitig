@@ -6,6 +6,10 @@
  * once after about 30 seconds; a second failure marks the provider `degraded` for 15 minutes and moves
  * the run. A run never moves back to a provider it has been on.
  *
+ * When a provider answers "Requested entity was not found." (#BIT-336), a turn that failed at once on a
+ * resumed session first gets one fresh session on the same model. Otherwise the provider is marked
+ * `degraded` and the run moves without a same-model retry.
+ *
  * Every step is a compare-and-set on the run (`claimAgentRunFailover`), so the cron and concurrent
  * live polls act on a stop once. While Bitig owns a run between steps it is `limited` with `resumeAt`:
  * the time a scheduled retry is due, or the end of a short lease while a switch is in flight. A lease
@@ -16,6 +20,7 @@
  */
 
 import {
+  PROVIDER_LABELS,
   ValidationError,
   classifyRunStop,
   inferProviderFamily,
@@ -41,7 +46,7 @@ import {
   type T3ModelSelection,
 } from "@bitig/core";
 import type { T3D1Store } from "@bitig/storage-d1";
-import { switchOrRelaunch } from "./relaunch";
+import { relaunch, switchOrRelaunch } from "./relaunch";
 
 /** Wait before the one same-provider retry after a temporary provider error. */
 export const TRANSIENT_RETRY_DELAY_MS = 30_000;
@@ -51,7 +56,7 @@ export const DEGRADED_COOLDOWN_MS = 15 * 60_000;
 export const UNKNOWN_RESET_MS = 5 * 60 * 60_000;
 /** How long a claimed switch or retry may take before the next poll repeats it. */
 export const CONTINUATION_LEASE_MS = 60_000;
-/** Failovers caused by temporary errors allowed without progress; the next one asks a person. */
+/** Failovers caused by provider errors allowed without progress; the next one asks a person. */
 export const MAX_TRANSIENT_FAILOVERS = 3;
 
 export const TRANSIENT_RETRY_PROMPT =
@@ -59,10 +64,31 @@ export const TRANSIENT_RETRY_PROMPT =
 
 const STOPPED_STATES: ReadonlySet<AgentRunState> = new Set(["failed", "stopped"]);
 
-const REASON_TEXT: Readonly<Record<AgentRunFailoverReason, string>> = {
-  usage_limit: "hit its usage limit",
-  transient: "failed twice with a temporary provider error",
-};
+/** What happened on the provider a run left, as the start of a sentence. */
+function describeLeaving(
+  visit: Pick<AgentRunProviderVisit, "providerInstanceId" | "model">,
+  reason: AgentRunFailoverReason,
+): string {
+  const family = inferProviderFamily(visit.providerInstanceId, visit.model);
+  const provider = family ? PROVIDER_LABELS[family] : visit.providerInstanceId;
+  switch (reason) {
+    case "usage_limit":
+      return `${label(visit)} hit its usage limit`;
+    case "transient":
+      return `${label(visit)} failed twice with a temporary provider error`;
+    case "entity_not_found":
+      return `${visit.model} not found on ${provider} ("Requested entity was not found.")`;
+    case "stale_session":
+      return `The resumed ${provider} session for ${visit.model} was not found ("Requested entity was not found.")`;
+  }
+}
+
+/** The stop classes after which Bitig moves the run itself. */
+function isFailoverClass(
+  stopClass: RunStopClassification["class"] | undefined,
+): stopClass is "usage_limit" | "transient" | "provider_entity_not_found" {
+  return stopClass === "usage_limit" || stopClass === "transient" || stopClass === "provider_entity_not_found";
+}
 
 export interface FailoverDeps {
   store: Pick<
@@ -98,16 +124,15 @@ function classifyStop(
 }
 
 /**
- * Whether failover handles this stop (a usage limit or a temporary provider error). "Retry on the
- * next level up" is not offered for these stops (plan section 7).
+ * Whether failover handles this stop (a usage limit, a temporary provider error or a provider
+ * `NOT_FOUND`). "Retry on the next level up" is not offered for these stops (plan section 7).
  */
 export function isFailoverStop(
   run: Pick<AgentRun, "providerInstanceId" | "model">,
   stopText: string | undefined,
   now: number,
 ): boolean {
-  const stop = classifyStop(run, stopText, now);
-  return stop?.class === "usage_limit" || stop?.class === "transient";
+  return isFailoverClass(classifyStop(run, stopText, now)?.class);
 }
 
 /**
@@ -296,12 +321,15 @@ async function executeLeasedContinuation(
   const kind: ContinuationKind = switching ? "switch" : target.retriedAt ? "retry" : "resume";
   const handle = { hostId: leased.hostId, sessionId: leased.threadId };
   const stopMessage = previous?.leftReason
-    ? `${label(previous)} ${REASON_TEXT[previous.leftReason]}`
+    ? describeLeaving(previous, previous.leftReason)
     : options?.manual
       ? "a person chose to continue on this model"
       : "a provider error";
   const clientRequestId = `failover:${leased.id}:${String(history.length)}:${String(Date.parse(target.retriedAt ?? target.startedAt))}`;
   try {
+    if (target.freshSession && !target.sessionId) {
+      return await relaunch(deps, leased, { target, selection: selectionOf(target), stopMessage, clientRequestId }, now);
+    }
     if (switching) {
       const replacement = await switchOrRelaunch(deps, leased, { target, selection: selectionOf(target), stopMessage, clientRequestId }, now);
       if (replacement) return replacement;
@@ -371,6 +399,41 @@ async function performContinuation(deps: FailoverDeps, run: AgentRun, now: numbe
 }
 
 /**
+ * Replaces a resumed provider session that no longer exists with a new one on the same model. The
+ * fresh visit is stored before the host slot is claimed, so a full host only delays it.
+ */
+async function restartSession(
+  deps: FailoverDeps,
+  run: PlacedRun,
+  history: readonly AgentRunProviderVisit[],
+  visit: AgentRunProviderVisit,
+  checkpointAt: string | undefined,
+  now: number,
+): Promise<AgentRun | undefined> {
+  const fresh: AgentRunProviderVisit = {
+    providerInstanceId: visit.providerInstanceId,
+    model: visit.model,
+    ...(visit.options ? { options: visit.options } : {}),
+    ...(visit.levelKey ? { levelKey: visit.levelKey } : {}),
+    startedAt: iso(now),
+    freshSession: true,
+    ...baseline(run.headSha, checkpointAt),
+  };
+  const waiting = await deps.store.claimAgentRunFailover(
+    run,
+    {
+      state: "limited",
+      resumeAt: iso(now),
+      providerHistory: [...history.slice(0, -1), { ...visit, leftAt: iso(now), leftReason: "stale_session" }, fresh],
+    },
+    now,
+  );
+  if (!waiting) return reread(deps, run);
+  const continued = await performContinuation(deps, waiting, now);
+  return continued.state === "failed" ? undefined : continued;
+}
+
+/**
  * Handles a run that just stopped. Resolves to the run when failover took it over, so the caller
  * skips the normal stop handling (work-queue failure, umbrella hand-back), or `undefined` when the
  * normal stop handling applies: other stops, `credit` (which asks a person), `provider_sign_in`
@@ -384,7 +447,7 @@ export async function continueAfterStop(
   if (!STOPPED_STATES.has(run.state) || !isPlaced(run)) return undefined;
   const now = deps.now?.() ?? Date.now();
   const stop = classifyStop(run, stopText, now);
-  if (stop?.class !== "usage_limit" && stop?.class !== "transient" && stop?.class !== "credit") return undefined;
+  if (!stop || (!isFailoverClass(stop.class) && stop.class !== "credit")) return undefined;
   const task = await deps.storage.getTask(run.taskId);
   if (task?.status !== "in_progress" || task.needsHuman) return undefined;
   if (stop.class === "credit") {
@@ -400,7 +463,10 @@ export async function continueAfterStop(
   const progressed = madeProgress(last, run.headSha, checkpointAt);
   // Progress starts a new baseline: the retry is available again and the loop guard resets.
   const visit: AgentRunProviderVisit = progressed ? { ...last, ...baseline(run.headSha, checkpointAt) } : last;
-  if (progressed) delete visit.retriedAt;
+  if (progressed) {
+    delete visit.retriedAt;
+    delete visit.freshSession;
+  }
   const transientFailovers = progressed ? 0 : (run.transientFailures ?? 0);
 
   if (stop.class === "transient" && !visit.retriedAt) {
@@ -418,14 +484,20 @@ export async function continueAfterStop(
     return waiting ?? reread(deps, run);
   }
 
-  const reason: AgentRunFailoverReason = stop.class;
-  const until = stop.resetAt ?? iso(now + (reason === "transient" ? DEGRADED_COOLDOWN_MS : UNKNOWN_RESET_MS));
+  if (stop.class === "provider_entity_not_found" && !visit.freshSession) {
+    const readout = await deps.runtime.readRun({ hostId: run.hostId, sessionId: run.threadId });
+    if (readout.failedOnResume) return restartSession(deps, run, history, visit, checkpointAt, now);
+  }
+
+  const reason: AgentRunFailoverReason = stop.class === "provider_entity_not_found" ? "entity_not_found" : stop.class;
+  const degraded = reason !== "usage_limit";
+  const until = stop.resetAt ?? iso(now + (degraded ? DEGRADED_COOLDOWN_MS : UNKNOWN_RESET_MS));
   await deps.store.providerFailover.recordProviderHealth({
     hostId: run.hostId,
     providerInstanceId: run.providerInstanceId,
-    status: reason === "transient" ? "degraded" : "limited",
+    status: degraded ? "degraded" : "limited",
     untilSource: stop.resetAt ? "parsed" : "default",
-    reason: stop.message,
+    reason: reason === "entity_not_found" ? `${describeLeaving(visit, reason)}.` : stop.message,
     until: Date.parse(until),
     now,
   });
@@ -435,13 +507,14 @@ export async function continueAfterStop(
   const recordLeft = (): Promise<AgentRun | undefined> =>
     deps.store.claimAgentRunFailover(run, { providerHistory: history }, now);
 
-  const nextTransientFailovers = reason === "transient" ? transientFailovers + 1 : transientFailovers;
+  // Counted with temporary errors: a model that stays missing must not be paused and resumed forever.
+  const nextTransientFailovers = degraded ? transientFailovers + 1 : transientFailovers;
   if (nextTransientFailovers > MAX_TRANSIENT_FAILOVERS) {
     await recordLeft();
     await requireHuman(
       deps,
       run.taskId,
-      `${label(visit)} failed with a temporary provider error after ${String(MAX_TRANSIENT_FAILOVERS)} provider ` +
+      `${describeLeaving(visit, reason)} after ${String(MAX_TRANSIENT_FAILOVERS)} provider ` +
         "switches without a new checkpoint or commit. Bitig stopped switching; check the providers, then resume the task.",
     );
     return undefined;
@@ -453,7 +526,7 @@ export async function continueAfterStop(
     await requireHuman(
       deps,
       run.taskId,
-      `${label(visit)} ${REASON_TEXT[reason]} (available again ${until}), and the run's level is unknown, ` +
+      `${describeLeaving(visit, reason)} (available again ${until}), and the run's level is unknown, ` +
         "so Bitig cannot pick an equivalent model. Resume the task when a provider is available.",
     );
     return undefined;
@@ -474,7 +547,7 @@ export async function continueAfterStop(
       authorType: "agent",
       author: deps.commentAuthor,
       body:
-        `${label(visit)} ${REASON_TEXT[reason]} (available again ${until}). No provider has a confirmed model at level ` +
+        `${describeLeaving(visit, reason)} (available again ${until}). No provider has a confirmed model at level ` +
         `${picked.levelKey} or one level up right now, so the run is paused until ${resumeAt}. Bitig resumes it then.`,
     });
     return paused;

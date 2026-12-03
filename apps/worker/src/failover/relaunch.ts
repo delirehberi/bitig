@@ -71,7 +71,8 @@ function supersedeHistory(run: AgentRun, sessionId: string, now: number): AgentR
   });
 }
 
-async function relaunch(deps: FailoverDeps, run: AgentRun, step: ContinuationStep, now: number): Promise<AgentRun> {
+/** Starts a new session on the same worktree and branch from the latest checkpoint. */
+export async function relaunch(deps: FailoverDeps, run: AgentRun, step: ContinuationStep, now: number): Promise<AgentRun> {
   const handle = { hostId: run.hostId, sessionId: run.threadId };
   const live = await deps.runtime.readRun(handle);
   if (live.state !== "failed" && live.state !== "stopped") {

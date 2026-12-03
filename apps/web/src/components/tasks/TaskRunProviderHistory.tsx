@@ -18,6 +18,12 @@ function describeVisitOutcome(visit: AgentRunProviderVisit): { readonly label: s
   if (visit.leftReason === "transient") {
     return { label: "network error", className: "border-danger/30 bg-danger-soft text-danger" };
   }
+  if (visit.leftReason === "entity_not_found") {
+    return { label: "not found", className: "border-danger/30 bg-danger-soft text-danger" };
+  }
+  if (visit.leftReason === "stale_session") {
+    return { label: "session lost", className: "border-rule bg-paper-2 text-ink-2" };
+  }
   if (visit.supersededBySessionId) {
     return { label: "relaunched", className: "border-rule bg-paper-2 text-ink-2" };
   }

@@ -12,6 +12,7 @@ import { TaskMentionsProvider } from "../../domain/task-mentions-context";
 import * as t3Service from "../../services/t3";
 import { TaskCard } from "./TaskCard";
 import { TaskDetailPage } from "./TaskDetailPage";
+import { describeRunFailover } from "./run-failover-labels";
 import { TaskList } from "./TaskList";
 
 const NOW = new Date("2026-11-30T12:00:00.000Z");
@@ -387,5 +388,33 @@ describe('TaskRunBadge "turn ended" state (BIT-252)', () => {
       expect(badge).toHaveAttribute("data-kind", "working");
       expect(badge).not.toHaveTextContent("turn ended");
     });
+  });
+});
+
+describe("describeRunFailover after a provider NOT_FOUND (BIT-336)", () => {
+  const neon = { providerInstanceId: "antigravity", model: "gemini-4-neon", startedAt: ONE_HOUR_AGO } as const;
+
+  it("names the missing model and the model the run moved to", () => {
+    const summary = describeRunFailover(
+      makeRun("task", "working", {
+        providerHistory: [
+          { ...neon, leftAt: TWENTY_MIN_AGO, leftReason: "entity_not_found" },
+          { providerInstanceId: "codex", model: "gpt-codex", startedAt: TWENTY_MIN_AGO },
+        ],
+      }),
+    );
+    expect(summary?.bannerMessage).toBe("gemini-4-neon was not found on Gemini. Continued on gpt-codex.");
+  });
+
+  it("reports a fresh session rather than a provider switch", () => {
+    const summary = describeRunFailover(
+      makeRun("task", "working", {
+        providerHistory: [
+          { ...neon, leftAt: TWENTY_MIN_AGO, leftReason: "stale_session" },
+          { ...neon, startedAt: TWENTY_MIN_AGO, freshSession: true },
+        ],
+      }),
+    );
+    expect(summary?.badgeLabel).toBe("Fresh Gemini session");
   });
 });

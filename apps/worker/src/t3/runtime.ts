@@ -118,7 +118,7 @@ export class T3AgentRuntime implements AgentRuntime {
       recentRuns: live.recentRuns,
       pendingRequestIds: live.pendingRequestIds,
     });
-    return { state, stopText: live.stopReason };
+    return { state, stopText: live.stopReason, failedOnResume: live.failedOnResume };
   }
 
   async switchModel(run: RunHandle, selection: RuntimeModelSelection): Promise<void> {
