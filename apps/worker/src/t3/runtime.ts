@@ -9,11 +9,32 @@ import {
   type RunHandle,
   type RunMessage,
   type RunReadout,
+  type RunContinuationContext,
   type RuntimeCapabilities,
   type RuntimeModel,
   type RuntimeModelSelection,
 } from "@bitig/core";
-import type { T3McpClient } from "./client";
+import { T3McpError, type T3McpClient } from "./client";
+
+const CONTEXT_MESSAGE_LIMIT = 6;
+const CONTEXT_MESSAGE_MAX_CHARS = 4_000;
+const CONTEXT_PAGE_SIZE = 100;
+const CONTEXT_MAX_PAGES = 50;
+
+async function recentMessages(client: T3RuntimeClient, sessionId: string): Promise<RunContinuationContext["messages"]> {
+  let afterPosition: number | undefined;
+  let messages: RunContinuationContext["messages"] = [];
+  for (let page = 0; page < CONTEXT_MAX_PAGES; page += 1) {
+    const history = await client.readThreadMessages(sessionId, {
+      afterPosition, limit: CONTEXT_PAGE_SIZE, maxCharsPerItem: CONTEXT_MESSAGE_MAX_CHARS,
+    });
+    messages = [...messages, ...history.messages].slice(-CONTEXT_MESSAGE_LIMIT);
+    if (!history.hasMore) return messages;
+    if (history.nextPosition === null || history.nextPosition === afterPosition) break;
+    afterPosition = history.nextPosition;
+  }
+  throw new Error("Cannot read the latest continuation messages: history pagination did not finish");
+}
 
 /**
  * A model switch was refused because the thread is mid-turn or unreachable (#BIT-119).
@@ -53,12 +74,19 @@ export async function configureIdleT3Thread(
     throw new T3ModelSwitchConflictError(midTurn ? "working" : liveState);
   }
 
-  await client.configureThreadModel(threadId, selection);
+  try {
+    await client.configureThreadModel(threadId, selection);
+  } catch (error) {
+    if (error instanceof T3McpError && error.t3Code === "capability_denied") {
+      throw new ModelSwitchRefusedError(liveState, error.message);
+    }
+    throw error;
+  }
 }
 
 export type T3RuntimeClient = Pick<
   T3McpClient,
-  "listModelCapabilities" | "launchThread" | "readThreadLiveStatus" | "configureThreadModel" | "sendThreadMessage"
+  "listModelCapabilities" | "launchThread" | "readThreadLiveStatus" | "readThreadMessages" | "configureThreadModel" | "sendThreadMessage"
 >;
 
 /** `AgentRuntime` over T3 hosts. T3 only exposes a failure as text, so there is no `structuredFailure`. */
@@ -96,6 +124,15 @@ export class T3AgentRuntime implements AgentRuntime {
   async switchModel(run: RunHandle, selection: RuntimeModelSelection): Promise<void> {
     const client = await this.connect(run.hostId);
     await configureIdleT3Thread(client, run.sessionId, selection);
+  }
+
+  async readContinuationContext(run: RunHandle): Promise<RunContinuationContext> {
+    const client = await this.connect(run.hostId);
+    const [live, messages] = await Promise.all([
+      client.readThreadLiveStatus(run.sessionId),
+      recentMessages(client, run.sessionId),
+    ]);
+    return { gitMetadata: live.gitMetadata ?? {}, messages };
   }
 
   async send(run: RunHandle, message: RunMessage): Promise<void> {

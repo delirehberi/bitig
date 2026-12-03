@@ -137,7 +137,8 @@ export interface SaveT3OauthStateInput {
 }
 
 /** Fields a failover step changes on a run (#BIT-297). `null` clears `resumeAt`. */
-export interface AgentRunFailoverPatch {
+export interface AgentRunFailoverPatch extends Partial<Pick<AgentRun, "threadId">> {
+  link?: string | null | undefined;
   state?: AgentRunState | undefined;
   resumeAt?: string | null | undefined;
   failoverAttempt?: number | undefined;
@@ -1060,9 +1061,8 @@ export class T3D1Store {
       .update(agentRuns)
       .set({
         ...(patch.state !== undefined ? { state: patch.state } : {}),
-        ...(patch.resumeAt !== undefined
-          ? { resumeAt: patch.resumeAt === null ? null : Date.parse(patch.resumeAt) }
-          : {}),
+        ...(patch.resumeAt !== undefined ? { resumeAt: patch.resumeAt === null ? null : Date.parse(patch.resumeAt) } : {}),
+        threadId: patch.threadId, link: patch.link,
         ...(patch.failoverAttempt !== undefined ? { failoverAttempt: patch.failoverAttempt } : {}),
         ...(patch.transientFailures !== undefined ? { transientFailures: patch.transientFailures } : {}),
         ...(patch.providerHistory !== undefined ? { providerHistory: [...patch.providerHistory] } : {}),
@@ -2695,4 +2695,3 @@ function toAgentRunChild(row: AgentRunChildRecord): AgentRunChild {
     ...(row.finishedAt !== null ? { finishedAt: toTimestamp(new Date(row.finishedAt)) } : {}),
   });
 }
-

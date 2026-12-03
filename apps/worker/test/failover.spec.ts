@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_ORGANISATION_ID, defaultIdGenerator, type AgentRun, type Task } from "@bitig/core";
+import { beforeEach, describe, expect, it } from "vitest";
+import { DEFAULT_ORGANISATION_ID, ModelSwitchRefusedError, defaultIdGenerator, type AgentRun, type Task } from "@bitig/core";
 import { D1Storage, T3D1Store } from "@bitig/storage-d1";
 import {
   CONTINUATION_LEASE_MS,
@@ -15,6 +15,7 @@ import {
   type FailoverDeps,
 } from "../src/failover/continue";
 import { applyD1Migrations } from "./helpers/d1-migrations";
+import { createFailoverRuntime } from "./helpers/failover-runtime";
 
 const HOST = "host-failover";
 const START = Date.parse("2026-12-03T10:00:00.000Z");
@@ -33,10 +34,7 @@ const USAGE_LIMIT_TEXT = "Claude usage limit reached. This turn is paused until 
 const UNKNOWN_RESET_LIMIT_TEXT = "You've hit your usage limit.";
 const TRANSIENT_TEXT = "API Error: 529 overloaded";
 
-type Runtime = FailoverDeps["runtime"] & {
-  switchModel: ReturnType<typeof vi.fn<FailoverDeps["runtime"]["switchModel"]>>;
-  send: ReturnType<typeof vi.fn<FailoverDeps["runtime"]["send"]>>;
-};
+type Runtime = ReturnType<typeof createFailoverRuntime>;
 
 interface Fixture {
   deps: FailoverDeps;
@@ -92,12 +90,7 @@ async function setup(models: readonly (typeof MODELS)[number][] = MODELS): Promi
     });
   }
 
-  const runtime: Runtime = {
-    capabilities: { inPlaceModelSwitch: true, structuredFailures: false },
-    listModels: vi.fn<FailoverDeps["runtime"]["listModels"]>().mockResolvedValue([]),
-    switchModel: vi.fn<FailoverDeps["runtime"]["switchModel"]>().mockResolvedValue(undefined),
-    send: vi.fn<FailoverDeps["runtime"]["send"]>().mockResolvedValue(undefined),
-  };
+  const runtime = createFailoverRuntime();
   const deps: FailoverDeps = { store, storage, runtime, commentAuthor: AUTHOR, now: () => clock };
   const read = async (): Promise<AgentRun> => {
     const run = await store.getAgentRunByTaskId(task.id);
@@ -345,32 +338,32 @@ describe("continuing a stopped run on the next provider (BIT-297)", () => {
     expect(await health(fixture.store, fixture.now())).toEqual([]);
   });
 
-  it("continues a stop once when two polls handle it at the same time", async () => {
+  it.each([true, false])("continues a stop once across concurrent polls (in-place: %s)", async (inPlaceModelSwitch) => {
     const fixture = await setup();
+    fixture.runtime.capabilities.inPlaceModelSwitch = inPlaceModelSwitch;
     const stopped = await fixture.store.updateAgentRunState(fixture.task.id, { state: "failed", now: fixture.now() });
     if (!stopped) throw new Error("Missing test run");
     await Promise.all([
       continueAfterStop(fixture.deps, stopped, USAGE_LIMIT_TEXT),
       continueAfterStop(fixture.deps, stopped, USAGE_LIMIT_TEXT),
     ]);
-    expect(fixture.runtime.switchModel).toHaveBeenCalledTimes(1);
-    expect(fixture.runtime.send).toHaveBeenCalledTimes(1);
+    expect(fixture.runtime.switchModel).toHaveBeenCalledTimes(inPlaceModelSwitch ? 1 : 0);
+    expect(fixture.runtime.send).toHaveBeenCalledTimes(inPlaceModelSwitch ? 1 : 0);
+    expect(fixture.runtime.launch).toHaveBeenCalledTimes(inPlaceModelSwitch ? 0 : 1);
     expect(await fixture.read()).toMatchObject({ state: "working", failoverAttempt: 1 });
   });
 
-  it("asks a person when the runtime refuses the switch, without offering a stronger level", async () => {
+  it("relaunches from checkpoint when the stopped runtime refuses the switch", async () => {
     const fixture = await setup();
-    fixture.runtime.switchModel.mockRejectedValueOnce(new Error("The T3 thread is working."));
+    fixture.runtime.switchModel.mockRejectedValueOnce(new ModelSwitchRefusedError("failed", "Delegated thread"));
     const result = await fixture.stop(USAGE_LIMIT_TEXT);
-    expect(result).toBeUndefined();
+    expect(result).toMatchObject({ threadId: "replacement-session", state: "working" });
     expect(fixture.runtime.send).not.toHaveBeenCalled();
-    expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toMatch(
-      /could not continue the run on claude-opus-backup \(claudeBackup\): The T3 thread is working\./,
-    );
+    expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toBeUndefined();
     const run = await fixture.read();
-    // The run is still on the provider it left, so its stop stays a failover stop.
-    expect(run).toMatchObject({ state: "failed", providerInstanceId: "claudeAgent", failoverAttempt: 1 });
-    expect(isFailoverRun(run)).toBe(true);
+    expect(run).toMatchObject({ state: "working", providerInstanceId: "claudeBackup", failoverAttempt: 1 });
+    expect(run.providerHistory?.[0]).toMatchObject({ sessionId: "thread-1", supersededBySessionId: "replacement-session" });
+    expect(isFailoverRun(run)).toBe(false);
   });
 
   it("repeats a step whose lease expired with the same idempotency key", async () => {

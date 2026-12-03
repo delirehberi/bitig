@@ -198,10 +198,7 @@ export type AgentRunFailoverReason = (typeof AGENT_RUN_FAILOVER_REASONS)[number]
  * One provider a run has been on (#BIT-297). The last entry is the provider the run is on, or the one
  * Bitig is moving it to while the run is `limited`. Earlier entries are never picked again.
  */
-export const AgentRunProviderVisitSchema = z.strictObject({
-  providerInstanceId: z.string().trim().min(1).max(200),
-  model: z.string().trim().min(1).max(200),
-  options: T3ModelSelectionOptionsSchema.exactOptional(),
+export const AgentRunProviderVisitSchema = T3ModelSelectionSchema.extend({
   /** The run level the model was picked at. */
   levelKey: z.string().trim().min(1).max(64).exactOptional(),
   /** When the run started on this provider. */
@@ -215,6 +212,9 @@ export const AgentRunProviderVisitSchema = z.strictObject({
   /** When the run left this provider; absent on the current provider. */
   leftAt: TimestampSchema.exactOptional(),
   leftReason: z.enum(AGENT_RUN_FAILOVER_REASONS).exactOptional(),
+  sessionId: z.string().trim().min(1).max(256).exactOptional(),
+  supersededBySessionId: z.string().trim().min(1).max(256).exactOptional(),
+  supersededAt: TimestampSchema.exactOptional(),
 });
 export type AgentRunProviderVisit = z.output<typeof AgentRunProviderVisitSchema>;
 

@@ -36,6 +36,7 @@ import {
   type T3ModelSelection,
 } from "@bitig/core";
 import type { T3D1Store } from "@bitig/storage-d1";
+import { switchOrRelaunch } from "./relaunch";
 
 /** Wait before the one same-provider retry after a temporary provider error. */
 export const TRANSIENT_RETRY_DELAY_MS = 30_000;
@@ -64,7 +65,7 @@ export interface FailoverDeps {
     "claimAgentRunFailover" | "getAgentRunByTaskId" | "listRunLevels" | "getProjectRunSettings" | "providerFailover"
   >;
   storage: Pick<StorageProvider, "getTask" | "updateTask" | "addComment" | "getCheckpoints">;
-  runtime: Pick<AgentRuntime, "capabilities" | "listModels" | "switchModel" | "send">;
+  runtime: Pick<AgentRuntime, "capabilities" | "listModels" | "switchModel" | "send" | "launch" | "readRun" | "readContinuationContext">;
   /** Author of the comments Bitig records on the task. */
   commentAuthor: string;
   now?: (() => number) | undefined;
@@ -252,17 +253,16 @@ async function performContinuation(deps: FailoverDeps, run: AgentRun, now: numbe
   const switching = target.providerInstanceId !== run.providerInstanceId || target.model !== run.model;
   const handle = { hostId: run.hostId, sessionId: run.threadId };
   const stopMessage = previous?.leftReason ? `${label(previous)} ${REASON_TEXT[previous.leftReason]}` : "a provider error";
+  const clientRequestId = `failover:${run.id}:${String(history.length)}:${String(Date.parse(target.retriedAt ?? target.startedAt))}`;
   try {
     if (switching) {
-      if (!deps.runtime.capabilities.inPlaceModelSwitch) {
-        throw new Error("the runtime cannot switch a run's model in place");
-      }
-      await deps.runtime.switchModel(handle, selectionOf(target));
+      const replacement = await switchOrRelaunch(deps, leased, { target, selection: selectionOf(target), stopMessage, clientRequestId }, now);
+      if (replacement) return replacement;
     }
     await deps.runtime.send(handle, {
       prompt: switching ? continuePrompt(stopMessage) : TRANSIENT_RETRY_PROMPT,
       // Stable per step, so repeating a step after an expired lease never posts the message twice.
-      clientRequestId: `failover:${run.id}:${String(history.length)}:${String(Date.parse(target.retriedAt ?? target.startedAt))}`,
+      clientRequestId,
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

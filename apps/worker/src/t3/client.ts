@@ -1285,6 +1285,7 @@ export class T3McpClient {
     baseRef?: string | undefined;
     /** Branch name for worktree creation (e.g. `bitig/<child-code>` for child launches, #BIT-190). */
     branch?: string | undefined;
+    worktreePath?: string | undefined;
     /** Whether to create the worktree branch from `origin/<baseRef>` (set `false` for local umbrella refs, #BIT-190). */
     startFromOrigin?: boolean | undefined;
     providerInstanceId?: string | undefined;
@@ -1301,7 +1302,9 @@ export class T3McpClient {
         message: input.prompt,
         clientRequestId: input.clientRequestId,
       };
-      if (input.workspaceStrategy === "worktree") {
+      if (input.worktreePath) {
+        args.workspaceStrategy = { type: "existing_worktree", worktreePath: input.worktreePath };
+      } else if (input.workspaceStrategy === "worktree") {
         args.workspaceStrategy = {
           type: "worktree",
           baseRef: input.baseRef ?? "HEAD",
@@ -1313,14 +1316,10 @@ export class T3McpClient {
         args.modelSelection = {
           model: input.model,
           ...(input.providerInstanceId ? { instanceId: input.providerInstanceId } : {}),
-          ...(input.options && input.options.length > 0
-            ? { options: input.options.map((opt) => ({ id: opt.id, value: opt.value })) }
-            : {}),
+          ...(input.options && input.options.length > 0 ? { options: input.options.map((opt) => ({ id: opt.id, value: opt.value })) } : {}),
         };
       }
-      if (input.runtimeMode) {
-        args.runtimeMode = input.runtimeMode;
-      }
+      if (input.runtimeMode) args.runtimeMode = input.runtimeMode;
 
       const payload = await callTool("t3_thread_launch", args);
       const threadObj =

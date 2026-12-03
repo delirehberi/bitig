@@ -45,6 +45,8 @@ export interface LaunchRunInput {
   readonly baseRef?: string | undefined;
   /** Branch of a new worktree. */
   readonly branch?: string | undefined;
+  /** Bind an existing checkout without creating, resetting or cleaning it. `branch` must match it. */
+  readonly worktreePath?: string | undefined;
   /** Whether the worktree branch starts from `origin/<baseRef>`. */
   readonly startFromOrigin?: boolean | undefined;
   /** Omit to use the runtime's default model. */
@@ -77,6 +79,11 @@ export interface RunMessage {
   readonly clientRequestId?: string | undefined;
 }
 
+export interface RunContinuationContext {
+  readonly gitMetadata: T3GitMetadata;
+  readonly messages: readonly { readonly role: "user" | "assistant"; readonly text: string }[];
+}
+
 /** The run cannot switch models in its current state; nothing was changed. */
 export class ModelSwitchRefusedError extends Error {
   override readonly name: string = "ModelSwitchRefusedError";
@@ -94,6 +101,7 @@ export interface AgentRuntime {
   listModels(hostId?: string): Promise<RuntimeModel[]>;
   launch(input: LaunchRunInput): Promise<LaunchedRun>;
   readRun(run: RunHandle): Promise<RunReadout>;
+  readContinuationContext(run: RunHandle): Promise<RunContinuationContext>;
   /**
    * Moves the run to `selection` without continuing it; `send` a message afterwards. Only usable when
    * `capabilities.inPlaceModelSwitch` is true. Rejects with `ModelSwitchRefusedError` while the run
