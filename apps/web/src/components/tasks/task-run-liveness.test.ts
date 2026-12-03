@@ -283,6 +283,7 @@ describe("task-run-liveness", () => {
       failover_active: "on fallback provider",
       retrying: "retrying",
       paused_limit: "paused at limit",
+      paused: "paused",
       possibly_stuck: "possibly stuck",
       waiting_for_you: "waiting for you",
       turn_ended: "turn ended",
@@ -390,6 +391,17 @@ describe("task-run-liveness", () => {
       kind: "paused_limit",
       label: "Paused until 15:00, all providers at limit",
       lastActivityAt: undefined,
+    });
+  });
+
+  it("shows a person's pause on the card: stopping while the turn runs, paused once it has ended (BIT-287)", () => {
+    expect(taskRunBadge({ run: makeRun("working", { pauseRequested: true }), taskUpdatedAt: FIVE_MIN_AGO, now: NOW })).toMatchObject({
+      kind: "paused",
+      label: "Stopping after current step",
+    });
+    expect(taskRunBadge({ run: makeRun("finished", { pauseRequested: true }), taskUpdatedAt: FIVE_MIN_AGO, now: NOW })).toMatchObject({
+      kind: "paused",
+      label: "Paused",
     });
   });
 });

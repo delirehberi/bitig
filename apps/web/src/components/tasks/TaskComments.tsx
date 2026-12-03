@@ -15,6 +15,8 @@ import {
 import { useComments } from "../../hooks/useComments";
 import { dispatchRealtimeEvent } from "../../hooks/useRealtime";
 import { replyToTaskT3Run } from "../../services/t3";
+import { useRunControl } from "../../hooks/useRunControl";
+import { TaskRunControls } from "./TaskRunControls";
 import { T3ModelPicker } from "./T3ModelPicker";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { Markdown } from "../Markdown";
@@ -273,6 +275,8 @@ export function TaskComposer({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [modelSelection, setModelSelection] = useState<T3ModelSelection | null>(null);
   const [freshSession, setFreshSession] = useState(false);
+  const [steer, setSteer] = useState(false);
+  const { control } = useRunControl(taskId, t3?.run);
 
   const {
     stagedAttachments,
@@ -299,6 +303,7 @@ export function TaskComposer({
     hasReachableT3Run &&
     (t3.run.state === "working" || t3.run.state === "queued" || t3.run.state === "waiting_subagent");
   const willReplyToAgent = isAgentWaiting || switchSelection !== null || startFreshSession;
+  const willSteer = steer && isAgentWorking && t3.run.state !== "queued" && !t3.run.pauseRequested;
   const resolvedAgentName = agentName ?? agentNameForT3(t3);
   const canSubmit =
     (draft.trim() !== "" || stagedAttachments.length > 0) && !isSaving && !isStaging;
@@ -310,7 +315,9 @@ export function TaskComposer({
     try {
       const uploaded = await uploadStagedAttachments();
       const bodyToSend = appendAttachmentsToCommentBody(draft, uploaded);
-      if (willReplyToAgent) {
+      if (willSteer) {
+        await control({ action: "steer", text: bodyToSend });
+      } else if (willReplyToAgent) {
         await sendTaskT3Reply(taskId, bodyToSend, {
           ...(switchSelection ? { selection: switchSelection } : {}),
           ...(startFreshSession ? { freshSession: true } : {}),
@@ -369,7 +376,8 @@ export function TaskComposer({
             : "border-rule bg-paper-2 text-ink-3"
         }`}
       >
-        {willReplyToAgent ? (
+        {t3 && <TaskRunControls taskId={taskId} run={t3.run} steer={willSteer} onSteerChange={setSteer} />}
+        {willSteer ? <span>Sent directly to the active T3 thread</span> : willReplyToAgent ? (
           <>
             <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
             <span>Replying to {resolvedAgentName}</span>
@@ -430,7 +438,7 @@ export function TaskComposer({
           }
         }}
         rows={2}
-        placeholder={willReplyToAgent ? `Reply to ${resolvedAgentName}…` : "Add a comment…"}
+        placeholder={willSteer ? `Steer ${resolvedAgentName}…` : willReplyToAgent ? `Reply to ${resolvedAgentName}…` : "Add a comment…"}
         className="block w-full resize-none border-0 bg-transparent px-3 pt-2 pb-1 text-sm text-ink placeholder:text-ink-3 focus:outline-none"
       />
 

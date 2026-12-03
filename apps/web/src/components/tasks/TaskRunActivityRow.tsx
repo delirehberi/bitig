@@ -1,10 +1,11 @@
 import { TriangleAlert } from "lucide-react";
-import type { AgentRun } from "@bitig/core";
+import { runPauseLabel, type AgentRun } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { isBusyRunState, isPossiblyStuck } from "./task-run-liveness";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 import { useRunActivity } from "../../hooks/useRunActivity";
 import { RunActivityLine } from "./RunActivityLine";
+import { useRunControlNotice } from "../../hooks/useRunControlNotice";
 
 const DOT_COUNT = 3;
 const DOT_STAGGER_MS = 150;
@@ -26,6 +27,10 @@ export interface TaskRunActivityRowProps {
  */
 export function TaskRunActivityRow(props: TaskRunActivityRowProps) {
   const live = useRunActivity(props.run?.id);
+  const notice = useRunControlNotice(props.run?.id);
+  const label = props.run ? runPauseLabel(props.run) ?? notice : undefined;
+  if (label) return <div role="status" aria-live="polite" data-testid="task-run-activity"
+    className="ml-9 max-w-full truncate px-3 py-1.5 text-2xs text-ink-2">{label}</div>;
   if (!props.run || !isBusyRunState(props.run.state) || live.ended) return null;
   if (!live.activity) return <FallbackTaskRunActivityRow {...props} />;
   return (

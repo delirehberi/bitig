@@ -37,6 +37,7 @@ import { publishRealtimeEvent, withRealtimeBroadcast } from "../realtime";
 import { T3McpError, T3OAuthError, exchangeT3OAuthCode, startT3OAuthFlow } from "../t3/client";
 import { encryptT3Token } from "../t3/crypto";
 import { listAndWatchT3Runs } from "../t3/activity-runs";
+import { stopTaskRunWithMilestone } from "../t3/run-controls";
 import {
   HostFolderError,
   checkHostFolder,
@@ -68,7 +69,6 @@ import {
   settleProjectT3Thread,
   startReadyChildrenInT3,
   stopAllUmbrellaChildren,
-  stopTaskT3Run,
   suggestTaskRunProfile,
   T3ModelSwitchConflictError,
   type T3ServiceDeps,
@@ -943,7 +943,10 @@ export const t3TaskRunsRouter = new Hono<AppEnv>()
   .post("/:id/t3-run/stop", async (c) => {
     const id = c.req.param("id");
     try {
-      const result = await stopTaskT3Run(buildServiceDeps(c), id);
+      const result = await stopTaskRunWithMilestone(buildServiceDeps(c), id, {
+        actor: c.get("user")?.displayName ?? c.req.header("X-Bitig-Actor")?.trim() ?? "API user",
+        signal: c.req.raw.signal,
+      });
       return c.json(result);
     } catch (err) {
       return handleT3RouteError(err, c);

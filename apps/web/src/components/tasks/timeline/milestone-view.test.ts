@@ -2,9 +2,19 @@ import type { RunMilestoneDetail, RunMilestoneKind } from "@bitig/core";
 import { describe, expect, it } from "vitest";
 import { milestoneView } from "./milestone-view";
 
+const REQUEST_ID = "01940000-0000-7000-8000-000000000002";
+
 type Case = [RunMilestoneDetail, string, readonly string[]];
 
 const CASES: Readonly<Record<RunMilestoneKind, Case>> = {
+  steered: [
+    { kind: "steered", requestId: REQUEST_ID, actor: "Emre", text: "Skip item 6\nkeep the hook" },
+    "Steered by Emre · Skip item 6",
+    ["Skip item 6\nkeep the hook"],
+  ],
+  pause_requested: [{ kind: "pause_requested", requestId: REQUEST_ID, actor: "Emre" }, "Stop after current step requested by Emre", []],
+  resumed: [{ kind: "resumed", requestId: REQUEST_ID, actor: "Emre" }, "Resumed by Emre", []],
+  stopped: [{ kind: "stopped", requestId: REQUEST_ID, actor: "Emre" }, "Stopped by Emre", []],
   plan_set: [{ kind: "plan_set", steps: ["Read", "Write"] }, "Plan set · 2 steps", ["1. Read", "2. Write"]],
   plan_changed: [{ kind: "plan_changed", steps: ["Read"] }, "Plan changed · 1 step", ["1. Read"]],
   step_done: [

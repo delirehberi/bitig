@@ -3147,6 +3147,7 @@ async function afterRunStateChange(
   stopReason?: string,
   options?: { forceWorkQueueDispatch?: boolean | undefined },
 ): Promise<AgentRun> {
+  if (updated.pauseRequested) return updated;
   const stateChanged = updated.state !== previous.state;
   if (stateChanged) {
     const continued = await continueStoppedRun(deps, updated, stopReason);
@@ -3184,7 +3185,7 @@ async function resolveUmbrellaRunState(
   run: AgentRun,
   liveState: AgentRunState,
 ): Promise<AgentRunState> {
-  if (liveState !== "finished") return liveState;
+  if (run.pauseRequested || liveState !== "finished") return liveState;
   const now = deps.now ? deps.now() : Date.now();
   const latestRun = (await deps.store.getAgentRunByTaskId(run.taskId)) ?? run;
   const children = await ensureParentChildRows(deps, latestRun, now);
@@ -5641,4 +5642,3 @@ export async function importExplicitHierarchy(
 
   return { imported, rejected };
 }
-

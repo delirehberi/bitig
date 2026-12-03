@@ -11,11 +11,16 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../../auth/auth-types";
 import { replyToTaskT3Run } from "../../services/t3";
+import { sendRunControl } from "../../services/run-controls";
 import { TaskAttachments } from "./TaskAttachments";
 import { TaskComments, TaskComposer } from "./TaskComments";
 
 vi.mock("../../services/t3", () => ({
   replyToTaskT3Run: vi.fn(),
+}));
+
+vi.mock("../../services/run-controls", () => ({
+  sendRunControl: vi.fn(),
 }));
 
 const SIGNED_IN_PROFILE: User = {
@@ -312,6 +317,48 @@ describe("TaskComments", () => {
       expect(await screen.findByText("Start fresh from the latest checkpoint")).toBeInTheDocument();
       expect(freshToggle).not.toBeChecked();
       expect(screen.getByLabelText("Add a comment")).toHaveValue("");
+    });
+  });
+
+  describe("run controls on a live T3 run (BIT-287)", () => {
+    beforeEach(() => {
+      vi.mocked(sendRunControl).mockReset();
+      vi.mocked(sendRunControl).mockResolvedValue(undefined);
+    });
+
+    it("sends the draft into the running thread in Steer mode instead of posting a comment", async () => {
+      const user = userEvent.setup();
+      const addComment = vi.fn();
+      const run = makeRun(task.id, "working");
+      render(<TaskComposer taskId={task.id} storage={storage} addComment={addComment} t3={{ run, capabilities: CAPABILITIES }} />);
+
+      const toggle = screen.getByRole("button", { name: "Steer mode" });
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute("aria-pressed", "true");
+      await user.type(screen.getByLabelText("Message"), "Skip item 6");
+      await user.click(screen.getByRole("button", { name: "Send" }));
+
+      expect(sendRunControl).toHaveBeenCalledWith(
+        task.id,
+        { action: "steer", text: "Skip item 6", runId: run.id, requestId: expect.any(String) as string },
+        expect.any(AbortSignal),
+      );
+      expect(addComment).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Message")).toHaveValue("");
+    });
+
+    it("offers Resume but not Steer once a paused run's turn has ended", async () => {
+      const user = userEvent.setup();
+      const run: AgentRun = { ...makeRun(task.id, "finished"), pauseRequested: true };
+      render(<TaskComposer taskId={task.id} storage={storage} addComment={vi.fn()} t3={{ run, capabilities: CAPABILITIES }} />);
+
+      expect(screen.queryByRole("button", { name: "Steer mode" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Resume" }));
+      expect(sendRunControl).toHaveBeenCalledWith(
+        task.id,
+        { action: "resume", runId: run.id, requestId: expect.any(String) as string },
+        expect.any(AbortSignal),
+      );
     });
   });
 

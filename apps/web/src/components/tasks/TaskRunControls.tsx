@@ -1,0 +1,35 @@
+import type { AgentRun } from "@bitig/core";
+import { useRunControl } from "../../hooks/useRunControl";
+
+interface Props {
+  readonly taskId: string;
+  readonly run: AgentRun;
+  readonly steer: boolean;
+  readonly onSteerChange: (steer: boolean) => void;
+}
+
+export function TaskRunControls({ taskId, run, steer, onSteerChange }: Props) {
+  const { control, pending, error } = useRunControl(taskId, run);
+  const active = ["working", "waiting_for_approval", "waiting_subagent"].includes(run.state);
+  const paused = run.pauseRequested && ["finished", "stopped"].includes(run.state);
+  const canSteer = active && !run.pauseRequested;
+  if (!active && !paused && run.state !== "queued" && !run.pauseRequested) return null;
+  const act = (action: "pause" | "resume" | "stop") => {
+    void control({ action }).catch((failure: unknown) => {
+      console.warn(`Run ${action} failed`, failure);
+    });
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2" aria-label="Run controls">
+      {canSteer && <button type="button" aria-pressed={steer} onClick={() => { onSteerChange(!steer); }}
+        className="font-semibold text-accent-ink aria-pressed:underline focus-visible:outline-focus">Steer mode</button>}
+      {canSteer && <button type="button" disabled={pending} onClick={() => { act("pause"); }}
+        className="focus-visible:outline-focus disabled:opacity-50">Stop after current step</button>}
+      {paused && <button type="button" disabled={pending} onClick={() => { act("resume"); }}
+        className="font-semibold text-accent-ink focus-visible:outline-focus disabled:opacity-50">Resume</button>}
+      <button type="button" disabled={pending} onClick={() => { act("stop"); }}
+        className="font-semibold text-danger focus-visible:outline-focus disabled:opacity-50">Stop run</button>
+      {error && <span role="alert" className="text-danger">{error}</span>}
+    </div>
+  );
+}

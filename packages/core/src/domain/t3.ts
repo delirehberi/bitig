@@ -257,6 +257,7 @@ export const AgentRunSchema = z.strictObject({
   threadId: z.string().trim().min(1).max(256),
   link: z.string().trim().min(1).max(2048).exactOptional(),
   state: AgentRunStateSchema,
+  pauseRequested: z.literal(true).exactOptional(),
   model: z.string().trim().min(1).max(200).exactOptional(),
   /** The provider instance the thread runs on, when known (set at launch with a model, or on a switch). */
   providerInstanceId: z.string().trim().min(1).max(200).exactOptional(),

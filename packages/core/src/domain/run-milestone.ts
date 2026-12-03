@@ -32,6 +32,10 @@ const CheckSummarySchema = z.string().trim().min(1).max(CHECK_SUMMARY_MAX);
 const CheckStatusSchema = z.enum(CHECK_STATUSES);
 
 export const RunMilestoneDetailSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("steered"), requestId: z.uuid(), actor: z.string().min(1), text: z.string().trim().min(1).max(RUN_MILESTONE_NOTE_MAX) }),
+  z.strictObject({ kind: z.literal("pause_requested"), requestId: z.uuid(), actor: z.string().min(1) }),
+  z.strictObject({ kind: z.literal("resumed"), requestId: z.uuid(), actor: z.string().min(1) }),
+  z.strictObject({ kind: z.literal("stopped"), requestId: z.uuid(), actor: z.string().min(1) }),
   z.strictObject({ kind: z.literal("plan_set"), steps: PlanTextsSchema }),
   z.strictObject({ kind: z.literal("plan_changed"), steps: PlanTextsSchema }),
   z.strictObject({
@@ -98,6 +102,11 @@ export type ReportChecksInput = z.output<typeof ReportChecksInputSchema>;
 /** The identity of a milestone within its run; saving the same key again replaces it. */
 export function runMilestoneKey(detail: RunMilestoneDetail): string {
   switch (detail.kind) {
+    case "steered":
+    case "pause_requested":
+    case "resumed":
+    case "stopped":
+      return `${detail.kind}:${detail.requestId}`;
     case "step_done":
       return `${detail.kind}:${detail.text}`;
     case "checks_result":

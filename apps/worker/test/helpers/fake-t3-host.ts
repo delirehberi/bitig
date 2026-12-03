@@ -15,6 +15,10 @@ export interface FakeT3Host {
   launchedModels(): FakeModel[];
   switchedModels(): FakeModel[];
   sentMessages(): string[];
+  /** Thread IDs T3 was asked to interrupt. */
+  interruptedThreads(): string[];
+  /** Answers every later call to tool `name` with a JSON-RPC error, as an unreachable or failing host would. */
+  failTool(name: string): void;
 }
 
 interface JsonRpcRequest {
@@ -31,6 +35,7 @@ function modelOf(selection: unknown): FakeModel {
 export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
   const calls: { name: string; arguments: Record<string, unknown> }[] = [];
   let stopText: string | undefined;
+  const failingTools = new Set<string>();
 
   const called = (name: string): Record<string, unknown>[] =>
     calls.filter((call) => call.name === name).map((call) => call.arguments);
@@ -97,6 +102,9 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
       const name = body.params?.name ?? "";
       const args = body.params?.arguments ?? {};
       calls.push({ name, arguments: args });
+      if (failingTools.has(name)) {
+        return Response.json({ jsonrpc: "2.0", id: body.id, error: { code: -32000, message: `${name} failed` } }, { headers });
+      }
       const payload = answer(name, args);
       return Response.json(
         { jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: JSON.stringify(payload) }] } },
@@ -112,5 +120,9 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
         .filter((args) => args.modelSelection)
         .map((args) => modelOf(args.modelSelection)),
     sentMessages: () => called("t3_thread_send").map((args) => String(args.message)),
+    interruptedThreads: () => called("t3_thread_interrupt").map((args) => String(args.threadId)),
+    failTool: (name) => {
+      failingTools.add(name);
+    },
   };
 }

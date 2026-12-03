@@ -1551,6 +1551,8 @@ export class T3McpClient {
     threadId: string;
     prompt: string;
     clientRequestId?: string | undefined;
+    signal?: AbortSignal | undefined;
+    timeoutMs?: number | undefined;
   }): Promise<void> {
     await this.withSession(async (callTool) => {
       await callTool("t3_thread_send", {
@@ -1559,7 +1561,7 @@ export class T3McpClient {
         mode: "auto",
         ...(input.clientRequestId ? { clientRequestId: input.clientRequestId } : {}),
       });
-    });
+    }, { signal: input.signal, timeoutMs: input.timeoutMs });
   }
 
   /** The thread's current provider instance, model and options, or `undefined` when T3 does not say. */

@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import {
   RunMilestoneDetailSchema,
@@ -48,6 +48,13 @@ export class D1RunMilestoneStore {
 
   constructor(d1: D1Database) {
     this.db = drizzle(d1);
+  }
+
+  async getControl(taskId: string, runId: string, requestId: string): Promise<RunMilestone | undefined> {
+    const keys = ["steered", "pause_requested", "resumed", "stopped"].map((kind) => `${kind}:${requestId}`);
+    const row = await this.db.select().from(runMilestones)
+      .where(and(eq(runMilestones.taskId, taskId), eq(runMilestones.runId, runId), inArray(runMilestones.key, keys))).get();
+    return row ? toRunMilestone(row) : undefined;
   }
 
   /** Upserts the run's milestone with this detail's key, keeping its ID and creation time. */

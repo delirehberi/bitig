@@ -458,6 +458,9 @@ export const agentRuns = sqliteTable(
     threadId: text("thread_id").notNull(),
     link: text("link"),
     state: text("state").$type<AgentRunState>().notNull(),
+    pauseRequested: integer("pause_requested", { mode: "boolean" }).notNull().default(false),
+    controlRequestId: text("control_request_id"),
+    controlLockedUntil: integer("control_locked_until").notNull().default(0),
     model: text("model"),
     providerInstanceId: text("provider_instance_id"),
     /** JSON array of `{ id, value }` model options chosen on the last switch (#BIT-119) or resolved at launch (#BIT-186). */
@@ -926,5 +929,4 @@ export type FeedbackFormRecord = typeof feedbackForms.$inferSelect;
 export type InsertFeedbackFormRecord = typeof feedbackForms.$inferInsert;
 export type FeedbackEntryRecord = typeof feedbackEntries.$inferSelect;
 export type InsertFeedbackEntryRecord = typeof feedbackEntries.$inferInsert;
-
 

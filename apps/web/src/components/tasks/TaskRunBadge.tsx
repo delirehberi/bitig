@@ -9,6 +9,7 @@ const BADGE_CLASSES: Record<TaskRunBadgeKind, string> = {
   failover_active: "border-accent/40 bg-accent-soft text-accent-ink",
   retrying: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
   paused_limit: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+  paused: "border-rule bg-paper-2 text-ink-2",
   possibly_stuck: "border-danger/40 bg-danger-soft text-danger",
   waiting_for_you: "border-accent/30 bg-accent-soft text-accent-ink",
   turn_ended: "border-dashed border-rule-strong bg-paper-2 text-ink",
@@ -27,8 +28,8 @@ export function TaskRunBadge({
   readonly className?: string | undefined;
 }) {
   const live = useRunActivity(badge.runId);
-  if (badge.runId && live.ended) return null;
-  if (live.activity) return (
+  if (badge.kind !== "paused" && badge.runId && live.ended) return null;
+  if (badge.kind !== "paused" && live.activity) return (
     <span data-testid="task-run-badge" data-kind="working" className={`inline-flex max-w-full text-2xs font-semibold text-accent-ink ${className}`}>
       <RunActivityLine activity={live.activity} now={now} />
     </span>

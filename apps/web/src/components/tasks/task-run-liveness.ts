@@ -1,4 +1,4 @@
-import type { AgentRun, AgentRunState, T3ProjectActiveSession, TaskStatus } from "@bitig/core";
+import { runPauseLabel, type AgentRun, type AgentRunState, type T3ProjectActiveSession, type TaskStatus } from "@bitig/core";
 import { cleanT3Link } from "../projects/activeSessions";
 import { describeRunFailover } from "./run-failover-labels";
 
@@ -35,6 +35,7 @@ export type TaskRunBadgeKind =
   | "failover_active"
   | "retrying"
   | "paused_limit"
+  | "paused"
   | "possibly_stuck"
   | "waiting_for_you"
   | "turn_ended"
@@ -46,6 +47,7 @@ export const TASK_RUN_BADGE_LABELS: Record<TaskRunBadgeKind, string> = {
   failover_active: "on fallback provider",
   retrying: "retrying",
   paused_limit: "paused at limit",
+  paused: "paused",
   possibly_stuck: "possibly stuck",
   waiting_for_you: "waiting for you",
   turn_ended: "turn ended",
@@ -177,6 +179,8 @@ export function taskRunBadge(input: TaskRunActivityInput): TaskRunBadge | undefi
   const { run, now, taskStatus, taskNeedsHuman, taskPendingApproval } = input;
   if (!run) return undefined;
   const lastActivityAt = runLastActivityAt(input);
+  const pauseLabel = runPauseLabel(run);
+  if (pauseLabel) return { kind: "paused", label: pauseLabel, lastActivityAt };
   switch (run.state) {
     case "limited": {
       const failover = describeRunFailover(run, now);

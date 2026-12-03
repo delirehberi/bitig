@@ -9,6 +9,7 @@ import workspaceRootMigration from "../migrations/0026_project_mapping_workspace
 import runOrchestrationMigration from "../migrations/0027_run_orchestration.sql?raw";
 import hierarchyMigration from "../migrations/0029_task_parent_id.sql?raw";
 import usageMigration from "../migrations/0031_agent_run_usage.sql?raw";
+import runControlsMigration from "../migrations/0034_run_controls.sql?raw";
 import { DEFAULT_ORGANISATION_ID, defaultIdGenerator } from "@bitig/core";
 import { T3_REQUEST_LEASE_MS } from "./t3-request-store";
 import { T3D1Store, type SaveProjectT3ThreadInput } from "./t3-store";
@@ -305,7 +306,7 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of usageMigration.split("--> statement-breakpoint")) {
+    for (const statement of [...usageMigration.split("--> statement-breakpoint"), ...runControlsMigration.split("--> statement-breakpoint")]) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }

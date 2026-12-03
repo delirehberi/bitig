@@ -243,3 +243,4 @@ export { throwIfAborted } from "./storage/abort";
 export type { AbortSignalLike } from "./storage/abort";
 export type { OperationOptions, StorageProvider } from "./storage/provider";
 export { InMemoryStorage } from "./memory/memory-storage";
+export { RunControlInputSchema, RUN_CONTROL_TEXT_MAX, runPauseLabel, type RunControlInput } from "./domain/run-control";
