@@ -253,24 +253,41 @@ function resumePrompt(stopMessage: string): string {
 /** What a continuation step sends to the run's last provider visit. */
 type ContinuationKind = "switch" | "retry" | "resume";
 
+function withoutLease(visit: AgentRunProviderVisit): AgentRunProviderVisit {
+  const copy: { -readonly [K in keyof AgentRunProviderVisit]: AgentRunProviderVisit[K] } = { ...visit };
+  delete copy.leasing;
+  return copy;
+}
+
+/** Marks the last visit as holding an in-flight continuation lease (occupies a host slot until `resumeAt`). */
+function withLease(history: readonly AgentRunProviderVisit[]): AgentRunProviderVisit[] {
+  return history.map((visit, index) => {
+    const clean = withoutLease(visit);
+    return index === history.length - 1 ? { ...clean, leasing: true } : clean;
+  });
+}
+
+/** Strips the in-flight continuation lease flag once the step finishes or fails. */
+function clearLease(history: readonly AgentRunProviderVisit[] | undefined): AgentRunProviderVisit[] | undefined {
+  if (!history) return undefined;
+  return history.map(withoutLease);
+}
+
 /**
- * Sends the continuation the run's last provider visit stands for: a switch to that provider plus
- * a continue message, the one same-provider retry after a temporary error, or (when the run waited
- * for its own provider to reset) a resume on the same provider (#BIT-299).
+ * Executes a continuation step whose lease (and host concurrency slot) has already been claimed.
+ * On completion or failure the lease flag and `resumeAt` are cleared.
  */
-async function performContinuation(deps: FailoverDeps, run: AgentRun, now: number): Promise<AgentRun> {
-  const history = run.providerHistory ?? [];
+async function executeLeasedContinuation(deps: FailoverDeps, leased: AgentRun, now: number): Promise<AgentRun> {
+  const history = leased.providerHistory ?? [];
   const target = history.at(-1);
-  if (!target) return run;
-  const leased = await deps.store.claimAgentRunFailover(run, { resumeAt: iso(now + CONTINUATION_LEASE_MS) }, now);
-  if (!leased) return reread(deps, run);
+  if (!target) return leased;
 
   const previous = history.at(-2);
-  const switching = target.providerInstanceId !== run.providerInstanceId || target.model !== run.model;
+  const switching = target.providerInstanceId !== leased.providerInstanceId || target.model !== leased.model;
   const kind: ContinuationKind = switching ? "switch" : target.retriedAt ? "retry" : "resume";
-  const handle = { hostId: run.hostId, sessionId: run.threadId };
+  const handle = { hostId: leased.hostId, sessionId: leased.threadId };
   const stopMessage = previous?.leftReason ? `${label(previous)} ${REASON_TEXT[previous.leftReason]}` : "a provider error";
-  const clientRequestId = `failover:${run.id}:${String(history.length)}:${String(Date.parse(target.retriedAt ?? target.startedAt))}`;
+  const clientRequestId = `failover:${leased.id}:${String(history.length)}:${String(Date.parse(target.retriedAt ?? target.startedAt))}`;
   try {
     if (switching) {
       const replacement = await switchOrRelaunch(deps, leased, { target, selection: selectionOf(target), stopMessage, clientRequestId }, now);
@@ -285,11 +302,17 @@ async function performContinuation(deps: FailoverDeps, run: AgentRun, now: numbe
     const detail = error instanceof Error ? error.message : String(error);
     await requireHuman(
       deps,
-      run.taskId,
+      leased.taskId,
       `Bitig could not continue the run${switching ? ` on ${label(target)}` : ""}: ${detail.replace(/\.$/, "")}. ` +
         "Check the thread, then resume the task.",
     );
-    return (await deps.store.claimAgentRunFailover(leased, { state: "failed", resumeAt: null }, now)) ?? reread(deps, leased);
+    return (
+      (await deps.store.claimAgentRunFailover(
+        leased,
+        { state: "failed", resumeAt: null, providerHistory: clearLease(history) },
+        now,
+      )) ?? reread(deps, leased)
+    );
   }
 
   const working = await deps.store.claimAgentRunFailover(
@@ -297,12 +320,13 @@ async function performContinuation(deps: FailoverDeps, run: AgentRun, now: numbe
     {
       state: "working",
       resumeAt: null,
+      providerHistory: clearLease(history),
       ...(switching ? { selection: selectionOf(target), ...(target.levelKey ? { levelKey: target.levelKey } : {}) } : {}),
     },
     now,
   );
   await deps.storage.addComment({
-    taskId: run.taskId,
+    taskId: leased.taskId,
     authorType: "agent",
     author: deps.commentAuthor,
     body:
@@ -313,6 +337,23 @@ async function performContinuation(deps: FailoverDeps, run: AgentRun, now: numbe
           : `${label(target)} is available again. Bitig resumed the paused run on it.`,
   });
   return working ?? reread(deps, leased);
+}
+
+/**
+ * Acquires a host concurrency slot and short continuation lease, then sends the continuation the
+ * run's last provider visit stands for (#BIT-299, #BIT-300). If the host is at capacity, the run
+ * stays `limited` so the next poll retries once a slot frees.
+ */
+async function performContinuation(deps: FailoverDeps, run: AgentRun, now: number): Promise<AgentRun> {
+  const history = run.providerHistory ?? [];
+  if (history.length === 0) return run;
+  const leased = await deps.store.claimAgentRunFailover(
+    run,
+    { resumeAt: iso(now + CONTINUATION_LEASE_MS), providerHistory: withLease(history), requireHostSlot: true },
+    now,
+  );
+  if (!leased) return reread(deps, run);
+  return executeLeasedContinuation(deps, leased, now);
 }
 
 /**
@@ -425,20 +466,30 @@ export async function continueAfterStop(
     return paused;
   }
 
-  const claimed = await deps.store.claimAgentRunFailover(
+  const leased = await deps.store.claimAgentRunFailover(
     run,
     {
       state: "limited",
-      resumeAt: iso(now),
+      resumeAt: iso(now + CONTINUATION_LEASE_MS),
       failoverAttempt: (run.failoverAttempt ?? 0) + 1,
       transientFailures: nextTransientFailovers,
-      providerHistory: [...history, nextVisit(picked, now, run.headSha, checkpointAt)],
+      providerHistory: withLease([...history, nextVisit(picked, now, run.headSha, checkpointAt)]),
+      requireHostSlot: true,
     },
     now,
   );
-  if (!claimed) return reread(deps, run);
-  const continued = await performContinuation(deps, claimed, now);
-  return continued.state === "failed" ? undefined : continued;
+  if (leased) {
+    const continued = await executeLeasedContinuation(deps, leased, now);
+    return continued.state === "failed" ? undefined : continued;
+  }
+  // Host is at capacity (or run changed concurrently): pause as `limited` without committing the
+  // target provider yet so `resumePausedRun` picks a fresh available provider once a slot opens.
+  const waitingForSlot = await deps.store.claimAgentRunFailover(
+    run,
+    { state: "limited", resumeAt: iso(now), transientFailures: nextTransientFailovers, providerHistory: history },
+    now,
+  );
+  return waitingForSlot ?? reread(deps, run);
 }
 
 /** The visit a picked model starts, with the run's current progress as its baseline. */
@@ -483,17 +534,18 @@ async function resumePausedRun(deps: FailoverDeps, run: PlacedRun, left: AgentRu
   }
   const switching = picked.selection.providerInstanceId !== run.providerInstanceId || picked.selection.model !== run.model;
   const checkpointAt = await latestCheckpointAt(deps, run.taskId);
-  const claimed = await deps.store.claimAgentRunFailover(
+  const leased = await deps.store.claimAgentRunFailover(
     run,
     {
-      resumeAt: iso(now),
+      resumeAt: iso(now + CONTINUATION_LEASE_MS),
       ...(switching ? { failoverAttempt: (run.failoverAttempt ?? 0) + 1 } : {}),
-      providerHistory: [...historyOf(run), nextVisit(picked, now, run.headSha, checkpointAt)],
+      providerHistory: withLease([...historyOf(run), nextVisit(picked, now, run.headSha, checkpointAt)]),
+      requireHostSlot: true,
     },
     now,
   );
-  if (!claimed) return reread(deps, run);
-  return performContinuation(deps, claimed, now);
+  if (!leased) return reread(deps, run);
+  return executeLeasedContinuation(deps, leased, now);
 }
 
 /**

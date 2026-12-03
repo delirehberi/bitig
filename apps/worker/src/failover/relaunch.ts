@@ -62,10 +62,12 @@ function supersedeHistory(run: AgentRun, sessionId: string, now: number): AgentR
   const history = run.providerHistory ?? [];
   const previousIndex = history.length - 2;
   return history.map((visit, index) => {
+    const clean: { -readonly [K in keyof AgentRunProviderVisit]: AgentRunProviderVisit[K] } = { ...visit };
+    delete clean.leasing;
     if (index === previousIndex) {
-      return { ...visit, sessionId: run.threadId, supersededBySessionId: sessionId, supersededAt: toTimestamp(new Date(now)) };
+      return { ...clean, sessionId: run.threadId, supersededBySessionId: sessionId, supersededAt: toTimestamp(new Date(now)) };
     }
-    return index === history.length - 1 ? { ...visit, sessionId } : visit;
+    return index === history.length - 1 ? { ...clean, sessionId } : clean;
   });
 }
 

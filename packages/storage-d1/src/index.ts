@@ -81,3 +81,10 @@ export {
   type ListWorkQueuesOptions,
   type TransitionWorkQueueEntryInput,
 } from "./work-queue-store";
+export {
+  HOST_ACTIVE_STATES_SQL,
+  HOST_CAP_STATES_SQL,
+  HOST_SLOT_AGENT_RUN_PREDICATE_SQL,
+  hostHasFreeSlotCondition,
+  type HostFreeSlotInput,
+} from "./host-slot";

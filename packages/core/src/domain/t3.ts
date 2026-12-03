@@ -220,6 +220,8 @@ export const AgentRunProviderVisitSchema = T3ModelSelectionSchema.extend({
   sessionId: z.string().trim().min(1).max(256).exactOptional(),
   supersededBySessionId: z.string().trim().min(1).max(256).exactOptional(),
   supersededAt: TimestampSchema.exactOptional(),
+  /** True while Bitig holds an in-flight failover continuation lease (occupies a host slot until `resumeAt`). */
+  leasing: z.literal(true).exactOptional(),
 });
 export type AgentRunProviderVisit = z.output<typeof AgentRunProviderVisitSchema>;
 

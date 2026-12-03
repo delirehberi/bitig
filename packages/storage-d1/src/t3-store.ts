@@ -65,6 +65,7 @@ import {
 } from "@bitig/core";
 import * as schema from "./schema";
 import { D1ProviderFailoverStore } from "./provider-failover-store";
+import { hostHasFreeSlotCondition } from "./host-slot";
 import { T3RequestStore } from "./t3-request-store";
 import {
   agentRunChildren,
@@ -148,6 +149,8 @@ export interface AgentRunFailoverPatch extends Partial<Pick<AgentRun, "threadId"
   selection?: T3ModelSelection | undefined;
   /** The level the run continues at; kept through failover. */
   levelKey?: string | undefined;
+  /** When true, requires a free host concurrency slot atomically in the same SQL statement (#BIT-300). */
+  requireHostSlot?: boolean | undefined;
 }
 
 export interface SaveAgentRunInput {
@@ -1089,6 +1092,14 @@ export class T3D1Store {
             : eq(agentRuns.resumeAt, Date.parse(observed.resumeAt)),
           eq(agentRuns.failoverAttempt, observed.failoverAttempt ?? 0),
           eq(agentRuns.transientFailures, observed.transientFailures ?? 0),
+          patch.requireHostSlot && observed.hostId
+            ? hostHasFreeSlotCondition({
+                orgId: this.orgId,
+                hostId: observed.hostId,
+                excludeTaskId: observed.taskId,
+                now,
+              })
+            : undefined,
         ),
       )
       .returning();

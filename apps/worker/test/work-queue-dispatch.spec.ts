@@ -3,19 +3,32 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_ORGANISATION_ID, RealtimeEventSchema, defaultIdGenerator, type RealtimeEvent, type Task, type WorkQueueEntry } from "@bitig/core";
 import { D1Storage, D1WorkQueueStore, T3D1Store } from "@bitig/storage-d1";
 import { encryptT3Token } from "../src/t3/crypto";
-import { dispatchQueuedTaskT3Run, launchTaskInT3, reportChildMerge, startReadyChildrenInT3, type T3ServiceDeps } from "../src/t3/service";
+import {
+  dispatchQueuedTaskT3Run,
+  handBackCompletedChildTask,
+  launchTaskInT3,
+  listT3RunsLive,
+  reportChildMerge,
+  startReadyChildrenInT3,
+  type T3ServiceDeps,
+} from "../src/t3/service";
 import { shouldDispatchWorkQueuesAfter } from "../src/background";
 import {
   checkWorkQueueLaunch,
   dispatchWorkQueues,
   hasWorkQueuesNeedingDispatch,
-  recordWorkQueueFailure,
   reserveWorkQueueLaunch,
+  WorkQueueCapReachedError,
+  WorkQueueHeldError,
 } from "../src/work-queue/dispatcher";
+import { classifyLaunchError, formatAllProvidersAtLimit } from "../src/work-queue/provider-wait";
 import { TEST_T3_ENCRYPTION_KEY } from "./constants";
 
-// Mirror the worker integration schema, including the queue migration.
+// Mirror the worker integration schema, including the queue and provider-failover migrations.
 const STATEMENTS = [
+  "DROP TABLE IF EXISTS `provider_health`",
+  "DROP TABLE IF EXISTS `model_levels`",
+  "DROP TABLE IF EXISTS `host_provider_orders`",
   "DROP TABLE IF EXISTS `work_queue_items`",
   "DROP TABLE IF EXISTS `work_queues`",
   "DROP TABLE IF EXISTS `feedback_entries`",
@@ -397,6 +410,11 @@ const STATEMENTS = [
   "CREATE UNIQUE INDEX `work_queue_items_queue_position_idx` ON `work_queue_items` (`queue_id`, `position`)",
   "CREATE INDEX `work_queue_items_task_id_idx` ON `work_queue_items` (`task_id`)",
   "CREATE UNIQUE INDEX `work_queue_items_one_active_per_task_idx` ON `work_queue_items` (`task_id`) WHERE `state` IN ('waiting', 'ready', 'running', 'merged')",
+  "CREATE TABLE `provider_health` (`org_id` text NOT NULL, `host_id` text NOT NULL, `provider_instance_id` text NOT NULL, `pool` text DEFAULT '' NOT NULL, `status` text NOT NULL, `since` integer NOT NULL, `until` integer NOT NULL, `until_source` text NOT NULL, `reason` text, `updated_at` integer NOT NULL)",
+  "CREATE UNIQUE INDEX `provider_health_scope_unique` ON `provider_health` (`org_id`, `host_id`, `provider_instance_id`, `pool`)",
+  "CREATE TABLE `model_levels` (`org_id` text NOT NULL, `host_id` text, `provider_instance_id` text NOT NULL, `model` text NOT NULL, `options` text, `level_key` text NOT NULL, `rank` integer NOT NULL, `status` text NOT NULL, `source` text NOT NULL, `updated_at` integer NOT NULL)",
+  "CREATE UNIQUE INDEX `model_levels_org_host_model_unique` ON `model_levels` (`org_id`, `host_id`, `provider_instance_id`, `model`)",
+  "CREATE TABLE `host_provider_orders` (`org_id` text NOT NULL, `host_id` text NOT NULL, `provider_instance_id` text NOT NULL, `position` integer NOT NULL, `updated_at` integer NOT NULL)",
 ];
 
 const HOST_ID = "queue-host";
@@ -407,6 +425,7 @@ const NOW = Date.UTC(2026, 10, 16, 12);
 const SELECTION = { providerInstanceId: "test-provider", model: "test-model" };
 
 interface ToolCall { name: string; args: Record<string, unknown> }
+type ToolOverride = { isError?: boolean; payload?: unknown; text?: string } | undefined;
 
 describe("Work queue dispatcher (BIT-203)", () => {
   let store: T3D1Store;
@@ -417,6 +436,7 @@ describe("Work queue dispatcher (BIT-203)", () => {
   let events: RealtimeEvent[];
   let offline: boolean;
   let launchError: string | undefined;
+  let onToolCall: ((name: string, args: Record<string, unknown>) => ToolOverride) | undefined;
   let tick: number;
 
   beforeEach(async () => {
@@ -428,6 +448,7 @@ describe("Work queue dispatcher (BIT-203)", () => {
     events = [];
     offline = false;
     launchError = undefined;
+    onToolCall = undefined;
     tick = NOW;
     const fetchFn: typeof fetch = async (input, init) => {
       if (offline) throw new Error("Test host offline");
@@ -443,6 +464,15 @@ describe("Work queue dispatcher (BIT-203)", () => {
       const name = body.params?.name ?? "";
       const args = body.params?.arguments ?? {};
       calls.push({ name, args });
+      const override = onToolCall?.(name, args);
+      if (override) {
+        if (override.isError) {
+          return Response.json({ jsonrpc: "2.0", id: body.id,
+            result: { isError: true, content: [{ type: "text", text: override.text ?? "Error" }] } }, { headers });
+        }
+        return Response.json({ jsonrpc: "2.0", id: body.id,
+          result: { content: [{ type: "text", text: override.text ?? JSON.stringify(override.payload ?? { ok: true }) }] } }, { headers });
+      }
       if (name === "t3_thread_launch" && launchError) return Response.json({ jsonrpc: "2.0", id: body.id,
         result: { isError: true, content: [{ type: "text", text: launchError }] } }, { headers });
       const payload = name === "t3_thread_launch"
@@ -775,23 +805,54 @@ describe("Work queue dispatcher (BIT-203)", () => {
     expect(launches()).toHaveLength(0);
   });
 
-  it("holds only the affected host on a usage limit, preserving its reset message", async () => {
-    const limited = await task("LIMIT");
-    const queued = await queue([limited]);
+  it("waits on provider health instead of holding a host, only waiting when every provider at the level is unavailable (#BIT-300)", async () => {
+    const limitUntil = Date.UTC(2026, 10, 16, 18, 0);
+    await store.providerFailover.saveHostProviderOrder(HOST_ID, ["claudeAgent", "codex"], tick);
+    await store.providerFailover.setModelLevel({
+      hostId: HOST_ID, providerInstanceId: "claudeAgent", model: "claude-opus", levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: tick,
+    });
+    await store.providerFailover.setModelLevel({
+      hostId: HOST_ID, providerInstanceId: "codex", model: "gpt-codex-max", levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: tick,
+    });
+    await store.providerFailover.recordProviderHealth({
+      hostId: HOST_ID, providerInstanceId: "claudeAgent", status: "limited", untilSource: "parsed", until: limitUntil, now: tick,
+    });
+
+    // Claude limited on HOST_ID does NOT hold HOST_ID: another task launches on Codex instead.
+    const sameHost = await task("SUB");
+    const subQueue = await queues.createQueue({ id: defaultIdGenerator(), prompt: "sub", createdBy: "test", now: tick });
+    await queues.addEntry({
+      id: defaultIdGenerator(), queueId: subQueue.id, taskId: sameHost.id, lane: sameHost.projectId, position: 0,
+      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" }, umbrellaTaskId: null, now: tick,
+    });
+    await queues.transitionQueue(subQueue.id, "active", tick);
     await dispatch();
-    const run = await store.getAgentRunByTaskId(limited.id);
-    if (!run) throw new Error("Expected limited run");
-    await recordWorkQueueFailure(deps, run, "Usage limit; resets at 18:00 UTC");
-    await store.updateAgentRunState(limited.id, { state: "failed", now: ++tick });
-    const sameHost = await task("HELD");
-    await queue([sameHost]);
+    expect((await store.getAgentRunByTaskId(sameHost.id))?.providerInstanceId).toBe("codex");
+    expect((await store.getAgentRunByTaskId(sameHost.id))?.model).toBe("gpt-codex-max");
+
+    // Once Codex is also unavailable on HOST_ID, entries on HOST_ID wait with "All providers at limit until HH:MM",
+    // while another host remains unaffected.
+    await store.providerFailover.recordProviderHealth({
+      hostId: HOST_ID, providerInstanceId: "codex", status: "limited", untilSource: "parsed", until: limitUntil, now: tick,
+    });
+    const blocked = await task("HELD");
+    const heldQueue = await queues.createQueue({ id: defaultIdGenerator(), prompt: "held", createdBy: "test", now: tick });
+    await queues.addEntry({
+      id: defaultIdGenerator(), queueId: heldQueue.id, taskId: blocked.id, lane: blocked.projectId, position: 0,
+      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" }, umbrellaTaskId: null, now: tick,
+    });
+    await queues.transitionQueue(heldQueue.id, "active", tick);
+
     await host(SECOND_HOST_ID);
     const otherHost = await task("FREE", SECOND_HOST_ID);
     await queue([otherHost]);
+
     await dispatch();
     expect(launches()).toHaveLength(2);
-    expect((await queues.listEntries(queued.id))[0]?.waitingReason).toContain("18:00 UTC");
-    expect(await store.getAgentRunByTaskId(sameHost.id)).toBeUndefined();
+    expect((await queues.listEntries(heldQueue.id))[0]?.state).toBe("waiting");
+    expect((await queues.listEntries(heldQueue.id))[0]?.waitingReason).toBe("All providers at limit until 18:00");
+    expect(await store.getAgentRunByTaskId(blocked.id)).toBeUndefined();
+    expect((await store.getAgentRunByTaskId(otherHost.id))?.state).toBe("working");
   });
 
   it("pauses only an umbrella lane needing human help", async () => {
@@ -911,122 +972,444 @@ describe("Work queue dispatcher (BIT-203)", () => {
   });
 
   it("gates work-queue dispatch, umbrella children, and queued delivery on provider availability (#BIT-295)", async () => {
-    const dropFailoverTables = [
-      "DROP TABLE IF EXISTS provider_health",
-      "DROP TABLE IF EXISTS model_levels",
-      "DROP TABLE IF EXISTS host_provider_orders",
-    ];
-    await env.DB.batch(
-      [
-        ...dropFailoverTables,
-        "CREATE TABLE provider_health (org_id text NOT NULL, host_id text NOT NULL, provider_instance_id text NOT NULL, pool text DEFAULT '' NOT NULL, status text NOT NULL, since integer NOT NULL, until integer NOT NULL, until_source text NOT NULL, reason text, updated_at integer NOT NULL)",
-        "CREATE UNIQUE INDEX provider_health_scope_unique ON provider_health (org_id, host_id, provider_instance_id, pool)",
-        "CREATE TABLE model_levels (org_id text NOT NULL, host_id text, provider_instance_id text NOT NULL, model text NOT NULL, options text, level_key text NOT NULL, rank integer NOT NULL, status text NOT NULL, source text NOT NULL, updated_at integer NOT NULL)",
-        "CREATE UNIQUE INDEX model_levels_org_host_model_unique ON model_levels (org_id, host_id, provider_instance_id, model)",
-        "CREATE TABLE host_provider_orders (org_id text NOT NULL, host_id text NOT NULL, provider_instance_id text NOT NULL, position integer NOT NULL, updated_at integer NOT NULL)",
-      ].map((sql) => env.DB.prepare(sql)),
+    const limitUntil = tick + 10 * 60 * 1000;
+    await store.providerFailover.saveHostProviderOrder(HOST_ID, ["claudeAgent", "codex"], tick);
+    await store.providerFailover.setModelLevel({
+      hostId: HOST_ID, providerInstanceId: "claudeAgent", model: "claude-opus", levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: tick,
+    });
+    await store.providerFailover.setModelLevel({
+      hostId: HOST_ID, providerInstanceId: "codex", model: "gpt-codex-max", levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: tick,
+    });
+    await store.providerFailover.recordProviderHealth({
+      hostId: HOST_ID, providerInstanceId: "claudeAgent", status: "limited", untilSource: "parsed", until: limitUntil, now: tick,
+    });
+
+    // 1. Work-queue entry resolved to limited Claude launches on confirmed Codex instead.
+    const wqSub = await task("WQSUB");
+    const subQueue = await queues.createQueue({ id: defaultIdGenerator(), prompt: "sub", createdBy: "test", now: tick });
+    await queues.addEntry({
+      id: defaultIdGenerator(), queueId: subQueue.id, taskId: wqSub.id, lane: wqSub.projectId, position: 0,
+      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" }, umbrellaTaskId: null, now: tick,
+    });
+    await queues.transitionQueue(subQueue.id, "active", tick);
+    await dispatch();
+    expect((await store.getAgentRunByTaskId(wqSub.id))?.providerInstanceId).toBe("codex");
+    expect((await store.getAgentRunByTaskId(wqSub.id))?.model).toBe("gpt-codex-max");
+
+    // 2. Umbrella child launch substitutes Codex while Codex is free, then skips as blocked when both are limited.
+    const parent = await task("UMB");
+    const childOne = await storage.saveTask({ projectId: parent.projectId, parentId: parent.id, title: "child 1" });
+    const childTwo = await storage.saveTask({ projectId: parent.projectId, parentId: parent.id, title: "child 2" });
+    await store.saveTaskRunProfile({
+      taskId: childOne.id, level: "strong", touches: ["a/**"], parallelSafe: true, source: "agent", updatedBy: "test", now: tick,
+    });
+    await store.saveTaskRunProfile({
+      taskId: childTwo.id, level: "strong", touches: ["b/**"], parallelSafe: true, source: "agent", updatedBy: "test", now: tick,
+    });
+    await launchTaskInT3(deps, { taskRef: parent.id, workspaceStrategy: "worktree", actor: "test" });
+    const parentRun = await store.getAgentRunByTaskId(parent.id);
+    if (!parentRun) throw new Error("Expected parent run");
+    await store.updateAgentRunGitMetadata(
+      parent.id, parentRun.id, parentRun.threadId,
+      { branch: "bitig/UMB-1", headSha: "a".repeat(40), worktreePath: "/tmp/umb", dirty: false }, ++tick,
     );
-    try {
-      const limitUntil = tick + 10 * 60 * 1000;
-      await store.providerFailover.saveHostProviderOrder(HOST_ID, ["claudeAgent", "codex"], tick);
-      await store.providerFailover.setModelLevel({
-        hostId: HOST_ID, providerInstanceId: "claudeAgent", model: "claude-opus", levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: tick,
-      });
-      await store.providerFailover.setModelLevel({
-        hostId: HOST_ID, providerInstanceId: "codex", model: "gpt-codex-max", levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: tick,
-      });
-      await store.providerFailover.recordProviderHealth({
-        hostId: HOST_ID, providerInstanceId: "claudeAgent", status: "limited", untilSource: "parsed", until: limitUntil, now: tick,
-      });
+    const firstBatch = await startReadyChildrenInT3(deps, { parentTaskRef: parent.id, max: 1, actor: "test" });
+    expect(firstBatch.started).toHaveLength(1);
+    expect(firstBatch.started[0]?.providerInstanceId).toBe("codex");
+    expect(firstBatch.started[0]?.model).toBe("gpt-codex-max");
 
-      // 1. Work-queue entry resolved to limited Claude launches on confirmed Codex instead.
-      const wqSub = await task("WQSUB");
-      const subQueue = await queues.createQueue({ id: defaultIdGenerator(), prompt: "sub", createdBy: "test", now: tick });
-      await queues.addEntry({
-        id: defaultIdGenerator(), queueId: subQueue.id, taskId: wqSub.id, lane: wqSub.projectId, position: 0,
-        resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" }, umbrellaTaskId: null, now: tick,
-      });
-      await queues.transitionQueue(subQueue.id, "active", tick);
-      await dispatch();
-      expect((await store.getAgentRunByTaskId(wqSub.id))?.providerInstanceId).toBe("codex");
-      expect((await store.getAgentRunByTaskId(wqSub.id))?.model).toBe("gpt-codex-max");
+    // Mark Codex degraded too: every provider at "strong" is now unavailable.
+    await store.providerFailover.recordProviderHealth({
+      hostId: HOST_ID, providerInstanceId: "codex", status: "degraded", untilSource: "default", until: limitUntil, now: tick,
+    });
 
-      // 2. Umbrella child launch substitutes Codex while Codex is free, then skips as blocked when both are limited.
-      const parent = await task("UMB");
-      const childOne = await storage.saveTask({ projectId: parent.projectId, parentId: parent.id, title: "child 1" });
-      const childTwo = await storage.saveTask({ projectId: parent.projectId, parentId: parent.id, title: "child 2" });
-      await store.saveTaskRunProfile({
-        taskId: childOne.id, level: "strong", touches: ["a/**"], parallelSafe: true, source: "agent", updatedBy: "test", now: tick,
-      });
-      await store.saveTaskRunProfile({
-        taskId: childTwo.id, level: "strong", touches: ["b/**"], parallelSafe: true, source: "agent", updatedBy: "test", now: tick,
-      });
-      await launchTaskInT3(deps, { taskRef: parent.id, workspaceStrategy: "worktree", actor: "test" });
-      const parentRun = await store.getAgentRunByTaskId(parent.id);
-      if (!parentRun) throw new Error("Expected parent run");
-      await store.updateAgentRunGitMetadata(
-        parent.id, parentRun.id, parentRun.threadId,
-        { branch: "bitig/UMB-1", headSha: "a".repeat(40), worktreePath: "/tmp/umb", dirty: false }, ++tick,
-      );
-      const firstBatch = await startReadyChildrenInT3(deps, { parentTaskRef: parent.id, max: 1, actor: "test" });
-      expect(firstBatch.started).toHaveLength(1);
-      expect(firstBatch.started[0]?.providerInstanceId).toBe("codex");
-      expect(firstBatch.started[0]?.model).toBe("gpt-codex-max");
+    // Umbrella child is skipped as blocked instead of throwing.
+    const blockedBatch = await startReadyChildrenInT3(deps, { parentTaskRef: parent.id, max: 1, actor: "test" });
+    expect(blockedBatch.started).toHaveLength(0);
+    const skippedChild = blockedBatch.skipped.find((s) => s.taskId === childTwo.id);
+    expect(skippedChild?.reason).toBe("blocked");
+    expect(skippedChild?.detail).toContain("No provider has a confirmed model available");
+    expect(skippedChild?.providersUnavailable).toBe(true);
 
-      // Mark Codex degraded too: every provider at "strong" is now unavailable.
-      await store.providerFailover.recordProviderHealth({
-        hostId: HOST_ID, providerInstanceId: "codex", status: "degraded", untilSource: "default", until: limitUntil, now: tick,
-      });
+    // Work-queue entry moves to waiting with "All providers at limit until HH:MM" (not failed).
+    const wqBlocked = await task("WQBLK");
+    const blkQueue = await queues.createQueue({ id: defaultIdGenerator(), prompt: "blk", createdBy: "test", now: tick });
+    await queues.addEntry({
+      id: defaultIdGenerator(), queueId: blkQueue.id, taskId: wqBlocked.id, lane: wqBlocked.projectId, position: 0,
+      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" }, umbrellaTaskId: null, now: tick,
+    });
+    await queues.transitionQueue(blkQueue.id, "active", tick);
+    const launchCountBeforeBlocked = launches().length;
+    await dispatch();
+    const [blkEntry] = await queues.listEntries(blkQueue.id);
+    expect(blkEntry?.state).toBe("waiting");
+    expect(blkEntry?.waitingReason).toBe(formatAllProvidersAtLimit(new Date(limitUntil).toISOString()));
+    expect(launches()).toHaveLength(launchCountBeforeBlocked);
 
-      // Umbrella child is skipped as blocked instead of throwing.
-      const blockedBatch = await startReadyChildrenInT3(deps, { parentTaskRef: parent.id, max: 1, actor: "test" });
-      expect(blockedBatch.started).toHaveLength(0);
-      const skippedChild = blockedBatch.skipped.find((s) => s.taskId === childTwo.id);
-      expect(skippedChild?.reason).toBe("blocked");
-      expect(skippedChild?.detail).toContain("No provider has a confirmed model available");
+    // 3. Offline queued launch re-checks availability at delivery and stays queued while all providers are limited.
+    const queuedTask = await task("QDEL");
+    await store.providerFailover.recordProviderHealth({
+      hostId: HOST_ID, providerInstanceId: "codex", status: "degraded", untilSource: "default", until: tick - 1, now: tick,
+    });
+    offline = true;
+    const queuedResult = await launchTaskInT3(deps, {
+      taskRef: queuedTask.id, providerInstanceId: "claudeAgent", model: "claude-opus", actor: "test",
+    });
+    expect(queuedResult.run.state).toBe("queued");
+    // Now Codex hits its limit before the host reconnects.
+    await store.providerFailover.recordProviderHealth({
+      hostId: HOST_ID, providerInstanceId: "codex", status: "degraded", untilSource: "default", until: limitUntil, now: tick,
+    });
+    offline = false;
+    const countBeforeDelivery = launches().length;
+    await dispatchQueuedTaskT3Run(deps, queuedTask.id);
+    expect(launches()).toHaveLength(countBeforeDelivery);
+    expect((await store.getAgentRunByTaskId(queuedTask.id))?.state).toBe("queued");
 
-      // Work-queue entry moves to waiting with the unavailability detail (not failed).
-      const wqBlocked = await task("WQBLK");
-      const blkQueue = await queues.createQueue({ id: defaultIdGenerator(), prompt: "blk", createdBy: "test", now: tick });
-      await queues.addEntry({
-        id: defaultIdGenerator(), queueId: blkQueue.id, taskId: wqBlocked.id, lane: wqBlocked.projectId, position: 0,
-        resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" }, umbrellaTaskId: null, now: tick,
-      });
-      await queues.transitionQueue(blkQueue.id, "active", tick);
-      const launchCountBeforeBlocked = launches().length;
-      await dispatch();
-      const [blkEntry] = await queues.listEntries(blkQueue.id);
-      expect(blkEntry?.state).toBe("waiting");
-      expect(blkEntry?.waitingReason).toContain("No provider has a confirmed model available");
-      expect(launches()).toHaveLength(launchCountBeforeBlocked);
+    // Once the health window passes, delivery succeeds without re-queueing.
+    tick = limitUntil + 1;
+    await dispatchQueuedTaskT3Run(deps, queuedTask.id);
+    expect(launches()).toHaveLength(countBeforeDelivery + 1);
+    expect((await store.getAgentRunByTaskId(queuedTask.id))?.state).toBe("working");
+  });
 
-      // 3. Offline queued launch re-checks availability at delivery and stays queued while all providers are limited.
-      const queuedTask = await task("QDEL");
-      await store.providerFailover.recordProviderHealth({
-        hostId: HOST_ID, providerInstanceId: "codex", status: "degraded", untilSource: "default", until: tick - 1, now: tick,
-      });
-      offline = true;
-      const queuedResult = await launchTaskInT3(deps, {
-        taskRef: queuedTask.id, providerInstanceId: "claudeAgent", model: "claude-opus", actor: "test",
-      });
-      expect(queuedResult.run.state).toBe("queued");
-      // Now Codex hits its limit before the host reconnects.
-      await store.providerFailover.recordProviderHealth({
-        hostId: HOST_ID, providerInstanceId: "codex", status: "degraded", untilSource: "default", until: limitUntil, now: tick,
-      });
-      offline = false;
-      const countBeforeDelivery = launches().length;
-      await dispatchQueuedTaskT3Run(deps, queuedTask.id);
-      expect(launches()).toHaveLength(countBeforeDelivery);
-      expect((await store.getAgentRunByTaskId(queuedTask.id))?.state).toBe("queued");
+  it("classifies launch usage limits via classifyRunStop, records provider_health, and immediately substitutes or waits (#BIT-300)", async () => {
+    await store.providerFailover.saveHostProviderOrder(HOST_ID, ["claudeAgent", "codex"], tick);
+    await store.providerFailover.setModelLevel({
+      hostId: HOST_ID, providerInstanceId: "claudeAgent", model: "claude-opus", levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: tick,
+    });
+    await store.providerFailover.setModelLevel({
+      hostId: HOST_ID, providerInstanceId: "codex", model: "gpt-codex-max", levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: tick,
+    });
 
-      // Once the health window passes, delivery succeeds without re-queueing.
-      tick = limitUntil + 1;
-      await dispatchQueuedTaskT3Run(deps, queuedTask.id);
-      expect(launches()).toHaveLength(countBeforeDelivery + 1);
-      expect((await store.getAgentRunByTaskId(queuedTask.id))?.state).toBe("working");
-    } finally {
-      await env.DB.batch(dropFailoverTables.map((sql) => env.DB.prepare(sql)));
-    }
+    // Claude fails at launch with a usage limit; dispatcher records Claude limited and retries onto Codex.
+    onToolCall = (name, args) => {
+      const modelSelection = args.modelSelection as { instanceId?: string } | undefined;
+      if (name === "t3_thread_launch" && modelSelection?.instanceId === "claudeAgent") {
+        return { isError: true, text: "You've hit your limit · resets 6pm" };
+      }
+      return undefined;
+    };
+    const subTask = await task("LSUB");
+    const subQueue = await queues.createQueue({ id: defaultIdGenerator(), prompt: "lsub", createdBy: "test", now: tick });
+    await queues.addEntry({
+      id: defaultIdGenerator(), queueId: subQueue.id, taskId: subTask.id, lane: subTask.projectId, position: 0,
+      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" }, umbrellaTaskId: null, now: tick,
+    });
+    await queues.transitionQueue(subQueue.id, "active", tick);
+    await dispatch();
+
+    const subRun = await store.getAgentRunByTaskId(subTask.id);
+    expect(subRun?.state).toBe("working");
+    expect(subRun?.providerInstanceId).toBe("codex");
+    expect(subRun?.model).toBe("gpt-codex-max");
+    const health = await store.providerFailover.listActiveProviderHealth(HOST_ID, tick);
+    expect(health.map((row) => row.providerInstanceId)).toEqual(["claudeAgent"]);
+
+    // When Codex also fails with a usage limit at launch, the entry waits with "All providers at limit until HH:MM".
+    onToolCall = (name) => {
+      if (name === "t3_thread_launch") {
+        return { isError: true, text: "Codex usage_limit_exceeded; try again in 3h" };
+      }
+      return undefined;
+    };
+    const bothTask = await task("LBOTH");
+    const bothQueue = await queues.createQueue({ id: defaultIdGenerator(), prompt: "lboth", createdBy: "test", now: tick });
+    await queues.addEntry({
+      id: defaultIdGenerator(), queueId: bothQueue.id, taskId: bothTask.id, lane: bothTask.projectId, position: 0,
+      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" }, umbrellaTaskId: null, now: tick,
+    });
+    await queues.transitionQueue(bothQueue.id, "active", tick);
+    await dispatch();
+
+    const [bothEntry] = await queues.listEntries(bothQueue.id);
+    expect(bothEntry?.state).toBe("waiting");
+    expect(bothEntry?.waitingReason).toBe("All providers at limit until 15:00");
+
+    // Sign-in expiry classified via classifyRunStop pauses the queue.
+    onToolCall = (name) => {
+      if (name === "t3_thread_launch") {
+        return { isError: true, text: "HTTP 401 unauthorized: token expired" };
+      }
+      return undefined;
+    };
+    const signInTask = await task("LAUTH");
+    const signInQueue = await queue([signInTask]);
+    await dispatch();
+    expect((await queues.getQueue(signInQueue.id))?.state).toBe("paused");
+  });
+
+  it("protects limited runs from reservation overwrite, keeps paused limited runs out of host cap, and counts active leases (#BIT-300)", async () => {
+    await queues.setHostMaxParallelRuns(HOST_ID, 1);
+    const resumeAt = Date.UTC(2026, 10, 16, 15, 0);
+    const pausedTask = await task("PAUSED");
+    const initialPaused = await store.saveAgentRun({
+      id: defaultIdGenerator(),
+      taskId: pausedTask.id,
+      hostId: HOST_ID,
+      t3ProjectId: "project-PAUSED",
+      threadId: "thread-paused",
+      state: "working",
+      providerInstanceId: "claudeAgent",
+      model: "claude-opus",
+      startedAt: tick - 60_000,
+      updatedAt: tick,
+    });
+    await store.claimAgentRunFailover(
+      initialPaused,
+      {
+        state: "limited",
+        resumeAt: new Date(resumeAt).toISOString(),
+        providerHistory: [
+          {
+            providerInstanceId: "claudeAgent",
+            model: "claude-opus",
+            levelKey: "strong",
+            startedAt: new Date(tick - 60_000).toISOString(),
+            leftAt: new Date(tick).toISOString(),
+            leftReason: "usage_limit",
+          },
+        ],
+      },
+      tick,
+    );
+
+    // A queue entry created AFTER the paused run started must NOT overwrite the `limited` run.
+    tick += 1_000;
+    const pausedQueue = await queue([pausedTask]);
+    await expect(reserveWorkQueueLaunch(deps, pausedTask.id)).rejects.toBeInstanceOf(WorkQueueHeldError);
+    expect((await store.getAgentRunByTaskId(pausedTask.id))?.threadId).toBe("thread-paused");
+    expect((await store.getAgentRunByTaskId(pausedTask.id))?.state).toBe("limited");
+
+    // Because `pausedTask` is paused (no `leasing: true`), it holds NO host slot — another task
+    // on the same host with cap = 1 still launches.
+    const siblingTask = await task("FREE");
+    const siblingQueue = await queue([siblingTask]);
+    await dispatch();
+    expect((await store.getAgentRunByTaskId(siblingTask.id))?.state).toBe("working");
+    expect((await queues.listEntries(siblingQueue.id))[0]?.state).toBe("running");
+    expect((await queues.listEntries(pausedQueue.id))[0]?.state).toBe("waiting");
+    expect((await queues.listEntries(pausedQueue.id))[0]?.waitingReason).toBe("All providers at limit until 15:00");
+
+    // Finish siblingTask, then give pausedTask an active failover continuation lease (`leasing: true` & `resumeAt > now`).
+    await store.updateAgentRunState(siblingTask.id, { state: "finished", now: ++tick });
+    const pausedRun = await store.getAgentRunByTaskId(pausedTask.id);
+    if (!pausedRun) throw new Error("Expected paused run");
+    const leaseUntil = tick + 60_000;
+    await store.claimAgentRunFailover(
+      pausedRun,
+      {
+        state: "limited",
+        resumeAt: new Date(leaseUntil).toISOString(),
+        providerHistory: [
+          ...(pausedRun.providerHistory ?? []),
+          {
+            providerInstanceId: "codex",
+            model: "gpt-codex-max",
+            levelKey: "strong",
+            startedAt: new Date(tick).toISOString(),
+            leasing: true,
+          },
+        ],
+      },
+      tick,
+    );
+
+    // While the continuation lease is active, another task on the same cap=1 host cannot reserve the slot.
+    const contender = await task("CONTEND");
+    await queue([contender]);
+    await expect(reserveWorkQueueLaunch(deps, contender.id)).rejects.toBeInstanceOf(WorkQueueCapReachedError);
+
+    // Once the lease expires (`resumeAt <= now`), the slot is free again.
+    tick = leaseUntil + 1;
+    const reservation = await reserveWorkQueueLaunch(deps, contender.id);
+    expect(reservation?.runId).toBeDefined();
+    expect((await store.getAgentRunByTaskId(contender.id))?.hostId).toBe(HOST_ID);
+  });
+
+  it("shows and clears the waiting reason when a running queue entry transitions to limited and resumes (#BIT-300)", async () => {
+    const candidate = await task("LIMRUN");
+    const queued = await queue([candidate]);
+    await dispatch();
+    const run = await store.getAgentRunByTaskId(candidate.id);
+    if (!run) throw new Error("Expected run");
+
+    const resumeAt = Date.UTC(2026, 10, 16, 16, 30);
+    const paused = await store.claimAgentRunFailover(
+      run,
+      {
+        state: "limited",
+        resumeAt: new Date(resumeAt).toISOString(),
+        providerHistory: [
+          {
+            providerInstanceId: "claudeAgent",
+            model: "claude-opus",
+            levelKey: "strong",
+            startedAt: run.startedAt,
+            leftAt: new Date(++tick).toISOString(),
+            leftReason: "usage_limit",
+          },
+        ],
+      },
+      tick,
+    );
+    if (!paused) throw new Error("Expected paused run");
+    await dispatch();
+    const [pausedEntry] = await queues.listEntries(queued.id);
+    expect(pausedEntry?.state).toBe("running");
+    expect(pausedEntry?.waitingReason).toBe("All providers at limit until 16:30");
+
+    await store.claimAgentRunFailover(paused, { state: "working", resumeAt: null }, ++tick);
+    await dispatch();
+    const [resumedEntry] = await queues.listEntries(queued.id);
+    expect(resumedEntry?.state).toBe("running");
+    expect(resumedEntry?.waitingReason).toBeNull();
+  });
+
+  it("keeps umbrella waiting when a child fails over or pauses as limited and never hands it back as failed (#BIT-300)", async () => {
+    await store.providerFailover.saveHostProviderOrder(HOST_ID, ["claudeAgent", "codex"], tick);
+    await store.providerFailover.setModelLevel({
+      hostId: HOST_ID, providerInstanceId: "claudeAgent", model: "claude-opus", levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: tick,
+    });
+    await store.providerFailover.setModelLevel({
+      hostId: HOST_ID, providerInstanceId: "codex", model: "gpt-codex-max", levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: tick,
+    });
+
+    const parent = await task("UMBF");
+    const childOne = await storage.saveTask({ projectId: parent.projectId, parentId: parent.id, title: "child failover" });
+    const childTwo = await storage.saveTask({ projectId: parent.projectId, parentId: parent.id, title: "child done" });
+    await store.saveTaskRunProfile({
+      taskId: childOne.id, level: "strong", touches: ["a/**"], parallelSafe: true, source: "agent", updatedBy: "test", now: tick,
+    });
+    await store.saveTaskRunProfile({
+      taskId: childTwo.id, level: "strong", touches: ["b/**"], parallelSafe: true, source: "agent", updatedBy: "test", now: tick,
+    });
+    await launchTaskInT3(deps, { taskRef: parent.id, workspaceStrategy: "worktree", actor: "test" });
+    const parentRun = await store.getAgentRunByTaskId(parent.id);
+    if (!parentRun) throw new Error("Expected parent run");
+    await store.updateAgentRunGitMetadata(
+      parent.id, parentRun.id, parentRun.threadId,
+      { branch: "bitig/UMBF-1", headSha: "a".repeat(40), worktreePath: "/tmp/umbf", dirty: false }, ++tick,
+    );
+    const batch = await startReadyChildrenInT3(deps, { parentTaskRef: parent.id, max: 2, actor: "test" });
+    expect(batch.started).toHaveLength(2);
+    const runOne = await store.getAgentRunByTaskId(childOne.id);
+    const runTwo = await store.getAgentRunByTaskId(childTwo.id);
+    if (!runOne || !runTwo) throw new Error("Expected child runs");
+
+    // 1. childOne stops on Claude usage limit -> fails over in place to Codex; umbrella must stay waiting_subagent.
+    const claudeLimitText = "Claude usage limit reached. This turn is paused until the limit resets in 2h.";
+    onToolCall = (name, args) => {
+      if (name === "t3_thread_list") {
+        return {
+          payload: {
+            threads: [
+              { threadId: parentRun.threadId, status: "idle" },
+              { threadId: runOne.threadId, status: "failed" },
+              { threadId: runTwo.threadId, status: "running" },
+            ],
+          },
+        };
+      }
+      if (name === "t3_thread_read" && args.threadId === parentRun.threadId) {
+        return {
+          payload: {
+            thread: { id: parentRun.threadId, status: "idle" },
+            items: [],
+            hasMore: false,
+            totalCount: 0,
+          },
+        };
+      }
+      if (name === "t3_thread_read" && args.threadId === runOne.threadId) {
+        return {
+          payload: {
+            thread: { id: runOne.threadId, status: "failed" },
+            items: [{ type: "error", text: claudeLimitText }],
+            hasMore: false,
+            totalCount: 1,
+          },
+        };
+      }
+      return undefined;
+    };
+
+    await listT3RunsLive(deps);
+
+    const afterFailover = await store.getAgentRunByTaskId(childOne.id);
+    expect(afterFailover?.state).toBe("working");
+    expect(afterFailover?.providerInstanceId).toBe("codex");
+    expect((await store.listAgentRunChildren(parent.id)).find((c) => c.childTaskId === childOne.id)?.state).toBe("running");
+    expect((await store.getAgentRunByTaskId(parent.id))?.state).toBe("waiting_subagent");
+    expect(calls.filter((call) => call.name === "t3_thread_send" && call.args.threadId === parentRun.threadId)).toHaveLength(0);
+
+    // 2. Now childOne hits a Codex usage limit too (all providers unavailable) -> pauses as `limited`.
+    // Meanwhile childTwo completes. Because childOne is still active (`limited`), the umbrella must NOT be resumed!
+    await storage.completeTask(childTwo.id);
+    const codexLimitText = "Codex usage_limit_exceeded; try again in 3h";
+    onToolCall = (name, args) => {
+      if (name === "t3_thread_list") {
+        return {
+          payload: {
+            threads: [
+              { threadId: parentRun.threadId, status: "idle" },
+              { threadId: runOne.threadId, status: "failed" },
+              { threadId: runTwo.threadId, status: "idle" },
+            ],
+          },
+        };
+      }
+      if (name === "t3_thread_read" && args.threadId === parentRun.threadId) {
+        return {
+          payload: {
+            thread: { id: parentRun.threadId, status: "idle" },
+            items: [],
+            hasMore: false,
+            totalCount: 0,
+          },
+        };
+      }
+      if (name === "t3_thread_read" && args.threadId === runTwo.threadId) {
+        return {
+          payload: {
+            thread: { id: runTwo.threadId, status: "idle" },
+            items: [],
+            hasMore: false,
+            totalCount: 0,
+          },
+        };
+      }
+      if (name === "t3_thread_read" && args.threadId === runOne.threadId) {
+        return {
+          payload: {
+            thread: { id: runOne.threadId, status: "failed" },
+            items: [{ type: "error", text: codexLimitText }],
+            hasMore: false,
+            totalCount: 1,
+          },
+        };
+      }
+      return undefined;
+    };
+
+    await listT3RunsLive(deps);
+    expect(await handBackCompletedChildTask(deps, childTwo.id)).toBe(0);
+
+    const pausedChild = await store.getAgentRunByTaskId(childOne.id);
+    expect(pausedChild?.state).toBe("limited");
+    const children = await store.listAgentRunChildren(parent.id);
+    expect(children.find((c) => c.childTaskId === childOne.id)?.state).toBe("running");
+    expect(children.find((c) => c.childTaskId === childTwo.id)?.state).toBe("done");
+    expect((await store.getAgentRunByTaskId(parent.id))?.state).toBe("waiting_subagent");
+    expect(calls.filter((call) => call.name === "t3_thread_send" && call.args.threadId === parentRun.threadId)).toHaveLength(0);
+  });
+
+  it("formats provider-wait labels and classifies launch errors without regexes (#BIT-300)", () => {
+    expect(formatAllProvidersAtLimit("2026-12-03T15:05:00.000Z")).toBe("All providers at limit until 15:05");
+    expect(formatAllProvidersAtLimit(undefined)).toBe("All providers at limit");
+    expect(formatAllProvidersAtLimit("not-a-date")).toBe("All providers at limit");
+    expect(classifyLaunchError("You've hit your limit · resets 3pm", undefined, new Date(NOW)).class).toBe("usage_limit");
+    expect(classifyLaunchError("HTTP 401 unauthorized", { providerInstanceId: "claudeAgent", model: "claude-opus" }, new Date(NOW)).class).toBe("provider_sign_in");
+    expect(classifyLaunchError("Some unrelated launch failure", undefined, new Date(NOW)).class).toBe("unknown");
   });
 });

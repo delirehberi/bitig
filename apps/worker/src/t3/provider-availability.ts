@@ -1,5 +1,6 @@
 import {
   ValidationError,
+  classifyRunStop,
   inferProviderFamily,
   levelForSelection,
   pickAvailableModel,
@@ -10,6 +11,7 @@ import {
   type RuntimeModel,
 } from "@bitig/core";
 import type { D1ProviderFailoverStore, T3D1Store } from "@bitig/storage-d1";
+import { UNKNOWN_RESET_MS } from "../failover/continue";
 
 /** The parts of the T3 store the pre-launch check reads. */
 export type ProviderAvailabilityStore = Pick<T3D1Store, "listRunLevels" | "getProjectRunSettings"> & {
@@ -202,4 +204,42 @@ export async function applyProviderAvailability(
     levelKey: picked.levelKey,
     skippedReason: input.resolved.skippedReason ? `${input.resolved.skippedReason}; ${note}` : note,
   };
+}
+
+/**
+ * Records a provider as `limited` in `provider_health` when a launch call fails immediately with a
+ * usage-limit error (#BIT-300). Returns `true` when a ledger row was recorded, so the work queue
+ * can immediately try the next available provider at the same level or wait until the nearest reset.
+ */
+export async function recordLaunchProviderLimitIfNeeded(
+  store: { readonly providerFailover: Pick<D1ProviderFailoverStore, "recordProviderHealth"> },
+  input: {
+    hostId: string | undefined;
+    providerInstanceId: string | undefined;
+    model?: string | undefined;
+    error: unknown;
+    now: number;
+  },
+): Promise<boolean> {
+  if (!input.hostId || !input.providerInstanceId) return false;
+  const family = inferProviderFamily(input.providerInstanceId, input.model);
+  if (!family) return false;
+  const message = input.error instanceof Error ? input.error.message : String(input.error);
+  const classified = classifyRunStop(message, family, new Date(input.now));
+  if (classified.class !== "usage_limit") return false;
+  const until = classified.resetAt ? Date.parse(classified.resetAt) : input.now + UNKNOWN_RESET_MS;
+  return ignoreMissingT3Table(
+    store.providerFailover
+      .recordProviderHealth({
+        hostId: input.hostId,
+        providerInstanceId: input.providerInstanceId,
+        status: "limited",
+        untilSource: classified.resetAt ? "parsed" : "default",
+        reason: classified.message,
+        until: Number.isFinite(until) ? until : input.now + UNKNOWN_RESET_MS,
+        now: input.now,
+      })
+      .then(() => true),
+    false,
+  );
 }

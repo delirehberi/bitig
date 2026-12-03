@@ -113,11 +113,15 @@ import {
   resumeLimitedRun,
   type FailoverDeps,
 } from "../failover/continue";
-import { ProvidersUnavailableError, applyProviderAvailability, ignoreMissingT3Table } from "./provider-availability";
+import {
+  ProvidersUnavailableError,
+  applyProviderAvailability,
+  ignoreMissingT3Table,
+  recordLaunchProviderLimitIfNeeded,
+} from "./provider-availability";
 import {
   checkWorkQueueLaunch,
   dispatchWorkQueuesForT3,
-  recordWorkQueueFailure,
   reserveWorkQueueLaunch,
   WorkQueueCapReachedError,
   WorkQueueHeldError,
@@ -690,20 +694,32 @@ export async function dispatchQueuedTaskT3Run(
           await mcpClient.settleThread(payload.settleThreadId);
         }
 
-        const launched = await mcpClient.launchThread({
-          projectId: payload.t3ProjectId,
-          title: payload.title,
-          prompt: payload.prompt,
-          clientRequestId: payload.clientRequestId,
-          workspaceStrategy: payload.workspaceStrategy,
-          ...(payload.baseRef ? { baseRef: payload.baseRef } : {}),
-          ...(payload.branch ? { branch: payload.branch } : {}),
-          ...(payload.startFromOrigin !== undefined ? { startFromOrigin: payload.startFromOrigin } : {}),
-          providerInstanceId: resolvedProviderInstanceId,
-          model: resolvedModel,
-          options: resolvedOptions,
-          runtimeMode: payload.runtimeMode,
-        });
+        let launched: Awaited<ReturnType<T3McpClient["launchThread"]>>;
+        try {
+          launched = await mcpClient.launchThread({
+            projectId: payload.t3ProjectId,
+            title: payload.title,
+            prompt: payload.prompt,
+            clientRequestId: payload.clientRequestId,
+            workspaceStrategy: payload.workspaceStrategy,
+            ...(payload.baseRef ? { baseRef: payload.baseRef } : {}),
+            ...(payload.branch ? { branch: payload.branch } : {}),
+            ...(payload.startFromOrigin !== undefined ? { startFromOrigin: payload.startFromOrigin } : {}),
+            providerInstanceId: resolvedProviderInstanceId,
+            model: resolvedModel,
+            options: resolvedOptions,
+            runtimeMode: payload.runtimeMode,
+          });
+        } catch (err) {
+          await recordLaunchProviderLimitIfNeeded(deps.store, {
+            hostId: launchHostId,
+            providerInstanceId: resolvedProviderInstanceId,
+            model: resolvedModel,
+            error: err,
+            now: stepNow,
+          });
+          throw err;
+        }
 
         const savedRun = await deps.store.saveAgentRun({
           id: claimed.id,
@@ -1086,22 +1102,34 @@ export async function launchTaskInT3(
       }
     }
 
-    const launched = await mcpClient.launchThread({
-      projectId: mapping.t3ProjectId,
-      title: builtPrompt.title,
-      prompt: builtPrompt.prompt,
-      clientRequestId: queueReservation?.clientRequestId ?? options.clientRequestId ?? (existingRun
-        ? `${builtPrompt.clientRequestId}:${gitMetadataRunId}`
-        : builtPrompt.clientRequestId),
-      workspaceStrategy,
-      ...(childBaseRef ? { baseRef: childBaseRef } : {}),
-      ...(childBranch ? { branch: childBranch } : {}),
-      ...(parent ? { startFromOrigin: false } : {}),
-      providerInstanceId: resolvedProviderInstanceId,
-      model: resolvedModel,
-      options: resolvedOptions,
-      runtimeMode: options.runtimeMode,
-    });
+    let launched: Awaited<ReturnType<T3McpClient["launchThread"]>>;
+    try {
+      launched = await mcpClient.launchThread({
+        projectId: mapping.t3ProjectId,
+        title: builtPrompt.title,
+        prompt: builtPrompt.prompt,
+        clientRequestId: queueReservation?.clientRequestId ?? options.clientRequestId ?? (existingRun
+          ? `${builtPrompt.clientRequestId}:${gitMetadataRunId}`
+          : builtPrompt.clientRequestId),
+        workspaceStrategy,
+        ...(childBaseRef ? { baseRef: childBaseRef } : {}),
+        ...(childBranch ? { branch: childBranch } : {}),
+        ...(parent ? { startFromOrigin: false } : {}),
+        providerInstanceId: resolvedProviderInstanceId,
+        model: resolvedModel,
+        options: resolvedOptions,
+        runtimeMode: options.runtimeMode,
+      });
+    } catch (err) {
+      await recordLaunchProviderLimitIfNeeded(deps.store, {
+        hostId: targetHostId,
+        providerInstanceId: resolvedProviderInstanceId,
+        model: resolvedModel,
+        error: err,
+        now,
+      });
+      throw err;
+    }
 
     const updatedTask =
       task.status === "in_progress"
@@ -2091,9 +2119,11 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
     reconciledById.set(existingRun.id, run);
   };
 
-  // Umbrella runs waiting on a child task go last, so they see their child's reconciled state (#BIT-141, #BIT-189).
+  // Active runs go first (freeing finished host slots), then due `limited` runs (reclaiming slots),
+  // then umbrella runs waiting on child tasks so they see their children's reconciled state (#BIT-141, #BIT-189, #BIT-300).
   const reconcileOrder = [
-    ...existingRuns.filter((run) => !run.waitingForTaskId),
+    ...existingRuns.filter((run) => !run.waitingForTaskId && run.state !== "limited"),
+    ...existingRuns.filter((run) => !run.waitingForTaskId && run.state === "limited"),
     ...existingRuns.filter((run) => run.waitingForTaskId),
   ];
   for (const snapshotRun of reconcileOrder) {
@@ -2545,6 +2575,13 @@ async function transitionChildAndMaybeResumeUmbrella(
   const targetRow = initialChildren.find((c) => c.childTaskId === input.childTaskId);
   if (!targetRow) return false;
   const childRunForGit = await deps.store.getAgentRunByTaskId(input.childTaskId);
+  if (
+    (input.endState === "failed" || input.endState === "stopped") &&
+    childRunForGit &&
+    isActiveAgentRunState(childRunForGit.state)
+  ) {
+    return false;
+  }
   if (targetRow.state === "running") {
     const claimedTarget = await deps.store.claimAgentRunChild(input.parentTaskId, input.childTaskId, {
       state: input.endState,
@@ -2757,11 +2794,16 @@ async function handBackEndedChildRun(
   childRun: AgentRun,
   stopReason?: string,
 ): Promise<number> {
-  const state = childRun.state === "failed" || childRun.state === "stopped" ? childRun.state : undefined;
-  if (!state || !deps.encryptionKey) return 0;
-  const parentIds = await listWaitingParentIdsForChild(deps, childRun.taskId);
+  if (!deps.encryptionKey) return 0;
+  // Re-read the latest stored run so a child that failed over or paused (`limited`) concurrently is
+  // never handed back to its umbrella as failed (#BIT-300).
+  const latestRun = (await deps.store.getAgentRunByTaskId(childRun.taskId)) ?? childRun;
+  if (isActiveAgentRunState(latestRun.state)) return 0;
+  const state = latestRun.state === "failed" || latestRun.state === "stopped" ? latestRun.state : undefined;
+  if (!state) return 0;
+  const parentIds = await listWaitingParentIdsForChild(deps, latestRun.taskId);
   if (parentIds.length === 0) return 0;
-  const child = await deps.storage.getTask(childRun.taskId);
+  const child = await deps.storage.getTask(latestRun.taskId);
   if (!child) return 0;
   if (FINISHED_TASK_STATUSES.has(child.status)) {
     return handBackCompletedChildTask(deps, child.id);
@@ -2925,19 +2967,22 @@ async function reconcileLimitedRun(deps: T3ServiceDeps, run: AgentRun): Promise<
     console.error("resuming a limited run failed", { taskId: run.taskId, error });
     return run;
   }
-  if (resumed === run) return run;
+  if (resumed === run || (resumed.state === run.state && resumed.updatedAt === run.updatedAt)) return run;
   if (deps.publishRealtime) {
     await deps.publishRealtime({ type: "agent_run.updated", run: resumed }).catch(() => undefined);
   }
-  return afterRunStateChange(deps, run, resumed);
+  return afterRunStateChange(deps, run, resumed, undefined, {
+    forceWorkQueueDispatch: resumed.resumeAt !== run.resumeAt,
+  });
 }
 
 /**
  * Runs after a run's stored state changed. A run that just stopped on a usage limit or a temporary
- * provider error continues on another provider (#BIT-297) and skips the rest. Otherwise, when a child
- * session just failed or stopped, its umbrella session is told (#BIT-141). A failed handback is
- * logged, never thrown, so reading live status or stopping a thread does not fail because of the
- * umbrella task. Resolves to the run as stored afterwards.
+ * provider error continues on another provider (#BIT-297) or pauses in `limited` (#BIT-299) and
+ * skips umbrella failed hand-back (#BIT-300). Otherwise, when a child session just failed or
+ * stopped, its umbrella session is told (#BIT-141). A failed handback is logged, never thrown, so
+ * reading live status or stopping a thread does not fail because of the umbrella task. Resolves to
+ * the run as stored afterwards.
  */
 async function afterRunStateChange(
   deps: T3ServiceDeps,
@@ -2949,16 +2994,12 @@ async function afterRunStateChange(
   const stateChanged = updated.state !== previous.state;
   if (stateChanged) {
     const continued = await continueStoppedRun(deps, updated, stopReason);
-    if (continued) return continued;
-  }
-  if (!stateChanged && !options?.forceWorkQueueDispatch) return updated;
-  if (stateChanged) {
-    try {
-      await recordWorkQueueFailure(deps, updated, stopReason);
-    } catch (error) {
-      console.error("recording a work queue usage limit failed", { taskId: updated.taskId, error });
+    if (continued) {
+      await dispatchWorkQueuesForT3(deps);
+      return continued;
     }
   }
+  if (!stateChanged && !options?.forceWorkQueueDispatch) return updated;
   await dispatchWorkQueuesForT3(deps);
   if (!stateChanged || !ENDED_CHILD_RUN_STATES.has(updated.state)) return updated;
   try {
@@ -3319,6 +3360,8 @@ export interface SkippedReadyChildSummary {
   blockingTaskId?: string | undefined;
   blockingTaskCode?: string | undefined;
   overlappingPath?: string | undefined;
+  providersUnavailable?: boolean | undefined;
+  providersUnavailableUntil?: string | undefined;
 }
 
 export interface StartReadyChildrenResult {
@@ -3771,9 +3814,18 @@ export async function startReadyChildrenInT3(
     } catch (error) {
       if (!(error instanceof WorkQueueHeldError) && !(error instanceof ProvidersUnavailableError)) throw error;
       const heldTask = await deps.storage.getTask(picked.id);
-      evaluated.skipped.push({ taskId: picked.id, title: heldTask?.title ?? picked.id,
+      evaluated.skipped.push({
+        taskId: picked.id,
+        title: heldTask?.title ?? picked.id,
         reason: error instanceof WorkQueueCapReachedError ? "cap_reached" : "blocked",
-        detail: error instanceof ProvidersUnavailableError ? error.detail : error.message });
+        detail: error instanceof ProvidersUnavailableError ? error.detail : error.message,
+        ...(error instanceof ProvidersUnavailableError
+          ? {
+              providersUnavailable: true,
+              ...(error.until ? { providersUnavailableUntil: error.until } : {}),
+            }
+          : {}),
+      });
       continue;
     }
     const code = taskCode(launched.task, evaluated.projectById.get(launched.task.projectId));

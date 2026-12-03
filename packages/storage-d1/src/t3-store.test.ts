@@ -532,6 +532,112 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
         expect(await store.getAgentRunByTaskId(PARENT_TASK_ID)).not.toHaveProperty(key);
       }
     });
+
+    it("enforces host concurrency cap on requireHostSlot while ignoring paused limited runs and counting active leases (#BIT-300)", async () => {
+      const store = new T3D1Store(env.DB);
+      await store.saveConnection({
+        id: "host-1",
+        orgId: DEFAULT_ORGANISATION_ID,
+        mcpUrl: "https://host-1.test/mcp",
+        issuer: "https://host-1.test",
+        clientId: "test",
+        encryptedAccessToken: "enc",
+        tokenIv: "iv",
+        scope: "mcp:tools",
+        expiresAt: LATER + 60_000,
+        now: STARTED_AT,
+      });
+      await env.DB.prepare("UPDATE t3_connections SET max_parallel_runs = 1 WHERE id = ?").bind("host-1").run();
+
+      const initial = await store.saveAgentRun(runInput(PARENT_TASK_ID, "thread-parent"));
+      const paused = await store.claimAgentRunFailover(
+        initial,
+        {
+          state: "limited",
+          resumeAt: new Date(LATER).toISOString(),
+          providerHistory: [
+            {
+              providerInstanceId: "claude",
+              model: "opus",
+              levelKey: "strong",
+              startedAt: "2026-11-03T10:00:00.000Z",
+              leftAt: "2026-11-03T10:30:00.000Z",
+              leftReason: "usage_limit",
+            },
+          ],
+        },
+        LATER,
+      );
+      if (!paused) throw new Error("Expected paused run");
+      const active = await store.saveAgentRun(runInput(CHILD_TASK_ID, "thread-child"));
+      expect(active.state).toBe("working");
+
+      // Another working run holds the only slot -> requireHostSlot claim is refused without mutating state.
+      const leaseUntil = new Date(LATER + 60_000).toISOString();
+      const leasedHistory = [
+        ...(paused.providerHistory ?? []),
+        {
+          providerInstanceId: "codex",
+          model: "gpt-codex",
+          levelKey: "strong",
+          startedAt: new Date(LATER).toISOString(),
+          leasing: true as const,
+        },
+      ];
+      expect(
+        await store.claimAgentRunFailover(
+          paused,
+          { state: "limited", resumeAt: leaseUntil, providerHistory: leasedHistory, requireHostSlot: true },
+          LATER,
+        ),
+      ).toBeUndefined();
+      expect((await store.getAgentRunByTaskId(PARENT_TASK_ID))?.providerHistory).toEqual(paused.providerHistory);
+
+      // Paused limited run (no leasing: true) does NOT hold a slot -> claim succeeds once active run pauses as limited.
+      const pausedOther = await store.claimAgentRunFailover(
+        active,
+        {
+          state: "limited",
+          resumeAt: new Date(LATER + 120_000).toISOString(),
+          providerHistory: [
+            {
+              providerInstanceId: "claude",
+              model: "opus",
+              levelKey: "strong",
+              startedAt: "2026-11-03T10:00:00.000Z",
+              leftAt: "2026-11-03T10:30:00.000Z",
+              leftReason: "usage_limit",
+            },
+          ],
+        },
+        LATER,
+      );
+      if (!pausedOther) throw new Error("Expected active run to pause");
+
+      const leased = await store.claimAgentRunFailover(
+        paused,
+        { state: "limited", resumeAt: leaseUntil, providerHistory: leasedHistory, requireHostSlot: true },
+        LATER,
+      );
+      expect(leased?.providerHistory?.at(-1)?.leasing).toBe(true);
+
+      // While `leased` holds its continuation lease (`resume_at > now`), the second paused run cannot claim the slot.
+      expect(
+        await store.claimAgentRunFailover(
+          pausedOther,
+          { state: "limited", resumeAt: new Date(LATER + 90_000).toISOString(), providerHistory: leasedHistory, requireHostSlot: true },
+          LATER + 10_000,
+        ),
+      ).toBeUndefined();
+
+      // Once the lease expires (`resume_at <= now`), it no longer blocks the slot.
+      const afterExpiry = await store.claimAgentRunFailover(
+        pausedOther,
+        { state: "limited", resumeAt: new Date(LATER + 180_000).toISOString(), providerHistory: leasedHistory, requireHostSlot: true },
+        LATER + 60_001,
+      );
+      expect(afterExpiry?.providerHistory?.at(-1)?.leasing).toBe(true);
+    });
   });
 
   it("enqueues launches and replies in order, enforces single-flight claims with token fencing, and cancels unattempted requests (BIT-161)", async () => {
