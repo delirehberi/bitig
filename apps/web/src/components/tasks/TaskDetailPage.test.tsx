@@ -216,10 +216,8 @@ describe("TaskDetailPage", () => {
     // Top bar
     expect(screen.getByRole("link", { name: "Back to Tasks" })).toHaveAttribute("href", "/tasks");
     expect(screen.getByText("BIT-168")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /Open in T3/i })[0]).toHaveAttribute(
-      "href",
-      "https://t3.example.test/threads/thread-1",
-    );
+    expect(screen.getByRole("link", { name: "Bitig" })).toHaveAttribute("href", `/tasks?project=${project.id}`);
+    expect(screen.queryByRole("link", { name: /Open in T3/i })).not.toBeInTheDocument();
 
     // Header chips
     expect(screen.getByRole("heading", { level: 1, name: "Add a full-page task detail view" })).toBeInTheDocument();
@@ -238,7 +236,7 @@ describe("TaskDetailPage", () => {
     expect(within(highlightedQuestion).getByText("Needs you")).toBeInTheDocument();
     expect(within(highlightedQuestion).getByText("Should Archive stay in the action row?")).toBeInTheDocument();
 
-    // Verify chronological order inside the thread
+    // The chat is newest first: the description opens the thread, then the latest entries come first.
     const thread = screen.getByTestId("task-thread");
     const textContent = thread.textContent;
     const descIdx = textContent.indexOf("The task detail modal has outgrown a dialog.");
@@ -249,11 +247,11 @@ describe("TaskDetailPage", () => {
     const agentQuestionIdx = textContent.indexOf("Should Archive stay in the action row?");
 
     expect(descIdx).toBeGreaterThanOrEqual(0);
-    expect(runStartIdx).toBeGreaterThan(descIdx);
     expect(statusEventIdx).toBeGreaterThan(descIdx);
-    expect(checkpointIdx).toBeGreaterThan(runStartIdx);
-    expect(humanCommentIdx).toBeGreaterThan(checkpointIdx);
-    expect(agentQuestionIdx).toBeGreaterThan(humanCommentIdx);
+    expect(agentQuestionIdx).toBeGreaterThan(descIdx);
+    expect(humanCommentIdx).toBeGreaterThan(agentQuestionIdx);
+    expect(checkpointIdx).toBeGreaterThan(humanCommentIdx);
+    expect(runStartIdx).toBeGreaterThan(checkpointIdx);
   });
 
   describe("Composer Send behavior", () => {
@@ -412,9 +410,19 @@ describe("TaskDetailPage", () => {
 
       const rail = screen.getByRole("complementary", { name: "Task details" });
       const shell = rail.parentElement;
-      expect(shell?.className).toContain("md:grid-cols-[minmax(0,1fr)_280px]");
+      expect(shell?.className).toContain("md:grid-cols-[minmax(0,1fr)_340px]");
       expect(rail.className).toContain("min-w-0");
       expect(rail.className).toContain("md:overflow-y-auto");
+    });
+
+    it("collapses Depends on until it is opened", async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      const dependsToggle = screen.getByRole("button", { name: "Depends on" });
+      expect(dependsToggle).toHaveAttribute("aria-expanded", "false");
+      await user.click(dependsToggle);
+      expect(dependsToggle).toHaveAttribute("aria-expanded", "true");
     });
 
     it("displays agent run card, project, priority, subtasks progress, and toggles mobile details strip", async () => {

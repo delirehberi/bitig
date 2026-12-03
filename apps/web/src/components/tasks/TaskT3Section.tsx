@@ -21,13 +21,10 @@ import type {
   T3PendingQuestion,
   T3ProjectMapping,
   T3RuntimeMode,
-  T3TaskRunLiveResponse,
-  T3WorkspaceBusySession,
   T3WorkspaceStrategy,
   Task,
 } from "@bitig/core";
 import { dispatchRealtimeEvent, useRealtimeEvent } from "../../hooks/useRealtime";
-import { cleanT3Link } from "../projects/activeSessions";
 import { STATE_BADGE_CLASSES, STATE_LABELS } from "./t3-run-state";
 import { Link } from "../../routing/Link";
 import { hrefFor, taskHref, useLocationHref } from "../../routing/router";
@@ -41,11 +38,11 @@ import {
   respondToTaskT3PendingRequest,
   startTaskT3Run,
   stopTaskT3Run,
-  T3WorkspaceBusyApiError,
 } from "../../services/t3";
 import { fetchTaskRunProfile, type TaskRunProfileResponse } from "../../services/run-orchestration";
 import { useRunProfiles } from "../../domain/run-profiles";
 import { RunLevelChip } from "./RunLevelChip";
+import { RailSectionToggle } from "./RailSectionToggle";
 import { TaskRunProfileControl } from "./TaskRunProfileControl";
 import { describeResolvedSelection } from "./run-profile-labels";
 import { formatRunElapsed } from "./t3-run-usage";
@@ -74,7 +71,6 @@ interface WaitingChildDetails {
   readonly taskId: string;
   readonly code?: string | undefined;
   readonly title?: string | undefined;
-  readonly link?: string | undefined;
 }
 
 /**
@@ -124,11 +120,11 @@ export function TaskT3Section({
   const { levels, setProfile: publishProfile } = useRunProfiles();
   const [selectedRuntimeMode, setSelectedRuntimeMode] = useState<"" | T3RuntimeMode>("");
   const [useWorktree, setUseWorktree] = useState(true);
+  const [sectionOpen, setSectionOpen] = useState(false);
+  const [runProfileOpen, setRunProfileOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** The session that made the server refuse a root-checkout launch (#BIT-134). */
-  const [busySession, setBusySession] = useState<T3WorkspaceBusySession | null>(null);
   /** Another task's active root-checkout run, looked up while the worktree box is unchecked (#BIT-134). */
   const [rootBusyRun, setRootBusyRun] = useState<AgentRun | null>(null);
   /** Child task details when this umbrella session is in `waiting_subagent` (#BIT-141). */
@@ -247,14 +243,10 @@ export function TaskT3Section({
     if (!waitingForTaskId) return;
     const controller = new AbortController();
 
-    void Promise.all([
-      storage
-        ? storage.getTask(waitingForTaskId, { signal: controller.signal }).catch(() => null)
-        : Promise.resolve(null),
-      fetchTaskT3Run(waitingForTaskId, controller.signal).catch(
-        (): T3TaskRunLiveResponse => ({ run: null, pendingQuestions: [] }),
-      ),
-    ]).then(([childTask, childLive]) => {
+    const childTaskRequest = storage
+      ? storage.getTask(waitingForTaskId, { signal: controller.signal }).catch(() => null)
+      : Promise.resolve(null);
+    void childTaskRequest.then((childTask) => {
       if (controller.signal.aborted) return;
       const childProject = childTask
         ? childTask.projectId === project?.id
@@ -262,13 +254,10 @@ export function TaskT3Section({
           : projects?.find((p) => p.id === childTask.projectId)
         : undefined;
       const code = childTask ? taskCode(childTask, childProject) : undefined;
-      const link =
-        childLive.run?.taskId === waitingForTaskId ? cleanT3Link(childLive.run.link) : undefined;
       setWaitingChild({
         taskId: waitingForTaskId,
         ...(code ? { code } : {}),
         ...(childTask?.title ? { title: childTask.title } : {}),
-        ...(link ? { link } : {}),
       });
     });
 
@@ -327,12 +316,6 @@ export function TaskT3Section({
         setAnswers({});
       }
     }
-    if (waitingForTaskId && event.run.taskId === waitingForTaskId) {
-      const link = cleanT3Link(event.run.link);
-      setWaitingChild((prev) =>
-        prev?.taskId === waitingForTaskId ? { ...prev, ...(link ? { link } : {}) } : prev,
-      );
-    }
     if (rootBusyRun?.threadId === event.run.threadId && !isActiveAgentRunState(event.run.state)) {
       setRootBusyRun(null);
     }
@@ -362,7 +345,6 @@ export function TaskT3Section({
   async function handleStartInT3() {
     setIsBusy(true);
     setError(null);
-    setBusySession(null);
     try {
       const workspaceStrategy: T3WorkspaceStrategy = useWorktree ? "worktree" : "root";
       let providerInstanceId: string | undefined;
@@ -389,9 +371,6 @@ export function TaskT3Section({
         onTaskUpdated(launched.task);
       }
     } catch (err) {
-      if (err instanceof T3WorkspaceBusyApiError) {
-        setBusySession(err.session);
-      }
       setError(err instanceof Error ? err.message : "Could not start T3 thread.");
     } finally {
       setIsBusy(false);
@@ -402,7 +381,6 @@ export function TaskT3Section({
   async function handleRetryNextLevel(levelKey: string) {
     setIsBusy(true);
     setError(null);
-    setBusySession(null);
     try {
       const launched = await startTaskT3Run(task.id, {
         workspaceStrategy: run?.workspaceStrategy ?? "worktree",
@@ -412,9 +390,6 @@ export function TaskT3Section({
       setStopReason(undefined);
       onTaskUpdated?.(launched.task);
     } catch (err) {
-      if (err instanceof T3WorkspaceBusyApiError) {
-        setBusySession(err.session);
-      }
       setError(err instanceof Error ? err.message : "Could not retry on the next level up.");
     } finally {
       setIsBusy(false);
@@ -424,7 +399,6 @@ export function TaskT3Section({
   async function handleDispatchRun() {
     setIsBusy(true);
     setError(null);
-    setBusySession(null);
     try {
       const updated = await dispatchTaskT3Run(task.id);
       setRun(updated.run);
@@ -432,9 +406,6 @@ export function TaskT3Section({
       setPendingQuestions(updated.pendingQuestions);
       setStopReason(updated.stopReason);
     } catch (err) {
-      if (err instanceof T3WorkspaceBusyApiError) {
-        setBusySession(err.session);
-      }
       setError(err instanceof Error ? err.message : "Could not dispatch queued T3 thread.");
     } finally {
       setIsBusy(false);
@@ -487,444 +458,418 @@ export function TaskT3Section({
       aria-labelledby="task-t3-heading"
       className="mb-5 flex flex-col gap-3 rounded-md border border-rule bg-paper-2 p-3.5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3
-          id="task-t3-heading"
-          className="m-0 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-ink-3"
-        >
-          <Terminal size={12} aria-hidden="true" />
-          T3 Code Agent
+      <div>
+        <h3 id="task-t3-heading" className="m-0">
+          <RailSectionToggle
+            expanded={sectionOpen}
+            controlsId="task-t3-body"
+            onToggle={() => {
+              setSectionOpen((prev) => !prev);
+            }}
+          >
+            <Terminal size={12} aria-hidden="true" />
+            T3 Code Agent
+          </RailSectionToggle>
         </h3>
-        <RunLevelChip profile={runProfile?.profile} levels={levels} />
-
-        {run && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              data-testid="t3-thread-chip"
-              className={`inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 text-2xs font-semibold ${STATE_BADGE_CLASSES[run.state]}`}
-            >
-              <span>
-                T3 thread · {STATE_LABELS[run.state]}
-                {run.model ? ` · ${run.model}` : ""}
-              </span>
-            </span>
-
-            {run.link && (
-              <a
-                href={run.link}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-pill border border-rule bg-paper px-2 py-0.5 text-2xs font-medium text-accent-ink hover:bg-paper-3"
-              >
-                Open in T3
-                <ExternalLink size={11} aria-hidden="true" />
-              </a>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                void refreshRunStatus();
-              }}
-              disabled={isBusy}
-              aria-label="Refresh T3 thread status"
-              className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-0.5 text-2xs text-ink-2 hover:bg-paper-3 disabled:opacity-50"
-            >
-              <RefreshCw size={11} aria-hidden="true" />
-              Refresh
-            </button>
-          </div>
-        )}
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="flex items-center gap-1.5 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-1.5 text-xs text-danger"
-        >
-          <AlertTriangle size={13} aria-hidden="true" />
-          <span>{error}</span>
-          {busySession?.link && (
-            <a
-              href={busySession.link}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex shrink-0 items-center gap-1 font-semibold underline"
-            >
-              Open busy thread
-              <ExternalLink size={11} aria-hidden="true" />
-            </a>
-          )}
-        </div>
-      )}
+      <div id="task-t3-body" hidden={!sectionOpen} className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <RunLevelChip profile={runProfile?.profile} levels={levels} />
 
-      {runProfile && (
-        <TaskRunProfileControl
-          taskId={task.id}
-          levels={levels}
-          capabilities={capabilities}
-          profile={runProfile.profile}
-          routerEnabled={runProfile.routerEnabled}
-          disabled={isBusy}
-          onChange={handleRunProfileChange}
-        />
-      )}
-
-      {run ? (
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-ink-3">
-            <span>
-              Thread <code className="font-mono text-ink-2">{run.threadId}</code>
-              {run.workspaceStrategy === "worktree" ? " · worktree" : ""}
-              {run.model ? ` · ${run.model}` : ""}
-            </span>
-
-            {isActiveAgentRunState(run.state) && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {run.state === "queued" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleDispatchRun();
-                    }}
-                    disabled={isBusy}
-                    className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-paper px-2.5 py-1 text-2xs font-semibold text-accent-ink hover:bg-accent-soft disabled:opacity-50"
-                  >
-                    <Play size={11} aria-hidden="true" />
-                    Dispatch now
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleStopRun();
-                  }}
-                  disabled={isBusy}
-                  className="inline-flex items-center gap-1 rounded-md border border-danger/40 bg-paper px-2.5 py-1 text-2xs font-semibold text-danger hover:bg-danger-soft disabled:opacity-50"
-                >
-                  <Square size={11} aria-hidden="true" />
-                  {run.state === "queued" ? "Cancel queued run" : "Stop thread"}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {run.state === "queued" && (
-            <div
-              data-testid="t3-thread-queued"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/30 bg-accent-soft px-2.5 py-2 text-xs text-accent-ink"
-            >
-              <span>
-                Queued in D1 while the T3 host is offline or unreachable. It will dispatch once when the host reconnects.
-              </span>
-            </div>
-          )}
-
-          {(run.branch || run.headSha || run.diffStat || run.pullRequestUrls?.length) ? (
-            <div
-              data-testid="t3-git-metadata"
-              className="flex flex-wrap items-center gap-2 rounded-md border border-rule bg-paper px-2.5 py-1.5 text-2xs text-ink-2"
-            >
-              {run.branch && (
-                <span className="inline-flex items-center gap-1 rounded bg-paper-2 px-1.5 py-0.5 font-mono font-medium text-ink break-all">
-                  <GitBranch size={12} aria-hidden="true" className="shrink-0 text-accent-ink" />
-                  {run.branch}
+          {run && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                data-testid="t3-thread-chip"
+                className={`inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 text-2xs font-semibold ${STATE_BADGE_CLASSES[run.state]}`}
+              >
+                <span>
+                  T3 thread · {STATE_LABELS[run.state]}
+                  {run.model ? ` · ${run.model}` : ""}
                 </span>
-              )}
-              {run.headSha && (
-                <code
-                  title={run.headSha}
-                  className="inline-flex items-center gap-1 rounded bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2"
-                >
-                  {run.headSha.slice(0, T3_SHORT_SHA_LENGTH)}
-                </code>
-              )}
-              {run.diffStat && (
-                <span
-                  title="Tracked changes in the working tree or latest task commit; excludes untracked files"
-                  className="inline-flex items-center gap-1 rounded bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2"
-                >
-                  {run.diffStat.filesChanged} files changed · +{run.diffStat.insertions} / −{run.diffStat.deletions}
-                </span>
-              )}
-              {[...new Set(run.pullRequestUrls ?? [])].filter((url) => T3PullRequestUrlSchema.safeParse(url).success).map((url) => (
-                <a
-                  key={url}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent-ink hover:underline break-all"
-                >
-                  {url}<ExternalLink size={11} aria-hidden="true" />
-                </a>
-              ))}
-            </div>
-          ) : null}
-          <RunUsageRow run={run} />
-
-          {run.state === "waiting_subagent" && run.waitingForTaskId && (
-            <div
-              data-testid="t3-thread-waiting-subagent"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/30 bg-accent-soft px-2.5 py-2 text-xs text-accent-ink"
-            >
-              <span className="flex flex-wrap items-baseline gap-1.5">
-                <span>Waiting for subagent task</span>
-                <Link
-                  href={taskHref(
-                    (waitingChild?.taskId === run.waitingForTaskId ? waitingChild.code : undefined) ??
-                      run.waitingForTaskId,
-                    locationHref,
-                  )}
-                  className="inline-flex items-baseline gap-1 font-semibold underline"
-                >
-                  <span className="font-mono">
-                    {waitingChild?.taskId === run.waitingForTaskId && waitingChild.code
-                      ? `#${waitingChild.code}`
-                      : run.waitingForTaskId}
-                  </span>
-                  {waitingChild?.taskId === run.waitingForTaskId && waitingChild.title && (
-                    <span>{waitingChild.title}</span>
-                  )}
-                </Link>
               </span>
-              {waitingChild?.taskId === run.waitingForTaskId && waitingChild.link && (
-                <a
-                  href={waitingChild.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 font-semibold underline"
-                >
-                  Open child thread
-                  <ExternalLink size={11} aria-hidden="true" />
-                </a>
-              )}
-            </div>
-          )}
 
-          {pendingQuestions.length > 0 && pendingRequestId && (
-            <form
-              onSubmit={(e) => {
-                void handleRespondQuestions(e);
-              }}
-              className="flex flex-col gap-2.5 rounded-md border border-danger/30 bg-paper p-3"
-            >
-              <p className="m-0 text-xs font-semibold text-danger">
-                T3 thread is waiting for your input:
-              </p>
-              {pendingQuestions.map((q) => {
-                const inputId = `t3-pending-q-${q.id}`;
-                return (
-                  <div key={q.id} className="flex flex-col gap-1">
-                    <label htmlFor={inputId} className="text-xs font-medium text-ink">
-                      {q.header ? `${q.header}: ` : ""}
-                      {q.question}
-                    </label>
-                    {q.options && q.options.length > 0 ? (
-                      <select
-                        id={inputId}
-                        value={answers[q.id] ?? ""}
-                        onChange={(e) => {
-                          setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }));
-                        }}
-                        required
-                        className="rounded-md border border-rule bg-paper px-2.5 py-1.5 text-xs text-ink"
-                      >
-                        <option value="">Select an answer…</option>
-                        {q.options.map((opt) => (
-                          <option key={opt.label} value={opt.label}>
-                            {opt.label}
-                            {opt.description ? ` — ${opt.description}` : ""}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        id={inputId}
-                        type="text"
-                        required
-                        value={answers[q.id] ?? ""}
-                        onChange={(e) => {
-                          setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }));
-                        }}
-                        placeholder="Type your response…"
-                        className="rounded-md border border-rule bg-paper px-2.5 py-1.5 text-xs text-ink"
-                      />
-                    )}
-                  </div>
-                );
-              })}
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={isBusy}
-                  className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper hover:bg-accent-ink disabled:opacity-50"
-                >
-                  <Send size={12} aria-hidden="true" />
-                  Submit answer
-                </button>
-              </div>
-            </form>
-          )}
-
-          {run.state === "waiting_for_approval" && pendingQuestions.length === 0 && (
-            <p className="m-0 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-1.5 text-2xs text-danger">
-              The thread is waiting for a tool approval or input in T3 Code.
-            </p>
-          )}
-
-          {(run.state === "failed" || run.state === "stopped") && stopReason && (
-            <div
-              data-testid="t3-thread-stop-reason"
-              className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-2 text-xs text-danger"
-            >
-              <AlertTriangle size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
-              <span>{stopReason}</span>
-            </div>
-          )}
-
-          {runProfile?.nextLevelUp && !isActiveAgentRunState(run.state) && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
               <button
                 type="button"
                 onClick={() => {
-                  if (runProfile.nextLevelUp) void handleRetryNextLevel(runProfile.nextLevelUp.key);
+                  void refreshRunStatus();
                 }}
-                disabled={isBusy || isDone}
-                className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-paper px-2.5 py-1 text-2xs font-semibold text-accent-ink hover:bg-accent-soft disabled:opacity-50"
+                disabled={isBusy}
+                aria-label="Refresh T3 thread status"
+                className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-0.5 text-2xs text-ink-2 hover:bg-paper-3 disabled:opacity-50"
               >
-                <TrendingUp size={11} aria-hidden="true" />
-                Retry on the next level up ({runProfile.nextLevelUp.label})
+                <RefreshCw size={11} aria-hidden="true" />
+                Refresh
               </button>
             </div>
           )}
-
-          {run.state !== "offline" && (
-            <p className="m-0 flex items-center gap-1.5 text-2xs text-ink-3">
-              <MessageSquare size={12} aria-hidden="true" className="shrink-0" />
-              Add a comment to send the agent a follow-up.
-            </p>
-          )}
         </div>
-      ) : (
-        <div className="flex flex-col gap-2.5">
-          {gateReason ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
-              <span>{gateReason}</span>
-              {(!isConnected || !isMapped) && (
-                <Link
-                  href={hrefFor({ name: "settings" })}
-                  className="text-xs font-semibold text-accent-ink underline"
-                >
-                  Open Settings
-                </Link>
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-center gap-1.5 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-1.5 text-xs text-danger"
+          >
+            <AlertTriangle size={13} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {runProfile && (
+          <div>
+            <RailSectionToggle
+              expanded={runProfileOpen}
+              controlsId="task-run-profile-body"
+              onToggle={() => {
+                setRunProfileOpen((prev) => !prev);
+              }}
+            >
+              Run profile
+            </RailSectionToggle>
+            <div id="task-run-profile-body" hidden={!runProfileOpen} className="mt-2">
+              <TaskRunProfileControl
+                taskId={task.id}
+                levels={levels}
+                capabilities={capabilities}
+                profile={runProfile.profile}
+                routerEnabled={runProfile.routerEnabled}
+                disabled={isBusy}
+                onChange={handleRunProfileChange}
+              />
+            </div>
+          </div>
+        )}
+
+        {run ? (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-ink-3">
+              <span>{run.model}</span>
+
+              {isActiveAgentRunState(run.state) && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {run.state === "queued" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void handleDispatchRun();
+                      }}
+                      disabled={isBusy}
+                      className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-paper px-2.5 py-1 text-2xs font-semibold text-accent-ink hover:bg-accent-soft disabled:opacity-50"
+                    >
+                      <Play size={11} aria-hidden="true" />
+                      Dispatch now
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleStopRun();
+                    }}
+                    disabled={isBusy}
+                    className="inline-flex items-center gap-1 rounded-md border border-danger/40 bg-paper px-2.5 py-1 text-2xs font-semibold text-danger hover:bg-danger-soft disabled:opacity-50"
+                  >
+                    <Square size={11} aria-hidden="true" />
+                    {run.state === "queued" ? "Cancel queued run" : "Stop thread"}
+                  </button>
+                </div>
               )}
             </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-3 text-xs text-ink-2">
-              <label className="inline-flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  checked={useWorktree}
-                  onChange={(e) => {
-                    setUseWorktree(e.target.checked);
-                  }}
-                />
-                <GitBranch size={12} aria-hidden="true" />
-                <span>Isolated git worktree</span>
-              </label>
 
-              <select
-                aria-label="T3 permission scope"
-                value={selectedRuntimeMode}
-                onChange={(e) => {
-                  setSelectedRuntimeMode(e.target.value as "" | T3RuntimeMode);
-                }}
-                className="rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink"
+            {run.state === "queued" && (
+              <div
+                data-testid="t3-thread-queued"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/30 bg-accent-soft px-2.5 py-2 text-xs text-accent-ink"
               >
-                <option value="">Default permissions</option>
-                <option value="approval-required">Approval required</option>
-                <option value="auto-accept-edits">Auto-accept edits</option>
-                <option value="auto">Auto</option>
-                <option value="full-access">Full access</option>
-              </select>
+                <span>
+                  Queued in D1 while the T3 host is offline or unreachable. It will dispatch once when the host reconnects.
+                </span>
+              </div>
+            )}
 
-              {capabilities.length > 0 && (
+            {(run.branch || run.headSha || run.diffStat || run.pullRequestUrls?.length) ? (
+              <div
+                data-testid="t3-git-metadata"
+                className="flex flex-wrap items-center gap-2 rounded-md border border-rule bg-paper px-2.5 py-1.5 text-2xs text-ink-2"
+              >
+                {run.branch && (
+                  <span className="inline-flex items-center gap-1 rounded bg-paper-2 px-1.5 py-0.5 font-mono font-medium text-ink break-all">
+                    <GitBranch size={12} aria-hidden="true" className="shrink-0 text-accent-ink" />
+                    {run.branch}
+                  </span>
+                )}
+                {run.headSha && (
+                  <code
+                    title={run.headSha}
+                    className="inline-flex items-center gap-1 rounded bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2"
+                  >
+                    {run.headSha.slice(0, T3_SHORT_SHA_LENGTH)}
+                  </code>
+                )}
+                {run.diffStat && (
+                  <span
+                    title="Tracked changes in the working tree or latest task commit; excludes untracked files"
+                    className="inline-flex items-center gap-1 rounded bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2"
+                  >
+                    {run.diffStat.filesChanged} files changed · +{run.diffStat.insertions} / −{run.diffStat.deletions}
+                  </span>
+                )}
+                {[...new Set(run.pullRequestUrls ?? [])].filter((url) => T3PullRequestUrlSchema.safeParse(url).success).map((url) => (
+                  <a
+                    key={url}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent-ink hover:underline break-all"
+                  >
+                    {url}<ExternalLink size={11} aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
+            ) : null}
+            <RunUsageRow run={run} />
+
+            {run.state === "waiting_subagent" && run.waitingForTaskId && (
+              <div
+                data-testid="t3-thread-waiting-subagent"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/30 bg-accent-soft px-2.5 py-2 text-xs text-accent-ink"
+              >
+                <span className="flex flex-wrap items-baseline gap-1.5">
+                  <span>Waiting for subagent task</span>
+                  <Link
+                    href={taskHref(
+                      (waitingChild?.taskId === run.waitingForTaskId ? waitingChild.code : undefined) ??
+                        run.waitingForTaskId,
+                      locationHref,
+                    )}
+                    className="inline-flex items-baseline gap-1 font-semibold underline"
+                  >
+                    <span className="font-mono">
+                      {waitingChild?.taskId === run.waitingForTaskId && waitingChild.code
+                        ? `#${waitingChild.code}`
+                        : run.waitingForTaskId}
+                    </span>
+                    {waitingChild?.taskId === run.waitingForTaskId && waitingChild.title && (
+                      <span>{waitingChild.title}</span>
+                    )}
+                  </Link>
+                </span>
+              </div>
+            )}
+
+            {pendingQuestions.length > 0 && pendingRequestId && (
+              <form
+                onSubmit={(e) => {
+                  void handleRespondQuestions(e);
+                }}
+                className="flex flex-col gap-2.5 rounded-md border border-danger/30 bg-paper p-3"
+              >
+                <p className="m-0 text-xs font-semibold text-danger">
+                  T3 thread is waiting for your input:
+                </p>
+                {pendingQuestions.map((q) => {
+                  const inputId = `t3-pending-q-${q.id}`;
+                  return (
+                    <div key={q.id} className="flex flex-col gap-1">
+                      <label htmlFor={inputId} className="text-xs font-medium text-ink">
+                        {q.header ? `${q.header}: ` : ""}
+                        {q.question}
+                      </label>
+                      {q.options && q.options.length > 0 ? (
+                        <select
+                          id={inputId}
+                          value={answers[q.id] ?? ""}
+                          onChange={(e) => {
+                            setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }));
+                          }}
+                          required
+                          className="rounded-md border border-rule bg-paper px-2.5 py-1.5 text-xs text-ink"
+                        >
+                          <option value="">Select an answer…</option>
+                          {q.options.map((opt) => (
+                            <option key={opt.label} value={opt.label}>
+                              {opt.label}
+                              {opt.description ? ` — ${opt.description}` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          id={inputId}
+                          type="text"
+                          required
+                          value={answers[q.id] ?? ""}
+                          onChange={(e) => {
+                            setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }));
+                          }}
+                          placeholder="Type your response…"
+                          className="rounded-md border border-rule bg-paper px-2.5 py-1.5 text-xs text-ink"
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={isBusy}
+                    className="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper hover:bg-accent-ink disabled:opacity-50"
+                  >
+                    <Send size={12} aria-hidden="true" />
+                    Submit answer
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {run.state === "waiting_for_approval" && pendingQuestions.length === 0 && (
+              <p className="m-0 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-1.5 text-2xs text-danger">
+                The thread is waiting for a tool approval or input in T3 Code.
+              </p>
+            )}
+
+            {(run.state === "failed" || run.state === "stopped") && stopReason && (
+              <div
+                data-testid="t3-thread-stop-reason"
+                className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-2 text-xs text-danger"
+              >
+                <AlertTriangle size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
+                <span>{stopReason}</span>
+              </div>
+            )}
+
+            {runProfile?.nextLevelUp && !isActiveAgentRunState(run.state) && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (runProfile.nextLevelUp) void handleRetryNextLevel(runProfile.nextLevelUp.key);
+                  }}
+                  disabled={isBusy || isDone}
+                  className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-paper px-2.5 py-1 text-2xs font-semibold text-accent-ink hover:bg-accent-soft disabled:opacity-50"
+                >
+                  <TrendingUp size={11} aria-hidden="true" />
+                  Retry on the next level up ({runProfile.nextLevelUp.label})
+                </button>
+              </div>
+            )}
+
+            {run.state !== "offline" && (
+              <p className="m-0 flex items-center gap-1.5 text-2xs text-ink-3">
+                <MessageSquare size={12} aria-hidden="true" className="shrink-0" />
+                Add a comment to send the agent a follow-up.
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {gateReason ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
+                <span>{gateReason}</span>
+                {(!isConnected || !isMapped) && (
+                  <Link
+                    href={hrefFor({ name: "settings" })}
+                    className="text-xs font-semibold text-accent-ink underline"
+                  >
+                    Open Settings
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3 text-xs text-ink-2">
+                <label className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={useWorktree}
+                    onChange={(e) => {
+                      setUseWorktree(e.target.checked);
+                    }}
+                  />
+                  <GitBranch size={12} aria-hidden="true" />
+                  <span>Isolated git worktree</span>
+                </label>
+
                 <select
-                  aria-label="T3 model"
-                  value={selectedModelKey}
+                  aria-label="T3 permission scope"
+                  value={selectedRuntimeMode}
                   onChange={(e) => {
-                    setSelectedModelKey(e.target.value);
+                    setSelectedRuntimeMode(e.target.value as "" | T3RuntimeMode);
                   }}
                   className="rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink"
                 >
-                  <option value={USE_RESOLVED_MODEL}>
-                    {resolvedSelection ? `${resolvedModelLabel ?? resolvedSelection.model} (resolved)` : "Default T3 model"}
-                  </option>
-                  {capabilities.map((cap) => {
-                    const key = selectionKey(cap);
-                    // The resolved model is the first option already; listing it twice would make picking it look like an override.
-                    if (resolvedSelection && key === selectionKey(resolvedSelection)) return null;
-                    return (
-                      <option key={key} value={key}>
-                        {cap.displayName ? `${cap.displayName}: ` : ""}
-                        {cap.label ?? cap.model}
-                      </option>
-                    );
-                  })}
+                  <option value="">Default permissions</option>
+                  <option value="approval-required">Approval required</option>
+                  <option value="auto-accept-edits">Auto-accept edits</option>
+                  <option value="auto">Auto</option>
+                  <option value="full-access">Full access</option>
                 </select>
-              )}
+
+                {capabilities.length > 0 && (
+                  <select
+                    aria-label="T3 model"
+                    value={selectedModelKey}
+                    onChange={(e) => {
+                      setSelectedModelKey(e.target.value);
+                    }}
+                    className="rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink"
+                  >
+                    <option value={USE_RESOLVED_MODEL}>
+                      {resolvedSelection ? `${resolvedModelLabel ?? resolvedSelection.model} (resolved)` : "Default T3 model"}
+                    </option>
+                    {capabilities.map((cap) => {
+                      const key = selectionKey(cap);
+                      // The resolved model is the first option already; listing it twice would make picking it look like an override.
+                      if (resolvedSelection && key === selectionKey(resolvedSelection)) return null;
+                      return (
+                        <option key={key} value={key}>
+                          {cap.displayName ? `${cap.displayName}: ` : ""}
+                          {cap.label ?? cap.model}
+                        </option>
+                      );
+                    })}
+                  </select>
+                )}
+              </div>
+            )}
+
+            {!gateReason && runProfile && (
+              <p data-testid="t3-model-source" className="m-0 text-2xs text-ink-3">
+                {selectedModelKey === USE_RESOLVED_MODEL
+                  ? describeResolvedSelection(runProfile.resolved, levels)
+                  : "One-run override: the task's run profile is unchanged."}
+                {selectedModelKey === USE_RESOLVED_MODEL && runProfile.resolved.skippedReason
+                  ? ` (${runProfile.resolved.skippedReason})`
+                  : ""}
+              </p>
+            )}
+
+            {!gateReason && visibleRootBusyRun && (
+              <div role="status" className="flex flex-wrap items-center gap-1.5 text-xs text-ink-2">
+                <AlertTriangle size={12} aria-hidden="true" />
+                <span>
+                  Another task&apos;s T3 session is active in this project&apos;s root checkout. Use an
+                  isolated git worktree, or wait until it finishes.
+                </span>
+              </div>
+            )}
+
+            <div>
+              <button
+                type="button"
+                disabled={
+                  isLoading || isBusy || Boolean(gateReason) || isDone || visibleRootBusyRun !== null
+                }
+                onClick={() => {
+                  void handleStartInT3();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper transition-colors hover:bg-accent-ink disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Play size={13} aria-hidden="true" />
+                Start in T3
+              </button>
             </div>
-          )}
-
-          {!gateReason && runProfile && (
-            <p data-testid="t3-model-source" className="m-0 text-2xs text-ink-3">
-              {selectedModelKey === USE_RESOLVED_MODEL
-                ? describeResolvedSelection(runProfile.resolved, levels)
-                : "One-run override: the task's run profile is unchanged."}
-              {selectedModelKey === USE_RESOLVED_MODEL && runProfile.resolved.skippedReason
-                ? ` (${runProfile.resolved.skippedReason})`
-                : ""}
-            </p>
-          )}
-
-          {!gateReason && visibleRootBusyRun && (
-            <div role="status" className="flex flex-wrap items-center gap-1.5 text-xs text-ink-2">
-              <AlertTriangle size={12} aria-hidden="true" />
-              <span>
-                Another task&apos;s T3 session is active in this project&apos;s root checkout. Use an
-                isolated git worktree, or wait until it finishes.
-              </span>
-              {visibleRootBusyRun.link && (
-                <a
-                  href={visibleRootBusyRun.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-accent-ink underline"
-                >
-                  Open in T3
-                  <ExternalLink size={11} aria-hidden="true" />
-                </a>
-              )}
-            </div>
-          )}
-
-          <div>
-            <button
-              type="button"
-              disabled={
-                isLoading || isBusy || Boolean(gateReason) || isDone || visibleRootBusyRun !== null
-              }
-              onClick={() => {
-                void handleStartInT3();
-              }}
-              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper transition-colors hover:bg-accent-ink disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Play size={13} aria-hidden="true" />
-              Start in T3
-            </button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

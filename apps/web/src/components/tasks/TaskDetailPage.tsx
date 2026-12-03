@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Clock,
   Edit2,
-  ExternalLink,
   Hand,
   Link2,
   MoreHorizontal,
@@ -46,12 +45,12 @@ import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { taskRef } from "../../domain/task-ref";
 import { useCheckpoints } from "../../hooks/useCheckpoints";
 import { useComments } from "../../hooks/useComments";
-import { useStickToBottom } from "../../hooks/useStickToBottom";
 import { Link } from "../../routing/Link";
 import { hrefFor, taskHref, taskPageHref, useLocationHref } from "../../routing/router";
 import { Markdown } from "../Markdown";
 import { ChecklistView } from "./Checklist";
 import { TaskAttachments } from "./TaskAttachments";
+import { RailSectionToggle } from "./RailSectionToggle";
 import { TaskFeedbackPanel } from "./TaskFeedbackPanel";
 import { isFeedbackTask } from "../../domain/feedback-tasks";
 import {
@@ -234,11 +233,12 @@ export function TaskDetailPage({
   >(null);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [dependsOnOpen, setDependsOnOpen] = useState(false);
+  const [linkedTasksOpen, setLinkedTasksOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [needsHumanClearedAt, setNeedsHumanClearedAt] = useState<string | null>(null);
   const prevNeedsHumanRef = useRef<string | undefined>(task.needsHuman);
   const moreMenuRef = useRef<HTMLDivElement>(null);
-  const { attach: attachThread } = useStickToBottom<HTMLDivElement>();
 
   useEffect(() => {
     if (prevNeedsHumanRef.current !== undefined && task.needsHuman === undefined) {
@@ -368,23 +368,21 @@ export function TaskDetailPage({
           <span>Tasks</span>
         </Link>
         <span className="min-w-0 truncate text-xs text-ink-3">
-          {project ? `${project.name} / ` : ""}
+          {project && (
+            <>
+              <Link
+                href={hrefFor({ name: "tasks", projectId: project.id })}
+                className="font-medium text-ink-2 transition-colors hover:text-ink focus-visible:outline-focus"
+              >
+                {project.name}
+              </Link>
+              {" / "}
+            </>
+          )}
           <strong className="font-mono font-semibold text-ink">{code}</strong>
         </span>
 
         <span className="flex-1" />
-
-        {activeRun?.link && (
-          <a
-            href={activeRun.link}
-            target="_blank"
-            rel="noreferrer"
-            className="hidden items-center gap-1.5 rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink focus-visible:outline-focus sm:inline-flex"
-          >
-            <span>Open in T3</span>
-            <ExternalLink size={12} aria-hidden="true" />
-          </a>
-        )}
 
         <button
           type="button"
@@ -451,7 +449,7 @@ export function TaskDetailPage({
       </header>
 
       {/* Shell: Main column (scrolling thread + pinned dock) and Side rail (collapsible on narrow screens) */}
-      <div className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(0,1fr)_280px] md:grid-rows-[minmax(0,1fr)]">
+      <div className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(0,1fr)_340px] md:grid-rows-[minmax(0,1fr)]">
         {/* Main column */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col md:border-r md:border-rule">
           {storage ? (
@@ -509,7 +507,6 @@ export function TaskDetailPage({
           ) : (
             <>
               <div
-                ref={attachThread}
                 data-testid="task-thread"
                 className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain py-4 md:pr-4"
               >
@@ -525,6 +522,17 @@ export function TaskDetailPage({
                       : undefined
                   }
                 />
+                <TaskRunActivityRow
+                  run={activeRun}
+                  agentName={agentNameForT3(effectiveT3Context)}
+                  waitingForCode={waitingForCode}
+                  lastActivityAt={runLastActivityAt({
+                    run: activeRun,
+                    threadUpdatedAt: activeThreadUpdatedAt,
+                    taskUpdatedAt: task.updatedAt,
+                  })}
+                  now={effectiveNow}
+                />
                 <TimelineList
                   items={buildTimelineItems({
                     task,
@@ -537,17 +545,6 @@ export function TaskDetailPage({
                   task={task}
                   agentName={agentNameForT3(effectiveT3Context)}
                   isWaitingForHuman={isWaitingForHuman}
-                />
-                <TaskRunActivityRow
-                  run={activeRun}
-                  agentName={agentNameForT3(effectiveT3Context)}
-                  waitingForCode={waitingForCode}
-                  lastActivityAt={runLastActivityAt({
-                    run: activeRun,
-                    threadUpdatedAt: activeThreadUpdatedAt,
-                    taskUpdatedAt: task.updatedAt,
-                  })}
-                  now={effectiveNow}
                 />
               </div>
               <div
@@ -651,19 +648,6 @@ export function TaskDetailPage({
                         >
                           {formatTimeAgo(activeRun.startedAt)}
                         </time>
-                        {activeRun.link && (
-                          <>
-                            {" · "}
-                            <a
-                              href={activeRun.link}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="font-medium text-accent-ink underline"
-                            >
-                              thread ↗
-                            </a>
-                          </>
-                        )}
                       </span>
                     </div>
                   )}
@@ -795,10 +779,22 @@ export function TaskDetailPage({
               )}
 
               <div>
-                <dt className="mb-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-                  Depends on
+                <dt className="mb-1">
+                  <RailSectionToggle
+                    expanded={dependsOnOpen}
+                    controlsId="task-rail-depends-on"
+                    onToggle={() => {
+                      setDependsOnOpen((prev) => !prev);
+                    }}
+                  >
+                    Depends on
+                  </RailSectionToggle>
                 </dt>
-                <dd className="m-0 flex flex-col gap-1 text-xs">
+                <dd
+                  id="task-rail-depends-on"
+                  hidden={!dependsOnOpen}
+                  className="m-0 flex flex-col gap-1 text-xs"
+                >
                   {dependencies && dependencies.dependsOn.length > 0 ? (
                     dependencies.dependsOn.map((dep) => {
                       const closed = dep.status === "done" || dep.status === "archived";
@@ -848,10 +844,22 @@ export function TaskDetailPage({
 
               {links && (links.mentions.length > 0 || links.mentionedIn.length > 0) && (
                 <div>
-                  <dt className="mb-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-                    Linked tasks
+                  <dt className="mb-1">
+                    <RailSectionToggle
+                      expanded={linkedTasksOpen}
+                      controlsId="task-rail-linked-tasks"
+                      onToggle={() => {
+                        setLinkedTasksOpen((prev) => !prev);
+                      }}
+                    >
+                      Linked tasks
+                    </RailSectionToggle>
                   </dt>
-                  <dd className="m-0 flex flex-col gap-1 text-xs">
+                  <dd
+                    id="task-rail-linked-tasks"
+                    hidden={!linkedTasksOpen}
+                    className="m-0 flex flex-col gap-1 text-xs"
+                  >
                     {[...links.mentions, ...links.mentionedIn].map((linked) => (
                       <Link
                         key={linked.id}
@@ -1094,10 +1102,11 @@ function buildTimelineItems({
     });
   }
 
+  // Newest first: the chat reads from the top down to the oldest entry.
   return items.sort((a, b) => {
-    const diff = parseTimeMs(a.timestamp) - parseTimeMs(b.timestamp);
+    const diff = parseTimeMs(b.timestamp) - parseTimeMs(a.timestamp);
     if (diff !== 0) return diff;
-    return a.sortOrder - b.sortOrder;
+    return b.sortOrder - a.sortOrder;
   });
 }
 
@@ -1116,12 +1125,11 @@ function TimelineList({
   readonly isWaitingForHuman: boolean;
   readonly onDeleteComment?: ((id: string) => void) | undefined;
 }) {
-  // Highlight the latest agent comment when the task/run is waiting on a person.
+  // Highlight the latest agent comment when the task/run is waiting on a person (items are newest first).
   const waitingCommentId = useMemo(() => {
     if (!isWaitingForHuman) return undefined;
-    for (let i = items.length - 1; i >= 0; i--) {
-      const item = items[i];
-      if (item?.kind === "comment" && item.comment.authorType === "agent") {
+    for (const item of items) {
+      if (item.kind === "comment" && item.comment.authorType === "agent") {
         return item.comment.id;
       }
     }
@@ -1289,15 +1297,15 @@ function ThreadWithStorage({
   readonly actionRow: React.ReactNode;
 }) {
   const { comments, addComment, deleteComment } = useComments(storage, task.id);
-  const { attach: attachThread, scrollToBottom } = useStickToBottom<HTMLDivElement>();
+  const threadRef = useRef<HTMLDivElement>(null);
   const addCommentAndFollow = useCallback(
     async (body: string) => {
       const added = await addComment(body);
-      // The person just wrote this, so show it even if they had scrolled up to read history.
-      scrollToBottom();
+      // The chat is newest-first, so the person's new message sits at the top of the thread.
+      if (threadRef.current) threadRef.current.scrollTop = 0;
       return added;
     },
-    [addComment, scrollToBottom],
+    [addComment],
   );
   const { checkpoints } = useCheckpoints(storage, task.id);
 
@@ -1335,7 +1343,7 @@ function ThreadWithStorage({
   return (
     <>
       <div
-        ref={attachThread}
+        ref={threadRef}
         data-testid="task-thread"
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain py-4 md:pr-4"
       >
@@ -1348,6 +1356,14 @@ function ThreadWithStorage({
 
         {childrenPanel}
 
+        <TaskRunActivityRow
+          run={t3?.run}
+          agentName={agentName}
+          waitingForCode={waitingForCode}
+          lastActivityAt={chatLastActivityAt}
+          now={now}
+        />
+
         <TimelineList
           items={timelineItems}
           task={task}
@@ -1357,14 +1373,6 @@ function ThreadWithStorage({
           onDeleteComment={(id) => {
             void deleteComment(id).catch(() => undefined);
           }}
-        />
-
-        <TaskRunActivityRow
-          run={t3?.run}
-          agentName={agentName}
-          waitingForCode={waitingForCode}
-          lastActivityAt={chatLastActivityAt}
-          now={now}
         />
       </div>
 

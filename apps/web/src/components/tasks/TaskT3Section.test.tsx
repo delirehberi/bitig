@@ -1,6 +1,6 @@
 import { InMemoryStorage, type AgentRun, type AgentRunState, type Project, type Task } from "@bitig/core";
 import { act, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   dispatchTaskT3Run,
@@ -45,6 +45,11 @@ function makeRun(taskId: string, state: AgentRunState): AgentRun {
   };
 }
 
+/** The T3 Code Agent section starts collapsed (#BIT-281); opens it. */
+async function openT3Section(user: UserEvent) {
+  await user.click(screen.getByRole("button", { name: "T3 Code Agent" }));
+}
+
 describe("TaskT3Section", () => {
   let project: Project;
   let task: Task;
@@ -60,7 +65,9 @@ describe("TaskT3Section", () => {
     const url = "https://github.com/example/repo/pull/162";
     const headSha = "abcdef0" + "1".repeat(33);
     vi.mocked(fetchTaskT3Run).mockResolvedValue({ run: { ...makeRun(task.id, "offline"), branch: "feature/bit-162", headSha, diffStat: { filesChanged: 3, insertions: 12, deletions: 4 }, pullRequestUrls: [url, "javascript:alert(1)", url] }, pendingQuestions: [] });
+    const user = userEvent.setup();
     render(<TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} />);
+    await openT3Section(user);
     expect(await screen.findByText("feature/bit-162")).toBeInTheDocument();
     expect(screen.getByText("abcdef0")).toHaveAttribute("title", headSha);
     expect(screen.getByText("3 files changed · +12 / −4")).toBeInTheDocument();
@@ -136,9 +143,11 @@ describe("TaskT3Section", () => {
 
   it("hides the comment hint when the run is offline", async () => {
     vi.mocked(fetchTaskT3Run).mockResolvedValue({ run: makeRun(task.id, "offline"), pendingQuestions: [] });
+    const user = userEvent.setup();
     render(<TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} />);
+    await openT3Section(user);
 
-    expect(await screen.findByText("thread-1")).toBeInTheDocument();
+    expect(await screen.findByTestId("t3-thread-chip")).toBeInTheDocument();
     expect(screen.queryByText(COMMENT_HINT)).not.toBeInTheDocument();
   });
 
@@ -191,6 +200,7 @@ describe("TaskT3Section", () => {
     vi.mocked(stopTaskT3Run).mockResolvedValue({ run: stoppedRun, pendingQuestions: [] });
 
     const { unmount } = render(<TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} />);
+    await openT3Section(user);
     expect(await screen.findByTestId("t3-thread-chip")).toHaveTextContent("T3 thread · queued · claude-opus-4-7");
     expect(screen.getByTestId("t3-thread-queued")).toHaveTextContent(/Queued in D1/i);
 
@@ -201,12 +211,13 @@ describe("TaskT3Section", () => {
 
     vi.mocked(fetchTaskT3Run).mockResolvedValue({ run: queuedRun, pendingQuestions: [] });
     render(<TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} />);
+    await openT3Section(user);
     await user.click(await screen.findByRole("button", { name: /cancel queued run/i }));
     expect(stopTaskT3Run).toHaveBeenCalledWith(task.id);
     expect(await screen.findByTestId("t3-thread-chip")).toHaveTextContent("T3 thread · stopped");
   });
 
-  it("displays the waited-on child task code, title, and thread link when in waiting_subagent state (BIT-141)", async () => {
+  it("displays the waited-on child task code and title when in waiting_subagent state (BIT-141)", async () => {
     const storage = new InMemoryStorage();
     const keyedProject = await storage.createProject({ name: "Bitig", key: "BIT" });
     const umbrella = await storage.saveTask({ projectId: keyedProject.id, title: "Umbrella task" });
@@ -228,6 +239,7 @@ describe("TaskT3Section", () => {
       }),
     );
 
+    const user = userEvent.setup();
     render(
       <TaskT3Section
         task={umbrella}
@@ -236,6 +248,7 @@ describe("TaskT3Section", () => {
         hasUnfinishedDependencies={false}
       />,
     );
+    await openT3Section(user);
 
     expect(await screen.findByTestId("t3-thread-chip")).toHaveTextContent(
       "T3 thread · waiting for subagent · claude-opus-4-7",
@@ -243,10 +256,20 @@ describe("TaskT3Section", () => {
     const waitingBox = await screen.findByTestId("t3-thread-waiting-subagent");
     expect(waitingBox).toHaveTextContent("#BIT-2");
     expect(waitingBox).toHaveTextContent("Child implementation");
-    expect(screen.getByRole("link", { name: /open child thread/i })).toHaveAttribute(
-      "href",
-      "https://t3.example.test/threads/thread-child",
-    );
+  });
+
+  it("shows only the model in the thread row and offers no link to the T3 thread (#BIT-281)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchTaskT3Run).mockResolvedValue({
+      run: { ...makeRun(task.id, "working"), threadId: "mcp:launch:abc123", model: "claude-opus-4-7" },
+      pendingQuestions: [],
+    });
+    render(<TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} />);
+    await openT3Section(user);
+
+    expect(await screen.findByText("claude-opus-4-7", { exact: true })).toBeInTheDocument();
+    expect(screen.queryByText(/mcp:launch/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /open in t3/i })).not.toBeInTheDocument();
   });
 
   describe("root checkout guard (#BIT-134)", () => {
@@ -279,6 +302,7 @@ describe("TaskT3Section", () => {
       };
       vi.mocked(fetchT3Runs).mockResolvedValue({ runs: [busyRun] });
       render(<TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} />);
+      await openT3Section(user);
 
       const worktreeBox = await screen.findByRole("checkbox", { name: /isolated git worktree/i });
       const startButton = screen.getByRole("button", { name: /start in t3/i });
@@ -286,7 +310,7 @@ describe("TaskT3Section", () => {
 
       await user.click(worktreeBox);
       expect(await screen.findByRole("status")).toHaveTextContent(/active in this project's root checkout/i);
-      expect(screen.getByRole("link", { name: /open in t3/i })).toHaveAttribute("href", BUSY_LINK);
+      expect(screen.queryByRole("link", { name: /open in t3/i })).not.toBeInTheDocument();
       expect(startButton).toBeDisabled();
 
       await user.click(worktreeBox);
@@ -303,6 +327,7 @@ describe("TaskT3Section", () => {
         ],
       });
       render(<TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} />);
+      await openT3Section(user);
 
       await user.click(await screen.findByRole("checkbox", { name: /isolated git worktree/i }));
       await vi.waitFor(() => {
@@ -312,20 +337,21 @@ describe("TaskT3Section", () => {
       expect(screen.getByRole("button", { name: /start in t3/i })).toBeEnabled();
     });
 
-    it("shows the server's refusal with a link to the busy thread", async () => {
+    it("shows the server's refusal without a link to the busy thread (#BIT-281)", async () => {
       const user = userEvent.setup();
       const message = "Another T3 session (BIT-9) is working in this project's root checkout.";
       vi.mocked(startTaskT3Run).mockRejectedValue(
         new T3WorkspaceBusyApiError(409, message, { threadId: "thread-busy", state: "working", link: BUSY_LINK }),
       );
       render(<TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} />);
+      await openT3Section(user);
 
       await user.click(await screen.findByRole("checkbox", { name: /isolated git worktree/i }));
       await user.click(screen.getByRole("button", { name: /start in t3/i }));
 
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent(message);
-      expect(screen.getByRole("link", { name: /open busy thread/i })).toHaveAttribute("href", BUSY_LINK);
+      expect(screen.queryByRole("link", { name: /open busy thread/i })).not.toBeInTheDocument();
       expect(startTaskT3Run).toHaveBeenCalledWith(task.id, { workspaceStrategy: "root" });
     });
 
@@ -350,6 +376,7 @@ describe("TaskT3Section", () => {
       });
 
       render(<TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} />);
+      await openT3Section(user);
 
       const scopeSelect = await screen.findByRole("combobox", { name: /t3 permission scope/i });
       const modelSelect = await screen.findByRole("combobox", { name: /t3 model/i });
@@ -407,6 +434,7 @@ describe("TaskT3Section", () => {
           onTaskUpdated={onTaskUpdated}
         />,
       );
+      await openT3Section(user);
 
       await waitFor(() => {
         expect(fetchTaskT3Run).toHaveBeenCalledTimes(1);

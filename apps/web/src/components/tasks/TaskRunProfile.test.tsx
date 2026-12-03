@@ -1,6 +1,6 @@
 import { InMemoryStorage, type AgentRun, type Project, type RunLevel, type Task } from "@bitig/core";
 import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fetchT3Capabilities,
@@ -101,6 +101,12 @@ function renderSection(task: Task, project: Project, setProfile = vi.fn()) {
   );
 }
 
+/** The T3 section and its Run profile block start collapsed (#BIT-281); opens both. */
+async function openRunProfile(user: UserEvent) {
+  await user.click(screen.getByRole("button", { name: "T3 Code Agent" }));
+  await user.click(await screen.findByRole("button", { name: "Run profile" }));
+}
+
 describe("task run profile (#BIT-188)", () => {
   let project: Project;
   let task: Task;
@@ -117,6 +123,20 @@ describe("task run profile (#BIT-188)", () => {
     ]);
     vi.mocked(fetchT3Capabilities).mockResolvedValue(CAPABILITIES);
     vi.mocked(fetchTaskRunProfile).mockResolvedValue(profileResponse(task.id));
+  });
+
+  it("keeps the run profile collapsed until it is opened", async () => {
+    const user = userEvent.setup();
+    renderSection(task, project);
+    await user.click(screen.getByRole("button", { name: "T3 Code Agent" }));
+
+    const toggle = await screen.findByRole("button", { name: "Run profile" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Save run profile" })).not.toBeInTheDocument();
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Save run profile" })).toBeInTheDocument();
   });
 
   it("shows the level chip with its source and the reason on hover", () => {
@@ -140,6 +160,7 @@ describe("task run profile (#BIT-188)", () => {
     const user = userEvent.setup();
     vi.mocked(startTaskT3Run).mockResolvedValue({ run: makeRun(task.id, "working"), task });
     renderSection(task, project);
+    await openRunProfile(user);
 
     const modelSelect = await screen.findByRole("combobox", { name: "T3 model" });
     await waitFor(() => {
@@ -156,6 +177,7 @@ describe("task run profile (#BIT-188)", () => {
     const user = userEvent.setup();
     vi.mocked(startTaskT3Run).mockResolvedValue({ run: makeRun(task.id, "working"), task });
     renderSection(task, project);
+    await openRunProfile(user);
 
     const modelSelect = await screen.findByRole("combobox", { name: "T3 model" });
     await waitFor(() => {
@@ -181,6 +203,7 @@ describe("task run profile (#BIT-188)", () => {
     });
     vi.mocked(saveTaskRunProfile).mockResolvedValue(saved);
     renderSection(task, project, setProfile);
+    await openRunProfile(user);
 
     const control = await screen.findByTestId("task-run-profile");
     await user.selectOptions(within(control).getByLabelText("Level"), "cheap");
@@ -211,6 +234,7 @@ describe("task run profile (#BIT-188)", () => {
       suggestion: { level: "strong", reason: "Touches auth middleware" },
     });
     const { unmount } = renderSection(task, project);
+    await openRunProfile(user);
 
     await user.click(await screen.findByRole("button", { name: "Suggest" }));
     expect(suggestTaskRunProfile).toHaveBeenCalledWith(task.id);
@@ -219,6 +243,7 @@ describe("task run profile (#BIT-188)", () => {
 
     vi.mocked(fetchTaskRunProfile).mockResolvedValue(profileResponse(task.id, { routerEnabled: false }));
     renderSection(task, project);
+    await openRunProfile(user);
     await screen.findByTestId("task-run-profile");
     expect(screen.queryByRole("button", { name: "Suggest" })).not.toBeInTheDocument();
   });
@@ -245,6 +270,7 @@ describe("task run profile (#BIT-188)", () => {
       ...(suggestionFailure ? { suggestionFailure } : {}),
     });
     renderSection(task, project);
+    await openRunProfile(user);
 
     await user.click(await screen.findByRole("button", { name: "Suggest" }));
     expect(await screen.findByText(message)).toBeInTheDocument();
@@ -258,6 +284,7 @@ describe("task run profile (#BIT-188)", () => {
     );
     vi.mocked(startTaskT3Run).mockResolvedValue({ run: makeRun(task.id, "working"), task });
     renderSection(task, project);
+    await openRunProfile(user);
 
     await user.click(await screen.findByRole("button", { name: "Retry on the next level up (Strong)" }));
     expect(startTaskT3Run).toHaveBeenCalledWith(task.id, { workspaceStrategy: "worktree", level: "strong" });
@@ -266,7 +293,9 @@ describe("task run profile (#BIT-188)", () => {
   it("keeps the old Start flow when the run profile cannot be loaded", async () => {
     vi.mocked(fetchTaskRunProfile).mockRejectedValue(new Error("offline"));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const user = userEvent.setup();
     renderSection(task, project);
+    await user.click(screen.getByRole("button", { name: "T3 Code Agent" }));
 
     const modelSelect = await screen.findByRole("combobox", { name: "T3 model" });
     expect(within(modelSelect).getAllByRole("option")[0]).toHaveTextContent("Default T3 model");
