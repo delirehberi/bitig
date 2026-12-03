@@ -10,6 +10,7 @@ import runOrchestrationMigration from "../migrations/0027_run_orchestration.sql?
 import hierarchyMigration from "../migrations/0029_task_parent_id.sql?raw";
 import usageMigration from "../migrations/0031_agent_run_usage.sql?raw";
 import runControlsMigration from "../migrations/0034_run_controls.sql?raw";
+import approvalGatesMigration from "../migrations/0035_approval_gates.sql?raw";
 import { DEFAULT_ORGANISATION_ID, defaultIdGenerator } from "@bitig/core";
 import { T3_REQUEST_LEASE_MS } from "./t3-request-store";
 import { T3D1Store, type SaveProjectT3ThreadInput } from "./t3-store";
@@ -199,6 +200,8 @@ const CHILD_TASK_ID = "01a14ecf-281e-7436-8c52-a524c5fabd02";
 
 /** `agent_runs` as it stood before #BIT-141, so the test also applies migrations 0021, 0023, 0024, and 0025. */
 const AGENT_RUN_SETUP = [
+  "DROP TABLE IF EXISTS `project_approval_gates`",
+  "DROP TABLE IF EXISTS `task_approval_gates`",
   "DROP TABLE IF EXISTS `agent_run_children`",
   "DROP TABLE IF EXISTS `project_run_settings`",
   "DROP TABLE IF EXISTS `task_run_profiles`",
@@ -306,7 +309,7 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [...usageMigration.split("--> statement-breakpoint"), ...runControlsMigration.split("--> statement-breakpoint")]) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -846,7 +849,7 @@ describe("T3D1Store multi-host persistence and migration (BIT-147)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of usageMigration.split("--> statement-breakpoint")) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -1076,7 +1079,7 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of usageMigration.split("--> statement-breakpoint")) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }

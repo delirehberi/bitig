@@ -47,6 +47,7 @@ import { useRunProfiles } from "../../domain/run-profiles";
 import { RunLevelChip } from "./RunLevelChip";
 import { RailSectionToggle } from "./RailSectionToggle";
 import { TaskRunProfileControl } from "./TaskRunProfileControl";
+import { ApprovalGatesSettings } from "./ApprovalGatesSettings";
 import { TaskRunBanner, type TaskRunBannerAction } from "./TaskRunBanner";
 import { RunLogDrawer } from "./run-log/RunLogDrawer";
 import { TaskRunProviderHistory } from "./TaskRunProviderHistory";
@@ -706,6 +707,8 @@ export function TaskT3Section({
             </div>
           </div>
         )}
+
+        <ApprovalGatesSettings scope={{ kind: "task", id: task.id }} />
 
         {run ? (
           <div className="flex flex-col gap-3">

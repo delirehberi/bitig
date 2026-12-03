@@ -29,6 +29,7 @@ import { ChecklistProgressBadge, CurrentChecklistStep } from "./Checklist";
 import { ApprovalNote } from "./Approval";
 import { BlockedBadge } from "./Blocked";
 import { NeedsHumanNote } from "./NeedsHuman";
+import { RunApprovalActions } from "./RunApprovalActions";
 import { TaskCode } from "./TaskCode";
 import { T3GitBadges } from "./T3GitBadges";
 import { RunLevelChip } from "./RunLevelChip";
@@ -319,6 +320,12 @@ export function TaskCard({
         {task.needsHuman !== undefined && (
           <div className="mt-3">
             <NeedsHumanNote reason={task.needsHuman} compact />
+          </div>
+        )}
+
+        {!isArchived && agentRun?.awaitingApproval && (
+          <div className="mt-2">
+            <RunApprovalActions taskId={task.id} run={agentRun} />
           </div>
         )}
 

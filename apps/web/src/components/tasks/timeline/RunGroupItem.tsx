@@ -1,12 +1,22 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import type { AgentRun } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../../domain/time-ago";
 import { formatRunElapsed } from "../t3-run-usage";
 import { MilestoneRow } from "./MilestoneRow";
 import type { RunGroup } from "./run-groups";
 
 /** A run's milestones under one collapsible "Run" header with its model and duration. */
-export function RunGroupItem({ group, defaultOpen }: { readonly group: RunGroup; readonly defaultOpen: boolean }) {
+export function RunGroupItem({
+  group,
+  defaultOpen,
+  run,
+}: {
+  readonly group: RunGroup;
+  readonly defaultOpen: boolean;
+  /** The task's current run, so a milestone can offer the answer it waits on. */
+  readonly run?: AgentRun | null | undefined;
+}) {
   const [open, setOpen] = useState(defaultOpen);
   const Chevron = open ? ChevronDown : ChevronRight;
   const header = [
@@ -36,7 +46,7 @@ export function RunGroupItem({ group, defaultOpen }: { readonly group: RunGroup;
       {open && (
         <ul className="m-0 mt-1.5 flex list-none flex-col gap-1 border-l border-rule pl-3">
           {group.milestones.map((milestone) => (
-            <MilestoneRow key={milestone.id} milestone={milestone} />
+            <MilestoneRow key={milestone.id} milestone={milestone} run={run} />
           ))}
         </ul>
       )}

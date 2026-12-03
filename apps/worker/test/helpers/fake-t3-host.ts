@@ -15,6 +15,8 @@ export interface FakeT3Host {
   launchedModels(): FakeModel[];
   switchedModels(): FakeModel[];
   sentMessages(): string[];
+  /** The first message of each launched thread: the run prompt. */
+  launchedPrompts(): string[];
   /** Thread IDs T3 was asked to interrupt. */
   interruptedThreads(): string[];
   /** Answers every later call to tool `name` with a JSON-RPC error, as an unreachable or failing host would. */
@@ -120,6 +122,7 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
         .filter((args) => args.modelSelection)
         .map((args) => modelOf(args.modelSelection)),
     sentMessages: () => called("t3_thread_send").map((args) => String(args.message)),
+    launchedPrompts: () => called("t3_thread_launch").map((args) => String(args.message)),
     interruptedThreads: () => called("t3_thread_interrupt").map((args) => String(args.threadId)),
     failTool: (name) => {
       failingTools.add(name);

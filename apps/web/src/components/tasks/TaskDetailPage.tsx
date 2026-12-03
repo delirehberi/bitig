@@ -474,6 +474,7 @@ export function TaskDetailPage({
                   task={task}
                   agentName={agentNameForT3(effectiveT3Context)}
                   isWaitingForHuman={isWaitingForHuman}
+                  run={activeRun}
                 />
               </div>
               <div
@@ -1042,6 +1043,7 @@ function ThreadWithStorage({
           storage={storage}
           agentName={agentName}
           isWaitingForHuman={isWaitingForHuman}
+          run={t3?.run}
           onDeleteComment={(id) => {
             void deleteComment(id).catch(() => undefined);
           }}

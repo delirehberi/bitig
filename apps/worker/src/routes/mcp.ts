@@ -25,6 +25,7 @@ import {
   suggestTaskRunProfile,
 } from "../t3/service";
 import { recordRunMilestones, reportRunChecks } from "../t3/run-milestones";
+import { requestRunApproval } from "../t3/approvals";
 import { buildHostFolderDeps, buildServiceDeps, requireOrgOwner } from "./t3";
 import { handBackFinishedTaskInBackground, handBackNeedsHumanTaskInBackground } from "./tasks";
 
@@ -71,6 +72,13 @@ export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
         throw new ForbiddenRoleError("Forbidden: editor role required to report check results");
       }
       return reportRunChecks(t3Deps, input, signal);
+    },
+    requestApproval: (input, signal) => {
+      const role = c.get("orgRole");
+      if (!role || !hasMinimumOrgRole(role, "editor")) {
+        throw new ForbiddenRoleError("Forbidden: editor role required to request approval");
+      }
+      return requestRunApproval(t3Deps, input, { actor: lastInitializedClientName ?? "mcp", signal });
     },
     fallbackActor: () => lastInitializedClientName,
     startT3Thread: (input) => {

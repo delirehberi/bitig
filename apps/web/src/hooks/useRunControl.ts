@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import type { AgentRun, RunControlInput } from "@bitig/core";
 import { sendRunControl } from "../services/run-controls";
 
-type ControlAction = { action: "steer"; text: string } | { action: "pause" | "resume" | "stop" };
+type ControlAction =
+  | { action: "steer"; text: string }
+  | { action: "pause" | "resume" | "stop" }
+  | { action: "approve" | "reject"; approvalId: string };
 
 export function useRunControl(taskId: string, run: AgentRun | undefined) {
   const [pending, setPending] = useState(false);

@@ -36,6 +36,8 @@ export {
 } from "./provider-failover-store";
 export * from "./schema";
 export * from "./run-milestone-schema";
+export * from "./approval-gate-schema";
+export { D1ApprovalGateStore, type SaveApprovalGatesInput } from "./approval-gate-store";
 export { D1RunMilestoneStore, type SaveRunMilestoneInput } from "./run-milestone-store";
 export { McpTokenStore } from "./mcp-token-store";
 export { D1UserStore } from "./user-store";

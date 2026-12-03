@@ -224,6 +224,7 @@ const STATEMENTS = [
     \`pause_requested\` integer DEFAULT 0 NOT NULL,
     \`control_request_id\` text,
     \`control_locked_until\` integer DEFAULT 0 NOT NULL,
+    \`awaiting_approval\` text,
     \`transient_failures\` integer DEFAULT 0 NOT NULL,
     \`provider_history\` text,
     \`started_by\` text,

@@ -1,10 +1,22 @@
-import type { RunMilestone } from "@bitig/core";
+import type { AgentRun, RunMilestone } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../../domain/time-ago";
+import { RunApprovalActions } from "../RunApprovalActions";
 import { milestoneView } from "./milestone-view";
 
-/** One milestone as a single line, expandable when there is more to read. */
-export function MilestoneRow({ milestone }: { readonly milestone: RunMilestone }) {
+/** The run when it still waits on the approval this milestone asked for. */
+function waitingRun(milestone: RunMilestone, run: AgentRun | null | undefined): AgentRun | undefined {
+  const { detail } = milestone;
+  if (detail.kind !== "blocked" || !detail.approval || detail.approval.decision) return undefined;
+  return run?.id === milestone.runId && run.awaitingApproval?.id === detail.approval.id ? run : undefined;
+}
+
+/**
+ * One milestone as a single line, expandable when there is more to read. An approval the run still
+ * waits on shows Approve / Reject under it.
+ */
+export function MilestoneRow({ milestone, run }: { readonly milestone: RunMilestone; readonly run?: AgentRun | null | undefined }) {
   const view = milestoneView(milestone.detail);
+  const awaiting = waitingRun(milestone, run);
   const Icon = view.icon;
   const line = (
     <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle">
@@ -35,6 +47,11 @@ export function MilestoneRow({ milestone }: { readonly milestone: RunMilestone }
             ))}
           </div>
         </details>
+      )}
+      {awaiting && (
+        <div className="mt-1 pl-4">
+          <RunApprovalActions taskId={milestone.taskId} run={awaiting} />
+        </div>
       )}
     </li>
   );

@@ -19,6 +19,7 @@ import type { ResolvedProjectActiveSession } from "./activeSessions";
 import { ProjectActiveSessionsList } from "./ProjectCard";
 import { ProjectT3Panel } from "./ProjectT3Panel";
 import { ProjectRunSettingsPanel } from "./ProjectRunSettingsPanel";
+import { ApprovalGatesSettings } from "../tasks/ApprovalGatesSettings";
 import { useRunProfiles } from "../../domain/run-profiles";
 import { ResourceLinks } from "./Resources";
 import { ProjectFeedbackPanel } from "./ProjectFeedbackPanel";
@@ -232,6 +233,13 @@ export function ProjectDetailModal({
 
         {project.archived !== true && (
           <ProjectRunSettingsPanel key={`run-settings-${project.id}`} projectId={project.id} levels={runLevels} />
+        )}
+
+        {project.archived !== true && (
+          <ApprovalGatesSettings
+            scope={{ kind: "project", id: project.id }}
+            className="mb-5 rounded-md border border-rule bg-paper-2 p-3.5"
+          />
         )}
 
         {activeSessions.length > 0 && (

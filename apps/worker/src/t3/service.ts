@@ -105,6 +105,7 @@ import {
   type UmbrellaLaunchReadiness,
   type UmbrellaReadyBatchItem,
 } from "@bitig/core";
+import { loadActiveApprovalGates } from "./approvals";
 import { recordRunMilestones, recordRunSummary } from "./run-milestones";
 import type { SaveRunLevelsInput, T3ConnectionRecord, T3D1Store } from "@bitig/storage-d1";
 import { T3McpClient, T3McpError } from "./client";
@@ -1019,7 +1020,7 @@ export async function launchTaskInT3(
   const fallbackParentId =
     !parent && task.parentId && task.parentId !== task.id ? task.parentId : undefined;
   const umbrellaTaskId = parent?.task.id ?? fallbackParentId;
-  const [comments, childProfile, fallbackParentTask, promptAttachments] = await Promise.all([
+  const [comments, childProfile, fallbackParentTask, promptAttachments, approvalGates] = await Promise.all([
     deps.storage.getComments(task.id),
     parent ? deps.store.getTaskRunProfile(task.id) : Promise.resolve(undefined),
     fallbackParentId ? deps.storage.getTask(fallbackParentId) : Promise.resolve(null),
@@ -1027,6 +1028,7 @@ export async function launchTaskInT3(
       taskId: task.id,
       ...(umbrellaTaskId ? { umbrellaTaskId } : {}),
     }),
+    loadActiveApprovalGates(deps, task),
   ]);
   const umbrellaTaskCode = parent
     ? parent.label
@@ -1075,6 +1077,7 @@ export async function launchTaskInT3(
     ...(umbrellaTaskCode ? { umbrellaTaskCode } : {}),
     ...(childBranch ? { childBranch } : {}),
     ...(childProfile?.touches ? { declaredTouches: childProfile.touches } : {}),
+    approvalGates,
   });
 
   const actor = (options.actor?.trim() ?? "") || "t3";
@@ -4436,7 +4439,7 @@ export async function replyToTaskT3Run(
     const fallbackParentId =
       !existingRun.parentTaskId && task.parentId && task.parentId !== task.id ? task.parentId : undefined;
     const umbrellaTaskId = existingRun.parentTaskId ?? fallbackParentId;
-    const [project, priorComments, checkpoint, parentTask, fallbackParentTask, promptAttachments] =
+    const [project, priorComments, checkpoint, parentTask, fallbackParentTask, promptAttachments, approvalGates] =
       await Promise.all([
         deps.storage.getProject(task.projectId),
         deps.storage.getComments(task.id),
@@ -4447,6 +4450,7 @@ export async function replyToTaskT3Run(
           taskId: task.id,
           ...(umbrellaTaskId ? { umbrellaTaskId } : {}),
         }),
+        loadActiveApprovalGates(deps, task),
       ]);
     const parentLabel = parentTask ? await labelTask(deps.storage, parentTask) : undefined;
     const umbrellaTaskCode =
@@ -4493,6 +4497,7 @@ export async function replyToTaskT3Run(
         ...(followUpAttachments.length > 0 ? { attachments: followUpAttachments } : {}),
       },
       clientRequestId: `${code ?? task.id}:${gitMetadataRunId}`,
+      approvalGates,
     });
 
     await deps.store.requests.cancel(task.id, now);

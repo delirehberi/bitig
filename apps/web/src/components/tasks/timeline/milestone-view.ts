@@ -6,6 +6,9 @@ import {
   Hand,
   ListChecks,
   ListRestart,
+  ShieldCheck,
+  ShieldQuestionMark,
+  ShieldX,
   SkipForward,
   Check,
   type LucideIcon,
@@ -46,6 +49,24 @@ function planView(title: string, icon: LucideIcon, steps: readonly string[]): Mi
 
 function waitingView(title: string, icon: LucideIcon, text: string): MilestoneView {
   return { icon, iconClass: "text-accent-ink", line: `${title} · ${firstLine(text)}`, more: [text] };
+}
+
+/** A `blocked` milestone: a plain wait on a person, or an approval request and its answer (#BIT-288). */
+function blockedView(detail: Detail<"blocked">): MilestoneView {
+  const { approval } = detail;
+  if (!approval) return waitingView("Blocked", Hand, detail.reason);
+  const more = [`Why: ${approval.reason}`, ...(approval.gate ? [`Gate: ${approval.gate}`] : [])];
+  const { decision } = approval;
+  if (!decision) {
+    return { icon: ShieldQuestionMark, iconClass: "text-accent-ink", line: `Approval needed · ${firstLine(approval.action)}`, more };
+  }
+  const approved = decision.outcome === "approved";
+  return {
+    icon: approved ? ShieldCheck : ShieldX,
+    iconClass: approved ? "text-ok" : "text-danger",
+    line: `${approved ? "Approved" : "Rejected"} by ${decision.actor} · ${firstLine(approval.action)}`,
+    more: [...more, ...(decision.note ? [`Note: ${decision.note}`] : [])],
+  };
 }
 
 function checksView(detail: Detail<"checks_result">): MilestoneView {
@@ -93,7 +114,7 @@ const RENDERERS: Renderers = {
     more: detail.note === undefined ? [] : [detail.note],
   }),
   checks_result: checksView,
-  blocked: (detail) => waitingView("Blocked", Hand, detail.reason),
+  blocked: blockedView,
   question: (detail) => waitingView("Question", CircleHelp, detail.question),
   checkpoint: (detail) => ({
     icon: Check,

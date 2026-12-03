@@ -3,6 +3,7 @@ import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { D1RunControlStore } from "./run-control-store";
 import {
   AgentRunChildSchema,
+  PendingApprovalSchema,
   AgentRunChildStateSchema,
   AgentRunProviderVisitSchema,
   AgentRunSchema,
@@ -38,6 +39,7 @@ import {
   sortRunLevels,
   toTimestamp,
   type AgentRun,
+  type PendingApproval,
   type AgentRunChild,
   type AgentRunChildState,
   type AgentRunFailover,
@@ -68,6 +70,7 @@ import * as schema from "./schema";
 import { D1ProviderFailoverStore } from "./provider-failover-store";
 import { hostHasFreeSlotCondition } from "./host-slot";
 import { D1RunMilestoneStore } from "./run-milestone-store";
+import { D1ApprovalGateStore } from "./approval-gate-store";
 import { T3RequestStore } from "./t3-request-store";
 import {
   agentRunChildren,
@@ -217,6 +220,13 @@ function failoverFromRow(row: AgentRunRecord): AgentRunFailover {
   };
 }
 
+/** A stored approval that no longer parses is dropped rather than failing the whole run read. */
+function awaitingApproval(raw: unknown): { awaitingApproval?: PendingApproval } {
+  if (raw == null) return {};
+  const parsed = PendingApprovalSchema.safeParse(raw);
+  return parsed.success ? { awaitingApproval: parsed.data } : {};
+}
+
 function toAgentRun(row: AgentRunRecord): AgentRun {
   const modelOptions = parseModelOptions(row.modelOptions);
   const metadata: T3GitMetadata = {};
@@ -271,6 +281,7 @@ function toAgentRun(row: AgentRunRecord): AgentRun {
     ...(row.link !== null ? { link: row.link } : {}),
     state: row.state,
     ...(row.pauseRequested ? { pauseRequested: true } : {}),
+    ...awaitingApproval(row.awaitingApproval),
     ...(row.model !== null ? { model: row.model } : {}),
     ...(row.providerInstanceId !== null ? { providerInstanceId: row.providerInstanceId } : {}),
     ...(modelOptions ? { modelOptions } : {}),
@@ -350,6 +361,7 @@ export class T3D1Store {
   readonly requests: T3RequestStore;
   readonly milestones: D1RunMilestoneStore;
   readonly controls: D1RunControlStore;
+  readonly approvalGates: D1ApprovalGateStore;
   /** Provider health, model levels and failover order for the same organisation. */
   readonly providerFailover: D1ProviderFailoverStore;
   private readonly db: DrizzleD1Database<typeof schema>;
@@ -362,6 +374,7 @@ export class T3D1Store {
     this.requests = new T3RequestStore(d1, this.orgId);
     this.milestones = new D1RunMilestoneStore(d1);
     this.controls = new D1RunControlStore(d1);
+    this.approvalGates = new D1ApprovalGateStore(d1);
     this.providerFailover = new D1ProviderFailoverStore(d1, this.orgId);
     this.explicitOrgScope = orgId !== undefined;
   }
@@ -762,7 +775,7 @@ export class T3D1Store {
     if (!(await this.canAccessTask(input.taskId))) throw new NotFoundError("task", input.taskId);
     const hostId = input.hostId ?? (await this.getConnection())?.id;
     const record: AgentRunRecord = {
-      pauseRequested: false, controlRequestId: null, controlLockedUntil: 0,
+      pauseRequested: false, controlRequestId: null, controlLockedUntil: 0, awaitingApproval: null,
       branch: null,
       headSha: null,
       diffStat: null,
@@ -802,7 +815,7 @@ export class T3D1Store {
         target: agentRuns.taskId,
         set: {
           branch: null,
-          pauseRequested: false, controlRequestId: null, controlLockedUntil: 0,
+          pauseRequested: false, controlRequestId: null, controlLockedUntil: 0, awaitingApproval: null,
           headSha: null,
           diffStat: null,
           pullRequestUrls: null,

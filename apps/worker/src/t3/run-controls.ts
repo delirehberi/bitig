@@ -1,7 +1,10 @@
 import {
   NotFoundError,
+  approvalDecisionPrompt,
+  approvalNeedsHuman,
   defaultIdGenerator,
   resolveTaskRef,
+  type ApprovalDecision,
   type AgentRun,
   type RunControlInput,
   type RunMilestone,
@@ -13,20 +16,51 @@ import { createActiveT3McpClient, stopTaskT3Run, type T3ServiceDeps } from "./se
 const ACTIVE_STATES = new Set<AgentRun["state"]>(["working", "waiting_for_approval", "waiting_subagent"]);
 const PAUSED_STATES = new Set<AgentRun["state"]>(["finished", "stopped"]);
 const CONTROL_TIMEOUT_MS = 20_000;
+const CONTROL_MILESTONE_KINDS = {
+  steer: "steered", pause: "pause_requested", resume: "resumed", stop: "stopped", approve: "blocked", reject: "blocked",
+} as const satisfies Record<RunControlInput["action"], RunMilestoneDetail["kind"]>;
 
 export class RunControlConflict extends Error {}
+
+type ApprovalControl = Extract<RunControlInput, { action: "approve" | "reject" }>;
+
+function isApprovalControl(input: RunControlInput): input is ApprovalControl {
+  return input.action === "approve" || input.action === "reject";
+}
+
+function checkApprovalState(run: AgentRun, input: ApprovalControl): void {
+  if (run.awaitingApproval?.id !== input.approvalId) {
+    throw new RunControlConflict("This approval has already been answered or is no longer pending.");
+  }
+  // A finished turn is the usual case: the agent asked, then ended its turn to wait.
+  if (ACTIVE_STATES.has(run.state) || run.state === "finished") return;
+  throw new RunControlConflict(`Cannot ${input.action} while the run is ${run.state}.`);
+}
+
+function approvalDecision(input: ApprovalControl, actor: string): ApprovalDecision {
+  return { outcome: input.action === "approve" ? "approved" : "rejected", actor, ...(input.note ? { note: input.note } : {}) };
+}
 
 function checkControlState(run: AgentRun, input: RunControlInput): void {
   if (run.id !== input.runId) throw new RunControlConflict("The task has a newer run. Refresh before controlling it.");
   if (input.action === "stop" && isControllableStop(run)) return;
   if (run.threadId.startsWith("queued:")) throw new RunControlConflict("The thread has not started yet.");
+  if (isApprovalControl(input)) {
+    checkApprovalState(run, input);
+    return;
+  }
   if (input.action === "resume" && run.pauseRequested && PAUSED_STATES.has(run.state)) return;
   if (input.action === "steer" && ACTIVE_STATES.has(run.state) && !run.pauseRequested) return;
   if (input.action === "pause" && ACTIVE_STATES.has(run.state) && !run.pauseRequested) return;
   throw new RunControlConflict(`Cannot ${input.action} a run in its current state.`);
 }
 
-function controlPrompt(input: RunControlInput, taskId: string): string {
+function controlPrompt(input: RunControlInput, run: AgentRun, actor: string): string {
+  const taskId = run.taskId;
+  if (isApprovalControl(input)) {
+    if (!run.awaitingApproval) throw new RunControlConflict("This approval is no longer pending.");
+    return approvalDecisionPrompt(run.awaitingApproval, approvalDecision(input, actor), taskId);
+  }
   if (input.action === "steer") return input.text;
   if (input.action === "pause") {
     return `Stop after your current step. Save an accurate checkpoint for task ${taskId}, then end this turn without completing the task or starting another step. A person paused this run; wait for an explicit Resume instruction. This overrides instructions to keep working or set needsHuman before ending.`;
@@ -34,7 +68,12 @@ function controlPrompt(input: RunControlInput, taskId: string): string {
   return `Resume task ${taskId} from its latest saved checkpoint. Read get_task and resume_from_checkpoint first, respect current approval, dependency and needsHuman gates, then continue the approved work. The person has explicitly resumed this paused run.`;
 }
 
-function milestoneDetail(input: RunControlInput, actor: string): RunMilestoneDetail {
+function milestoneDetail(input: RunControlInput, run: AgentRun, actor: string): RunMilestoneDetail {
+  if (isApprovalControl(input)) {
+    const approval = run.awaitingApproval;
+    if (!approval) throw new RunControlConflict("This approval is no longer pending.");
+    return { kind: "blocked", reason: approvalNeedsHuman(approval), approval: { ...approval, decision: approvalDecision(input, actor) } };
+  }
   const common = { requestId: input.requestId, actor };
   if (input.action === "steer") return { ...common, kind: "steered", text: input.text };
   if (input.action === "pause") return { ...common, kind: "pause_requested" };
@@ -58,12 +97,57 @@ async function preserveStopCheckpoint(deps: T3ServiceDeps, run: AgentRun, actor:
   }, { actor });
 }
 
+async function sendToThread(
+  deps: T3ServiceDeps,
+  run: AgentRun,
+  input: RunControlInput,
+  options: { actor: string; signal: AbortSignal },
+): Promise<void> {
+  const client = await createActiveT3McpClient({
+    store: deps.store, encryptionKey: deps.encryptionKey, hostId: run.hostId,
+    fetchFn: deps.fetchFn, now: deps.now?.() ?? Date.now(),
+  });
+  await client.sendThreadMessage({
+    threadId: run.threadId, prompt: controlPrompt(input, run, options.actor), clientRequestId: input.requestId,
+    signal: options.signal, timeoutMs: CONTROL_TIMEOUT_MS,
+  });
+}
+
+/**
+ * Sends the person's answer into the thread and lifts the wait: the needsHuman the request set is
+ * cleared first (so a caller who may not edit the task is refused before anything reaches the agent)
+ * and put back when the answer cannot be delivered.
+ */
+async function dispatchApproval(
+  deps: T3ServiceDeps,
+  run: AgentRun,
+  input: ApprovalControl,
+  options: { actor: string; signal: AbortSignal },
+): Promise<AgentRun> {
+  if (!run.awaitingApproval) throw new RunControlConflict("This approval is no longer pending.");
+  const reason = approvalNeedsHuman(run.awaitingApproval);
+  const task = await deps.storage.getTask(run.taskId);
+  const clearNeedsHuman = task?.needsHuman === reason;
+  if (clearNeedsHuman) await deps.storage.updateTask(run.taskId, { needsHuman: null }, { actor: options.actor });
+  try {
+    await sendToThread(deps, run, input, options);
+  } catch (error) {
+    if (clearNeedsHuman) await deps.storage.updateTask(run.taskId, { needsHuman: reason }, { actor: options.actor });
+    throw error;
+  }
+  const now = deps.now?.() ?? Date.now();
+  await deps.store.controls.setAwaitingApproval(run.id, null, now);
+  if (run.state === "finished") await deps.store.updateAgentRunState(run.taskId, { state: "working", now });
+  return (await deps.store.getAgentRunByTaskId(run.taskId)) ?? run;
+}
+
 async function dispatchControl(
   deps: T3ServiceDeps,
   run: AgentRun,
   input: RunControlInput,
   options: { actor: string; signal: AbortSignal },
 ): Promise<AgentRun> {
+  if (isApprovalControl(input)) return dispatchApproval(deps, run, input, options);
   const pausedBefore = run.pauseRequested === true;
   // The flag is set before the T3 call so a turn that ends quickly is already treated as paused
   // (no failover continuation or handback). A stop clears it first so the normal stop handling runs.
@@ -73,15 +157,10 @@ async function dispatchControl(
     if (input.action === "stop") {
       const result = await stopTaskT3Run(deps, run.taskId);
       await preserveStopCheckpoint(deps, result.run ?? run, options.actor);
+      // A stopped run cannot take an answer any more; its needsHuman stays for the person to clear.
+      if (run.awaitingApproval) await deps.store.controls.setAwaitingApproval(run.id, null, deps.now?.() ?? Date.now());
     } else {
-      const client = await createActiveT3McpClient({
-        store: deps.store, encryptionKey: deps.encryptionKey, hostId: run.hostId,
-        fetchFn: deps.fetchFn, now: deps.now?.() ?? Date.now(),
-      });
-      await client.sendThreadMessage({
-        threadId: run.threadId, prompt: controlPrompt(input, run.taskId), clientRequestId: input.requestId,
-        signal: options.signal, timeoutMs: CONTROL_TIMEOUT_MS,
-      });
+      await sendToThread(deps, run, input, options);
     }
   } catch (error) {
     if (pausedDuring !== pausedBefore) await deps.store.controls.setPauseRequested(run.id, pausedBefore, deps.now?.() ?? Date.now());
@@ -105,6 +184,30 @@ async function publishControl(deps: T3ServiceDeps, run: AgentRun, milestone: Run
   }
 }
 
+/** The milestone of a control already applied with this request (or, for an answer, this approval). */
+async function findReplay(
+  deps: T3ServiceDeps,
+  taskId: string,
+  input: RunControlInput,
+  actor: string,
+): Promise<RunMilestone | undefined> {
+  if (isApprovalControl(input)) {
+    const answered = await deps.store.milestones.getApproval(taskId, input.runId, input.approvalId);
+    if (answered?.detail.kind !== "blocked" || !answered.detail.approval?.decision) return undefined;
+    if (answered.detail.approval.decision.outcome !== approvalDecision(input, actor).outcome) {
+      throw new RunControlConflict("This approval has already been answered differently.");
+    }
+    return answered;
+  }
+  const replay = await deps.store.milestones.getControl(taskId, input.runId, input.requestId);
+  if (!replay) return undefined;
+  const steerChanged = input.action === "steer" && replay.detail.kind === "steered" && replay.detail.text !== input.text;
+  if (replay.detail.kind !== CONTROL_MILESTONE_KINDS[input.action] || steerChanged) {
+    throw new RunControlConflict("This request ID has already been used for a different control.");
+  }
+  return replay;
+}
+
 export async function controlTaskRun(
   deps: T3ServiceDeps,
   taskRef: string,
@@ -115,14 +218,8 @@ export async function controlTaskRun(
   if (!(await deps.storage.getTask(taskId))) throw new NotFoundError("task", taskRef);
   const run = await deps.store.getAgentRunByTaskId(taskId);
   if (!run) throw new NotFoundError("task", taskRef);
-  const detail = milestoneDetail(input, options.actor);
-  const replay = await deps.store.milestones.getControl(taskId, input.runId, input.requestId);
-  if (replay) {
-    if (replay.detail.kind !== detail.kind || (input.action === "steer" && replay.detail.kind === "steered" && replay.detail.text !== input.text)) {
-      throw new RunControlConflict("This request ID has already been used for a different control.");
-    }
-    return { run, milestone: replay };
-  }
+  const replay = await findReplay(deps, taskId, input, options.actor);
+  if (replay) return { run, milestone: replay };
   checkControlState(run, input);
   if (!(await deps.store.controls.claim(run.id, input.requestId, deps.now?.() ?? Date.now()))) {
     throw new RunControlConflict("Another run control is being applied. Try again shortly.");
@@ -130,9 +227,10 @@ export async function controlTaskRun(
   try {
     const current = await deps.store.getAgentRunByTaskId(taskId);
     if (!current) throw new NotFoundError("task", taskRef);
-    const accepted = await deps.store.milestones.getControl(taskId, input.runId, input.requestId);
+    const accepted = await findReplay(deps, taskId, input, options.actor);
     if (accepted) return { run: current, milestone: accepted };
     checkControlState(current, input);
+    const detail = milestoneDetail(input, current, options.actor);
     const updated = await dispatchControl(deps, current, input, options);
     const milestone = await deps.store.milestones.save({ run: updated, detail, now: deps.now?.() ?? Date.now() });
     await publishControl(deps, updated, milestone);

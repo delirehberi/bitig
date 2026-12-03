@@ -49,6 +49,7 @@ describe("MCP Tools integration", () => {
       "set_plan",
       "set_plan_step",
       "report_checks",
+      "request_approval",
       "complete_task",
       "delete_task",
       "backfill_ticket_codes",

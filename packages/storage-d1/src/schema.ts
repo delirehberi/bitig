@@ -18,6 +18,7 @@ import {
   HOST_PROJECTS_ROOT_USER,
   type AgentRunChildState,
   type AgentRunState,
+  type PendingApproval,
   type AiRouterApiStyle,
   type AttachmentMimeType,
   type ChecklistItem,
@@ -461,6 +462,8 @@ export const agentRuns = sqliteTable(
     pauseRequested: integer("pause_requested", { mode: "boolean" }).notNull().default(false),
     controlRequestId: text("control_request_id"),
     controlLockedUntil: integer("control_locked_until").notNull().default(0),
+    /** The approval the run waits on (#BIT-288), cleared by the person's answer or a relaunch. */
+    awaitingApproval: text("awaiting_approval", { mode: "json" }).$type<PendingApproval>(),
     model: text("model"),
     providerInstanceId: text("provider_instance_id"),
     /** JSON array of `{ id, value }` model options chosen on the last switch (#BIT-119) or resolved at launch (#BIT-186). */

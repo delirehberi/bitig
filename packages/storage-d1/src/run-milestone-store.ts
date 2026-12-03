@@ -3,6 +3,7 @@ import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import {
   RunMilestoneDetailSchema,
   RunMilestoneSchema,
+  approvalMilestoneKey,
   defaultIdGenerator,
   runMilestoneKey,
   toTimestamp,
@@ -54,6 +55,13 @@ export class D1RunMilestoneStore {
     const keys = ["steered", "pause_requested", "resumed", "stopped"].map((kind) => `${kind}:${requestId}`);
     const row = await this.db.select().from(runMilestones)
       .where(and(eq(runMilestones.taskId, taskId), eq(runMilestones.runId, runId), inArray(runMilestones.key, keys))).get();
+    return row ? toRunMilestone(row) : undefined;
+  }
+
+  /** The `blocked` milestone of an approval the run asked for (#BIT-288). */
+  async getApproval(taskId: string, runId: string, approvalId: string): Promise<RunMilestone | undefined> {
+    const row = await this.db.select().from(runMilestones)
+      .where(and(eq(runMilestones.taskId, taskId), eq(runMilestones.runId, runId), eq(runMilestones.key, approvalMilestoneKey(approvalId)))).get();
     return row ? toRunMilestone(row) : undefined;
   }
 

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Check, Hand, Trash2 } from "lucide-react";
-import type { StorageProvider, Task } from "@bitig/core";
+import type { AgentRun, StorageProvider, Task } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../../domain/time-ago";
 import { Markdown } from "../../Markdown";
 import type { TimelineItem } from "./items";
@@ -14,6 +14,7 @@ export function TimelineList({
   agentName,
   isWaitingForHuman,
   onDeleteComment,
+  run,
 }: {
   readonly items: readonly TimelineItem[];
   readonly task: Task;
@@ -21,6 +22,8 @@ export function TimelineList({
   readonly agentName: string;
   readonly isWaitingForHuman: boolean;
   readonly onDeleteComment?: ((id: string) => void) | undefined;
+  /** The task's current run, for answering the approval it waits on. */
+  readonly run?: AgentRun | null | undefined;
 }) {
   // Highlight the latest agent comment when the task/run is waiting on a person (items are newest first).
   const waitingCommentId = useMemo(() => {
@@ -37,7 +40,7 @@ export function TimelineList({
     <>
       {items.map((item) => {
         if (item.kind === "run") {
-          return <RunGroupItem key={item.id} group={item.group} defaultOpen={item.defaultOpen} />;
+          return <RunGroupItem key={item.id} group={item.group} defaultOpen={item.defaultOpen} run={run} />;
         }
         if (item.kind === "event") {
           return (

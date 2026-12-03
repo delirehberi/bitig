@@ -96,7 +96,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { formatErrorResult, formatSuccessResult } from "./errors";
 import { registerPlanTools } from "./plan-tools";
-import { registerRunTools, type RecordRunMilestones, type ReportChecks } from "./run-tools";
+import { registerRunTools, type RecordRunMilestones, type ReportChecks, type RequestApproval } from "./run-tools";
 import { serializeProjectLink } from "./project-link";
 
 const RESOURCES_DESCRIPTION =
@@ -283,6 +283,8 @@ export interface RegisterBitigToolsOptions {
   readonly recordRunMilestones?: RecordRunMilestones | undefined;
   /** Optional callback behind `report_checks` (#BIT-285). */
   readonly reportChecks?: ReportChecks | undefined;
+  /** Optional callback behind `request_approval` (#BIT-288). */
+  readonly requestApproval?: RequestApproval | undefined;
   readonly reportT3GitMetadata?: ((input: ReportT3GitMetadataInput, signal: AbortSignal) => Promise<AgentRun>) | undefined;
   /**
    * Optional callback to record that an umbrella session merged a finished child task's branch (#BIT-190).
@@ -1147,7 +1149,12 @@ export function registerBitigTools(
 
   // 8a, 8b. set_plan and set_plan_step
   registerPlanTools({ server, storage, taskRef: TASK_REF, resolveActor: (extra) => resolveMcpActor(server, extra, options?.fallbackActor), withCode, recordRunMilestones: options?.recordRunMilestones });
-  registerRunTools({ server, taskRef: TASK_REF, reportChecks: options?.reportChecks });
+  registerRunTools({
+    server,
+    taskRef: TASK_REF,
+    reportChecks: options?.reportChecks,
+    requestApproval: options?.requestApproval,
+  });
 
   // 9. complete_task
   server.registerTool(

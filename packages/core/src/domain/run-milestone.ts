@@ -12,6 +12,7 @@ import {
   NeedsHumanSchema,
   TimestampSchema,
 } from "./schemas";
+import { ApprovalMilestoneSchema } from "./approval-gates";
 import { AgentRunUsageSchema, T3GitMetadataSchema } from "./t3";
 import type { Checkpoint, ChecklistItem } from "./types";
 
@@ -53,7 +54,12 @@ export const RunMilestoneDetailSchema = z.discriminatedUnion("kind", [
     status: CheckStatusSchema,
     summary: CheckSummarySchema.exactOptional(),
   }),
-  z.strictObject({ kind: z.literal("blocked"), reason: NeedsHumanSchema }),
+  z.strictObject({
+    kind: z.literal("blocked"),
+    reason: NeedsHumanSchema,
+    /** Set when the run asked for approval through `request_approval` (#BIT-288). */
+    approval: ApprovalMilestoneSchema.exactOptional(),
+  }),
   z.strictObject({ kind: z.literal("question"), question: NeedsHumanSchema }),
   z.strictObject({
     kind: z.literal("checkpoint"),
@@ -99,6 +105,11 @@ export const ReportChecksInputSchema = z.strictObject({
 });
 export type ReportChecksInput = z.output<typeof ReportChecksInputSchema>;
 
+/** The key of the `blocked` milestone an approval request keeps (#BIT-288). */
+export function approvalMilestoneKey(approvalId: string): string {
+  return `blocked:approval:${approvalId}`;
+}
+
 /** The identity of a milestone within its run; saving the same key again replaces it. */
 export function runMilestoneKey(detail: RunMilestoneDetail): string {
   switch (detail.kind) {
@@ -112,7 +123,7 @@ export function runMilestoneKey(detail: RunMilestoneDetail): string {
     case "checks_result":
       return `${detail.kind}:${detail.command}`;
     case "blocked":
-      return `${detail.kind}:${detail.reason}`;
+      return detail.approval ? approvalMilestoneKey(detail.approval.id) : `${detail.kind}:${detail.reason}`;
     case "question":
       return `${detail.kind}:${detail.question}`;
     case "plan_set":

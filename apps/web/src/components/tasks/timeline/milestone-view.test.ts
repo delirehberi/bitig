@@ -54,6 +54,19 @@ describe("milestone renderers (BIT-285)", () => {
     expect(milestoneView(detail)).toMatchObject({ line, more });
   });
 
+  it("shows an approval request, then who answered it and their note (BIT-288)", () => {
+    const approval = { id: REQUEST_ID, gate: "delete_files" as const, action: "Delete useStickToBottom.ts", reason: "Unused" };
+    expect(milestoneView({ kind: "blocked", reason: "Approval needed", approval })).toMatchObject({
+      line: "Approval needed · Delete useStickToBottom.ts",
+      more: ["Why: Unused", "Gate: delete_files"],
+    });
+    const rejected = { ...approval, decision: { outcome: "rejected" as const, actor: "Emre", note: "Keep it" } };
+    expect(milestoneView({ kind: "blocked", reason: "Approval needed", approval: rejected })).toMatchObject({
+      line: "Rejected by Emre · Delete useStickToBottom.ts",
+      more: ["Why: Unused", "Gate: delete_files", "Note: Keep it"],
+    });
+  });
+
   it("says a check failed even when the summary only holds counts", () => {
     expect(milestoneView({ kind: "checks_result", command: "make test", status: "failed", summary: "2 of 640" }).line).toBe(
       "make test failed · 2 of 640",

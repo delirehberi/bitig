@@ -1,5 +1,6 @@
 import { and, eq, isNull, lte, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import type { PendingApproval } from "@bitig/core";
 import { agentRuns } from "./schema";
 
 const CONTROL_LEASE_MS = 120_000;
@@ -26,5 +27,10 @@ export class D1RunControlStore {
 
   async setPauseRequested(runId: string, pauseRequested: boolean, now: number): Promise<void> {
     await this.db.update(agentRuns).set({ pauseRequested, updatedAt: now }).where(eq(agentRuns.id, runId));
+  }
+
+  /** Records or clears (`null`) the approval the run waits on (#BIT-288). */
+  async setAwaitingApproval(runId: string, approval: PendingApproval | null, now: number): Promise<void> {
+    await this.db.update(agentRuns).set({ awaitingApproval: approval, updatedAt: now }).where(eq(agentRuns.id, runId));
   }
 }

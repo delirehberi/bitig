@@ -35,6 +35,7 @@ export * from "./domain/umbrella";
 export * from "./domain/host-folder";
 export * from "./domain/realtime";
 export * from "./domain/run-milestone";
+export * from "./domain/approval-gates";
 export * from "./domain/run-log";
 export * from "./domain/mcp-tokens";
 export * from "./domain/users";

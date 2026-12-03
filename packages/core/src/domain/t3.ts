@@ -10,6 +10,7 @@ import type { Checkpoint, Comment, Task } from "./types";
 import type { AgentRunChild } from "./run-profile";
 import type { ProviderHealthEntry, T3ContinueModelOption } from "./provider-failover";
 import { COMMENT_BODY_MAX, NEEDS_HUMAN_MAX } from "./constants";
+import { PendingApprovalSchema, formatApprovalGatesSection, type ApprovalGate } from "./approval-gates";
 import { BitigError, ERROR_CODES, ValidationError } from "./errors";
 import { HOST_PROJECTS_ROOT_CONTAINER, HOST_PROJECTS_ROOT_USER, HostFolderPathSchema } from "./host-folder";
 
@@ -258,6 +259,8 @@ export const AgentRunSchema = z.strictObject({
   link: z.string().trim().min(1).max(2048).exactOptional(),
   state: AgentRunStateSchema,
   pauseRequested: z.literal(true).exactOptional(),
+  /** The approval the run asked for and is waiting on (#BIT-288). */
+  awaitingApproval: PendingApprovalSchema.exactOptional(),
   model: z.string().trim().min(1).max(200).exactOptional(),
   /** The provider instance the thread runs on, when known (set at launch with a model, or on a switch). */
   providerInstanceId: z.string().trim().min(1).max(200).exactOptional(),
@@ -1170,6 +1173,8 @@ export interface BuildT3LaunchPromptInput {
     | undefined;
   /** Override `clientRequestId` so a relaunched thread gets a distinct idempotency key (#BIT-165). */
   readonly clientRequestId?: string | undefined;
+  /** Approval gates on for the task; the agent asks with `request_approval` before such actions (#BIT-288). */
+  readonly approvalGates?: readonly ApprovalGate[] | undefined;
 }
 
 export interface BuiltT3LaunchPrompt {
@@ -1244,6 +1249,7 @@ export function buildT3LaunchPrompt({
   priorGitMetadata,
   followUpComment,
   clientRequestId,
+  approvalGates = [],
 }: BuildT3LaunchPromptInput): BuiltT3LaunchPrompt {
   const code = (taskCode ?? codeAlias ?? "").trim() || task.id;
   const title = `${code} ${task.title}`.slice(0, 512);
@@ -1334,6 +1340,11 @@ export function buildT3LaunchPrompt({
 
   if (umbrellaAttachmentsSection) {
     sections.push(umbrellaAttachmentsSection);
+  }
+
+  const gatesSection = formatApprovalGatesSection(approvalGates, code);
+  if (gatesSection) {
+    sections.push(gatesSection);
   }
 
   sections.push(
