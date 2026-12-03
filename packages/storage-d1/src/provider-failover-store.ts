@@ -7,12 +7,15 @@ import {
   type HostProviderInstance,
   type ModelLevelSource,
   type ModelLevelStatus,
+  type ProviderHealthEntry,
   type ProviderHealthStatus,
   type ProviderHealthUntilSource,
   type T3ModelSelectionOption,
 } from "@bitig/core";
 import * as schema from "./schema";
 import { hostProviderOrders, modelLevels, providerHealth, type ModelLevelRecord } from "./schema";
+
+export type { ProviderHealthEntry } from "@bitig/core";
 
 /** The `pool` value for a provider's default account pool; the column is never NULL. */
 export const DEFAULT_PROVIDER_POOL = "";
@@ -32,17 +35,6 @@ export interface RecordProviderHealthInput {
   until: number;
   /** Epoch milliseconds; also the time the row was written. */
   now: number;
-}
-
-export interface ProviderHealthEntry {
-  hostId: string;
-  providerInstanceId: string;
-  pool: string;
-  status: ProviderHealthStatus;
-  since: string;
-  until: string;
-  untilSource: ProviderHealthUntilSource;
-  reason: string | null;
 }
 
 export interface SetModelLevelInput {
@@ -75,6 +67,19 @@ export interface ModelLevelEntry {
 
 function isoAt(epochMs: number): string {
   return toTimestamp(new Date(epochMs));
+}
+
+function toProviderHealthEntry(row: typeof providerHealth.$inferSelect): ProviderHealthEntry {
+  return {
+    hostId: row.hostId,
+    providerInstanceId: row.providerInstanceId,
+    pool: row.pool,
+    status: row.status,
+    since: isoAt(row.since),
+    until: isoAt(row.until),
+    untilSource: row.untilSource,
+    reason: row.reason,
+  };
 }
 
 function toModelLevelEntry(row: ModelLevelRecord): ModelLevelEntry {
@@ -142,16 +147,50 @@ export class D1ProviderFailoverStore {
         ),
       )
       .orderBy(asc(providerHealth.providerInstanceId), asc(providerHealth.pool));
-    return rows.map((row) => ({
-      hostId: row.hostId,
-      providerInstanceId: row.providerInstanceId,
-      pool: row.pool,
-      status: row.status,
-      since: isoAt(row.since),
-      until: isoAt(row.until),
-      untilSource: row.untilSource,
-      reason: row.reason,
-    }));
+    return rows.map(toProviderHealthEntry);
+  }
+
+  /** Active provider health rows across every host in this organisation (#BIT-301). */
+  async listAllActiveProviderHealth(now: number): Promise<ProviderHealthEntry[]> {
+    const rows = await this.db
+      .select()
+      .from(providerHealth)
+      .where(and(eq(providerHealth.orgId, this.orgId), gt(providerHealth.until, now)))
+      .orderBy(
+        asc(providerHealth.hostId),
+        asc(providerHealth.providerInstanceId),
+        asc(providerHealth.pool),
+      );
+    return rows.map(toProviderHealthEntry);
+  }
+
+  /**
+   * Clears a provider's active health row(s) on one host (#BIT-301). Pass `pool` to clear one pool,
+   * or omit it to clear every pool for that provider on the host.
+   */
+  async clearProviderHealth(
+    hostId: string,
+    providerInstanceId: string,
+    pool?: string,
+  ): Promise<boolean> {
+    const whereClause =
+      pool === undefined
+        ? and(
+            eq(providerHealth.orgId, this.orgId),
+            eq(providerHealth.hostId, hostId),
+            eq(providerHealth.providerInstanceId, providerInstanceId),
+          )
+        : and(
+            eq(providerHealth.orgId, this.orgId),
+            eq(providerHealth.hostId, hostId),
+            eq(providerHealth.providerInstanceId, providerInstanceId),
+            eq(providerHealth.pool, pool),
+          );
+    const deleted = await this.db
+      .delete(providerHealth)
+      .where(whereClause)
+      .returning({ providerInstanceId: providerHealth.providerInstanceId });
+    return deleted.length > 0;
   }
 
   /** Maps one model on one host to a level, replacing any earlier mapping of that model. */

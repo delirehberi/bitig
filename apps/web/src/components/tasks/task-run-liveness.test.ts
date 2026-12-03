@@ -280,11 +280,116 @@ describe("task-run-liveness", () => {
 
     expect(TASK_RUN_BADGE_LABELS).toEqual({
       working: "working",
+      failover_active: "on fallback provider",
+      retrying: "retrying",
+      paused_limit: "paused at limit",
       possibly_stuck: "possibly stuck",
       waiting_for_you: "waiting for you",
       turn_ended: "turn ended",
       failed: "failed",
       stopped: "stopped",
+    });
+  });
+
+  it("shows failover, retrying, and paused-at-limit badges in local time (#BIT-301)", () => {
+    const localNoon = new Date(2026, 10, 30, 12, 0, 0, 0);
+    const localThreePm = new Date(2026, 10, 30, 15, 0, 0, 0);
+    const fiveMinBeforeNoon = new Date(localNoon.getTime() - 5 * 60_000).toISOString();
+
+    // Active run that failed over from Claude to Codex
+    const failoverRun = makeRun("working", {
+      providerInstanceId: "codex",
+      model: "gpt-5.4",
+      updatedAt: fiveMinBeforeNoon,
+      providerHistory: [
+        {
+          providerInstanceId: "claudeAgent",
+          model: "claude-opus-4-7",
+          levelKey: "strong",
+          startedAt: TWO_HOURS_AGO,
+          leftAt: TWENTY_MIN_AGO,
+          leftReason: "usage_limit",
+        },
+        {
+          providerInstanceId: "codex",
+          model: "gpt-5.4",
+          levelKey: "strong",
+          startedAt: TWENTY_MIN_AGO,
+        },
+      ],
+    });
+    expect(
+      taskRunBadge({
+        run: failoverRun,
+        taskUpdatedAt: TWO_HOURS_AGO,
+        now: localNoon,
+      }),
+    ).toMatchObject({
+      kind: "failover_active",
+      label: "On GPT Codex (Claude at limit)",
+      lastActivityAt: fiveMinBeforeNoon,
+    });
+
+    // Possibly stuck still takes precedence over failover_active when silent > 30 minutes
+    expect(
+      taskRunBadge({
+        run: { ...failoverRun, updatedAt: OVER_STUCK },
+        taskUpdatedAt: TWO_HOURS_AGO,
+        now: NOW,
+      }),
+    ).toEqual({ kind: "possibly_stuck", lastActivityAt: OVER_STUCK });
+
+    // Limited run waiting for same-provider transient retry
+    const retryingRun = makeRun("limited", {
+      providerInstanceId: "claudeAgent",
+      model: "claude-opus-4-7",
+      resumeAt: new Date(localNoon.getTime() + 60_000).toISOString(),
+      providerHistory: [
+        {
+          providerInstanceId: "claudeAgent",
+          model: "claude-opus-4-7",
+          startedAt: TWO_HOURS_AGO,
+          retriedAt: fiveMinBeforeNoon,
+        },
+      ],
+    });
+    expect(
+      taskRunBadge({
+        run: retryingRun,
+        taskUpdatedAt: TWO_HOURS_AGO,
+        now: localNoon,
+      }),
+    ).toMatchObject({
+      kind: "retrying",
+      label: "Retrying after network error",
+      lastActivityAt: undefined,
+    });
+
+    // Paused run waiting until local 15:00 when all providers are at limit
+    const pausedRun = makeRun("limited", {
+      providerInstanceId: "claudeAgent",
+      model: "claude-opus-4-7",
+      resumeAt: localThreePm.toISOString(),
+      providerHistory: [
+        {
+          providerInstanceId: "claudeAgent",
+          model: "claude-opus-4-7",
+          startedAt: TWO_HOURS_AGO,
+          leftAt: fiveMinBeforeNoon,
+          leftReason: "usage_limit",
+        },
+      ],
+    });
+    expect(
+      taskRunBadge({
+        run: pausedRun,
+        taskUpdatedAt: TWO_HOURS_AGO,
+        now: localNoon,
+      }),
+    ).toMatchObject({
+      kind: "paused_limit",
+      label: "Paused until 15:00, all providers at limit",
+      lastActivityAt: undefined,
     });
   });
 });

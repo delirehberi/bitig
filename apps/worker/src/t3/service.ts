@@ -82,10 +82,13 @@ import {
   type T3ConnectionStatus,
   type T3HostConnectionStatus,
   type T3ModelCapability,
+  type T3ContinueModelOption,
   type T3ModelSelection,
   type T3ModelSelectionOption,
   type T3PendingQuestion,
   type T3ProjectActiveSession,
+  type T3ProviderHealthResponse,
+  type T3ResumeRunResponse,
   type T3RunsLiveHostError,
   type T3RunsLiveResponse,
   type T3RuntimeMode,
@@ -107,10 +110,14 @@ import { T3McpClient, T3McpError } from "./client";
 import { decryptT3Token } from "./crypto";
 import { T3AgentRuntime, T3ModelSwitchConflictError, configureIdleT3Thread } from "./runtime";
 import {
+  FailoverConflictError,
   continueAfterStop,
+  continueRunOnModel,
   isFailoverRun,
   isFailoverStop,
+  listRunContinueOptions,
   resumeLimitedRun,
+  resumeLimitedRunNow,
   type FailoverDeps,
 } from "../failover/continue";
 import {
@@ -141,7 +148,7 @@ export const T3_CAPABILITIES_CACHE_TTL_SECONDS = 5 * 60;
 /** Synthetic origin for Cache API keys; it is never fetched. */
 const T3_CAPABILITIES_CACHE_ORIGIN = "https://t3-capabilities.bitig.internal";
 
-export { T3ModelSwitchConflictError };
+export { FailoverConflictError, T3ModelSwitchConflictError };
 
 export interface T3ServiceDeps {
   store: T3D1Store;
@@ -1859,6 +1866,42 @@ async function resolveNextLevelUpForTask(
   return nextLevelUp(levels, currentLevelKey);
 }
 
+async function resolveContinueOptionsForTask(
+  deps: Pick<T3ServiceDeps, "store" | "storage" | "now">,
+  taskId: string,
+  run: AgentRun | null,
+): Promise<readonly T3ContinueModelOption[] | undefined> {
+  if (!run?.hostId) return undefined;
+  if (run.state !== "limited" && run.state !== "failed" && run.state !== "stopped") {
+    return undefined;
+  }
+  const task = await deps.storage.getTask(taskId);
+  if (!task) return undefined;
+  const now = deps.now ? deps.now() : Date.now();
+  const options = await ignoreMissingT3Table(
+    listRunContinueOptions(deps.store, run, task.projectId, now),
+    [],
+  );
+  return options.length > 0 ? options : undefined;
+}
+
+async function enrichTaskRunLiveResponse(
+  deps: Pick<T3ServiceDeps, "store" | "storage" | "now">,
+  taskId: string,
+  base: T3TaskRunLiveResponse,
+  hostId?: string,
+): Promise<T3TaskRunLiveResponse> {
+  const [nextLevel, continueOptions] = await Promise.all([
+    resolveNextLevelUpForTask(deps, taskId, base.run, hostId ?? base.run?.hostId, base.stopReason),
+    resolveContinueOptionsForTask(deps, taskId, base.run),
+  ]);
+  return {
+    ...base,
+    ...(nextLevel ? { nextLevelUp: nextLevel } : {}),
+    ...(continueOptions ? { continueOptions } : {}),
+  };
+}
+
 /**
  * Checks the live T3 thread status when a task is opened.
  * Updates run state and Git metadata in D1, broadcasts `agent_run.updated` if changed, and syncs
@@ -1872,10 +1915,7 @@ export async function getTaskT3RunLiveStatus(
   const withNextLevel = async (
     base: T3TaskRunLiveResponse,
     hostId?: string,
-  ): Promise<T3TaskRunLiveResponse> => {
-    const nextLevel = await resolveNextLevelUpForTask(deps, taskId, base.run, hostId, base.stopReason);
-    return nextLevel ? { ...base, nextLevelUp: nextLevel } : base;
-  };
+  ): Promise<T3TaskRunLiveResponse> => enrichTaskRunLiveResponse(deps, taskId, base, hostId);
 
   let existingRun = await deps.store.getAgentRunByTaskId(taskId);
   if (!existingRun) {
@@ -1885,7 +1925,8 @@ export async function getTaskT3RunLiveStatus(
     });
   }
   if (existingRun.state === "limited") {
-    return await withNextLevel({ run: await reconcileLimitedRun(deps, existingRun), pendingQuestions: [] });
+    const reconciled = await reconcileLimitedRun(deps, existingRun);
+    return await withNextLevel({ run: reconciled, pendingQuestions: [] }, reconciled.hostId);
   }
 
   const now = deps.now ? deps.now() : Date.now();
@@ -2974,6 +3015,116 @@ async function reconcileLimitedRun(deps: T3ServiceDeps, run: AgentRun): Promise<
   return afterRunStateChange(deps, run, resumed, undefined, {
     forceWorkQueueDispatch: resumed.resumeAt !== run.resumeAt,
   });
+}
+
+/**
+ * Implements "Resume now" on a paused or retry-waiting run (#BIT-301). Calls `pickAvailableModel`
+ * immediately without waiting for `resumeAt`.
+ */
+export async function resumeTaskT3RunNow(
+  deps: T3ServiceDeps,
+  taskRef: string,
+): Promise<T3ResumeRunResponse> {
+  const task = await deps.storage.getTask(taskRef);
+  if (!task) {
+    throw new NotFoundError("task", taskRef);
+  }
+  const existingRun = await deps.store.getAgentRunByTaskId(task.id);
+  if (!existingRun) {
+    throw new NotFoundError("t3_thread", task.id);
+  }
+  const result = await resumeLimitedRunNow(failoverDeps(deps), existingRun);
+  let finalRun = result.run;
+  const changed =
+    finalRun !== existingRun &&
+    (finalRun.state !== existingRun.state ||
+      finalRun.updatedAt !== existingRun.updatedAt ||
+      finalRun.resumeAt !== existingRun.resumeAt);
+  if (changed) {
+    if (deps.publishRealtime) {
+      await deps.publishRealtime({ type: "agent_run.updated", run: finalRun }).catch(() => undefined);
+    }
+    finalRun = await afterRunStateChange(deps, existingRun, finalRun, undefined, {
+      forceWorkQueueDispatch: result.resumed || finalRun.resumeAt !== existingRun.resumeAt,
+    });
+  }
+  const enriched = await enrichTaskRunLiveResponse(
+    deps,
+    task.id,
+    { run: finalRun, pendingQuestions: [] },
+    finalRun.hostId,
+  );
+  return {
+    ...enriched,
+    resumed: result.resumed,
+    ...(result.message ? { message: result.message } : {}),
+  };
+}
+
+/**
+ * Implements "Continue on …" on a paused or stopped run (#BIT-301): switches/continues onto a
+ * confirmed model at the run's level or above.
+ */
+export async function continueTaskT3RunOnModel(
+  deps: T3ServiceDeps,
+  taskRef: string,
+  selection: T3ModelSelection,
+): Promise<T3TaskRunLiveResponse> {
+  const task = await deps.storage.getTask(taskRef);
+  if (!task) {
+    throw new NotFoundError("task", taskRef);
+  }
+  const existingRun = await deps.store.getAgentRunByTaskId(task.id);
+  if (!existingRun) {
+    throw new NotFoundError("t3_thread", task.id);
+  }
+  const continued = await continueRunOnModel(failoverDeps(deps), existingRun, selection);
+  if (deps.publishRealtime) {
+    await deps.publishRealtime({ type: "agent_run.updated", run: continued }).catch(() => undefined);
+  }
+  const finalRun = await afterRunStateChange(deps, existingRun, continued, undefined, {
+    forceWorkQueueDispatch: true,
+  });
+  return enrichTaskRunLiveResponse(
+    deps,
+    task.id,
+    { run: finalRun, pendingQuestions: [] },
+    finalRun.hostId,
+  );
+}
+
+/**
+ * Lists active (unexpired) provider health entries (`limited` / `degraded`) across the
+ * organisation's hosts or for a single host (#BIT-301).
+ */
+export async function listOrgProviderHealth(
+  store: T3D1Store,
+  options?: { hostId?: string | undefined; now?: number | undefined },
+): Promise<T3ProviderHealthResponse> {
+  const now = options?.now ?? Date.now();
+  const entries = await ignoreMissingT3Table(
+    options?.hostId
+      ? store.providerFailover.listActiveProviderHealth(options.hostId, now)
+      : store.providerFailover.listAllActiveProviderHealth(now),
+    [],
+  );
+  return { entries };
+}
+
+/**
+ * Clears provider health entries for a host + provider instance (owner-only, #BIT-301) and nudges
+ * work-queue dispatch so queued runs can resume if a slot is open.
+ */
+export async function clearHostProviderHealth(
+  deps: T3ServiceDeps,
+  input: { hostId: string; providerInstanceId: string; pool?: string | undefined },
+): Promise<void> {
+  const host = await deps.store.getConnection(input.hostId);
+  if (!host) {
+    throw new NotFoundError("t3_host", input.hostId);
+  }
+  await deps.store.providerFailover.clearProviderHealth(host.id, input.providerInstanceId, input.pool);
+  await dispatchWorkQueuesForT3(deps);
 }
 
 /**

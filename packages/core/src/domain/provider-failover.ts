@@ -250,3 +250,95 @@ export function levelForSelection(
   const fallback = projectDefaultLevel?.trim().toLowerCase();
   return fallback && fallback.length > 0 ? fallback : undefined;
 }
+
+/** One active provider limit or cooldown entry on a host (plan section 3, #BIT-301). */
+export interface ProviderHealthEntry {
+  readonly hostId: string;
+  readonly providerInstanceId: string;
+  readonly pool: string;
+  readonly status: ProviderHealthStatus;
+  readonly since: string;
+  readonly until: string;
+  readonly untilSource: ProviderHealthUntilSource;
+  readonly reason: string | null;
+}
+
+/** A confirmed model at or above a run's level, offered in the "Continue on …" action (#BIT-301). */
+export interface T3ContinueModelOption {
+  readonly providerInstanceId: string;
+  readonly model: string;
+  readonly options?: T3ModelSelectionOption[] | undefined;
+  readonly levelKey: string;
+  readonly levelLabel: string;
+  readonly available: boolean;
+  readonly unavailableStatus?: ProviderHealthStatus | undefined;
+  readonly unavailableUntil?: string | undefined;
+}
+
+export interface ListContinueModelOptionsInput {
+  readonly levels: readonly RunLevel[];
+  readonly levelKey: string | undefined;
+  readonly providerOrder: readonly string[];
+  readonly modelLevels: readonly ModelLevelCandidate[];
+  readonly health: readonly Pick<ProviderHealthEntry, "providerInstanceId" | "status" | "until">[];
+}
+
+/**
+ * Lists every confirmed model on the host at `levelKey` or any higher level (never lower),
+ * ordered by level order, host provider order, and rank (#BIT-301).
+ */
+export function listContinueModelOptions(input: ListContinueModelOptionsInput): T3ContinueModelOption[] {
+  const sortedLevels = sortRunLevels(input.levels);
+  const normalizedTarget = input.levelKey?.trim().toLowerCase();
+  const startIndex = normalizedTarget
+    ? sortedLevels.findIndex((level) => level.key.trim().toLowerCase() === normalizedTarget)
+    : -1;
+  const eligibleLevels = startIndex >= 0 ? sortedLevels.slice(startIndex) : sortedLevels;
+
+  const healthByProvider = new Map<string, Pick<ProviderHealthEntry, "status" | "until">>();
+  for (const entry of input.health) {
+    const existing = healthByProvider.get(entry.providerInstanceId);
+    if (!existing || Date.parse(entry.until) > Date.parse(existing.until)) {
+      healthByProvider.set(entry.providerInstanceId, { status: entry.status, until: entry.until });
+    }
+  }
+
+  const providerRank = (providerInstanceId: string): number => {
+    const idx = input.providerOrder.indexOf(providerInstanceId);
+    return idx >= 0 ? idx : input.providerOrder.length;
+  };
+
+  const results: T3ContinueModelOption[] = [];
+  for (const level of eligibleLevels) {
+    const normalizedLevelKey = level.key.trim().toLowerCase();
+    const candidates = input.modelLevels
+      .filter(
+        (entry) =>
+          entry.status === "confirmed" &&
+          entry.levelKey.trim().toLowerCase() === normalizedLevelKey,
+      )
+      .sort(
+        (left, right) =>
+          providerRank(left.providerInstanceId) - providerRank(right.providerInstanceId) ||
+          left.providerInstanceId.localeCompare(right.providerInstanceId) ||
+          left.rank - right.rank ||
+          left.model.localeCompare(right.model),
+      );
+    for (const candidate of candidates) {
+      const blocked = healthByProvider.get(candidate.providerInstanceId);
+      results.push({
+        providerInstanceId: candidate.providerInstanceId,
+        model: candidate.model,
+        ...(candidate.options && candidate.options.length > 0
+          ? { options: candidate.options.map((option) => ({ ...option })) }
+          : {}),
+        levelKey: level.key,
+        levelLabel: level.label,
+        available: blocked === undefined,
+        ...(blocked ? { unavailableStatus: blocked.status, unavailableUntil: blocked.until } : {}),
+      });
+    }
+  }
+  return results;
+}
+

@@ -4,6 +4,9 @@ import { TASK_RUN_BADGE_LABELS, type TaskRunBadge as TaskRunBadgeModel, type Tas
 
 const BADGE_CLASSES: Record<TaskRunBadgeKind, string> = {
   working: "border-accent/40 bg-accent-soft text-accent-ink",
+  failover_active: "border-accent/40 bg-accent-soft text-accent-ink",
+  retrying: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+  paused_limit: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
   possibly_stuck: "border-danger/40 bg-danger-soft text-danger",
   waiting_for_you: "border-accent/30 bg-accent-soft text-accent-ink",
   turn_ended: "border-dashed border-rule-strong bg-paper-2 text-ink",
@@ -11,7 +14,7 @@ const BADGE_CLASSES: Record<TaskRunBadgeKind, string> = {
   stopped: "border-rule bg-paper-3 text-ink-3",
 };
 
-/** Small run status for task cards and the task header: state plus the age of its last activity. */
+/** Small run status for task cards and the task header: state plus optional activity age and thread link. */
 export function TaskRunBadge({
   badge,
   now = new Date(),
@@ -21,11 +24,12 @@ export function TaskRunBadge({
   readonly now?: Date | undefined;
   readonly className?: string | undefined;
 }) {
-  const { kind, lastActivityAt, threadLink } = badge;
+  const { kind, label, tooltip, lastActivityAt, threadLink } = badge;
   return (
     <span
       data-testid="task-run-badge"
       data-kind={kind}
+      title={tooltip}
       className={`inline-flex max-w-full items-center gap-1.5 rounded-pill border px-2 py-0.5 text-2xs font-semibold ${BADGE_CLASSES[kind]} ${className}`}
     >
       <span
@@ -36,7 +40,7 @@ export function TaskRunBadge({
         }
         aria-hidden="true"
       />
-      <span>{TASK_RUN_BADGE_LABELS[kind]}</span>
+      <span>{label ?? TASK_RUN_BADGE_LABELS[kind]}</span>
       {lastActivityAt !== undefined && (
         <>
           <span aria-hidden="true">·</span>

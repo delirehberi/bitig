@@ -17,6 +17,7 @@ import type {
   Project,
   StorageProvider,
   T3ConnectionStatus,
+  T3ContinueModelOption,
   T3ModelCapability,
   T3PendingQuestion,
   T3ProjectMapping,
@@ -29,6 +30,7 @@ import { STATE_BADGE_CLASSES, STATE_LABELS } from "./t3-run-state";
 import { Link } from "../../routing/Link";
 import { hrefFor, taskHref, useLocationHref } from "../../routing/router";
 import {
+  continueTaskT3Run,
   dispatchTaskT3Run,
   fetchT3Capabilities,
   fetchT3Connection,
@@ -36,6 +38,7 @@ import {
   fetchT3Runs,
   fetchTaskT3Run,
   respondToTaskT3PendingRequest,
+  resumeTaskT3Run,
   startTaskT3Run,
   stopTaskT3Run,
 } from "../../services/t3";
@@ -44,6 +47,9 @@ import { useRunProfiles } from "../../domain/run-profiles";
 import { RunLevelChip } from "./RunLevelChip";
 import { RailSectionToggle } from "./RailSectionToggle";
 import { TaskRunProfileControl } from "./TaskRunProfileControl";
+import { TaskRunBanner, type TaskRunBannerAction } from "./TaskRunBanner";
+import { TaskRunProviderHistory } from "./TaskRunProviderHistory";
+import { describeRunFailover, formatFailoverProviderName, formatLocalResetTime } from "./run-failover-labels";
 import { describeResolvedSelection } from "./run-profile-labels";
 import { formatRunElapsed } from "./t3-run-usage";
 
@@ -65,6 +71,14 @@ const USE_RESOLVED_MODEL = "";
 
 function selectionKey(selection: { readonly providerInstanceId: string; readonly model: string }): string {
   return `${selection.providerInstanceId}${MODEL_KEY_SEPARATOR}${selection.model}`;
+}
+
+function defaultContinueKey(options: readonly T3ContinueModelOption[], currentKey: string): string {
+  if (currentKey && options.some((option) => selectionKey(option) === currentKey)) {
+    return currentKey;
+  }
+  const preferred = options.find((option) => option.available) ?? options[0];
+  return preferred ? selectionKey(preferred) : "";
 }
 
 interface WaitingChildDetails {
@@ -109,6 +123,9 @@ export function TaskT3Section({
   const [pendingRequestId, setPendingRequestId] = useState<string | undefined>(undefined);
   const [pendingQuestions, setPendingQuestions] = useState<T3PendingQuestion[]>([]);
   const [stopReason, setStopReason] = useState<string | undefined>(undefined);
+  const [continueOptions, setContinueOptions] = useState<T3ContinueModelOption[]>([]);
+  const [selectedContinueKey, setSelectedContinueKey] = useState("");
+  const [resumeNotice, setResumeNotice] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [connection, setConnection] = useState<T3ConnectionStatus | null>(null);
   const [mapping, setMapping] = useState<T3ProjectMapping | undefined>(undefined);
@@ -135,6 +152,12 @@ export function TaskT3Section({
     onTaskUpdatedRef.current = onTaskUpdated;
   }, [onTaskUpdated]);
 
+  const applyContinueOptions = useCallback((options: readonly T3ContinueModelOption[] | undefined) => {
+    const next = options ? [...options] : [];
+    setContinueOptions(next);
+    setSelectedContinueKey((prev) => defaultContinueKey(next, prev));
+  }, []);
+
   const refreshRunStatus = useCallback(
     async (signal?: AbortSignal) => {
       try {
@@ -143,6 +166,7 @@ export function TaskT3Section({
         setPendingRequestId(live.pendingRequestId);
         setPendingQuestions(live.pendingQuestions);
         setStopReason(live.stopReason);
+        applyContinueOptions(live.continueOptions);
         if (live.task) {
           onTaskUpdatedRef.current?.(live.task);
         }
@@ -151,7 +175,7 @@ export function TaskT3Section({
         setError(err instanceof Error ? err.message : "Could not check T3 thread status.");
       }
     },
-    [task.id],
+    [applyContinueOptions, task.id],
   );
 
   useEffect(() => {
@@ -164,6 +188,7 @@ export function TaskT3Section({
         setPendingRequestId(liveRun.pendingRequestId);
         setPendingQuestions(liveRun.pendingQuestions);
         setStopReason(liveRun.stopReason);
+        applyContinueOptions(liveRun.continueOptions);
         if (liveRun.task) {
           onTaskUpdatedRef.current?.(liveRun.task);
         }
@@ -202,7 +227,7 @@ export function TaskT3Section({
     return () => {
       controller.abort();
     };
-  }, [task.id, task.projectId]);
+  }, [applyContinueOptions, task.id, task.projectId]);
 
   const runState = run?.state;
   const runLevelKey = run?.levelKey;
@@ -305,7 +330,16 @@ export function TaskT3Section({
     if (event.run.taskId === task.id) {
       const prevState = run?.state;
       setRun(event.run);
-      if (event.run.state === "waiting_for_approval" && prevState !== "waiting_for_approval") {
+      if (event.run.state !== "limited") {
+        setResumeNotice(null);
+      }
+      if (
+        (event.run.state === "waiting_for_approval" ||
+          event.run.state === "limited" ||
+          event.run.state === "failed" ||
+          event.run.state === "stopped") &&
+        prevState !== event.run.state
+      ) {
         void refreshRunStatus();
       } else if (
         event.run.state !== "waiting_for_approval" &&
@@ -345,6 +379,7 @@ export function TaskT3Section({
   async function handleStartInT3() {
     setIsBusy(true);
     setError(null);
+    setResumeNotice(null);
     try {
       const workspaceStrategy: T3WorkspaceStrategy = useWorktree ? "worktree" : "root";
       let providerInstanceId: string | undefined;
@@ -367,6 +402,7 @@ export function TaskT3Section({
       });
       setRun(launched.run);
       setStopReason(undefined);
+      applyContinueOptions([]);
       if (onTaskUpdated) {
         onTaskUpdated(launched.task);
       }
@@ -381,6 +417,7 @@ export function TaskT3Section({
   async function handleRetryNextLevel(levelKey: string) {
     setIsBusy(true);
     setError(null);
+    setResumeNotice(null);
     try {
       const launched = await startTaskT3Run(task.id, {
         workspaceStrategy: run?.workspaceStrategy ?? "worktree",
@@ -388,6 +425,7 @@ export function TaskT3Section({
       });
       setRun(launched.run);
       setStopReason(undefined);
+      applyContinueOptions([]);
       onTaskUpdated?.(launched.task);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not retry on the next level up.");
@@ -405,6 +443,7 @@ export function TaskT3Section({
       setPendingRequestId(updated.pendingRequestId);
       setPendingQuestions(updated.pendingQuestions);
       setStopReason(updated.stopReason);
+      applyContinueOptions(updated.continueOptions);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not dispatch queued T3 thread.");
     } finally {
@@ -418,8 +457,62 @@ export function TaskT3Section({
     try {
       const updated = await stopTaskT3Run(task.id);
       setRun(updated.run);
+      applyContinueOptions(updated.continueOptions);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not stop T3 thread.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  /** Tries `pickAvailableModel` right away on a paused or retry-waiting run (#BIT-301). */
+  async function handleResumeNow() {
+    setIsBusy(true);
+    setError(null);
+    setResumeNotice(null);
+    try {
+      const result = await resumeTaskT3Run(task.id);
+      setRun(result.run);
+      applyContinueOptions(result.continueOptions);
+      if (result.resumed) {
+        setStopReason(undefined);
+        if (result.run) {
+          dispatchRealtimeEvent({ type: "agent_run.updated", run: result.run });
+        }
+      } else {
+        setResumeNotice(result.message ?? "All eligible providers are still unavailable.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resume T3 run.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  /** Continues a paused or stopped run on a confirmed model at the same level or above (#BIT-301). */
+  async function handleContinueOn(option: T3ContinueModelOption) {
+    setIsBusy(true);
+    setError(null);
+    setResumeNotice(null);
+    try {
+      const updated = await continueTaskT3Run(task.id, {
+        providerInstanceId: option.providerInstanceId,
+        model: option.model,
+        ...(option.options && option.options.length > 0 ? { options: [...option.options] } : {}),
+      });
+      setRun(updated.run);
+      setPendingRequestId(updated.pendingRequestId);
+      setPendingQuestions(updated.pendingQuestions);
+      setStopReason(updated.stopReason);
+      applyContinueOptions(updated.continueOptions);
+      if (updated.task) {
+        onTaskUpdatedRef.current?.(updated.task);
+      }
+      if (updated.run) {
+        dispatchRealtimeEvent({ type: "agent_run.updated", run: updated.run });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not continue T3 run.");
     } finally {
       setIsBusy(false);
     }
@@ -440,6 +533,7 @@ export function TaskT3Section({
       setPendingQuestions([]);
       setStopReason(undefined);
       setAnswers({});
+      applyContinueOptions(updated.continueOptions);
       if (updated.task) {
         onTaskUpdated?.(updated.task);
       }
@@ -452,6 +546,77 @@ export function TaskT3Section({
       setIsBusy(false);
     }
   }
+
+  const failoverSummary = describeRunFailover(run);
+  const selectedContinueOption =
+    continueOptions.find((option) => selectionKey(option) === selectedContinueKey) ??
+    continueOptions.find((option) => option.available) ??
+    continueOptions[0];
+  const canContinueOn =
+    Boolean(run) &&
+    !isDone &&
+    (run?.state === "limited" || run?.state === "failed" || run?.state === "stopped");
+  const isLeasingFailover = Boolean(run?.providerHistory?.at(-1)?.leasing);
+  const limitedBannerActions: TaskRunBannerAction[] | undefined =
+    run?.state === "limited" && !isLeasingFailover
+      ? [
+          {
+            id: "resume-now",
+            label: "Resume now",
+            variant: "primary",
+            onClick: () => {
+              void handleResumeNow();
+            },
+            disabled: isBusy || isDone,
+          },
+        ]
+      : undefined;
+
+  const continueOnControls =
+    canContinueOn && selectedContinueOption ? (
+      <div data-testid="t3-continue-on-controls" className="flex flex-wrap items-center gap-1.5">
+        <label htmlFor="t3-continue-model" className="sr-only">
+          Continue on model
+        </label>
+        <select
+          id="t3-continue-model"
+          aria-label="Continue on model"
+          value={selectionKey(selectedContinueOption)}
+          onChange={(e) => {
+            setSelectedContinueKey(e.target.value);
+          }}
+          disabled={isBusy}
+          className="rounded-md border border-rule bg-paper px-2 py-1 text-2xs text-ink"
+        >
+          {continueOptions.map((option) => {
+            const key = selectionKey(option);
+            const providerName = formatFailoverProviderName(option.providerInstanceId, option.model);
+            const unavailableLabel = option.unavailableStatus === "degraded" ? "degraded" : "limited";
+            const unavailableHint = !option.available
+              ? option.unavailableUntil
+                ? ` (${unavailableLabel} until ${formatLocalResetTime(option.unavailableUntil)})`
+                : ` (${unavailableLabel})`
+              : "";
+            return (
+              <option key={key} value={key}>
+                {providerName}: {option.model} · {option.levelLabel}
+                {unavailableHint}
+              </option>
+            );
+          })}
+        </select>
+        <button
+          type="button"
+          onClick={() => {
+            void handleContinueOn(selectedContinueOption);
+          }}
+          disabled={isBusy}
+          className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2.5 py-1 text-2xs font-semibold text-ink hover:bg-paper-3 disabled:opacity-50"
+        >
+          Continue on {selectedContinueOption.model}
+        </button>
+      </div>
+    ) : null;
 
   return (
     <section
@@ -586,6 +751,18 @@ export function TaskT3Section({
               </div>
             )}
 
+            {failoverSummary && (
+              <TaskRunBanner
+                testId="t3-failover-banner"
+                tone={failoverSummary.bannerTone}
+                title={failoverSummary.bannerTitle}
+                message={resumeNotice ?? failoverSummary.bannerMessage}
+                actions={limitedBannerActions}
+              >
+                {run.state === "limited" && !isLeasingFailover ? continueOnControls : null}
+              </TaskRunBanner>
+            )}
+
             {(run.branch || run.headSha || run.diffStat || run.pullRequestUrls?.length) ? (
               <div
                 data-testid="t3-git-metadata"
@@ -627,6 +804,7 @@ export function TaskT3Section({
               </div>
             ) : null}
             <RunUsageRow run={run} />
+            <TaskRunProviderHistory history={run.providerHistory} />
 
             {run.state === "waiting_subagent" && run.waitingForTaskId && (
               <div
@@ -728,13 +906,24 @@ export function TaskT3Section({
             )}
 
             {(run.state === "failed" || run.state === "stopped") && stopReason && (
-              <div
-                data-testid="t3-thread-stop-reason"
-                className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-2 text-xs text-danger"
+              <TaskRunBanner
+                testId="t3-thread-stop-reason"
+                tone="danger"
+                title={stopReason}
               >
-                <AlertTriangle size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
-                <span>{stopReason}</span>
-              </div>
+                {continueOnControls}
+              </TaskRunBanner>
+            )}
+
+            {(run.state === "failed" || run.state === "stopped") && !stopReason && continueOnControls && (
+              <TaskRunBanner
+                testId="t3-continue-banner"
+                tone="info"
+                title="Continue on another model"
+                message="Pick a confirmed model at the same level or above to continue this run."
+              >
+                {continueOnControls}
+              </TaskRunBanner>
             )}
 
             {runProfile?.nextLevelUp && !isActiveAgentRunState(run.state) && (

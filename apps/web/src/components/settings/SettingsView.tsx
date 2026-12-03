@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LegacyHierarchyPanel } from "./LegacyHierarchyPanel";
 import { McpTokensPanel } from "./McpTokensPanel";
 import { NotificationsPanel } from "./NotificationsPanel";
+import { ProviderHealthSection } from "./ProviderHealthSection";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -19,6 +20,7 @@ import {
   defaultT3HostProjectsRoot,
   type OrganisationRole,
   type Project,
+  type ProviderHealthEntry,
   type StorageMode,
   type T3ConnectionStatus,
   type T3HostConnectionStatus,
@@ -28,12 +30,14 @@ import {
 } from "@bitig/core";
 import { useOptionalAuth } from "../../auth/useAuth";
 import {
+  clearT3ProviderHealth,
   deleteT3ProjectMapping,
   disconnectT3,
   disconnectT3Host,
   fetchT3Connection,
   fetchT3Hosts,
   fetchT3ProjectMappings,
+  fetchT3ProviderHealth,
   fetchT3RemoteProjects,
   saveT3ProjectMapping,
   startT3OAuth,
@@ -436,6 +440,8 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
   const [projectsRootEdited, setProjectsRootEdited] = useState(false);
 
   const [mappings, setMappings] = useState<T3ProjectMapping[]>([]);
+  const [providerHealth, setProviderHealth] = useState<ProviderHealthEntry[]>([]);
+  const [clearingHealthKey, setClearingHealthKey] = useState<string | null>(null);
   const [remoteProjectsByHost, setRemoteProjectsByHost] = useState<Record<string, T3RemoteProject[]>>({});
   const [isLoading, setIsLoading] = useState(mode === "cloudflare");
   const [isProjectsLoading, setIsProjectsLoading] = useState(false);
@@ -489,8 +495,9 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
     Promise.all([
       fetchT3Hosts(controller.signal).catch((): T3HostConnectionStatus[] => []),
       fetchT3ProjectMappings(controller.signal),
+      fetchT3ProviderHealth(controller.signal).catch((): ProviderHealthEntry[] => []),
     ])
-      .then(async ([loadedHosts, currentMappings]) => {
+      .then(async ([loadedHosts, currentMappings, healthEntries]) => {
         let resolvedHosts = loadedHosts;
         if (resolvedHosts.length === 0) {
           const fallbackConn = await fetchT3Connection(controller.signal).catch(
@@ -504,6 +511,7 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
         if (controller.signal.aborted) return;
         setHosts(resolvedHosts);
         setMappings(currentMappings);
+        setProviderHealth(healthEntries);
         if (isOwner && resolvedHosts.length > 0) {
           await loadRemoteProjectsForHosts(resolvedHosts, controller.signal);
         }
@@ -522,6 +530,28 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
       controller.abort();
     };
   }, [isOwner, loadRemoteProjectsForHosts, mode]);
+
+  function providerHealthEntryKey(
+    entry: Pick<ProviderHealthEntry, "hostId" | "providerInstanceId" | "pool">,
+  ): string {
+    return `${entry.hostId}::${entry.providerInstanceId}::${entry.pool}`;
+  }
+
+  async function handleClearProviderHealth(entry: ProviderHealthEntry) {
+    const key = providerHealthEntryKey(entry);
+    setClearingHealthKey(key);
+    setError(null);
+    setBanner(null);
+    try {
+      await clearT3ProviderHealth(entry.hostId, entry.providerInstanceId, entry.pool);
+      setProviderHealth((prev) => prev.filter((item) => providerHealthEntryKey(item) !== key));
+      setBanner(`Cleared ${entry.providerInstanceId} health status.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not clear provider health.");
+    } finally {
+      setClearingHealthKey(null);
+    }
+  }
 
   async function handleConnect(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -758,6 +788,13 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
             </div>
           )}
         </section>
+
+        <ProviderHealthSection
+          hosts={hosts}
+          entries={providerHealth}
+          isLoading={isLoading}
+          canClear={false}
+        />
       </div>
     );
   }
@@ -1074,6 +1111,17 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
           </div>
         )}
       </section>
+
+      <ProviderHealthSection
+        hosts={hosts}
+        entries={providerHealth}
+        isLoading={isLoading}
+        canClear={true}
+        clearingKey={clearingHealthKey}
+        onClear={(entry) => {
+          void handleClearProviderHealth(entry);
+        }}
+      />
     </div>
   );
 }

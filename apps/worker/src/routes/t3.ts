@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import {
   CheckHostFolderInputSchema,
+  ContinueT3RunInputSchema,
   MAX_PARALLEL_CHILDREN_MAX,
   MAX_PARALLEL_CHILDREN_MIN,
   NotFoundError,
@@ -43,6 +44,9 @@ import {
   type HostFolderDeps,
 } from "../t3/host-folders";
 import {
+  FailoverConflictError,
+  clearHostProviderHealth,
+  continueTaskT3RunOnModel,
   createActiveT3McpClient,
   drainAllQueuedT3Runs,
   getT3ConnectionStatus,
@@ -50,6 +54,7 @@ import {
   getUmbrellaChildrenStatus,
   launchProjectThreadInT3,
   launchTaskInT3,
+  listOrgProviderHealth,
   listProjectT3ThreadsLive,
   listT3HostConnectionStatuses,
   listT3ModelCapabilities,
@@ -58,6 +63,7 @@ import {
   replyToTaskT3Run,
   resolveTaskRunProfileWithSelection,
   respondToTaskT3Request,
+  resumeTaskT3RunNow,
   sendProjectT3Message,
   settleProjectT3Thread,
   startReadyChildrenInT3,
@@ -117,6 +123,9 @@ export function buildServiceDeps(c: Context<AppEnv>): T3ServiceDeps {
 }
 
 export function handleT3RouteError(err: unknown, c: Context<AppEnv>): Response {
+  if (err instanceof FailoverConflictError) {
+    return c.json({ error: err.code, message: err.message }, HTTP_CONFLICT);
+  }
   if (err instanceof T3ModelSwitchConflictError) {
     return c.json({ error: err.code, message: err.message, state: err.state }, HTTP_CONFLICT);
   }
@@ -532,6 +541,27 @@ export const t3ApiRouter = new Hono<AppEnv>()
     const result = await listT3RunsLive(buildServiceDeps(c));
     return c.json(result);
   })
+  // Active provider health ledger per host (#BIT-301): readable by all org members, clearable by owners only.
+  .get("/provider-health", async (c) => {
+    const store = new T3D1Store(c.env.DB, c.get("orgId"));
+    const result = await listOrgProviderHealth(store, {
+      hostId: readHostIdQuery(c.req.query("hostId")),
+    });
+    return c.json(result);
+  })
+  .delete("/hosts/:hostId/provider-health/:providerInstanceId", async (c) => {
+    requireOrgOwner(c);
+    const hostId = c.req.param("hostId");
+    const providerInstanceId = c.req.param("providerInstanceId");
+    const rawPool = c.req.query("pool")?.trim();
+    const pool = rawPool !== undefined && rawPool.length > 0 ? rawPool : undefined;
+    try {
+      await clearHostProviderHealth(buildServiceDeps(c), { hostId, providerInstanceId, pool });
+      return c.body(null, HTTP_NO_CONTENT);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
   .put(
     "/mappings/:projectId",
     zValidator("json", UpsertT3ProjectMappingInputSchema, (result, c) => {
@@ -919,6 +949,34 @@ export const t3TaskRunsRouter = new Hono<AppEnv>()
       return handleT3RouteError(err, c);
     }
   })
+  .post("/:id/t3-run/resume", async (c) => {
+    const id = c.req.param("id");
+    try {
+      const result = await resumeTaskT3RunNow(buildServiceDeps(c), id);
+      return c.json(result);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
+  .post(
+    "/:id/t3-run/continue",
+    zValidator("json", ContinueT3RunInputSchema, (result, c) => {
+      if (!result.success) {
+        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
+      }
+      return undefined;
+    }),
+    async (c) => {
+      const id = c.req.param("id");
+      const input = c.req.valid("json");
+      try {
+        const result = await continueTaskT3RunOnModel(buildServiceDeps(c), id, input.selection);
+        return c.json(result);
+      } catch (err) {
+        return handleT3RouteError(err, c);
+      }
+    },
+  )
   .post(
     "/:id/t3-run/respond",
     zValidator("json", RespondT3PendingRequestInputSchema, (result, c) => {

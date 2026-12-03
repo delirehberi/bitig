@@ -16,9 +16,12 @@
  */
 
 import {
+  ValidationError,
   classifyRunStop,
   inferProviderFamily,
+  isSameT3ModelSelection,
   levelForSelection,
+  listContinueModelOptions,
   pickAvailableModel,
   readEffortOption,
   toTimestamp,
@@ -34,6 +37,7 @@ import {
   type RunStopClassification,
   type RuntimeModel,
   type StorageProvider,
+  type T3ContinueModelOption,
   type T3ModelSelection,
 } from "@bitig/core";
 import type { T3D1Store } from "@bitig/storage-d1";
@@ -277,7 +281,12 @@ function clearLease(history: readonly AgentRunProviderVisit[] | undefined): Agen
  * Executes a continuation step whose lease (and host concurrency slot) has already been claimed.
  * On completion or failure the lease flag and `resumeAt` are cleared.
  */
-async function executeLeasedContinuation(deps: FailoverDeps, leased: AgentRun, now: number): Promise<AgentRun> {
+async function executeLeasedContinuation(
+  deps: FailoverDeps,
+  leased: AgentRun,
+  now: number,
+  options?: { manual?: boolean | undefined },
+): Promise<AgentRun> {
   const history = leased.providerHistory ?? [];
   const target = history.at(-1);
   if (!target) return leased;
@@ -286,7 +295,11 @@ async function executeLeasedContinuation(deps: FailoverDeps, leased: AgentRun, n
   const switching = target.providerInstanceId !== leased.providerInstanceId || target.model !== leased.model;
   const kind: ContinuationKind = switching ? "switch" : target.retriedAt ? "retry" : "resume";
   const handle = { hostId: leased.hostId, sessionId: leased.threadId };
-  const stopMessage = previous?.leftReason ? `${label(previous)} ${REASON_TEXT[previous.leftReason]}` : "a provider error";
+  const stopMessage = previous?.leftReason
+    ? `${label(previous)} ${REASON_TEXT[previous.leftReason]}`
+    : options?.manual
+      ? "a person chose to continue on this model"
+      : "a provider error";
   const clientRequestId = `failover:${leased.id}:${String(history.length)}:${String(Date.parse(target.retriedAt ?? target.startedAt))}`;
   try {
     if (switching) {
@@ -329,8 +342,9 @@ async function executeLeasedContinuation(deps: FailoverDeps, leased: AgentRun, n
     taskId: leased.taskId,
     authorType: "agent",
     author: deps.commentAuthor,
-    body:
-      kind === "switch"
+    body: options?.manual
+      ? `Continued on ${label(target)}${target.levelKey ? ` at level ${target.levelKey}` : ""}.`
+      : kind === "switch"
         ? `${stopMessage}. Continued in place on ${label(target)}${target.levelKey ? ` at level ${target.levelKey}` : ""}.`
         : kind === "retry"
           ? `${label(target)} stopped with a temporary provider error. Bitig retried it once on the same provider.`
@@ -563,4 +577,277 @@ export async function resumeLimitedRun(deps: FailoverDeps, run: AgentRun): Promi
   if (task?.status !== "in_progress" || task.needsHuman) return run;
   if (target.leftAt) return isPlaced(run) ? resumePausedRun(deps, run, target, task.projectId, now) : run;
   return performContinuation(deps, run, now);
+}
+
+/** Raised when a manual failover/continue action cannot acquire a host slot or the run changed concurrently. */
+export class FailoverConflictError extends Error {
+  override readonly name = "FailoverConflictError";
+  readonly code = "failover_conflict";
+}
+
+export interface ResumeLimitedRunNowResult {
+  readonly run: AgentRun;
+  readonly resumed: boolean;
+  readonly message?: string | undefined;
+}
+
+const CONTINUABLE_STATES: ReadonlySet<AgentRunState> = new Set(["limited", "failed", "stopped"]);
+
+/**
+ * Lists every confirmed model on the run's host at the run's level or above, annotated with live
+ * provider health so the web UI can render the "Continue on …" picker (#BIT-301).
+ */
+export async function listRunContinueOptions(
+  store: Pick<T3D1Store, "listRunLevels" | "getProjectRunSettings" | "providerFailover">,
+  run: Pick<AgentRun, "hostId" | "providerInstanceId" | "model" | "levelKey">,
+  projectId: string,
+  now: number,
+): Promise<T3ContinueModelOption[]> {
+  if (!run.hostId) return [];
+  const failover = store.providerFailover;
+  const [modelLevels, health, levels, settings] = await Promise.all([
+    failover.listModelLevels(run.hostId),
+    failover.listActiveProviderHealth(run.hostId, now),
+    store.listRunLevels({ hostId: run.hostId, now }),
+    store.getProjectRunSettings(projectId),
+  ]);
+  const levelKey =
+    run.levelKey ??
+    (run.providerInstanceId && run.model
+      ? levelForSelection(
+          { providerInstanceId: run.providerInstanceId, model: run.model },
+          modelLevels,
+          settings?.defaultRunLevel,
+        )
+      : settings?.defaultRunLevel);
+  const providerOrder = await failover.getHostProviderOrder(run.hostId, hostProviders(modelLevels, undefined));
+  return listContinueModelOptions({ levels, levelKey, providerOrder, modelLevels, health });
+}
+
+/**
+ * Implements "Resume now" (#BIT-301): tries `pickAvailableModel` immediately for a paused run (or
+ * executes a waiting transient retry immediately), ignoring `resumeAt > now`.
+ */
+export async function resumeLimitedRunNow(
+  deps: FailoverDeps,
+  run: AgentRun,
+): Promise<ResumeLimitedRunNowResult> {
+  if (run.state !== "limited") {
+    return { run, resumed: false, message: "This run is not paused or waiting to retry." };
+  }
+  const now = deps.now?.() ?? Date.now();
+  const task = await deps.storage.getTask(run.taskId);
+  if (task?.status !== "in_progress") {
+    return { run, resumed: false, message: "Only in-progress tasks can be resumed." };
+  }
+  if (task.needsHuman) {
+    return { run, resumed: false, message: "Resolve the open human request on this task before resuming." };
+  }
+
+  const target = run.providerHistory?.at(-1);
+  if (target?.leasing && run.resumeAt && Date.parse(run.resumeAt) > now) {
+    return { run, resumed: false, message: "A failover attempt is already in progress." };
+  }
+
+  if (target && !target.leftAt) {
+    const history = run.providerHistory ?? [];
+    const leased = await deps.store.claimAgentRunFailover(
+      run,
+      { resumeAt: iso(now + CONTINUATION_LEASE_MS), providerHistory: withLease(history), requireHostSlot: true },
+      now,
+    );
+    if (!leased) {
+      return {
+        run: await reread(deps, run),
+        resumed: false,
+        message: "The host is at its concurrency limit right now. Bitig will resume once a slot opens.",
+      };
+    }
+    const continued = await executeLeasedContinuation(deps, leased, now);
+    return continued.state === "working"
+      ? { run: continued, resumed: true }
+      : { run: continued, resumed: false, message: "Could not resume the run. Check the latest task comment for details." };
+  }
+
+  if (!isPlaced(run)) {
+    return { run, resumed: false, message: "This run has no recorded host or model." };
+  }
+  const pickInput = await loadPickInput(deps, run, task.projectId, now);
+  if (!pickInput) {
+    return {
+      run,
+      resumed: false,
+      message: "The run's level is unknown, so Bitig cannot pick an equivalent model automatically. Use Continue on to choose a model.",
+    };
+  }
+  const picked = pickAvailableModel({
+    ...pickInput,
+    ...(target ? { preferred: selectionOf(target) } : {}),
+  });
+  if (!picked.available) {
+    const updated =
+      picked.until && picked.until !== run.resumeAt
+        ? ((await deps.store.claimAgentRunFailover(run, { resumeAt: picked.until }, now)) ?? (await reread(deps, run)))
+        : run;
+    return {
+      run: updated,
+      resumed: false,
+      message: picked.until
+        ? `No eligible provider is available yet (next reset at ${picked.until}).`
+        : "No eligible provider is available right now.",
+    };
+  }
+  const switching = picked.selection.providerInstanceId !== run.providerInstanceId || picked.selection.model !== run.model;
+  const checkpointAt = await latestCheckpointAt(deps, run.taskId);
+  const leased = await deps.store.claimAgentRunFailover(
+    run,
+    {
+      resumeAt: iso(now + CONTINUATION_LEASE_MS),
+      ...(switching ? { failoverAttempt: (run.failoverAttempt ?? 0) + 1 } : {}),
+      providerHistory: withLease([...historyOf(run), nextVisit(picked, now, run.headSha, checkpointAt)]),
+      requireHostSlot: true,
+    },
+    now,
+  );
+  if (!leased) {
+    return {
+      run: await reread(deps, run),
+      resumed: false,
+      message: "The host is at its concurrency limit right now. Bitig will resume once a slot opens.",
+    };
+  }
+  const continued = await executeLeasedContinuation(deps, leased, now);
+  return continued.state === "working"
+    ? { run: continued, resumed: true }
+    : { run: continued, resumed: false, message: "Could not resume the run. Check the latest task comment for details." };
+}
+
+/**
+ * Implements "Continue on …" (#BIT-301): switches/continues a paused or stopped run onto a
+ * confirmed model at the run's level or above. Rejects unconfirmed or lower-level models.
+ */
+export async function continueRunOnModel(
+  deps: FailoverDeps,
+  run: AgentRun,
+  selection: T3ModelSelection,
+): Promise<AgentRun> {
+  if (!CONTINUABLE_STATES.has(run.state)) {
+    throw new ValidationError("continueRun", [
+      {
+        code: "custom",
+        path: ["state"],
+        message: `Cannot continue a run in state "${run.state}". Continue is available only for paused, failed, or stopped runs.`,
+        input: run.state,
+      },
+    ]);
+  }
+  if (!isPlaced(run)) {
+    throw new ValidationError("continueRun", [
+      {
+        code: "custom",
+        path: ["hostId"],
+        message: "This run has no recorded host or model and cannot be continued.",
+        input: run.taskId,
+      },
+    ]);
+  }
+  const now = deps.now?.() ?? Date.now();
+  const task = await deps.storage.getTask(run.taskId);
+  if (task?.status !== "in_progress") {
+    throw new ValidationError("continueRun", [
+      {
+        code: "custom",
+        path: ["taskId"],
+        message: "Only in-progress tasks can be continued.",
+        input: run.taskId,
+      },
+    ]);
+  }
+  if (task.needsHuman) {
+    throw new ValidationError("continueRun", [
+      {
+        code: "custom",
+        path: ["needsHuman"],
+        message: "Resolve the open human request on this task before continuing.",
+        input: run.taskId,
+      },
+    ]);
+  }
+
+  const options = await listRunContinueOptions(deps.store, run, task.projectId, now);
+  const matched =
+    options.find((option) =>
+      isSameT3ModelSelection(
+        {
+          providerInstanceId: option.providerInstanceId,
+          model: option.model,
+          ...(option.options ? { options: option.options } : {}),
+        },
+        selection,
+      ),
+    ) ??
+    (!selection.options?.length
+      ? options.find(
+          (option) =>
+            option.providerInstanceId === selection.providerInstanceId && option.model === selection.model,
+        )
+      : undefined);
+
+  if (!matched) {
+    throw new ValidationError("continueRun", [
+      {
+        code: "custom",
+        path: ["selection"],
+        message: "Selected model must be a confirmed model at the run's level or above.",
+        input: selection,
+      },
+    ]);
+  }
+
+  const effectiveSelection: T3ModelSelection = {
+    providerInstanceId: matched.providerInstanceId,
+    model: matched.model,
+    ...(matched.options && matched.options.length > 0
+      ? { options: matched.options.map((option) => ({ ...option })) }
+      : {}),
+  };
+
+  const history = historyOf(run).map(withoutLease);
+  const lastIndex = history.length - 1;
+  const last = history[lastIndex];
+  if (last && !last.leftAt) {
+    history[lastIndex] = { ...last, leftAt: iso(now) };
+  }
+
+  const checkpointAt = await latestCheckpointAt(deps, run.taskId);
+  const visit: AgentRunProviderVisit = {
+    providerInstanceId: effectiveSelection.providerInstanceId,
+    model: effectiveSelection.model,
+    ...(effectiveSelection.options ? { options: effectiveSelection.options } : {}),
+    levelKey: matched.levelKey,
+    startedAt: iso(now),
+    ...baseline(run.headSha, checkpointAt),
+  };
+
+  const switching =
+    effectiveSelection.providerInstanceId !== run.providerInstanceId ||
+    effectiveSelection.model !== run.model;
+
+  const leased = await deps.store.claimAgentRunFailover(
+    run,
+    {
+      state: "limited",
+      resumeAt: iso(now + CONTINUATION_LEASE_MS),
+      ...(switching ? { failoverAttempt: (run.failoverAttempt ?? 0) + 1 } : {}),
+      providerHistory: withLease([...history, visit]),
+      requireHostSlot: true,
+    },
+    now,
+  );
+  if (!leased) {
+    throw new FailoverConflictError(
+      "Could not continue the run right now because the host is at its concurrency limit or the run state changed.",
+    );
+  }
+  return executeLeasedContinuation(deps, leased, now, { manual: true });
 }

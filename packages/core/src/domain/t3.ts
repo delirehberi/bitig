@@ -8,6 +8,7 @@ import {
 import { CommentAuthorSchema, CommentBodySchema, HierarchyModeSchema, IdSchema, TaskActorSchema, TimestampSchema } from "./schemas";
 import type { Checkpoint, Comment, Task } from "./types";
 import type { AgentRunChild } from "./run-profile";
+import type { ProviderHealthEntry, T3ContinueModelOption } from "./provider-failover";
 import { COMMENT_BODY_MAX, NEEDS_HUMAN_MAX } from "./constants";
 import { BitigError, ERROR_CODES, ValidationError } from "./errors";
 import { HOST_PROJECTS_ROOT_CONTAINER, HOST_PROJECTS_ROOT_USER, HostFolderPathSchema } from "./host-folder";
@@ -464,7 +465,29 @@ export interface T3TaskRunLiveResponse {
         readonly selection?: T3ModelSelection | undefined;
       }
     | undefined;
+  /**
+   * Confirmed models on the run's host at the same level or above, offered in the "Continue on …"
+   * picker when a run is paused or stopped (#BIT-301).
+   */
+  readonly continueOptions?: readonly T3ContinueModelOption[] | undefined;
 }
+
+/** Response from `POST /api/tasks/:id/t3-run/resume` ("Resume now", #BIT-301). */
+export interface T3ResumeRunResponse extends T3TaskRunLiveResponse {
+  readonly resumed: boolean;
+  readonly message?: string | undefined;
+}
+
+/** Response from `GET /api/t3/provider-health` (#BIT-301). */
+export interface T3ProviderHealthResponse {
+  readonly entries: readonly ProviderHealthEntry[];
+}
+
+/** Request body for `POST /api/tasks/:id/t3-run/continue` ("Continue on …", #BIT-301). */
+export const ContinueT3RunInputSchema = z.strictObject({
+  selection: T3ModelSelectionSchema,
+});
+export type ContinueT3RunInput = z.input<typeof ContinueT3RunInputSchema>;
 
 /**
  * Thread statuses the live "Working now" view asks `t3_thread_list` for (#BIT-218). Filtering on

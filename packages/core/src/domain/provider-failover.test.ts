@@ -5,6 +5,7 @@ import {
   carryEffortOption,
   inferProviderFamily,
   levelForSelection,
+  listContinueModelOptions,
   pickAvailableModel,
   readEffortOption,
   type ModelLevelCandidate,
@@ -277,3 +278,47 @@ describe("inferProviderFamily", () => {
     expect(inferProviderFamily("ollama")).toBeUndefined();
   });
 });
+
+describe("listContinueModelOptions (#BIT-301)", () => {
+  it("returns confirmed models at the run's level or above (never lower or suggested) with health state", () => {
+    const options = listContinueModelOptions({
+      levels: LEVELS,
+      levelKey: "standard",
+      providerOrder: [CLAUDE, CODEX, GEMINI],
+      modelLevels: [
+        ...MODEL_LEVELS,
+        mapping(CLAUDE, "claude-haiku", "cheap"),
+        mapping(CODEX, "gpt-unconfirmed", "standard", { status: "suggested" }),
+        mapping(GEMINI, "gemini-rejected", "strong", { status: "rejected" }),
+      ],
+      health: [{ providerInstanceId: CLAUDE, status: "limited", until: RESET_EARLY }],
+    });
+
+    expect(options.map((item) => `${item.levelKey}:${item.providerInstanceId}:${item.model}:${String(item.available)}`)).toEqual([
+      `standard:${CLAUDE}:claude-sonnet:false`,
+      `standard:${CODEX}:gpt-codex:true`,
+      `strong:${CLAUDE}:claude-opus:false`,
+      `strong:${CODEX}:gpt-codex-max:true`,
+      `strong:${GEMINI}:gemini-pro:true`,
+    ]);
+    expect(options[0]).toMatchObject({
+      levelLabel: "Standard",
+      unavailableStatus: "limited",
+      unavailableUntil: RESET_EARLY,
+    });
+  });
+
+  it("includes every confirmed level when the run's level is unknown", () => {
+    const options = listContinueModelOptions({
+      levels: LEVELS,
+      levelKey: undefined,
+      providerOrder: [CLAUDE, CODEX, GEMINI],
+      modelLevels: [...MODEL_LEVELS, mapping(CLAUDE, "claude-haiku", "cheap")],
+      health: [],
+    });
+
+    expect(options.some((item) => item.levelKey === "cheap")).toBe(true);
+    expect(options.some((item) => item.levelKey === "strong")).toBe(true);
+  });
+});
+

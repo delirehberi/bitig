@@ -153,6 +153,22 @@ describe("D1ProviderFailoverStore (BIT-294)", () => {
     expect(await store.listActiveProviderHealth(HOST_ID, AFTER_RESET)).toEqual([]);
   });
 
+  it("lists active provider health across hosts and clears a provider's health row (#BIT-301)", async () => {
+    await store.recordProviderHealth({ hostId: HOST_ID, providerInstanceId: CLAUDE, status: "limited", untilSource: "parsed", until: RESET, now: NOW, reason: "Claude at limit" });
+    await store.recordProviderHealth({ hostId: OTHER_HOST_ID, providerInstanceId: CODEX, status: "degraded", untilSource: "default", until: RESET, now: NOW, reason: "529 overloaded" });
+
+    const all = await store.listAllActiveProviderHealth(NOW);
+    expect(all.map((entry) => `${entry.hostId}:${entry.providerInstanceId}:${entry.status}`)).toEqual([
+      `${HOST_ID}:${CLAUDE}:limited`,
+      `${OTHER_HOST_ID}:${CODEX}:degraded`,
+    ]);
+
+    expect(await store.clearProviderHealth(HOST_ID, CLAUDE)).toBe(true);
+    expect(await store.clearProviderHealth(HOST_ID, CLAUDE)).toBe(false);
+    expect(await store.listActiveProviderHealth(HOST_ID, NOW)).toEqual([]);
+    expect(await store.listActiveProviderHealth(OTHER_HOST_ID, NOW)).toHaveLength(1);
+  });
+
   it("builds the default Claude, OpenAI, Gemini order from the host's providers until one is saved", async () => {
     const hostProviders = [
       { providerInstanceId: GEMINI, family: "gemini" as const },
