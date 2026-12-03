@@ -426,6 +426,44 @@ describe("UmbrellaChildrenPanel & umbrella progress UI (#BIT-191)", () => {
     expect(within(row190).getByText("Merged \u00b7 9999999")).toBeInTheDocument();
   });
 
+  it("reloads on task_run_profile.updated and shows the next run's level and model beside the last run's model", async () => {
+    const base = makeChildrenStatus();
+    const withNextRun = (nextRunLevelLabel: string, nextRunModel: string) =>
+      makeChildrenStatus({
+        children: base.children.map((child) =>
+          child.taskId === CHILD_190.id
+            ? {
+                ...child,
+                runState: "finished",
+                levelLabel: "Cheap",
+                model: "gpt-5.4-mini",
+                nextRunLevelLabel,
+                nextRunModel,
+              }
+            : child,
+        ),
+      });
+    const fetchSpy = vi
+      .spyOn(t3Service, "fetchUmbrellaChildren")
+      .mockResolvedValueOnce(withNextRun("Cheap", "gpt-5.4-mini"))
+      .mockResolvedValue(withNextRun("High", "claude-opus-4-7"));
+
+    render(<UmbrellaChildrenPanel task={UMBRELLA} />);
+    const panel = await screen.findByTestId("umbrella-children-panel");
+    const row190 = within(panel).getByTestId("umbrella-child-row-BIT-190");
+    expect(within(row190).getByText("last run")).toBeInTheDocument();
+    expect(within(row190).getByText("Cheap · gpt-5.4-mini")).toBeInTheDocument();
+
+    act(() => {
+      dispatchRealtimeEvent({ type: "task_run_profile.updated", taskId: CHILD_190.id });
+    });
+
+    await waitFor(() => {
+      expect(within(row190).getByText("High · claude-opus-4-7")).toBeInTheDocument();
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
   it("renders inside TaskDetailModal and TaskDetailPage for umbrella tasks", async () => {
     const storage = new InMemoryStorage();
     vi.spyOn(t3Service, "fetchT3Connection").mockResolvedValue({ connected: true });

@@ -3480,6 +3480,9 @@ async function evaluateUmbrellaChildren(
 
     const levelKey = childRun?.levelKey ?? resolved.levelKey ?? profile?.level;
     const levelLabel = levelKey ? (levelsByKey.get(levelKey)?.label ?? levelKey) : undefined;
+    const nextRunLevelLabel = resolved.levelKey
+      ? (levelsByKey.get(resolved.levelKey)?.label ?? resolved.levelKey)
+      : undefined;
     const providerInstanceId = childRun?.providerInstanceId ?? resolved.selection?.providerInstanceId;
     const model = childRun?.model ?? resolved.selection?.model;
     const effort =
@@ -3535,6 +3538,8 @@ async function evaluateUmbrellaChildren(
       ...(levelLabel !== undefined ? { levelLabel } : {}),
       ...(providerInstanceId !== undefined ? { providerInstanceId } : {}),
       ...(model !== undefined ? { model } : {}),
+      ...(childRun && nextRunLevelLabel ? { nextRunLevelLabel } : {}),
+      ...(childRun && resolved.selection?.model ? { nextRunModel: resolved.selection.model } : {}),
       ...(effort !== undefined ? { effort } : {}),
       profileSource,
       ...(profile?.touches !== undefined ? { touches: profile.touches } : {}),
@@ -4924,6 +4929,7 @@ export async function suggestTaskRunProfile(
     updatedBy: options?.actor ?? "router",
     now,
   });
+  await deps.publishRealtime?.({ type: "task_run_profile.updated", taskId: task.id });
 
   const updated = await resolveTaskRunProfileWithSelection(deps, task.id, {
     hostId: targetHostId,

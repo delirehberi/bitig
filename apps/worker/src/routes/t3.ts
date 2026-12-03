@@ -773,6 +773,7 @@ export const t3TaskRunsRouter = new Hono<AppEnv>()
         ...(body.confidence !== undefined ? { confidence: body.confidence } : {}),
         updatedBy: c.get("user")?.id ?? c.req.header("X-Bitig-Actor") ?? "you",
       });
+      await deps.publishRealtime?.({ type: "task_run_profile.updated", taskId: task.id });
       const { resolved, nextLevelUp, routerEnabled } = await resolveTaskRunProfileWithSelection(deps, task.id, {
         hostId: readHostIdQuery(c.req.query("hostId")),
       });
@@ -792,6 +793,7 @@ export const t3TaskRunsRouter = new Hono<AppEnv>()
     }
     const deps = buildServiceDeps(c);
     await deps.store.deleteTaskRunProfile(task.id);
+    await deps.publishRealtime?.({ type: "task_run_profile.updated", taskId: task.id });
     const { resolved, nextLevelUp, routerEnabled } = await resolveTaskRunProfileWithSelection(deps, task.id, {
       hostId: readHostIdQuery(c.req.query("hostId")),
     });

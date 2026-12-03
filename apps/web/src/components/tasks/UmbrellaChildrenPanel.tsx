@@ -302,6 +302,12 @@ export function UmbrellaChildrenPanel({
       }
       return;
     }
+    if (event.type === "task_run_profile.updated") {
+      if (event.taskId === task.id || status?.children.some((c) => c.taskId === event.taskId)) {
+        void load({ quiet: true });
+      }
+      return;
+    }
     if (
       event.type === "task.updated" ||
       event.type === "task.created" ||
@@ -540,6 +546,7 @@ export function UmbrellaChildrenPanel({
         {status.children.map((child) => {
           const stateBadge = describeChildState(child);
           const { tier, modelSummary } = formatTierAndModel(child);
+          const hasRun = child.runState !== undefined;
           const safeLink = cleanT3Link(child.link);
           const childRef = child.code ?? child.taskId;
           const isStoppingThis = stoppingTaskId === child.taskId;
@@ -641,10 +648,22 @@ export function UmbrellaChildrenPanel({
                   )}
                   {modelSummary && (
                     <span
-                      title="Resolved model"
+                      title={hasRun ? "Model of the last run" : "Resolved model"}
                       className="rounded border border-rule bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2"
                     >
+                      {hasRun && <span className="mr-1 font-sans text-ink-3">last run</span>}
                       {modelSummary}
+                    </span>
+                  )}
+                  {hasRun && (child.nextRunLevelLabel !== undefined || child.nextRunModel !== undefined) && (
+                    <span
+                      title="Level and model the run profile resolves to for the next run"
+                      className="rounded border border-dashed border-rule px-1.5 py-0.5 text-ink-2"
+                    >
+                      <span className="mr-1 text-ink-3">next run</span>
+                      <span className="font-mono">
+                        {[child.nextRunLevelLabel, child.nextRunModel].filter(Boolean).join(" · ")}
+                      </span>
                     </span>
                   )}
                   <T3GitBadges

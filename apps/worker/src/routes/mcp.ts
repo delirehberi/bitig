@@ -233,7 +233,7 @@ export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
                 ]);
               }
             }
-            return await t3Deps.store.saveTaskRunProfile({
+            const saved = await t3Deps.store.saveTaskRunProfile({
               taskId: input.taskId,
               ...(input.level !== undefined ? { level: input.level } : {}),
               ...(input.effort !== undefined ? { effort: input.effort } : {}),
@@ -244,6 +244,8 @@ export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
               source: input.source,
               updatedBy: c.get("user")?.id ?? input.actor,
             });
+            await t3Deps.publishRealtime?.({ type: "task_run_profile.updated", taskId: input.taskId });
+            return saved;
           },
           suggestTaskRunProfile: async (input) => {
             const role = c.get("orgRole");

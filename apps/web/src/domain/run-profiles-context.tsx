@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { RunLevel } from "@bitig/core";
+import { useRealtimeEvent } from "../hooks/useRealtime";
 import { fetchRunProfiles, type StoredRunProfile } from "../services/run-orchestration";
 import { RunProfilesContext, type RunProfilesValue } from "./run-profiles";
 
@@ -15,6 +16,12 @@ interface RunProfilesProviderProps {
 export function RunProfilesProvider({ enabled, scopeKey, children }: RunProfilesProviderProps) {
   const [profiles, setProfiles] = useState<ReadonlyMap<string, StoredRunProfile>>(new Map());
   const [levels, setLevelsState] = useState<readonly RunLevel[]>([]);
+  const [reloadCount, setReloadCount] = useState(0);
+
+  useRealtimeEvent((event) => {
+    if (!enabled) return;
+    if (event.type === "task_run_profile.updated") setReloadCount((count) => count + 1);
+  });
 
   useEffect(() => {
     if (!enabled) return;
@@ -33,7 +40,7 @@ export function RunProfilesProvider({ enabled, scopeKey, children }: RunProfiles
     return () => {
       controller.abort();
     };
-  }, [enabled, scopeKey]);
+  }, [enabled, scopeKey, reloadCount]);
 
   const setProfile = useCallback((taskId: string, profile: StoredRunProfile | null) => {
     setProfiles((prev) => {

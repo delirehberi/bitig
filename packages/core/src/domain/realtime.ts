@@ -80,6 +80,10 @@ export const RealtimeEventSchema = z.discriminatedUnion("type", [
     child: AgentRunChildSchema,
   }),
   z.strictObject({
+    type: z.literal("task_run_profile.updated"),
+    taskId: IdSchema,
+  }),
+  z.strictObject({
     type: z.literal("sync"),
   }),
 ]);

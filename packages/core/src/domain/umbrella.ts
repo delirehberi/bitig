@@ -671,7 +671,11 @@ export interface UmbrellaChildItem {
   readonly levelKey?: string | undefined;
   readonly levelLabel?: string | undefined;
   readonly providerInstanceId?: string | undefined;
+  /** Model of the child's last run when it has one; otherwise the model the profile resolves to. */
   readonly model?: string | undefined;
+  /** Level and model the child's run profile resolves to for its next run. Set only when the child has a run. */
+  readonly nextRunLevelLabel?: string | undefined;
+  readonly nextRunModel?: string | undefined;
   readonly effort?: string | undefined;
   readonly profileSource?: RunSelectionSource | undefined;
   readonly touches?: readonly string[] | undefined;
