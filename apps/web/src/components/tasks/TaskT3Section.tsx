@@ -48,6 +48,7 @@ import { RunLevelChip } from "./RunLevelChip";
 import { RailSectionToggle } from "./RailSectionToggle";
 import { TaskRunProfileControl } from "./TaskRunProfileControl";
 import { TaskRunBanner, type TaskRunBannerAction } from "./TaskRunBanner";
+import { RunLogDrawer } from "./run-log/RunLogDrawer";
 import { TaskRunProviderHistory } from "./TaskRunProviderHistory";
 import { describeRunFailover, formatFailoverProviderName, formatLocalResetTime } from "./run-failover-labels";
 import { describeResolvedSelection } from "./run-profile-labels";
@@ -142,6 +143,7 @@ export function TaskT3Section({
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [runLogOpen, setRunLogOpen] = useState(false);
   /** Another task's active root-checkout run, looked up while the worktree box is unchecked (#BIT-134). */
   const [rootBusyRun, setRootBusyRun] = useState<AgentRun | null>(null);
   /** Child task details when this umbrella session is in `waiting_subagent` (#BIT-141). */
@@ -804,6 +806,22 @@ export function TaskT3Section({
               </div>
             ) : null}
             <RunUsageRow run={run} />
+            <button
+              type="button"
+              onClick={() => { setRunLogOpen(true); }}
+              aria-haspopup="dialog"
+              aria-expanded={runLogOpen}
+              className="self-start rounded-md border border-rule bg-paper px-2.5 py-1 text-2xs font-medium text-ink-2 transition-colors hover:text-ink"
+            >
+              Run log
+            </button>
+            {runLogOpen && (
+              <RunLogDrawer
+                taskId={task.id}
+                checklist={task.checklist}
+                onClose={() => { setRunLogOpen(false); }}
+              />
+            )}
             <TaskRunProviderHistory history={run.providerHistory} />
 
             {run.state === "waiting_subagent" && run.waitingForTaskId && (
