@@ -17,12 +17,14 @@ import {
   T3RemoteProjectSchema,
   T3ThreadMessageSchema,
   deriveLiveAgentRunState,
+  isPullRequestWatchBackgroundTaskId,
   normalizeT3McpUrl,
   type T3AllowedMcpTool,
   type T3ModelCapability,
   type T3ModelOption,
   type T3ModelSelection,
   type T3ModelSelectionOption,
+  type T3PendingBackgroundTask,
   type T3PendingQuestion,
   type T3RemoteProject,
   type T3RunSummary,
@@ -639,9 +641,51 @@ function parseThreadModelSelection(payload: Record<string, unknown>): T3ModelSel
   };
 }
 
-function parseThreadSummary(rawThread: unknown): T3ThreadSummary | undefined {
+/**
+ * Parses T3's `pendingBackgroundTasks` array, returning `undefined` when the field is absent or
+ * malformed so callers can tell whether T3 reported it (#BIT-280). Drops synthetic PR-watch
+ * entries (`pull-request-watch:…`) that should not keep a run in `working`.
+ */
+export function parsePendingBackgroundTasks(raw: unknown): T3PendingBackgroundTask[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const tasks: T3PendingBackgroundTask[] = [];
+  for (const item of raw) {
+    if (typeof item === "string") {
+      const taskId = item.trim();
+      if (!taskId || isPullRequestWatchBackgroundTaskId(taskId)) continue;
+      tasks.push({ taskId });
+      continue;
+    }
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const taskId =
+      typeof rec.taskId === "string" && rec.taskId.trim().length > 0
+        ? rec.taskId.trim()
+        : typeof rec.id === "string" && rec.id.trim().length > 0
+          ? rec.id.trim()
+          : "";
+    if (!taskId || isPullRequestWatchBackgroundTaskId(taskId)) continue;
+    tasks.push({
+      taskId,
+      ...(typeof rec.kind === "string" && rec.kind.trim().length > 0 ? { kind: rec.kind.trim() } : {}),
+      ...(typeof rec.description === "string" && rec.description.trim().length > 0
+        ? { description: rec.description.trim() }
+        : {}),
+      ...(typeof rec.awaited === "boolean" ? { awaited: rec.awaited } : {}),
+    });
+  }
+  return tasks;
+}
+
+function parseThreadSummary(
+  rawThread: unknown,
+  fallbackPendingBackgroundTasks?: unknown,
+): T3ThreadSummary | undefined {
   if (!rawThread || typeof rawThread !== "object") return undefined;
   const rec = rawThread as Record<string, unknown>;
+  const pendingBackgroundTasks =
+    parsePendingBackgroundTasks(rec.pendingBackgroundTasks) ??
+    parsePendingBackgroundTasks(fallbackPendingBackgroundTasks);
   return {
     ...(typeof rec.status === "string" ? { status: rec.status } : {}),
     ...(typeof rec.pendingRequestCount === "number"
@@ -653,6 +697,7 @@ function parseThreadSummary(rawThread: unknown): T3ThreadSummary | undefined {
     ...(typeof rec.itemCount === "number" && Number.isInteger(rec.itemCount) && rec.itemCount >= 0
       ? { itemCount: rec.itemCount }
       : {}),
+    ...(pendingBackgroundTasks !== undefined ? { pendingBackgroundTasks } : {}),
   };
 }
 
@@ -1114,6 +1159,7 @@ export class T3McpClient {
         if (!threadId) {
           continue;
         }
+        const pendingBackgroundTasks = parsePendingBackgroundTasks(rec.pendingBackgroundTasks);
         threads.push({
           threadId,
           ...(typeof rec.projectId === "string" && rec.projectId.trim().length > 0
@@ -1134,6 +1180,7 @@ export class T3McpClient {
           ...(typeof rec.activeRunId === "string" || rec.activeRunId === null
             ? { activeRunId: rec.activeRunId }
             : {}),
+          ...(pendingBackgroundTasks !== undefined ? { pendingBackgroundTasks } : {}),
           ...(typeof rec.latestRunId === "string" || rec.latestRunId === null
             ? { latestRunId: rec.latestRunId }
             : {}),
@@ -1338,7 +1385,7 @@ export class T3McpClient {
         }).catch((): Record<string, unknown> => ({})),
       ]);
 
-      const thread = parseThreadSummary(threadPayload.thread);
+      const thread = parseThreadSummary(threadPayload.thread, threadPayload.pendingBackgroundTasks);
       const gitMetadata = parseThreadGitMetadata(threadPayload.thread);
       if (typeof gitMetadata.branch !== "string") {
         const currentBranch = parseWorktreeCurrentBranch(worktreeListPayload);
@@ -1403,7 +1450,7 @@ export class T3McpClient {
         limit: STOP_REASON_TAIL_WINDOW,
         runLimit: 1,
       });
-      const thread = parseThreadSummary(payload.thread);
+      const thread = parseThreadSummary(payload.thread, payload.pendingBackgroundTasks);
       const itemCount = thread?.itemCount;
       if (typeof itemCount === "number" && itemCount > STOP_REASON_TAIL_WINDOW) {
         return fetchStopReasonFromActivity(callTool, threadId, thread, payload.items);
@@ -1433,7 +1480,7 @@ export class T3McpClient {
         runLimit: 5,
         ...(options.afterPosition !== undefined ? { afterPosition: options.afterPosition } : {}),
       });
-      const thread = parseThreadSummary(payload.thread);
+      const thread = parseThreadSummary(payload.thread, payload.pendingBackgroundTasks);
       const recentRuns = parseRecentRuns(payload.recentRuns);
       const messages = parseThreadMessages(payload.items, options.maxCharsPerItem);
       const nextPosition =

@@ -1547,6 +1547,7 @@ async function assertRootWorkspaceFree(
         pendingRequestCount: listedThread.pendingRequestCount,
         activeRunId: listedThread.activeRunId,
         settled: listedThread.settled,
+        pendingBackgroundTasks: listedThread.pendingBackgroundTasks,
       });
     } else {
       try {
@@ -2064,7 +2065,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
     }
 
     const listedThread = hostThreadsById.get(existingRun.threadId);
-    // A listed thread is trusted only when the list carries its live fields; otherwise the thread is read (#BIT-218).
+    // A listed thread is trusted only when the list carries its live fields; otherwise the thread is read (#BIT-218, #BIT-280).
     if (listedThread && listedThreadHasLiveFields(listedThread)) {
       const nextState = await resolveUmbrellaRunState(
         deps,
@@ -2074,6 +2075,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
           pendingRequestCount: listedThread.pendingRequestCount,
           activeRunId: listedThread.activeRunId,
           settled: listedThread.settled,
+          pendingBackgroundTasks: listedThread.pendingBackgroundTasks,
         }),
       );
       const refreshedAfterUmbrella = (await deps.store.getAgentRunByTaskId(existingRun.taskId)) ?? existingRun;
@@ -2241,6 +2243,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
       pendingRequestCount: thread.pendingRequestCount,
       activeRunId: thread.activeRunId,
       settled: thread.settled,
+      pendingBackgroundTasks: thread.pendingBackgroundTasks,
     });
     if (!isActiveAgentRunState(state)) {
       continue;
@@ -2284,9 +2287,13 @@ const LIVE_ACTIVE_THREAD_LIMIT = 100;
 /** Shown when a host failure carries no message of its own (#BIT-218). */
 const UNKNOWN_HOST_ERROR_MESSAGE = "T3 host could not be read";
 
-/** A listed thread carries the live fields a run's state depends on; T3 may omit them (#BIT-218). */
+/** A listed thread carries the live fields a run's state depends on; T3 may omit them (#BIT-218, #BIT-280). */
 function listedThreadHasLiveFields(thread: T3ThreadListItem): boolean {
-  return thread.activeRunId !== undefined && thread.pendingRequestCount !== undefined;
+  return (
+    thread.activeRunId !== undefined &&
+    thread.pendingRequestCount !== undefined &&
+    thread.pendingBackgroundTasks !== undefined
+  );
 }
 
 /** Records one failed read of a host, once per host per poll (#BIT-218). */
@@ -4557,6 +4564,7 @@ export async function listProjectT3ThreadsLive(
         pendingRequestCount: listedThread.pendingRequestCount,
         activeRunId: listedThread.activeRunId,
         settled: listedThread.settled,
+        pendingBackgroundTasks: listedThread.pendingBackgroundTasks,
       });
       nextLink = httpLinkOrUndefined(listedThread.link) ?? thread.link;
     } else {

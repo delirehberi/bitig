@@ -33,7 +33,13 @@ import {
   isPrivateOrLoopbackHost,
   validateAiRouterBaseUrl,
 } from "../src/t3/router";
-import { parseThreadGitMetadata, parseWorktreeCurrentBranch, resolveT3OAuthScope } from "../src/t3/client";
+import {
+  T3McpClient,
+  parsePendingBackgroundTasks,
+  parseThreadGitMetadata,
+  parseWorktreeCurrentBranch,
+  resolveT3OAuthScope,
+} from "../src/t3/client";
 import { TEST_AUTH_HEADER, TEST_MCP_AUTH_HEADER, TEST_T3_ENCRYPTION_KEY } from "./constants";
 
 const BASE_URL = "https://bitig.test";
@@ -416,6 +422,8 @@ interface MockT3ServerState {
   /** Start/completion timestamps on the latest run in `t3_thread_read` (#BIT-163). */
   recentRunTiming?: { startedAt?: string; completedAt?: string };
   activeRunId: string | null;
+  /** Optional `pendingBackgroundTasks` returned by `t3_thread_read` (#BIT-280). */
+  pendingBackgroundTasks?: unknown;
   threadModelSelection: Record<string, unknown>;
   threadList: Record<string, unknown>[];
   /** Thread ID the next `t3_thread_launch` returns; defaults to `thread-abc-123`. */
@@ -679,6 +687,10 @@ function createMockT3Fetch(state: MockT3ServerState): typeof fetch {
               }
               // A thread the test lists reads with its listed live state; other threads use the shared state (#BIT-218).
               const listedThread = state.threadList.find((thread) => thread.threadId === toolArgs.threadId);
+              const pendingBackgroundTasks =
+                listedThread && "pendingBackgroundTasks" in listedThread
+                  ? listedThread.pendingBackgroundTasks
+                  : state.pendingBackgroundTasks;
               payload = {
                 thread: {
                   ...state.gitMetadata,
@@ -689,6 +701,7 @@ function createMockT3Fetch(state: MockT3ServerState): typeof fetch {
                       ? listedThread.pendingRequestCount
                       : state.pendingRequestCount,
                   activeRunId: listedThread && "activeRunId" in listedThread ? listedThread.activeRunId : state.activeRunId,
+                  ...(pendingBackgroundTasks !== undefined ? { pendingBackgroundTasks } : {}),
                   itemCount: rawItems.length,
                 },
                 recentRuns: [{ status: state.recentRunStatus, ...(state.recentRunTiming ?? {}) }],
@@ -1976,7 +1989,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       body: JSON.stringify({ providerInstanceId: "prov-claude", model: "claude-opus-4-7" }),
     });
 
-    // t3_thread_list returns the Bitig task thread as waiting, plus a standalone running thread on the same mapped T3 project
+    // t3_thread_list returns the Bitig task thread as waiting on a pending request, plus a standalone running thread on the same mapped T3 project
     mockState.threadList = [
       {
         threadId: "thread-abc-123",
@@ -1984,6 +1997,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
         title: "BIT-1 Active session view",
         link: `<${T3_ORIGIN}/threads/thread-abc-123>`,
         status: "waiting",
+        pendingRequestCount: 1,
         model: "claude-opus-4-7",
         providerInstanceId: "prov-claude",
         settled: false,
@@ -2052,6 +2066,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
         body: JSON.stringify({ projectId: project.id, title: "Keep web link" }),
       })
     ).json<Task>();
+
     mockState.launchThreadId = "thread-link-1";
     mockState.launchEnvironmentId = "env-1";
     await request(`/api/tasks/${task.id}/t3-run`, {
@@ -2070,6 +2085,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
         status: "running",
         activeRunId: "run-link-1",
         pendingRequestCount: 0,
+        pendingBackgroundTasks: [],
         model: "claude-opus-4-7",
         providerInstanceId: "prov-claude",
         settled: false,
@@ -2117,6 +2133,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       status: "running",
       activeRunId: `run-${threadId}`,
       pendingRequestCount: 0,
+      pendingBackgroundTasks: [],
       settled: false,
     }));
 
@@ -2274,7 +2291,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       body: JSON.stringify({ providerInstanceId: "prov-claude", model: "claude-opus-4-7" }),
     });
 
-    // The list carries the live fields: the waiting state comes straight from the list
+    // The list carries all live fields: the waiting state comes straight from the list without reading the thread
     mockState.threadList = [
       {
         threadId: "thread-abc-123",
@@ -2284,11 +2301,16 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
         activeRunId: null,
         latestRunId: "run-7",
         pendingRequestCount: 1,
+        pendingBackgroundTasks: [],
         settled: false,
         updatedAt: "2026-11-02T21:40:00Z",
       },
     ];
+    mockState.toolCalls = [];
     const fromList = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
+    expect(mockState.toolCalls.some((c) => c.name === "t3_thread_read" && c.arguments.threadId === "thread-abc-123")).toBe(
+      false,
+    );
     expect(fromList.runs).toEqual([
       expect.objectContaining({ taskId: task.id, threadId: "thread-abc-123", state: "waiting_for_approval" }),
     ]);
@@ -2296,8 +2318,17 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       expect.objectContaining({ threadId: "thread-abc-123", taskId: task.id, state: "waiting_for_approval" }),
     ]);
 
-    // Without the live fields in the list, the tracked run's thread is read instead of trusted
-    mockState.threadList = [{ threadId: "thread-abc-123", projectId: "t3-proj-bitig", status: "waiting", settled: false }];
+    // Without pendingBackgroundTasks in the list, the tracked run's thread is read instead of trusted (#BIT-280)
+    mockState.threadList = [
+      {
+        threadId: "thread-abc-123",
+        projectId: "t3-proj-bitig",
+        status: "waiting",
+        activeRunId: null,
+        pendingRequestCount: 1,
+        settled: false,
+      },
+    ];
     mockState.threadStatus = "waiting";
     mockState.pendingRequestCount = 1;
     mockState.toolCalls = [];
@@ -2309,6 +2340,137 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       expect.objectContaining({ taskId: task.id, state: "waiting_for_approval" }),
     ]);
     mockState.pendingRequestCount = 0;
+  });
+
+  it("parses pendingBackgroundTasks, ignores pull-request-watch entries, and keeps runs working while background commands run (#BIT-280)", async () => {
+    // Unit tests for parsePendingBackgroundTasks
+    expect(parsePendingBackgroundTasks(undefined)).toBeUndefined();
+    expect(parsePendingBackgroundTasks(null)).toBeUndefined();
+    expect(parsePendingBackgroundTasks("not-an-array")).toBeUndefined();
+    expect(parsePendingBackgroundTasks([])).toEqual([]);
+    expect(
+      parsePendingBackgroundTasks([
+        {
+          taskId: "pull-request-watch:github.com/delirehberi/bitig#42",
+          kind: "monitor",
+          description: "Watching pull request #42",
+          awaited: true,
+        },
+        { taskId: "cmd-make-1", kind: "command", description: "make check" },
+        { id: "bg-2", kind: "background_task", awaited: true },
+        "cmd-raw-3",
+        { taskId: "   " },
+        null,
+      ]),
+    ).toEqual([
+      { taskId: "cmd-make-1", kind: "command", description: "make check" },
+      { taskId: "bg-2", kind: "background_task", awaited: true },
+      { taskId: "cmd-raw-3" },
+    ]);
+    expect(
+      parsePendingBackgroundTasks([
+        { taskId: "pull-request-watch:github.com/delirehberi/bitig#42", kind: "monitor", awaited: true },
+      ]),
+    ).toEqual([]);
+
+    // Worker client listThreads + readThreadLiveStatus parsing
+    mockState.threadList = [
+      {
+        threadId: "thread-bg-list",
+        projectId: "t3-proj-bitig",
+        status: "completed",
+        activeRunId: null,
+        pendingRequestCount: 0,
+        pendingBackgroundTasks: [
+          { taskId: "pull-request-watch:github.com/delirehberi/bitig#7", kind: "monitor", awaited: true },
+          { taskId: "cmd-make-99", kind: "command", description: "make test" },
+        ],
+        settled: false,
+      },
+      {
+        threadId: "thread-no-field",
+        projectId: "t3-proj-bitig",
+        status: "completed",
+        activeRunId: null,
+        pendingRequestCount: 0,
+        settled: true,
+      },
+    ];
+    const mcpClient = new T3McpClient({
+      mcpUrl: T3_MCP_URL,
+      accessToken: "t3-secret-bearer-token-value",
+      fetchFn: createMockT3Fetch(mockState),
+    });
+    const listed = await mcpClient.listThreads({ allProjects: true });
+    expect(listed.find((t) => t.threadId === "thread-bg-list")?.pendingBackgroundTasks).toEqual([
+      { taskId: "cmd-make-99", kind: "command", description: "make test" },
+    ]);
+    expect(listed.find((t) => t.threadId === "thread-no-field")?.pendingBackgroundTasks).toBeUndefined();
+
+    const readout = await mcpClient.readThreadLiveStatus("thread-bg-list");
+    expect(readout.thread?.pendingBackgroundTasks).toEqual([
+      { taskId: "cmd-make-99", kind: "command", description: "make test" },
+    ]);
+
+    // End-to-end: completed thread with a running background `make` command stays `working` on /api/t3/runs and /api/tasks/:id/t3-run
+    await connectT3Host();
+    const project = await createMappedBitigProject();
+    const task = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: project.id, title: "Background make command" }),
+      })
+    ).json<Task>();
+    await request(`/api/tasks/${task.id}/t3-run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ providerInstanceId: "prov-claude", model: "claude-opus-4-7" }),
+    });
+
+    // T3 reports `completed` (not in T3_ACTIVE_THREAD_STATUSES) while a background `make` command is still pending.
+    mockState.threadList = [];
+    mockState.threadStatus = "completed";
+    mockState.recentRunStatus = "completed";
+    mockState.activeRunId = null;
+    mockState.pendingRequestCount = 0;
+    mockState.pendingBackgroundTasks = [{ taskId: "cmd-make-1", kind: "command", description: "make check" }];
+
+    const runsWhileBg = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
+    expect(runsWhileBg.runs).toEqual([
+      expect.objectContaining({ taskId: task.id, threadId: "thread-abc-123", state: "working" }),
+    ]);
+    const taskLiveWhileBg = await (await request(`/api/tasks/${task.id}/t3-run`)).json<T3TaskRunLiveResponse>();
+    expect(taskLiveWhileBg.run?.state).toBe("working");
+
+    // Awaited background command: T3 reports `waiting` with pendingRequestCount: 0 -> maps to `working`, not `waiting_for_approval`.
+    mockState.threadList = [
+      {
+        threadId: "thread-abc-123",
+        projectId: "t3-proj-bitig",
+        status: "waiting",
+        activeRunId: null,
+        pendingRequestCount: 0,
+        pendingBackgroundTasks: [{ taskId: "cmd-make-1", kind: "command", awaited: true }],
+        settled: false,
+      },
+    ];
+    mockState.threadStatus = "waiting";
+    const runsWhileAwaited = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
+    expect(runsWhileAwaited.runs).toEqual([
+      expect.objectContaining({ taskId: task.id, threadId: "thread-abc-123", state: "working" }),
+    ]);
+
+    // Once only a PR-watch entry remains on a completed thread, Bitig marks the run `finished`.
+    mockState.threadList = [];
+    mockState.threadStatus = "completed";
+    mockState.pendingBackgroundTasks = [
+      { taskId: "pull-request-watch:github.com/delirehberi/bitig#42", kind: "monitor", awaited: true },
+    ];
+    const runsAfterBg = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
+    expect(runsAfterBg.runs).toEqual([
+      expect.objectContaining({ taskId: task.id, threadId: "thread-abc-123", state: "finished" }),
+    ]);
   });
 
   it("syncs T3 pending interactive questions to task.needsHuman via GET /api/t3/runs without opening the task, clears on answer or external resume, and preserves manual needsHuman (#BIT-255)", async () => {
@@ -2738,7 +2900,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
 
     // Listing reconciles state with t3_thread_list, newest first
     mockState.threadList = [
-      { threadId: "thread-proj-1", projectId: "t3-proj-bitig", status: "waiting", settled: false },
+      { threadId: "thread-proj-1", projectId: "t3-proj-bitig", status: "waiting", pendingRequestCount: 1, settled: false },
       { threadId: "thread-proj-2", projectId: "t3-proj-bitig", status: "completed", settled: true },
     ];
     const listRes = await request(`/api/t3/projects/${project.id}/threads`);
@@ -2776,7 +2938,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     mockState.threadStatus = "running";
     mockState.activeRunId = "run-1";
     mockState.threadList = mockState.threadList.map((t) =>
-      t.threadId === "thread-proj-1" ? { ...t, status: "running", activeRunId: "run-1" } : t,
+      t.threadId === "thread-proj-1" ? { ...t, status: "running", activeRunId: "run-1", pendingRequestCount: 0 } : t,
     );
     const sendsBefore = mockState.toolCalls.filter((c) => c.name === "t3_thread_send").length;
     const busyRes = await sendMessage(project.id, "thread-proj-1", { body: "switch", modelSelection: codexSelection });

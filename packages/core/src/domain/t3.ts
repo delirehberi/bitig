@@ -337,11 +337,28 @@ export const T3PendingQuestionSchema = T3PendingQuestionItemSchema;
 export type T3PendingQuestion = z.output<typeof T3PendingQuestionItemSchema>;
 export type TaskActor = z.output<typeof TaskActorSchema>;
 
+/** Prefix T3 gives synthetic PR-watch entries in `pendingBackgroundTasks` (#BIT-280). */
+export const T3_PULL_REQUEST_WATCH_TASK_PREFIX = "pull-request-watch:";
+
+/** Whether a `pendingBackgroundTasks` entry ID is a synthetic T3 pull-request watch (#BIT-280). */
+export function isPullRequestWatchBackgroundTaskId(taskId: string): boolean {
+  return taskId.startsWith(T3_PULL_REQUEST_WATCH_TASK_PREFIX);
+}
+
+/** A background task still running on a T3 thread (`pendingBackgroundTasks`, #BIT-280). */
+export interface T3PendingBackgroundTask {
+  readonly taskId: string;
+  readonly kind?: string | undefined;
+  readonly description?: string | undefined;
+  readonly awaited?: boolean | undefined;
+}
+
 export interface T3ThreadSummary {
   readonly status?: string | undefined;
   readonly pendingRequestCount?: number | undefined;
   readonly activeRunId?: string | null | undefined;
   readonly itemCount?: number | undefined;
+  readonly pendingBackgroundTasks?: readonly T3PendingBackgroundTask[] | undefined;
 }
 
 export interface T3RunSummary {
@@ -401,6 +418,8 @@ export interface T3ThreadListItem {
   readonly pendingRequestCount?: number | undefined;
   /** T3 may omit this from list items; read the thread before trusting an absent value (#BIT-218). */
   readonly activeRunId?: string | null | undefined;
+  /** Non-PR-watch background tasks still running on the thread; T3 may omit this from list items (#BIT-280). */
+  readonly pendingBackgroundTasks?: readonly T3PendingBackgroundTask[] | undefined;
   /** The thread's most recent run ID, when T3 reports it in the list (#BIT-218). */
   readonly latestRunId?: string | null | undefined;
   readonly settled?: boolean | undefined;
@@ -1210,7 +1229,7 @@ export function buildT3LaunchPrompt({
       `1. Call \`get_task({ id: "${code}" })\` first to inspect current state. If \`resume_from_checkpoint\` is available in this session, also call \`resume_from_checkpoint({ taskId: "${code}" })\` to load any prior checkpoint; if it is not available, continue from \`get_task\` and the task's comments.`,
       `2. Call \`save_checkpoint\` (or post a short progress comment if unavailable) after each checklist step and before any long exploration, so Bitig shows progress during long turns. Keep \`checklist\` items updated via \`update_task({ id: "${code}", checklist: ... })\`. A missing checkpoint tool is never a reason to stop or to set \`needsHuman\`.`,
       `3. Call \`add_comment({ taskId: "${code}", body: ... })\` to record key findings, decisions, or verification output.`,
-      "4. Use Bitig MCP commands for task state, comments, and checkpoints. Use project commands only when they are needed to implement or verify the task; report command failures and do not claim unverified work is complete.",
+      "4. Use Bitig MCP commands for task state, comments, and checkpoints. Use project commands only when they are needed to implement or verify the task; run long commands in the foreground or mark background commands awaited so T3 keeps the run active until they finish, report command failures, and do not claim unverified work is complete.",
       `5. If you need a person's decision, approval, credentials, or clarification, post a comment on ${code} that states the exact question and current progress, then set \`needsHuman\` via \`update_task({ id: "${code}", needsHuman: "<what you need>" })\`. Stop the run without polling or waiting for a reply. On a later follow-up, read the person's comment and task state before continuing; clear \`needsHuman\` only after the request is resolved.`,
       `6. Before ending any turn, the task must be in exactly one of: \`done\` (\`complete_task\`), waiting on a person (\`needsHuman\` set), or waiting on child sessions. Asking a question only in the T3 reply is not enough. Before every final response in T3, report git metadata via \`report_t3_git_metadata\` and post that same substantive response as a comment on ${code} with the outcome, work done, verification, and any next action. Do this for completion, partial progress, failure, and blocked work; the comment in step 5 can satisfy this rule. If Bitig MCP cannot post the comment, say so explicitly in the T3 response.`,
       `7. When the work is finished and verified, report git metadata via \`report_t3_git_metadata\` and post the final comment first, then move the task to \`done\` via \`complete_task({ id: "${code}" })\`. Leave unfinished or unverified work \`in_progress\` with \`needsHuman\` set (unless waiting on child sessions).`,
@@ -1227,8 +1246,8 @@ export function buildT3LaunchPrompt({
 }
 
 /**
- * Maps a T3 thread's live read state and pending requests onto Bitig's display-only
- * `AgentRunState`. Never mutates the Bitig task's status.
+ * Maps a T3 thread's live read state, pending requests, and pending background work onto Bitig's
+ * display-only `AgentRunState`. Never mutates the Bitig task's status.
  */
 export function deriveLiveAgentRunState(input: {
   readonly threadStatus?: string | null | undefined;
@@ -1237,6 +1256,7 @@ export function deriveLiveAgentRunState(input: {
   readonly latestRunStatus?: string | null | undefined;
   readonly settled?: boolean | undefined;
   readonly pendingQuestionIds?: readonly string[] | undefined;
+  readonly pendingBackgroundTasks?: readonly T3PendingBackgroundTask[] | undefined;
   readonly thread?: T3ThreadSummary | undefined;
   readonly recentRuns?: readonly T3RunSummary[] | undefined;
   readonly pendingRequestIds?: readonly string[] | undefined;
@@ -1247,11 +1267,16 @@ export function deriveLiveAgentRunState(input: {
   const latestRun = input.recentRuns?.[0];
   const latestRunStatus = input.latestRunStatus ?? latestRun?.status ?? latestRun?.state ?? undefined;
   const pendingIds = input.pendingQuestionIds ?? input.pendingRequestIds;
+  const pendingBackgroundTasks = input.pendingBackgroundTasks ?? input.thread?.pendingBackgroundTasks;
+  const hasPendingBackgroundWork =
+    pendingBackgroundTasks?.some((task) => {
+      const id = task.taskId.trim();
+      return id.length > 0 && !isPullRequestWatchBackgroundTaskId(id);
+    }) ?? false;
 
   if (
     (pendingIds && pendingIds.length > 0) ||
-    (pendingRequestCount !== undefined && pendingRequestCount > 0) ||
-    threadStatus === "waiting"
+    (pendingRequestCount !== undefined && pendingRequestCount > 0)
   ) {
     return "waiting_for_approval";
   }
@@ -1263,6 +1288,7 @@ export function deriveLiveAgentRunState(input: {
     case "preparing":
     case "queued":
     case "pending":
+    case "waiting":
       return "working";
     case "failed":
     case "rolled_back":
@@ -1271,7 +1297,7 @@ export function deriveLiveAgentRunState(input: {
     case "cancelled":
       return "stopped";
     case "completed":
-      return "finished";
+      return hasPendingBackgroundWork ? "working" : "finished";
     case "idle":
       if (latestRunStatus === "failed" || latestRunStatus === "rolled_back") {
         return "failed";
@@ -1279,12 +1305,15 @@ export function deriveLiveAgentRunState(input: {
       if (latestRunStatus === "interrupted" || latestRunStatus === "cancelled") {
         return "stopped";
       }
+      if (hasPendingBackgroundWork) {
+        return "working";
+      }
       if (latestRunStatus === "completed" || input.settled === true) {
         return "finished";
       }
       return activeRunId ? "working" : "finished";
     default:
-      if (activeRunId) return "working";
+      if (activeRunId || hasPendingBackgroundWork) return "working";
       if (input.settled === true) return "finished";
       return "working";
   }

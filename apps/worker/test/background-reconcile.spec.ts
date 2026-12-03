@@ -453,7 +453,7 @@ function idleT3Host(calls: string[]): typeof fetch {
     const name = body.params?.name ?? "";
     calls.push(`${hostId}:${name}`);
     const payload = name === "t3_thread_list"
-      ? { threads: [{ threadId: `thread-${hostId}`, status: "idle", activeRunId: null, pendingRequestCount: 0, settled: true }] }
+      ? { threads: [{ threadId: `thread-${hostId}`, status: "idle", activeRunId: null, pendingRequestCount: 0, pendingBackgroundTasks: [], settled: true }] }
       : { ok: true };
     return Response.json({ jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: JSON.stringify(payload) }] } }, { headers });
   };
@@ -561,6 +561,7 @@ describe("Active-run reconciliation (BIT-251)", () => {
               status: "waiting",
               activeRunId: null,
               pendingRequestCount: 1,
+              pendingBackgroundTasks: [],
               settled: false,
             },
           ],
