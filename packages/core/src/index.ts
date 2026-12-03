@@ -39,6 +39,8 @@ export { buildCheckpoint, compareCheckpoints, buildExecutionContext } from "./do
 export { PROJECT_WORK_LIMITS, selectProjectWork, buildProjectWorkContext } from "./domain/project-work";
 export type { ProjectWorkSummary, ProjectWorkContext } from "./domain/project-work";
 export {
+  PROMPT_ATTACHMENT_INLINE_MAX_BYTES,
+  PROMPT_ATTACHMENT_INLINE_TOTAL_MAX_BYTES,
   appendAttachmentsToCommentBody,
   assertTaskAttachmentQuota,
   buildAttachment,
@@ -50,16 +52,32 @@ export {
   encodeBase64,
   encodeUtf8,
   extractCommentAttachmentReferences,
+  formatAttachmentReferenceLine,
+  formatCommentAttachmentContext,
   formatCommentAttachmentMarkdown,
+  formatLaunchPromptAttachmentSections,
+  formatPromptAttachmentsSection,
   formatT3CommentAttachmentContext,
   inferAttachmentMimeType,
   isImageAttachmentMimeType,
   isMarkdownAttachment,
   isTextAttachmentMimeType,
+  loadLaunchPromptAttachments,
   normalizeAttachmentMimeType,
   stripAttachmentData,
 } from "./domain/attachments";
-export type { CommentAttachmentReference, T3CommentAttachmentInfo } from "./domain/attachments";
+export type {
+  CommentAttachmentReference,
+  FormatLaunchPromptAttachmentsInput,
+  FormatPromptAttachmentsOptions,
+  FormattedLaunchPromptAttachments,
+  LaunchPromptAttachments,
+  LoadPromptAttachmentsInput,
+  LoadPromptAttachmentsOptions,
+  PromptAttachment,
+  PromptAttachmentInfo,
+  T3CommentAttachmentInfo,
+} from "./domain/attachments";
 export {
   BitigError,
   ERROR_CODES,

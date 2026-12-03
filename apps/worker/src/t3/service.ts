@@ -43,6 +43,7 @@ import {
   isActiveAgentRunState,
   isSameT3ModelSelection,
   isTaskBlocked,
+  loadLaunchPromptAttachments,
   nextLevelUp,
   parseT3RunCommentCommand,
   pickParallelBatch,
@@ -978,10 +979,23 @@ export async function launchTaskInT3(
     }
   }
 
-  const [comments, childProfile] = await Promise.all([
+  const fallbackParentId =
+    !parent && task.parentId && task.parentId !== task.id ? task.parentId : undefined;
+  const umbrellaTaskId = parent?.task.id ?? fallbackParentId;
+  const [comments, childProfile, fallbackParentTask, promptAttachments] = await Promise.all([
     deps.storage.getComments(task.id),
     parent ? deps.store.getTaskRunProfile(task.id) : Promise.resolve(undefined),
+    fallbackParentId ? deps.storage.getTask(fallbackParentId) : Promise.resolve(null),
+    loadLaunchPromptAttachments(deps.storage, {
+      taskId: task.id,
+      ...(umbrellaTaskId ? { umbrellaTaskId } : {}),
+    }),
   ]);
+  const umbrellaTaskCode = parent
+    ? parent.label
+    : fallbackParentTask
+      ? (taskCode(fallbackParentTask, project) ?? (await labelTask(deps.storage, fallbackParentTask)))
+      : undefined;
   const queueReservation = await reserveWorkQueueLaunch(deps, task.id);
   if (queueReservation?.existing) {
     return { run: queueReservation.existing, task, ...(code ? { code } : {}) };
@@ -996,7 +1010,14 @@ export async function launchTaskInT3(
     ...(code ? { taskCode: code } : {}),
     projectName: project.name,
     comments,
+    ...(promptAttachments.taskAttachments.length > 0
+      ? { attachments: promptAttachments.taskAttachments }
+      : {}),
+    ...(promptAttachments.umbrellaAttachments.length > 0
+      ? { umbrellaAttachments: promptAttachments.umbrellaAttachments }
+      : {}),
     ...(parent ? { parentTaskCode: parent.label } : {}),
+    ...(umbrellaTaskCode ? { umbrellaTaskCode } : {}),
     ...(childBranch ? { childBranch } : {}),
     ...(childProfile?.touches ? { declaredTouches: childProfile.touches } : {}),
   });
@@ -4112,13 +4133,28 @@ export async function replyToTaskT3Run(
       }
     }
 
-    const [project, priorComments, checkpoint, parentTask] = await Promise.all([
-      deps.storage.getProject(task.projectId),
-      deps.storage.getComments(task.id),
-      latestCheckpoint(deps.storage, task.id),
-      existingRun.parentTaskId ? deps.storage.getTask(existingRun.parentTaskId) : Promise.resolve(null),
-    ]);
+    const fallbackParentId =
+      !existingRun.parentTaskId && task.parentId && task.parentId !== task.id ? task.parentId : undefined;
+    const umbrellaTaskId = existingRun.parentTaskId ?? fallbackParentId;
+    const [project, priorComments, checkpoint, parentTask, fallbackParentTask, promptAttachments] =
+      await Promise.all([
+        deps.storage.getProject(task.projectId),
+        deps.storage.getComments(task.id),
+        latestCheckpoint(deps.storage, task.id),
+        existingRun.parentTaskId ? deps.storage.getTask(existingRun.parentTaskId) : Promise.resolve(null),
+        fallbackParentId ? deps.storage.getTask(fallbackParentId) : Promise.resolve(null),
+        loadLaunchPromptAttachments(deps.storage, {
+          taskId: task.id,
+          ...(umbrellaTaskId ? { umbrellaTaskId } : {}),
+        }),
+      ]);
     const parentLabel = parentTask ? await labelTask(deps.storage, parentTask) : undefined;
+    const umbrellaTaskCode =
+      parentLabel ??
+      (fallbackParentTask
+        ? (taskCode(fallbackParentTask, project ?? undefined) ??
+          (await labelTask(deps.storage, fallbackParentTask)))
+        : undefined);
 
     const comment = await deps.storage.addComment(
       {
@@ -4141,7 +4177,14 @@ export async function replyToTaskT3Run(
       ...(code ? { taskCode: code } : {}),
       ...(project ? { projectName: project.name } : {}),
       comments: priorComments,
+      ...(promptAttachments.taskAttachments.length > 0
+        ? { attachments: promptAttachments.taskAttachments }
+        : {}),
+      ...(promptAttachments.umbrellaAttachments.length > 0
+        ? { umbrellaAttachments: promptAttachments.umbrellaAttachments }
+        : {}),
       ...(parentLabel ? { parentTaskCode: parentLabel } : {}),
+      ...(umbrellaTaskCode ? { umbrellaTaskCode } : {}),
       checkpoint: checkpoint ?? null,
       ...(priorGitMetadata ? { priorGitMetadata } : {}),
       followUpComment: {

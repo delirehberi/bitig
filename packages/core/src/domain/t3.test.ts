@@ -225,6 +225,8 @@ describe("buildT3LaunchPrompt", () => {
     expect(built.prompt).toContain('start_t3_thread({ taskId: "<child-code>", parentTaskId: "BIT-107" })');
     expect(built.prompt).toContain("end your turn without polling");
     expect(built.prompt).not.toContain("## Umbrella Task");
+    expect(built.prompt).not.toContain("## Attachments");
+    expect(built.prompt).not.toContain("## Umbrella Task Attachments");
   });
 
   it("tells a child session which umbrella task started it (BIT-141)", () => {
@@ -233,6 +235,98 @@ describe("buildT3LaunchPrompt", () => {
     expect(built.prompt).toContain("umbrella task BIT-100");
     expect(built.prompt).toContain("do not start, update, or complete BIT-100");
     expect(built.prompt).toContain('complete_task({ id: "BIT-108" })');
+    expect(built.prompt).not.toContain("## Attachments");
+    expect(built.prompt).not.toContain("## Umbrella Task Attachments");
+  });
+
+  it("includes task-only attachments in the launch prompt, inlining small text and hinting binaries (BIT-304)", () => {
+    const built = buildT3LaunchPrompt({
+      task: sampleTask,
+      taskCode: "BIT-304",
+      attachments: [
+        {
+          id: "att-plan-1",
+          name: "plan.md",
+          mimeType: "text/markdown",
+          size: 31,
+          textContent: "# Plan\nShip task attachments.\n",
+        },
+        {
+          id: "att-img-1",
+          name: "wireframe.png",
+          mimeType: "image/png",
+          size: 4096,
+        },
+      ],
+    });
+    expect(built.prompt).toContain("## Attachments");
+    expect(built.prompt).toContain('### `plan.md` (`text/markdown`, 31 bytes, id: `att-plan-1`)');
+    expect(built.prompt).toContain("```markdown\n# Plan\nShip task attachments.\n```");
+    expect(built.prompt).toContain(
+      '- `wireframe.png` (id: `att-img-1`, image/png, 4096 bytes) — inspect with `get_attachment({ id: "att-img-1" })`',
+    );
+    expect(built.prompt).not.toContain("## Umbrella Task Attachments");
+  });
+
+  it("includes umbrella task attachments for child tasks alongside task attachments (BIT-304)", () => {
+    const built = buildT3LaunchPrompt({
+      task: sampleTask,
+      taskCode: "BIT-304",
+      parentTaskCode: "BIT-305",
+      attachments: [
+        {
+          id: "att-child-1",
+          name: "notes.txt",
+          mimeType: "text/plain",
+          size: 16,
+          textContent: "Child-only note.",
+        },
+      ],
+      umbrellaAttachments: [
+        {
+          id: "att-umb-1",
+          name: "umbrella-plan.md",
+          mimeType: "text/markdown",
+          size: 28,
+          textContent: "# Umbrella Plan\nAll steps.\n",
+        },
+        {
+          id: "att-umb-2",
+          name: "spec.pdf",
+          mimeType: "application/pdf",
+          size: 12000,
+        },
+      ],
+    });
+    expect(built.prompt).toContain("## Attachments");
+    expect(built.prompt).toContain("Child-only note.");
+    expect(built.prompt).toContain("## Umbrella Task");
+    expect(built.prompt).toContain("## Umbrella Task Attachments (BIT-305)");
+    expect(built.prompt).toContain("```markdown\n# Umbrella Plan\nAll steps.\n```");
+    expect(built.prompt).toContain(
+      '- `spec.pdf` (id: `att-umb-2`, application/pdf, 12000 bytes) — inspect with `get_attachment({ id: "att-umb-2" })`',
+    );
+    expect(built.prompt.indexOf("## Umbrella Task\n")).toBeLessThan(
+      built.prompt.indexOf("## Umbrella Task Attachments (BIT-305)"),
+    );
+
+    const standaloneChild = buildT3LaunchPrompt({
+      task: sampleTask,
+      taskCode: "BIT-304",
+      umbrellaTaskCode: "BIT-305",
+      umbrellaAttachments: [
+        {
+          id: "att-umb-1",
+          name: "umbrella-plan.md",
+          mimeType: "text/markdown",
+          size: 28,
+          textContent: "# Umbrella Plan\nAll steps.\n",
+        },
+      ],
+    });
+    expect(standaloneChild.prompt).not.toContain("## Umbrella Task\n");
+    expect(standaloneChild.prompt).toContain("## Umbrella Task Attachments (BIT-305)");
+    expect(standaloneChild.prompt).toContain("# Umbrella Plan");
   });
 
   it("embeds the latest checkpoint snapshot, prior Git state, follow-up instruction, and custom clientRequestId for a fresh session (BIT-165)", () => {

@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { formatT3CommentAttachmentContext, type T3CommentAttachmentInfo } from "./attachments";
+import {
+  formatLaunchPromptAttachmentSections,
+  formatT3CommentAttachmentContext,
+  type PromptAttachment,
+  type T3CommentAttachmentInfo,
+} from "./attachments";
 import { CommentAuthorSchema, CommentBodySchema, HierarchyModeSchema, IdSchema, TaskActorSchema, TimestampSchema } from "./schemas";
 import type { Checkpoint, Comment, Task } from "./types";
 import type { AgentRunChild } from "./run-profile";
@@ -1054,6 +1059,12 @@ export interface BuildT3LaunchPromptInput {
   readonly code?: string | undefined;
   readonly projectName?: string | undefined;
   readonly comments?: readonly Comment[] | undefined;
+  /** Attachments on the task itself (small text inlined; others listed with `get_attachment`, #BIT-304). */
+  readonly attachments?: readonly PromptAttachment[] | undefined;
+  /** Umbrella/parent task attachments included for child tasks (#BIT-304). */
+  readonly umbrellaAttachments?: readonly PromptAttachment[] | undefined;
+  /** Umbrella task code for labeling umbrella attachments when not already implied by `parentTaskCode` (#BIT-304). */
+  readonly umbrellaTaskCode?: string | undefined;
   /** Set when an umbrella task's session started this task as a child session (#BIT-141). */
   readonly parentTaskCode?: string | undefined;
   /** Branch created for a child session from the umbrella's worktree (e.g. `bitig/<child-code>`, #BIT-190). */
@@ -1138,6 +1149,9 @@ export function buildT3LaunchPrompt({
   taskCode,
   code: codeAlias,
   comments = [],
+  attachments = [],
+  umbrellaAttachments = [],
+  umbrellaTaskCode,
   parentTaskCode,
   childBranch,
   declaredTouches,
@@ -1149,6 +1163,12 @@ export function buildT3LaunchPrompt({
   const code = (taskCode ?? codeAlias ?? "").trim() || task.id;
   const title = `${code} ${task.title}`.slice(0, 512);
   const sections: string[] = [`# ${code}: ${task.title}`];
+  const { taskSection: taskAttachmentsSection, umbrellaSection: umbrellaAttachmentsSection } =
+    formatLaunchPromptAttachmentSections({
+      taskAttachments: attachments,
+      umbrellaAttachments,
+      umbrellaTaskCode: umbrellaTaskCode ?? parentTaskCode,
+    });
   if (gitMetadataRunId) {
     sections.push(
       `## Git metadata reporting\n\nBefore every final response (whether completing the task, pausing for human input, or replying to a follow-up comment) and before calling complete_task, call report_t3_git_metadata with taskId "${code}", runId "${gitMetadataRunId}", and metadata (omit threadId unless you know the exact T3 thread ID — never substitute a provider-local thread or conversation ID such as CODEX_THREAD_ID). Read branch with git branch --show-current (if you merged the branch into master or main and detached the worktree, report that target branch instead of null), headSha with git rev-parse HEAD, worktreePath with git rev-parse --show-toplevel, dirty as true when git status --porcelain --untracked-files=no is non-empty or false when clean, changedPaths with git diff --name-only HEAD (or git show --name-only --format="" HEAD when already committed), and diffStat with git diff HEAD --numstat when uncommitted tracked changes exist, or git show --numstat --format="" HEAD when your changes are already committed (exclude untracked files; count binary files but not binary lines). diffStat is { filesChanged, insertions, deletions }. Include known HTTP(S) pullRequestUrls. Omit unknown fields, use null to clear branch/headSha/worktreePath/dirty/changedPaths/diffStat, and [] for a known empty PR list. Never guess values or substitute another run's identity. If reporting fails, mention it in your final task comment.`,
@@ -1164,6 +1184,10 @@ export function buildT3LaunchPrompt({
       .map((item, idx) => `${String(idx + 1)}. [${item.done ? "x" : " "}] ${item.text}`)
       .join("\n");
     sections.push(`## Checklist\n\n${items}`);
+  }
+
+  if (taskAttachmentsSection) {
+    sections.push(taskAttachmentsSection);
   }
 
   if (checkpoint) {
@@ -1221,6 +1245,10 @@ export function buildT3LaunchPrompt({
         `- Report git metadata via \`report_t3_git_metadata\` (including \`branch\`, \`headSha\`, \`worktreePath\`, \`dirty: false\`, \`changedPaths\`, and \`diffStat\`), then when ${code} is finished and verified, post the final comment and call \`complete_task({ id: "${code}" })\`: Bitig then hands your final comment and latest checkpoint back to ${parentCode}'s session.`,
       ].join("\n"),
     );
+  }
+
+  if (umbrellaAttachmentsSection) {
+    sections.push(umbrellaAttachmentsSection);
   }
 
   sections.push(
