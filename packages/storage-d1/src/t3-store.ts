@@ -61,6 +61,7 @@ import {
   type UpsertProjectRunSettingsInput,
 } from "@bitig/core";
 import * as schema from "./schema";
+import { D1ProviderFailoverStore } from "./provider-failover-store";
 import { T3RequestStore } from "./t3-request-store";
 import {
   agentRunChildren,
@@ -309,6 +310,8 @@ function toProjectMapping(row: T3ProjectMappingRecord): T3ProjectMapping {
  */
 export class T3D1Store {
   readonly requests: T3RequestStore;
+  /** Provider health, model levels and failover order for the same organisation. */
+  readonly providerFailover: D1ProviderFailoverStore;
   private readonly db: DrizzleD1Database<typeof schema>;
   private readonly orgId: string;
   private readonly explicitOrgScope: boolean;
@@ -317,6 +320,7 @@ export class T3D1Store {
     this.db = drizzle(d1, { schema });
     this.orgId = orgId ?? DEFAULT_ORGANISATION_ID;
     this.requests = new T3RequestStore(d1, this.orgId);
+    this.providerFailover = new D1ProviderFailoverStore(d1, this.orgId);
     this.explicitOrgScope = orgId !== undefined;
   }
 

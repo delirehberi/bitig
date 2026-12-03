@@ -13,6 +13,7 @@ import {
   type WorkQueueEntryState,
 } from "@bitig/core";
 import { D1WorkQueueStore } from "@bitig/storage-d1";
+import { ProvidersUnavailableError } from "../t3/provider-availability";
 import { launchTaskInT3, startReadyChildrenInT3, stopTaskT3Run, type T3ServiceDeps } from "../t3/service";
 
 const RESERVED_PREFIX = "wq-reserved:";
@@ -399,7 +400,10 @@ async function dispatchQueue(deps: WorkQueueDispatchDeps, queue: WorkQueue): Pro
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       await releaseWorkQueueReservation(deps, targetId);
-      if (error instanceof WorkQueueHeldError) {
+      if (error instanceof ProvidersUnavailableError) {
+        // Every provider at the task's level is at its limit on this host; the next dispatch retries.
+        await updateEntry(deps, entry, "waiting", error.detail);
+      } else if (error instanceof WorkQueueHeldError) {
         await updateEntry(deps, entry, "waiting", message);
       } else if (USAGE_LIMIT_PATTERN.test(message)) {
         await updateEntry(deps, entry, entry.state, `${USAGE_PREFIX}${message}`);

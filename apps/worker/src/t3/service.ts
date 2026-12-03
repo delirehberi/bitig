@@ -106,6 +106,7 @@ import type { SaveRunLevelsInput, T3ConnectionRecord, T3D1Store } from "@bitig/s
 import { T3McpClient, T3McpError } from "./client";
 import { decryptT3Token } from "./crypto";
 import { T3ModelSwitchConflictError, configureIdleT3Thread } from "./runtime";
+import { ProvidersUnavailableError, applyProviderAvailability, ignoreMissingT3Table } from "./provider-availability";
 import {
   checkWorkQueueLaunch,
   dispatchWorkQueuesForT3,
@@ -165,21 +166,6 @@ export function resolveEffectiveHierarchyMode(
     return "legacy";
   }
   return configured;
-}
-
-async function ignoreMissingT3Table<T>(promise: Promise<T>, fallback: T): Promise<T> {
-  try {
-    return await promise;
-  } catch (err) {
-    const message =
-      err instanceof Error
-        ? `${err.message} ${err.cause instanceof Error ? err.cause.message : ""}`
-        : String(err);
-    if (message.includes("no such table") || message.includes("no such column")) {
-      return fallback;
-    }
-    throw err;
-  }
 }
 
 function makeValidationIssue(path: string, message: string): never {
@@ -620,16 +606,35 @@ export async function dispatchQueuedTaskT3Run(
         let resolvedLevelKey = payload.levelKey;
         let resolvedSkippedReason = payload.skippedReason;
 
-        if (!payload.settleThreadId) {
-          const task = await deps.storage.getTask(taskId);
-          if (task) {
+        const launchTask = await deps.storage.getTask(taskId);
+        if (launchTask) {
+          let resolvedSelection: ResolvedRunSelection;
+          if (payload.settleThreadId) {
+            // A replacement launch keeps the selection it was queued with, but still skips a provider
+            // that reached its limit since then.
+            resolvedSelection = {
+              ...(payload.model && payload.providerInstanceId
+                ? {
+                    selection: {
+                      providerInstanceId: payload.providerInstanceId,
+                      model: payload.model,
+                      ...(payload.options ? { options: [...payload.options] } : {}),
+                    },
+                  }
+                : {}),
+              source: payload.modelSource ?? (payload.model ? "explicit" : "default"),
+              ...(payload.levelKey ? { levelKey: payload.levelKey } : {}),
+              skipped: [],
+              ...(payload.skippedReason ? { skippedReason: payload.skippedReason } : {}),
+            };
+          } else {
             const hasExplicitInPayload =
               payload.explicitModel !== undefined ||
               payload.modelSource === "explicit" ||
               (payload.modelSource === undefined && payload.model !== undefined);
-            const resolvedSelection = await resolveTaskLaunchRunSelection(deps, {
+            resolvedSelection = await resolveTaskLaunchRunSelection(deps, {
               taskId,
-              projectId: task.projectId,
+              projectId: launchTask.projectId,
               hostId: launchHostId,
               providerInstanceId: hasExplicitInPayload
                 ? (payload.explicitProviderInstanceId ?? payload.providerInstanceId)
@@ -639,19 +644,34 @@ export async function dispatchQueuedTaskT3Run(
               level: payload.explicitLevel,
               now: stepNow,
             });
-            const selProvider = resolvedSelection.selection?.providerInstanceId.trim();
-            resolvedProviderInstanceId =
-              selProvider && selProvider.length > 0 ? selProvider : undefined;
-            const selModel = resolvedSelection.selection?.model.trim();
-            resolvedModel = selModel && selModel.length > 0 ? selModel : undefined;
-            resolvedOptions =
-              resolvedSelection.selection?.options && resolvedSelection.selection.options.length > 0
-                ? [...resolvedSelection.selection.options]
-                : undefined;
-            resolvedModelSource = resolvedSelection.source;
-            resolvedLevelKey = resolvedSelection.levelKey;
-            resolvedSkippedReason = resolvedSelection.skippedReason;
           }
+          const deliveryClient = mcpClient;
+          try {
+            resolvedSelection = await applyProviderAvailability(deps.store, {
+              hostId: launchHostId,
+              projectId: launchTask.projectId,
+              resolved: resolvedSelection,
+              now: stepNow,
+              loadCatalog: () => deliveryClient.listModelCapabilities(),
+            });
+          } catch (error) {
+            if (!(error instanceof ProvidersUnavailableError)) throw error;
+            // Every provider at the run's level is at its limit: the launch stays queued for a later drain.
+            await deps.store.requests.finish(claimed, "queued", stepNow);
+            break;
+          }
+          const selProvider = resolvedSelection.selection?.providerInstanceId.trim();
+          resolvedProviderInstanceId =
+            selProvider && selProvider.length > 0 ? selProvider : undefined;
+          const selModel = resolvedSelection.selection?.model.trim();
+          resolvedModel = selModel && selModel.length > 0 ? selModel : undefined;
+          resolvedOptions =
+            resolvedSelection.selection?.options && resolvedSelection.selection.options.length > 0
+              ? [...resolvedSelection.selection.options]
+              : undefined;
+          resolvedModelSource = resolvedSelection.source;
+          resolvedLevelKey = resolvedSelection.levelKey;
+          resolvedSkippedReason = resolvedSelection.skippedReason;
         }
 
         const claimToken = claimed.claim_token;
@@ -982,6 +1002,24 @@ export async function launchTaskInT3(
     : fallbackParentTask
       ? (taskCode(fallbackParentTask, project) ?? (await labelTask(deps.storage, fallbackParentTask)))
       : undefined;
+  // Checked before a work queue slot is reserved, so a launch no provider can take holds no slot.
+  const catalogClient = mcpClient;
+  const resolvedSelection = await applyProviderAvailability(deps.store, {
+    hostId: targetHostId,
+    projectId: task.projectId,
+    resolved: await resolveTaskLaunchRunSelection(deps, {
+      taskId: task.id,
+      projectId: task.projectId,
+      hostId: targetHostId,
+      providerInstanceId: options.providerInstanceId,
+      model: options.model,
+      options: options.options,
+      level: options.level,
+      now,
+    }),
+    now,
+    loadCatalog: catalogClient ? () => catalogClient.listModelCapabilities() : undefined,
+  });
   const queueReservation = await reserveWorkQueueLaunch(deps, task.id);
   if (queueReservation?.existing) {
     return { run: queueReservation.existing, task, ...(code ? { code } : {}) };
@@ -1009,16 +1047,6 @@ export async function launchTaskInT3(
   });
 
   const actor = (options.actor?.trim() ?? "") || "t3";
-  const resolvedSelection = await resolveTaskLaunchRunSelection(deps, {
-    taskId: task.id,
-    projectId: task.projectId,
-    hostId: targetHostId,
-    providerInstanceId: options.providerInstanceId,
-    model: options.model,
-    options: options.options,
-    level: options.level,
-    now,
-  });
   const selProvider = resolvedSelection.selection?.providerInstanceId.trim();
   const resolvedProviderInstanceId =
     selProvider && selProvider.length > 0 ? selProvider : undefined;
@@ -3655,10 +3683,11 @@ export async function startReadyChildrenInT3(
         actor: input.actor,
       });
     } catch (error) {
-      if (!(error instanceof WorkQueueHeldError)) throw error;
+      if (!(error instanceof WorkQueueHeldError) && !(error instanceof ProvidersUnavailableError)) throw error;
       const heldTask = await deps.storage.getTask(picked.id);
       evaluated.skipped.push({ taskId: picked.id, title: heldTask?.title ?? picked.id,
-        reason: error instanceof WorkQueueCapReachedError ? "cap_reached" : "blocked", detail: error.message });
+        reason: error instanceof WorkQueueCapReachedError ? "cap_reached" : "blocked",
+        detail: error instanceof ProvidersUnavailableError ? error.detail : error.message });
       continue;
     }
     const code = taskCode(launched.task, evaluated.projectById.get(launched.task.projectId));

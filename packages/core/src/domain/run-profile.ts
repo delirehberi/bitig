@@ -386,7 +386,11 @@ export function resolveRunSelection(input: ResolveRunSelectionInput): ResolvedRu
     if (trimmedEffort) {
       const existingOptions = baseSelection.options ? [...baseSelection.options] : [];
       const effortIdx = existingOptions.findIndex(
-        (opt) => opt.id === "effort" || opt.id === "reasoningEffort" || opt.id === "thinkingEffort",
+        (opt) =>
+          opt.id === "effort" ||
+          opt.id === "reasoningEffort" ||
+          opt.id === "thinking_level" ||
+          opt.id === "thinkingEffort",
       );
       const currentEffortOption = effortIdx >= 0 ? existingOptions[effortIdx] : undefined;
       if (currentEffortOption) {
