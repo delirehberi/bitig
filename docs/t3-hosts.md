@@ -25,6 +25,7 @@ The operator prepares the host before the owner connects it:
 3. **Worktrees are configured** under `<projects root>/.worktree`. This is set in T3 on the host, not in Bitig.
 4. **Repositories are already cloned.** Bitig registers existing folders only; cloning through Bitig is planned in #BIT-150. Until then, the host owner clones each repository into its folder on the host.
 5. **The connection may change projects.** T3 rejects `t3_project_create` and `t3_project_delete` with `capability_denied` unless the caller has full access. When connecting, Bitig requests every scope the host advertises in `scopes_supported`. It reads the protected-resource metadata first, then the authorization server's, and requests `mcp:tools` only if neither lists any. Grant full access on T3's consent screen. A connection made before this change only has `mcp:tools`. If registering fails with "Reconnect the T3 host with full access", disconnect and connect again in Settings.
+6. **"Auto resume at reset" is turned off in T3.** Bitig pauses and resumes runs that hit provider limits itself; see [Provider failover](run-orchestration.md#8-provider-failover-bit-291).
 
 ## Registering a folder
 

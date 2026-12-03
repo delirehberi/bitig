@@ -72,6 +72,12 @@ function describeChildState(child: UmbrellaChildItem): ChildStateDisplay {
         className: "border-danger/40 bg-danger-soft text-danger",
       };
     }
+    if (child.runState === "limited") {
+      return {
+        label: "Paused at limit",
+        className: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+      };
+    }
     return {
       label: "Running",
       className: "border-accent/40 bg-accent-soft text-accent-ink",

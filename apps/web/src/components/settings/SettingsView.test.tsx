@@ -328,4 +328,105 @@ describe("T3 multi-host settings and owner vs member views (BIT-152)", () => {
     expect(screen.queryByRole("button", { name: /Reauthorise/u })).not.toBeInTheDocument();
     expect(screen.queryByText("Project Mapping")).not.toBeInTheDocument();
   });
+
+  it("shows per-host provider health as read-only for members without Clear buttons (#BIT-301)", async () => {
+    const until = new Date(Date.now() + 2 * 3_600_000).toISOString();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((input) => {
+        const url = requestUrl(input);
+        if (url.includes("/api/t3/hosts")) return Promise.resolve(Response.json(HOSTS));
+        if (url.includes("/api/t3/mappings")) return Promise.resolve(Response.json(MAPPINGS));
+        if (url.includes("/api/t3/provider-health")) {
+          return Promise.resolve(
+            Response.json({
+              entries: [
+                {
+                  hostId: HOST_LAPTOP.id,
+                  providerInstanceId: "claudeAgent",
+                  pool: "default",
+                  status: "limited",
+                  since: TIMESTAMP,
+                  until,
+                  untilSource: "parsed",
+                  reason: "Usage limit reached",
+                },
+              ],
+            }),
+          );
+        }
+        return Promise.resolve(Response.json([]));
+      }),
+    );
+
+    render(<SettingsView mode="cloudflare" projects={PROJECTS} role="editor" />);
+
+    const healthSection = await screen.findByTestId("t3-provider-health-section");
+    expect(healthSection).toHaveTextContent("Provider Health");
+    const entry = await screen.findByTestId(`provider-health-entry-${HOST_LAPTOP.id}-claudeAgent`);
+    expect(entry).toHaveTextContent("Claude");
+    expect(entry).toHaveTextContent("Limited until");
+    expect(entry).toHaveTextContent("Usage limit reached");
+    expect(screen.queryByRole("button", { name: /Clear/u })).not.toBeInTheDocument();
+  });
+
+  it("lets owners clear a per-host provider health entry (#BIT-301)", async () => {
+    const until = new Date(Date.now() + 2 * 3_600_000).toISOString();
+    const fetchMock = vi.fn<typeof fetch>((input, init) => {
+      const url = requestUrl(input);
+      if (url.includes("/api/t3/hosts/") && url.includes("/provider-health/") && init?.method === "DELETE") {
+        return Promise.resolve(Response.json({ cleared: true }));
+      }
+      if (url.includes("/api/t3/hosts")) return Promise.resolve(Response.json(HOSTS));
+      if (url.includes("/api/t3/mappings")) return Promise.resolve(Response.json(MAPPINGS));
+      if (url.includes("/api/t3/provider-health")) {
+        return Promise.resolve(
+          Response.json({
+            entries: [
+              {
+                hostId: HOST_LAPTOP.id,
+                providerInstanceId: "claudeAgent",
+                pool: "default",
+                status: "limited",
+                since: TIMESTAMP,
+                until,
+                untilSource: "parsed",
+                reason: "Recorded in error",
+              },
+              {
+                hostId: HOST_SERVER.id,
+                providerInstanceId: "codex",
+                pool: "default",
+                status: "degraded",
+                since: TIMESTAMP,
+                until,
+                untilSource: "default",
+                reason: "503 upstream",
+              },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(Response.json([]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const user = userEvent.setup();
+    render(<SettingsView mode="cloudflare" projects={PROJECTS} role="owner" />);
+
+    const claudeEntry = await screen.findByTestId(`provider-health-entry-${HOST_LAPTOP.id}-claudeAgent`);
+    expect(claudeEntry).toHaveTextContent("Claude");
+    expect(screen.getByTestId(`provider-health-entry-${HOST_SERVER.id}-codex`)).toHaveTextContent("Degraded until");
+
+    await user.click(screen.getByRole("button", { name: "Clear Claude health on Laptop" }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId(`provider-health-entry-${HOST_LAPTOP.id}-claudeAgent`)).not.toBeInTheDocument();
+    });
+    const deleteCall = fetchMock.mock.calls.find(
+      ([u, init]) => requestUrl(u).includes(`/api/t3/hosts/${HOST_LAPTOP.id}/provider-health/claudeAgent`) && init?.method === "DELETE",
+    );
+    expect(deleteCall).toBeDefined();
+    expect(screen.getByTestId(`provider-health-entry-${HOST_SERVER.id}-codex`)).toBeInTheDocument();
+  });
 });

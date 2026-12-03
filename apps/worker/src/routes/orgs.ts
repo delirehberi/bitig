@@ -3,7 +3,6 @@ import {
   AI_ROUTER_BASE_URL_MAX,
   AI_ROUTER_MODEL_MAX,
   AiRouterApiStyleSchema,
-  IdSchema,
   NotFoundError,
   OrganisationRoleSchema,
   OrganisationSlugSchema,
@@ -40,6 +39,8 @@ import {
   validateAiRouterModel,
 } from "../t3/router";
 import { readCachedCapabilitiesForOrg, validateAndSaveOrgRunLevels } from "../t3/service";
+import { modelLevelsRouter } from "./model-levels";
+import { resolveOrgForMember } from "./org-access";
 import { handleT3RouteError } from "./t3";
 
 const createOrgBodySchema = z.object({
@@ -67,21 +68,7 @@ const acceptInvitationBodySchema = z.object({
 
 export const orgsRouter = new Hono<AppEnv>();
 
-async function resolveOrgForMember(db: D1Database, idOrSlug: string, userId: string) {
-  const orgStore = new D1OrganisationStore(db);
-  const org = IdSchema.safeParse(idOrSlug).success
-    ? await orgStore.getById(idOrSlug)
-    : await orgStore.getBySlug(idOrSlug);
-  if (!org) {
-    throw new NotFoundError("organisation", idOrSlug);
-  }
-  const membership = await orgStore.getMembership(org.id, userId);
-  if (!membership) {
-    // Non-members get 404 so organisation existence is not leaked
-    throw new NotFoundError("organisation", idOrSlug);
-  }
-  return { orgStore, org, membership };
-}
+orgsRouter.route("/", modelLevelsRouter);
 
 orgsRouter.get("/", async (c) => {
   const user = c.get("user");

@@ -15,6 +15,20 @@ import {
   type RunLevelKey,
   type T3ModelCapability,
 } from "@bitig/core";
+import {
+  prepareModelLevelRequest,
+  type ModelLevelRouterContext,
+  type ModelLevelRouterModel,
+  type ModelLevelSuggestionOutcome,
+} from "./model-level-router";
+import {
+  extractRawRouterPayload,
+  isPlainRecord,
+  resolveClefModelSelector,
+  type ClefModelSelector,
+} from "./router-payload";
+
+export { CLEF_MODEL_SELECTORS, resolveClefModelSelector } from "./router-payload";
 
 export const DEFAULT_ROUTER_TIMEOUT_MS = 15_000;
 export const DEFAULT_ROUTER_MIN_CONFIDENCE = 0.5;
@@ -32,10 +46,6 @@ export const DEFAULT_REPO_MAP = [
   "packages/storage-fs",
   "packages/storage-md",
 ] as const;
-
-/** Model selectors accepted by the Clef decision-model API (`@cf/cloudflare/clef[-flash]`, #BIT-210). */
-export const CLEF_MODEL_SELECTORS = ["clef", "clef-flash"] as const;
-type ClefModelSelector = (typeof CLEF_MODEL_SELECTORS)[number];
 
 /** Question ids sent to Clef; answers come back under the same ids. */
 const CLEF_LEVEL_QUESTION_ID = "level";
@@ -119,6 +129,11 @@ export interface RunProfileRouter {
     task: RunProfileRouterTaskInput,
     context: RunProfileRouterContext,
   ): Promise<RunProfileSuggestionOutcome>;
+  /** Suggests a run level for catalog models no family rule knows (BIT-296). */
+  suggestModelLevels?(
+    models: readonly ModelLevelRouterModel[],
+    context: ModelLevelRouterContext,
+  ): Promise<ModelLevelSuggestionOutcome>;
 }
 
 function failed(failure: RunProfileSuggestionFailure): RunProfileSuggestionOutcome {
@@ -636,68 +651,6 @@ export function buildRouterRequest(
   };
 }
 
-function unwrapJsonString(raw: string): unknown {
-  const trimmed = raw.trim();
-  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
-  const candidate = fenced ? (fenced[1]?.trim() ?? "") : trimmed;
-  return JSON.parse(candidate);
-}
-
-function extractRawRouterPayload(body: unknown, apiStyle: AiRouterApiStyle): unknown {
-  if (!body || typeof body !== "object") {
-    return undefined;
-  }
-  const record = body as Record<string, unknown>;
-
-  if (apiStyle === "cloudflare-run") {
-    if (record.success === false) {
-      return undefined;
-    }
-    const result = record.result;
-    if (result && typeof result === "object") {
-      const resultObj = result as Record<string, unknown>;
-      if ("response" in resultObj && resultObj.response !== undefined) {
-        return typeof resultObj.response === "string"
-          ? unwrapJsonString(resultObj.response)
-          : resultObj.response;
-      }
-      if ("level" in resultObj) {
-        return resultObj;
-      }
-    }
-    if ("response" in record && record.response !== undefined) {
-      return typeof record.response === "string"
-        ? unwrapJsonString(record.response)
-        : record.response;
-    }
-  }
-
-  // OpenAI / chat/completions format (also supported as fallback)
-  if (Array.isArray(record.choices) && record.choices.length > 0) {
-    const first = record.choices[0] as Record<string, unknown> | undefined;
-    const message = first?.message as Record<string, unknown> | undefined;
-    const content = message?.content;
-    if (typeof content === "string") {
-      return unwrapJsonString(content);
-    }
-    if (content && typeof content === "object") {
-      return content;
-    }
-  }
-
-  // Fallback to result.response if an OpenAI style setting was pointed at a CF wrapper
-  if (record.result && typeof record.result === "object") {
-    const resultObj = record.result as Record<string, unknown>;
-    if ("response" in resultObj && resultObj.response !== undefined) {
-      return typeof resultObj.response === "string"
-        ? unwrapJsonString(resultObj.response)
-        : resultObj.response;
-    }
-  }
-
-  return undefined;
-}
-
 export function validateRouterSuggestionPayload(
   raw: unknown,
   built: BuiltRouterRequest,
@@ -782,16 +735,6 @@ export function validateRouterSuggestionPayload(
       confidence: parsedConfidence.data,
     },
   };
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Resolves the Clef `model` selector from a configured model id such as `@cf/cloudflare/clef-flash`. */
-export function resolveClefModelSelector(model: string): ClefModelSelector | undefined {
-  const lastSegment = model.trim().split("/").pop()?.trim().toLowerCase();
-  return CLEF_MODEL_SELECTORS.find((selector) => selector === lastSegment);
 }
 
 export interface BuiltClefRequest {
@@ -1057,23 +1000,10 @@ export class HttpRunProfileRouter implements RunProfileRouter {
     task: RunProfileRouterTaskInput,
     context: RunProfileRouterContext,
   ): Promise<RunProfileSuggestionOutcome> {
-    if (!this.enabled) {
-      return failed({ reason: "router_disabled" });
+    const endpoint = this.endpoint();
+    if (!endpoint.ok) {
+      return failed(endpoint.failure);
     }
-    if (!this.apiToken) {
-      return failed({ reason: "no_token" });
-    }
-    if (!this.baseUrl || !this.model) {
-      return failed({ reason: "not_configured" });
-    }
-
-    let endpointUrl: string;
-    try {
-      endpointUrl = buildAiRouterEndpointUrl(this.baseUrl, this.model, this.apiStyle);
-    } catch {
-      return failed({ reason: "invalid_endpoint" });
-    }
-
     const prepared = prepareRouterRequest({
       apiStyle: this.apiStyle,
       model: this.model,
@@ -1083,8 +1013,60 @@ export class HttpRunProfileRouter implements RunProfileRouter {
     if (!prepared.ok) {
       return failed(prepared.failure);
     }
-    const requestBody = prepared.request.body;
+    const posted = await this.postJson(endpoint.url, prepared.request.body, context.signal);
+    return posted.ok ? prepared.request.parse(posted.json, this.minConfidence) : failed(posted.failure);
+  }
 
+  async suggestModelLevels(
+    models: readonly ModelLevelRouterModel[],
+    context: ModelLevelRouterContext,
+  ): Promise<ModelLevelSuggestionOutcome> {
+    const endpoint = this.endpoint();
+    if (!endpoint.ok) {
+      return endpoint;
+    }
+    const prepared = prepareModelLevelRequest({
+      apiStyle: this.apiStyle,
+      model: this.model,
+      models,
+      levels: context.levels,
+    });
+    if (!prepared.ok) {
+      return prepared;
+    }
+    const posted = await this.postJson(endpoint.url, prepared.request.body, context.signal);
+    return posted.ok ? prepared.request.parse(posted.json, this.minConfidence) : posted;
+  }
+
+  private endpoint():
+    | { readonly ok: true; readonly url: string }
+    | { readonly ok: false; readonly failure: RunProfileSuggestionFailure } {
+    if (!this.enabled) {
+      return { ok: false, failure: { reason: "router_disabled" } };
+    }
+    if (!this.apiToken) {
+      return { ok: false, failure: { reason: "no_token" } };
+    }
+    if (!this.baseUrl || !this.model) {
+      return { ok: false, failure: { reason: "not_configured" } };
+    }
+    try {
+      return { ok: true, url: buildAiRouterEndpointUrl(this.baseUrl, this.model, this.apiStyle) };
+    } catch {
+      return { ok: false, failure: { reason: "invalid_endpoint" } };
+    }
+  }
+
+  /** POSTs one JSON body to the router with the token, the timeout and the caller's abort signal. */
+  private async postJson(
+    endpointUrl: string,
+    requestBody: unknown,
+    signal: AbortSignal | undefined,
+  ): Promise<
+    | { readonly ok: true; readonly json: unknown }
+    | { readonly ok: false; readonly failure: RunProfileSuggestionFailure }
+  > {
+    const fail = (failure: RunProfileSuggestionFailure) => ({ ok: false as const, failure });
     const controller = new AbortController();
     // Object state so the flag set inside the timer callback is not narrowed to `false` below.
     const timeoutState = { fired: false };
@@ -1093,21 +1075,21 @@ export class HttpRunProfileRouter implements RunProfileRouter {
       controller.abort(new Error("AI router request timed out"));
     }, this.timeoutMs);
     const onExternalAbort = () => {
-      controller.abort(context.signal?.reason);
+      controller.abort(signal?.reason);
     };
-    if (context.signal) {
-      if (context.signal.aborted) {
+    if (signal) {
+      if (signal.aborted) {
         clearTimeout(timeoutId);
-        return failed({ reason: "aborted" });
+        return fail({ reason: "aborted" });
       }
-      context.signal.addEventListener("abort", onExternalAbort, { once: true });
+      signal.addEventListener("abort", onExternalAbort, { once: true });
     }
 
     // Timeouts and external aborts surface as fetch/body-read rejections; classify them before
     // falling back to a generic network failure or an unreadable body.
     const transportFailure = (): RunProfileSuggestionFailure => {
       if (timeoutState.fired) return { reason: "timeout" };
-      if (context.signal?.aborted) return { reason: "aborted" };
+      if (signal?.aborted) return { reason: "aborted" };
       return { reason: "network_error" };
     };
 
@@ -1124,7 +1106,7 @@ export class HttpRunProfileRouter implements RunProfileRouter {
           signal: controller.signal,
         });
       } catch {
-        return failed(transportFailure());
+        return fail(transportFailure());
       }
 
       if (!response.ok) {
@@ -1133,26 +1115,23 @@ export class HttpRunProfileRouter implements RunProfileRouter {
           (await response.text().catch(() => "")).trim(),
           this.apiToken,
         ).slice(0, HTTP_ERROR_DETAIL_MAX);
-        return failed({
+        return fail({
           reason: "http_error",
           status: response.status,
           ...(bodyText ? { detail: bodyText } : {}),
         });
       }
 
-      let json: unknown;
       try {
-        json = await response.json();
+        return { ok: true, json: await response.json() };
       } catch {
-        const interrupted = timeoutState.fired || context.signal?.aborted === true;
-        return failed(interrupted ? transportFailure() : { reason: "bad_response_shape" });
+        const interrupted = timeoutState.fired || signal?.aborted === true;
+        return fail(interrupted ? transportFailure() : { reason: "bad_response_shape" });
       }
-
-      return prepared.request.parse(json, this.minConfidence);
     } finally {
       clearTimeout(timeoutId);
-      if (context.signal) {
-        context.signal.removeEventListener("abort", onExternalAbort);
+      if (signal) {
+        signal.removeEventListener("abort", onExternalAbort);
       }
     }
   }

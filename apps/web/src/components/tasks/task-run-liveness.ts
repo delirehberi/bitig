@@ -1,5 +1,6 @@
 import type { AgentRun, AgentRunState, T3ProjectActiveSession, TaskStatus } from "@bitig/core";
 import { cleanT3Link } from "../projects/activeSessions";
+import { describeRunFailover } from "./run-failover-labels";
 
 /**
  * A working run whose last activity is older than this is shown as possibly stuck, on the task
@@ -31,6 +32,9 @@ const ENDED_RUN_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>([
 
 export type TaskRunBadgeKind =
   | "working"
+  | "failover_active"
+  | "retrying"
+  | "paused_limit"
   | "possibly_stuck"
   | "waiting_for_you"
   | "turn_ended"
@@ -39,6 +43,9 @@ export type TaskRunBadgeKind =
 
 export const TASK_RUN_BADGE_LABELS: Record<TaskRunBadgeKind, string> = {
   working: "working",
+  failover_active: "on fallback provider",
+  retrying: "retrying",
+  paused_limit: "paused at limit",
   possibly_stuck: "possibly stuck",
   waiting_for_you: "waiting for you",
   turn_ended: "turn ended",
@@ -48,6 +55,10 @@ export const TASK_RUN_BADGE_LABELS: Record<TaskRunBadgeKind, string> = {
 
 export interface TaskRunBadge {
   readonly kind: TaskRunBadgeKind;
+  /** Optional custom badge copy (e.g. failover/pause text in #BIT-301 or failure class in #BIT-312). */
+  readonly label?: string | undefined;
+  /** Optional tooltip shown on hover (e.g. exact local reset timestamp or full failure context). */
+  readonly tooltip?: string | undefined;
   /** The latest activity the badge's age is measured from, when one is known. */
   readonly lastActivityAt: string | undefined;
   /** Validated http(s) link to the T3 thread, shown on `"turn_ended"` badges (BIT-252). */
@@ -166,14 +177,46 @@ export function taskRunBadge(input: TaskRunActivityInput): TaskRunBadge | undefi
   if (!run) return undefined;
   const lastActivityAt = runLastActivityAt(input);
   switch (run.state) {
+    case "limited": {
+      const failover = describeRunFailover(run, now);
+      if (failover) {
+        return {
+          kind: failover.kind,
+          label: failover.badgeLabel,
+          ...(failover.tooltip ? { tooltip: failover.tooltip } : {}),
+          lastActivityAt: undefined,
+        };
+      }
+      return { kind: "paused_limit", lastActivityAt: undefined };
+    }
     case "queued":
-    case "waiting_subagent":
+    case "waiting_subagent": {
+      const failover = describeRunFailover(run, now);
+      if (failover) {
+        return {
+          kind: failover.kind,
+          label: failover.badgeLabel,
+          ...(failover.tooltip ? { tooltip: failover.tooltip } : {}),
+          lastActivityAt,
+        };
+      }
       return { kind: "working", lastActivityAt };
-    case "working":
-      return {
-        kind: isPossiblyStuck(run.state, lastActivityAt, now) ? "possibly_stuck" : "working",
-        lastActivityAt,
-      };
+    }
+    case "working": {
+      if (isPossiblyStuck(run.state, lastActivityAt, now)) {
+        return { kind: "possibly_stuck", lastActivityAt };
+      }
+      const failover = describeRunFailover(run, now);
+      if (failover) {
+        return {
+          kind: failover.kind,
+          label: failover.badgeLabel,
+          ...(failover.tooltip ? { tooltip: failover.tooltip } : {}),
+          lastActivityAt,
+        };
+      }
+      return { kind: "working", lastActivityAt };
+    }
     case "waiting_for_approval":
       return { kind: "waiting_for_you", lastActivityAt };
     case "failed":

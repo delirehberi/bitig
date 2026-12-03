@@ -12,22 +12,24 @@ import {
   type WorkQueueEntry,
   type WorkQueueEntryState,
 } from "@bitig/core";
-import { D1WorkQueueStore } from "@bitig/storage-d1";
+import {
+  D1WorkQueueStore,
+  HOST_ACTIVE_STATES_SQL,
+  HOST_CAP_STATES_SQL,
+  HOST_SLOT_AGENT_RUN_PREDICATE_SQL,
+} from "@bitig/storage-d1";
+import { UNKNOWN_RESET_MS } from "../failover/continue";
+import {
+  ProvidersUnavailableError,
+  ignoreMissingT3Table,
+  recordLaunchProviderLimitIfNeeded,
+} from "../t3/provider-availability";
 import { launchTaskInT3, startReadyChildrenInT3, stopTaskT3Run, type T3ServiceDeps } from "../t3/service";
+import { ALL_PROVIDERS_AT_LIMIT_PREFIX, classifyLaunchError, formatAllProvidersAtLimit } from "./provider-wait";
 
 const RESERVED_PREFIX = "wq-reserved:";
-const USAGE_PREFIX = "Host usage limit: ";
-const ACTIVE_STATES_SQL = "('queued','working','waiting_for_approval','waiting_subagent','offline')";
-/**
- * Run states that hold a host slot. An umbrella session in `waiting_subagent` is idle on T3 while
- * its children work, so it does not hold one: otherwise every queue umbrella would cost a slot on
- * top of its children, and a few umbrellas could fill the cap with nobody left to run.
- */
-const CAP_STATES_SQL = "('queued','working','waiting_for_approval','offline')";
 const TERMINAL_ENTRIES = new Set<WorkQueueEntryState>(["done", "failed", "skipped", "cancelled"]);
 const FINISHED_TASKS = new Set(["done", "archived"]);
-const USAGE_LIMIT_PATTERN = /usage limit|rate limit|credit[s]? (?:exhaust|limit)|quota|\blimited\b|hit your .*limit/i;
-const SIGN_IN_PATTERN = /sign.in expired|token.*expired|unauthori[sz]ed|\b401\b/i;
 /**
  * A reservation row only lives between the slot reservation and the queued launch request that
  * replaces it within the same request. One older than this was orphaned by a crashed isolate and
@@ -160,16 +162,6 @@ async function holdReason(deps: WorkQueueDispatchDeps, launch: QueueLaunch, task
   const mapping = await deps.t3.store.getProjectMapping(task.projectId);
   const connection = await deps.t3.store.getConnection(mapping?.hostId ?? undefined);
   if (!mapping || !connection) return "Project has no connected T3 host";
-  for (const candidateQueue of await queueStore(deps).listQueues({ openOnly: true })) {
-    for (const candidate of await queueStore(deps).listEntries(candidateQueue.id)) {
-      if (!candidate.waitingReason?.startsWith(USAGE_PREFIX)) continue;
-      // An explicit pause/resume is permission to try the host again; no paid escalation.
-      if (Date.parse(candidateQueue.updatedAt) > Date.parse(candidate.updatedAt)) continue;
-      const candidateMapping = await deps.t3.store.getProjectMapping(candidate.lane);
-      const candidateHost = await deps.t3.store.getConnection(candidateMapping?.hostId ?? undefined);
-      if (candidateHost?.id === connection.id) return candidate.waitingReason;
-    }
-  }
   return undefined;
 }
 
@@ -189,6 +181,10 @@ export async function checkWorkQueueLaunch(
   return { context, launch };
 }
 
+function isFailedQueuedLaunch(run: AgentRun | undefined): boolean {
+  return Boolean(run && run.threadId.startsWith("queued:") && run.state === "failed");
+}
+
 /** Reserve in the run table so competing Worker isolates see the same host occupancy. */
 export async function reserveWorkQueueLaunch(deps: T3ServiceDeps, taskId: string): Promise<{
   runId: string; clientRequestId: string; existing: AgentRun | undefined;
@@ -205,7 +201,7 @@ export async function reserveWorkQueueLaunch(deps: T3ServiceDeps, taskId: string
   const marker = `${RESERVED_PREFIX}${clientRequestId}`;
   const existing = await deps.store.getAgentRunByTaskId(taskId);
   if (existing?.threadId === marker) return { runId: existing.id, clientRequestId, existing: undefined };
-  if (existing && Date.parse(existing.startedAt) >= Date.parse(entry.createdAt)) {
+  if (existing && Date.parse(existing.startedAt) >= Date.parse(entry.createdAt) && !isFailedQueuedLaunch(existing)) {
     return { runId: existing.id, clientRequestId, existing };
   }
   const at = deps.now?.() ?? Date.now();
@@ -213,43 +209,38 @@ export async function reserveWorkQueueLaunch(deps: T3ServiceDeps, taskId: string
   // A child's own umbrella is about to wait on it, so the umbrella's slot passes to the child.
   const launchingUmbrellaId = !umbrella && entry.umbrellaTaskId ? entry.umbrellaTaskId : "";
   const cap = await new D1WorkQueueStore(context.db, context.orgId).getHostMaxParallelRuns(connection.id);
-  // A single SQL statement arbitrates the last slot. Include non-queue task runs and project threads.
+  // A single SQL statement arbitrates the last slot. Include non-queue task runs, active failover
+  // continuation leases, and project threads; exclude paused `limited` runs from occupancy while
+  // protecting them from overwrite via `HOST_ACTIVE_STATES_SQL`.
   const result = await context.db.prepare(`INSERT INTO agent_runs
     (id, task_id, host_id, t3_project_id, thread_id, state, workspace_strategy, started_at, updated_at)
     SELECT ?, ?, ?, ?, ?, 'queued', 'worktree', ?, ?
     WHERE (SELECT state FROM work_queues WHERE id = ? AND org_id = ?) = 'active'
       AND (SELECT COUNT(*) FROM agent_runs r JOIN tasks t ON t.id = r.task_id JOIN projects p ON p.id = t.project_id
-        WHERE p.org_id = ? AND COALESCE(r.host_id, ?) = ? AND r.state IN ${CAP_STATES_SQL} AND r.task_id <> ?)
+        WHERE p.org_id = ? AND COALESCE(r.host_id, ?) = ? AND ${HOST_SLOT_AGENT_RUN_PREDICATE_SQL} AND r.task_id <> ?)
       + (SELECT COUNT(*) FROM project_t3_threads r JOIN projects p ON p.id = r.project_id
-        WHERE p.org_id = ? AND COALESCE(r.host_id, ?) = ? AND r.state IN ${CAP_STATES_SQL}) < ?
+        WHERE p.org_id = ? AND COALESCE(r.host_id, ?) = ? AND r.state IN ${HOST_CAP_STATES_SQL}) < ?
     ON CONFLICT(task_id) DO UPDATE SET id = excluded.id, host_id = excluded.host_id,
       t3_project_id = excluded.t3_project_id, thread_id = excluded.thread_id, state = 'queued',
       started_at = excluded.started_at, updated_at = excluded.updated_at
-    WHERE agent_runs.state NOT IN ${ACTIVE_STATES_SQL} AND agent_runs.started_at < ?`)
+    WHERE agent_runs.state NOT IN ${HOST_ACTIVE_STATES_SQL}
+      AND (agent_runs.started_at < ? OR (agent_runs.thread_id LIKE 'queued:%' AND agent_runs.state = 'failed'))`)
     .bind(runId, taskId, connection.id, mapping.t3ProjectId, marker, at, at, launch.queue.id, context.orgId,
-      context.orgId, connection.id, connection.id, launchingUmbrellaId, context.orgId, connection.id, connection.id, cap,
+      context.orgId, connection.id, connection.id, at, launchingUmbrellaId, context.orgId, connection.id, connection.id, cap,
       Date.parse(entry.createdAt)).run();
   if (!result.meta.changes) {
     const concurrent = await deps.store.getAgentRunByTaskId(taskId);
     if (concurrent?.threadId === marker) return { runId: concurrent.id, clientRequestId, existing: undefined };
+    if (concurrent && activeRun(concurrent)) {
+      throw new WorkQueueHeldError(
+        concurrent.state === "limited"
+          ? formatAllProvidersAtLimit(concurrent.resumeAt)
+          : `Task already has an active run (${concurrent.state})`,
+      );
+    }
     throw new WorkQueueCapReachedError(`Host parallel run cap (${String(cap)}) reached`);
   }
   return { runId, clientRequestId, existing: undefined };
-}
-
-export async function recordWorkQueueFailure(deps: T3ServiceDeps, run: AgentRun, reason?: string): Promise<void> {
-  if (!reason || !USAGE_LIMIT_PATTERN.test(reason)) return;
-  const context = await workQueueContext(deps);
-  if (!context) return;
-  const dispatchDeps = { ...context, t3: deps };
-  for (const queue of await queueStore(dispatchDeps).listQueues({ openOnly: true })) {
-    for (const entry of await queueStore(dispatchDeps).listEntries(queue.id)) {
-      if (TERMINAL_ENTRIES.has(entry.state)) continue;
-      const mapping = await deps.store.getProjectMapping(entry.lane);
-      const connection = await deps.store.getConnection(mapping?.hostId ?? undefined);
-      if (connection?.id === run.hostId) await updateEntry(dispatchDeps, entry, entry.state, `${USAGE_PREFIX}${reason}`);
-    }
-  }
 }
 
 /**
@@ -293,7 +284,7 @@ async function reconcileEntry(
   if (TERMINAL_ENTRIES.has(entry.state)) return entry;
   const task = await deps.t3.storage.getTask(entry.taskId);
   const run = await deps.t3.store.getAgentRunByTaskId(entry.taskId);
-  if (!ownsRun(entry, run) || run.threadId.startsWith(RESERVED_PREFIX)) return entry;
+  if (!ownsRun(entry, run) || run.threadId.startsWith(RESERVED_PREFIX) || isFailedQueuedLaunch(run)) return entry;
   if (run.state === "queued" || run.threadId.startsWith("queued:")) {
     return entry.state === "waiting" ? updateEntry(deps, entry, "ready", "T3 host offline or waiting to dispatch") : entry;
   }
@@ -305,14 +296,22 @@ async function reconcileEntry(
   if (entry.state !== "running") return entry;
   if (task && FINISHED_TASKS.has(task.status)) return finishedTaskEntry(deps, entry);
   if (["failed", "stopped"].includes(run.state)) {
-    return updateEntry(deps, entry, "failed", entry.waitingReason?.startsWith(USAGE_PREFIX) ? entry.waitingReason : "Run ended before the task was completed");
+    return updateEntry(deps, entry, "failed", "Run ended before the task was completed");
+  }
+  if (run.state === "limited") {
+    if (run.providerHistory?.at(-1)?.leftAt) {
+      return updateEntry(deps, entry, "running", formatAllProvidersAtLimit(run.resumeAt));
+    }
+    return entry;
   }
   if (run.state === "waiting_for_approval" || Boolean(task?.needsHuman)) {
     const reason = task?.needsHuman ? `${WAITING_ON_YOU_PREFIX} ${task.needsHuman}` : WAITING_FOR_INPUT_REASON;
     return updateEntry(deps, entry, "running", reason);
   }
   if (run.state === "finished") return updateEntry(deps, entry, "running", PAUSED_REASON);
-  if (entry.waitingReason?.startsWith(WAITING_ON_YOU_PREFIX)) return updateEntry(deps, entry, "running", null);
+  if (entry.waitingReason?.startsWith(WAITING_ON_YOU_PREFIX) || entry.waitingReason?.startsWith(ALL_PROVIDERS_AT_LIMIT_PREFIX)) {
+    return updateEntry(deps, entry, "running", null);
+  }
   return entry;
 }
 
@@ -349,7 +348,7 @@ async function dispatchQueue(deps: WorkQueueDispatchDeps, queue: WorkQueue): Pro
   entries = await Promise.all(snapshot.map((entry) => reconcileEntry(deps, entry, snapshot)));
   if (queue.state !== "active") return;
   const startedUmbrellas = new Set<string>();
-  for (let entry of entries) {
+  for (const entry of entries) {
     if (TERMINAL_ENTRIES.has(entry.state) || entry.state === "merged") continue;
     const task = await deps.t3.storage.getTask(entry.taskId);
     if (!task || FINISHED_TASKS.has(task.status) || task.projectId !== entry.lane || (task.parentId ?? null) !== entry.umbrellaTaskId) {
@@ -378,7 +377,7 @@ async function dispatchQueue(deps: WorkQueueDispatchDeps, queue: WorkQueue): Pro
     const targetId = entry.umbrellaTaskId ?? entry.taskId;
     if (entry.umbrellaTaskId && startedUmbrellas.has(targetId)) continue;
     const run = await deps.t3.store.getAgentRunByTaskId(targetId);
-    if (ownsRun(entry, run) && !run.threadId.startsWith(RESERVED_PREFIX)) {
+    if (ownsRun(entry, run) && !run.threadId.startsWith(RESERVED_PREFIX) && !isFailedQueuedLaunch(run)) {
       // The umbrella session starts its own children, but when its start was held (host cap) its
       // turn ended with nothing running, so nothing would ever wake it. Start the batch for it.
       if (entry.umbrellaTaskId && entry.state !== "running" && run.state === "finished") {
@@ -388,38 +387,81 @@ async function dispatchQueue(deps: WorkQueueDispatchDeps, queue: WorkQueue): Pro
       continue;
     }
     if (entry.state === "running") continue;
-    try {
-      if (entry.state === "waiting") entry = await updateEntry(deps, entry, "ready");
-      const result = await launchTaskInT3(deps.t3, {
-        taskRef: targetId, workspaceStrategy: "worktree", actor: queue.createdBy,
-        ...(entry.umbrellaTaskId ? {} : entry.resolvedSelection ?? {}),
-      });
-      if (entry.umbrellaTaskId) startedUmbrellas.add(targetId);
-      else if (result.run.state !== "queued") await runningEntry(deps, entry);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      await releaseWorkQueueReservation(deps, targetId);
-      if (error instanceof WorkQueueHeldError) {
-        await updateEntry(deps, entry, "waiting", message);
-      } else if (USAGE_LIMIT_PATTERN.test(message)) {
-        await updateEntry(deps, entry, entry.state, `${USAGE_PREFIX}${message}`);
-      } else if (SIGN_IN_PATTERN.test(message)) {
-        await updateEntry(deps, entry, entry.state, "T3 sign-in expired; reconnect before resuming the queue");
-        const paused = await queueStore(deps).transitionQueue(queue.id, "paused", now(deps));
-        await deps.t3.publishRealtime?.({ type: "work_queue.updated", queue: paused });
-        return;
-      } else {
-        const failed = await runningEntry(deps, entry);
-        await updateEntry(deps, failed, "failed", `Launch failed: ${message}`);
-        console.error("work queue launch failed", { queueId: queue.id, entryId: entry.id, error });
-      }
-    }
+    const outcome = await launchQueueEntry(deps, queue, entry, targetId, connection?.id, startedUmbrellas);
+    if (outcome === "paused") return;
   }
   const current = await queueStore(deps).listEntries(queue.id);
   const standing = representativeWorkQueueEntries(current);
   if (standing.length && standing.every((entry) => ["done", "skipped", "cancelled"].includes(entry.state))) {
     const done = await queueStore(deps).transitionQueue(queue.id, "done", now(deps));
     await deps.t3.publishRealtime?.({ type: "work_queue.updated", queue: done });
+  }
+}
+
+async function launchQueueEntry(
+  deps: WorkQueueDispatchDeps,
+  queue: WorkQueue,
+  initialEntry: WorkQueueEntry,
+  targetId: string,
+  hostId: string | undefined,
+  startedUmbrellas: Set<string>,
+  retriedAfterLimit = false,
+): Promise<"continue" | "paused"> {
+  let entry = initialEntry;
+  try {
+    if (entry.state === "waiting") entry = await updateEntry(deps, entry, "ready");
+    const result = await launchTaskInT3(deps.t3, {
+      taskRef: targetId, workspaceStrategy: "worktree", actor: queue.createdBy,
+      ...(entry.umbrellaTaskId ? {} : entry.resolvedSelection ?? {}),
+    });
+    if (entry.umbrellaTaskId) startedUmbrellas.add(targetId);
+    else if (result.run.state !== "queued") await runningEntry(deps, entry);
+    return "continue";
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await releaseWorkQueueReservation(deps, targetId);
+    if (error instanceof ProvidersUnavailableError) {
+      // Every provider at the task's level is unavailable on this host; the next dispatch retries.
+      await updateEntry(deps, entry, "waiting", formatAllProvidersAtLimit(error.until));
+      return "continue";
+    }
+    if (error instanceof WorkQueueHeldError) {
+      await updateEntry(deps, entry, "waiting", message);
+      return "continue";
+    }
+    const at = now(deps);
+    const selection = entry.umbrellaTaskId ? undefined : entry.resolvedSelection;
+    const classified = classifyLaunchError(message, selection, new Date(at));
+    if (classified.class === "provider_sign_in") {
+      await updateEntry(deps, entry, entry.state, "T3 sign-in expired; reconnect before resuming the queue");
+      const paused = await queueStore(deps).transitionQueue(queue.id, "paused", at);
+      await deps.t3.publishRealtime?.({ type: "work_queue.updated", queue: paused });
+      return "paused";
+    }
+    if (classified.class === "usage_limit") {
+      const recorded = await recordLaunchProviderLimitIfNeeded(deps.t3.store, {
+        hostId,
+        providerInstanceId: selection?.providerInstanceId,
+        model: selection?.model,
+        error,
+        now: at,
+      });
+      if (!retriedAfterLimit && hostId) {
+        const activeHealth = recorded
+          ? [true]
+          : await ignoreMissingT3Table(deps.t3.store.providerFailover.listActiveProviderHealth(hostId, at), []);
+        if (activeHealth.length > 0) {
+          return launchQueueEntry(deps, queue, entry, targetId, hostId, startedUmbrellas, true);
+        }
+      }
+      const until = classified.resetAt ?? new Date(at + UNKNOWN_RESET_MS).toISOString();
+      await updateEntry(deps, entry, "waiting", formatAllProvidersAtLimit(until));
+      return "continue";
+    }
+    const failed = await runningEntry(deps, entry);
+    await updateEntry(deps, failed, "failed", `Launch failed: ${message}`);
+    console.error("work queue launch failed", { queueId: queue.id, entryId: entry.id, error });
+    return "continue";
   }
 }
 
@@ -442,11 +484,15 @@ async function startIdleUmbrellaChildren(deps: WorkQueueDispatchDeps, queue: Wor
     return;
   }
   const started = new Set(result.started.filter((child) => !child.queued).map((child) => child.taskId));
-  const held = new Map(result.skipped.map((child) => [child.taskId, child.detail]));
+  const held = new Map(result.skipped.map((child) => [child.taskId, child]));
   for (const item of await lane()) {
     if (started.has(item.taskId)) await runningEntry(deps, item);
     else if (item.state !== "running" && held.has(item.taskId)) {
-      await updateEntry(deps, item, item.state === "ready" ? "waiting" : item.state, held.get(item.taskId) ?? null);
+      const skip = held.get(item.taskId);
+      const reason = skip?.providersUnavailable
+        ? formatAllProvidersAtLimit(skip.providersUnavailableUntil)
+        : (skip?.detail ?? null);
+      await updateEntry(deps, item, item.state === "ready" ? "waiting" : item.state, reason);
     }
   }
 }
@@ -478,7 +524,7 @@ async function listQueueIdsNeedingDispatch(deps: WorkQueueContext): Promise<Set<
         WHERE i.queue_id = q.id AND i.state IN ${ACTIVE_ENTRY_STATES_SQL}))
       OR (q.state = 'cancelled' AND EXISTS (SELECT 1 FROM work_queue_items i JOIN agent_runs r
         ON r.task_id = i.task_id OR r.task_id = i.umbrella_task_id
-        WHERE i.queue_id = q.id AND r.state IN ${ACTIVE_STATES_SQL}
+        WHERE i.queue_id = q.id AND r.state IN ${HOST_ACTIVE_STATES_SQL}
           AND r.started_at >= q.created_at AND r.started_at <= q.updated_at)))`)
     .bind(deps.orgId).all<{ id: string }>();
   return new Set(rows.results.map((row) => row.id));

@@ -163,7 +163,57 @@ MCP is available over STDIO (local CLI) and Streamable HTTP (Cloudflare, authent
 
 ---
 
-## 7. Security Checklist
+## 7. Provider Failover (Cloudflare mode)
+
+Bitig keeps a T3 task run going when a model provider hits its usage limit or has a temporary problem (network, overload, timeout). Failover is on by default and applies to task runs on connected T3 hosts, not to project-level threads. Setup and API routes are in [`run-orchestration.md`](run-orchestration.md#8-provider-failover-bit-291).
+
+### Boundary
+
+All decisions live in Bitig. Hosts are reached only through the `AgentRuntime` interface in `@bitig/core` (`listModels`, `launch`, `readRun`, `readContinuationContext`, `switchModel`, `send`, plus `capabilities`). `T3AgentRuntime` in the Worker is the only implementation. T3 reports a stop as text only, so `classifyRunStop` in `@bitig/core` classifies it with pattern tables per provider family (`claude`, `openai`, `gemini`).
+
+```
+stop text ─► classifyRunStop ─► provider_health ─► pickAvailableModel ─► AgentRuntime
+                                                          │
+                                    none available ───────┴──► run `limited` until `resumeAt`
+```
+
+### What each stop class does
+
+| Class | Action |
+| --- | --- |
+| `usage_limit` | Marks the provider `limited` until the reset time named in the text, or for **5 hours** when none is named. Moves the run. |
+| `transient` | First failure: after about **30 seconds**, sends a continue message to the **same** provider, once. Second failure in a row: marks the provider `degraded` for **15 minutes** and moves the run. |
+| `credit` | No failover; sets `needsHuman` on the task. |
+| `provider_sign_in` | No failover; the normal stop handling applies until the provider is signed in again. A sign-in error at launch pauses the work queue. |
+| anything else | No failover; the normal stop handling applies, including "Retry on next level up", which is not offered for `usage_limit` or `transient` stops. |
+
+A new checkpoint or head commit counts as progress: the same-provider retry becomes available again and the loop guard resets. After **3** failovers caused by temporary errors without progress, the next one sets `needsHuman` instead. Failover only acts while the task is `in_progress` and not waiting on a person.
+
+### Model levels and the failover order
+
+- Run levels are the equivalence classes. `model_levels` maps `(organisation, host, provider instance, model)` to one level with a `rank`; rows without a host are organisation-wide defaults that a host's own rows override.
+- Only **confirmed** mappings are used for failover and for substituting a model at launch. Family rules and the AI router only create `suggested` rows; `rejected` rows are not suggested again.
+- The failover order is per host (`host_provider_orders`). Without a saved order it is **Claude → OpenAI → Gemini** (on hosts that reach Gemini through Antigravity, that is the Antigravity instance), built from the providers the host actually lists. Providers outside those families are not picked unless a saved order includes them.
+- The pick takes the first confirmed model at the run's level along the order, skipping unavailable providers; the lowest `rank` wins within a provider. If the level has none available, it tries **one level up**, never down.
+- Effort carries over under the target's own option name (`effort`, `reasoningEffort`, `thinking_level`, `thinkingEffort`) when the target model offers that value.
+
+### Provider health ledger
+
+`provider_health` holds one row per `(organisation, host, provider instance, pool)` with `status` (`limited | degraded`), `since`, `until`, `until_source` and `reason`. Hosts can be signed in to different accounts, so a row never affects another host. A row is active until `until`. Every launch reads it: a launch whose provider has an active row starts on an equivalent model instead, and is held or refused when none is available. A usage-limit error from the launch call itself also writes a row.
+
+### Continuing, pausing and resuming
+
+- A run moves **in place** (`switchModel`, then `send`), keeping its thread, worktree, branch and uncommitted edits. If the runtime cannot or refuses to switch, Bitig launches a new `approval-required` session on the same worktree and branch with a prompt built from the checkpoint, live gates, git metadata and recent messages. The Bitig run ID does not change, and `providerHistory` records the superseded session.
+- A run **does not switch back** because an old provider recovered. It moves again only if its current provider also fails; providers the run has not visited are tried first, and a visited one gets a new attempt only after its limit or cooldown window ends.
+- When no provider is available, the run becomes `limited` with `resumeAt` set to the nearest time one returns. A `limited` run stays active for its task, umbrella batch and work queue entry, but holds no host parallel-run slot except while a continuation is in flight.
+- Bitig resumes due runs from live status polls and the Worker cron (every 5 minutes), so without an open dashboard a retry or resume can happen up to one cron interval after it is due. The run's previous provider is preferred if it is available again.
+- Each step is a compare-and-set on the run with a short lease and a stable idempotency key, so concurrent polls act once and an interrupted step is repeated without posting twice.
+
+> **Turn off T3's "auto resume at reset" on every host Bitig orchestrates.** Bitig owns resuming. If T3 also resumes the original thread at reset, the same task can be continued twice, or on a provider Bitig has already moved it off.
+
+---
+
+## 8. Security Checklist
 
 - Dashboard sign-in: the Worker issues a short-lived single-use challenge, verifies an allowlisted NIP-07 signature, then sets an HMAC-signed `__Host-` session cookie. Basic Auth remains for API clients only.
 - MCP: Bearer token, or a separate URL token for header-less clients; no credentials in Bitig's own logs.
@@ -173,13 +223,13 @@ See `docs/security.md` for details.
 
 ---
 
-## 8. Risks
+## 9. Risks
 
 - File System Access API is Chromium-only; Firefox/Safari need CLI or download/upload fallback.
 
 ---
 
-## 9. Roadmap
+## 10. Roadmap
 
 The roadmap (phases P0–P7) and all follow-up work are tracked as tasks in Bitig itself, labeled `roadmap` and by phase (`P0`…`P7`), not in Markdown files.
 

@@ -27,10 +27,15 @@ import {
   type FeedbackEntryOutcome,
   type FeedbackFields,
   type HierarchyMode,
+  type ModelLevelSource,
+  type ModelLevelStatus,
   type OrganisationRole,
   type PlatformRole,
   type ProjectKind,
   type ProjectResource,
+  type ProviderHealthStatus,
+  type ProviderHealthUntilSource,
+  type ProviderHistoryEntry,
   type RunProfileSource,
   type T3HostKind,
   type T3ModelSelectionOption,
@@ -476,6 +481,14 @@ export const agentRuns = sqliteTable(
     hierarchyMode: text("hierarchy_mode").$type<HierarchyMode>(),
     /** Wall-clock run duration from T3's start and completion timestamps (#BIT-163); NULL until the run completes. */
     elapsedMs: integer("elapsed_ms"),
+    /** While `limited`: when Bitig next tries the run again (plan section 6, BIT-294). */
+    resumeAt: integer("resume_at"),
+    /** How many times the run has moved to another provider (BIT-294). */
+    failoverAttempt: integer("failover_attempt").notNull().default(0),
+    /** Consecutive transient failures without progress, for the loop guard (BIT-294). */
+    transientFailures: integer("transient_failures").notNull().default(0),
+    /** JSON array of `ProviderHistoryEntry`, one per provider the run has been on (BIT-294). */
+    providerHistory: text("provider_history", { mode: "json" }).$type<ProviderHistoryEntry[]>(),
     startedBy: text("started_by").$type<TaskActor>(),
     startedAt: integer("started_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
@@ -645,6 +658,94 @@ export const runLevelModels = sqliteTable(
   ],
 );
 
+/**
+ * A provider usage window or temporary cooldown on one host (plan section 3). Scoped per org and host,
+ * because each host can be signed in to its own accounts.
+ */
+export const providerHealth = sqliteTable(
+  "provider_health",
+  {
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organisations.id, { onDelete: "cascade" }),
+    hostId: text("host_id").notNull(),
+    providerInstanceId: text("provider_instance_id").notNull(),
+    /** The account pool the limit applies to; '' is the provider's default pool. */
+    pool: text("pool").notNull().default(""),
+    status: text("status").$type<ProviderHealthStatus>().notNull(),
+    since: integer("since").notNull(),
+    until: integer("until").notNull(),
+    untilSource: text("until_source").$type<ProviderHealthUntilSource>().notNull(),
+    reason: text("reason"),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("provider_health_scope_unique").on(
+      table.orgId,
+      table.hostId,
+      table.providerInstanceId,
+      table.pool,
+    ),
+    index("provider_health_org_host_until_idx").on(table.orgId, table.hostId, table.until),
+  ],
+);
+
+/**
+ * Maps a catalog model to one run level on one host (plan section 4). A NULL host is the org-wide
+ * default, as in `run_level_models`. Only `confirmed` rows drive failover.
+ */
+export const modelLevels = sqliteTable(
+  "model_levels",
+  {
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organisations.id, { onDelete: "cascade" }),
+    hostId: text("host_id"),
+    providerInstanceId: text("provider_instance_id").notNull(),
+    model: text("model").notNull(),
+    options: text("options", { mode: "json" }).$type<T3ModelSelectionOption[]>(),
+    levelKey: text("level_key").notNull(),
+    rank: integer("rank").notNull(),
+    status: text("status").$type<ModelLevelStatus>().notNull(),
+    source: text("source").$type<ModelLevelSource>().notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("model_levels_org_host_model_unique").on(
+      table.orgId,
+      table.hostId,
+      table.providerInstanceId,
+      table.model,
+    ),
+    uniqueIndex("model_levels_org_default_model_unique")
+      .on(table.orgId, table.providerInstanceId, table.model)
+      .where(sql`${table.hostId} IS NULL`),
+    index("model_levels_org_host_level_rank_idx").on(table.orgId, table.hostId, table.levelKey, table.rank),
+  ],
+);
+
+/** A host's failover chain, first to last, per org (plan section 4). Absent rows use the default chain. */
+export const hostProviderOrders = sqliteTable(
+  "host_provider_orders",
+  {
+    orgId: text("org_id")
+      .notNull()
+      .references(() => organisations.id, { onDelete: "cascade" }),
+    hostId: text("host_id").notNull(),
+    providerInstanceId: text("provider_instance_id").notNull(),
+    position: integer("position").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("host_provider_orders_host_provider_unique").on(
+      table.orgId,
+      table.hostId,
+      table.providerInstanceId,
+    ),
+    uniqueIndex("host_provider_orders_host_position_unique").on(table.orgId, table.hostId, table.position),
+  ],
+);
+
 export const orgAiRouterSettings = sqliteTable("org_ai_router_settings", {
   orgId: text("org_id")
     .primaryKey()
@@ -719,6 +820,12 @@ export const agentRunChildren = sqliteTable(
 export type RunLevelRecord = typeof runLevels.$inferSelect;
 export type InsertRunLevelRecord = typeof runLevels.$inferInsert;
 export type RunLevelModelRecord = typeof runLevelModels.$inferSelect;
+export type ProviderHealthRecord = typeof providerHealth.$inferSelect;
+export type InsertProviderHealthRecord = typeof providerHealth.$inferInsert;
+export type ModelLevelRecord = typeof modelLevels.$inferSelect;
+export type InsertModelLevelRecord = typeof modelLevels.$inferInsert;
+export type HostProviderOrderRecord = typeof hostProviderOrders.$inferSelect;
+export type InsertHostProviderOrderRecord = typeof hostProviderOrders.$inferInsert;
 export type InsertRunLevelModelRecord = typeof runLevelModels.$inferInsert;
 export type OrgAiRouterSettingsRecord = typeof orgAiRouterSettings.$inferSelect;
 export type InsertOrgAiRouterSettingsRecord = typeof orgAiRouterSettings.$inferInsert;

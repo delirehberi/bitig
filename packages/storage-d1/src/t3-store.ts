@@ -3,6 +3,7 @@ import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import {
   AgentRunChildSchema,
   AgentRunChildStateSchema,
+  AgentRunProviderVisitSchema,
   AgentRunSchema,
   AgentRunUsageSchema,
   AiRouterApiStyleSchema,
@@ -38,6 +39,8 @@ import {
   type AgentRun,
   type AgentRunChild,
   type AgentRunChildState,
+  type AgentRunFailover,
+  type AgentRunProviderVisit,
   type AgentRunUsage,
   type AgentRunState,
   type AiRouterApiStyle,
@@ -61,6 +64,8 @@ import {
   type UpsertProjectRunSettingsInput,
 } from "@bitig/core";
 import * as schema from "./schema";
+import { D1ProviderFailoverStore } from "./provider-failover-store";
+import { hostHasFreeSlotCondition } from "./host-slot";
 import { T3RequestStore } from "./t3-request-store";
 import {
   agentRunChildren,
@@ -132,6 +137,22 @@ export interface SaveT3OauthStateInput {
   expiresAt: number;
 }
 
+/** Fields a failover step changes on a run (#BIT-297). `null` clears `resumeAt`. */
+export interface AgentRunFailoverPatch extends Partial<Pick<AgentRun, "threadId">> {
+  link?: string | null | undefined;
+  state?: AgentRunState | undefined;
+  resumeAt?: string | null | undefined;
+  failoverAttempt?: number | undefined;
+  transientFailures?: number | undefined;
+  providerHistory?: readonly AgentRunProviderVisit[] | undefined;
+  /** Moves the run to another model. */
+  selection?: T3ModelSelection | undefined;
+  /** The level the run continues at; kept through failover. */
+  levelKey?: string | undefined;
+  /** When true, requires a free host concurrency slot atomically in the same SQL statement (#BIT-300). */
+  requireHostSlot?: boolean | undefined;
+}
+
 export interface SaveAgentRunInput {
   id: string;
   taskId: string;
@@ -177,6 +198,20 @@ function parseModelOptions(raw: string | null): T3ModelSelectionOption[] | undef
 function usageFromRow(row: AgentRunRecord): AgentRunUsage {
   return {
     ...(row.elapsedMs != null ? { elapsedMs: row.elapsedMs } : {}),
+  };
+}
+
+const ProviderHistorySchema = AgentRunProviderVisitSchema.array().min(1);
+
+/** Failover fields (#BIT-297); defaults are omitted so runs that never failed over keep their shape. */
+function failoverFromRow(row: AgentRunRecord): AgentRunFailover {
+  const history = row.providerHistory == null ? undefined : ProviderHistorySchema.safeParse(row.providerHistory);
+  if (history && !history.success) console.warn("ignoring invalid agent run provider history", row.id);
+  return {
+    ...(row.resumeAt != null ? { resumeAt: toTimestamp(new Date(row.resumeAt)) } : {}),
+    ...(row.failoverAttempt > 0 ? { failoverAttempt: row.failoverAttempt } : {}),
+    ...(row.transientFailures > 0 ? { transientFailures: row.transientFailures } : {}),
+    ...(history?.success ? { providerHistory: history.data } : {}),
   };
 }
 
@@ -244,6 +279,7 @@ function toAgentRun(row: AgentRunRecord): AgentRun {
     ...(row.waitingForTaskId !== null ? { waitingForTaskId: row.waitingForTaskId } : {}),
     ...(row.hierarchyMode != null ? { hierarchyMode: row.hierarchyMode } : {}),
     ...usageFromRow(row),
+    ...failoverFromRow(row),
     ...(row.startedBy !== null ? { startedBy: row.startedBy } : {}),
     startedAt: toTimestamp(new Date(row.startedAt)),
     updatedAt: toTimestamp(new Date(row.updatedAt)),
@@ -309,6 +345,8 @@ function toProjectMapping(row: T3ProjectMappingRecord): T3ProjectMapping {
  */
 export class T3D1Store {
   readonly requests: T3RequestStore;
+  /** Provider health, model levels and failover order for the same organisation. */
+  readonly providerFailover: D1ProviderFailoverStore;
   private readonly db: DrizzleD1Database<typeof schema>;
   private readonly orgId: string;
   private readonly explicitOrgScope: boolean;
@@ -317,6 +355,7 @@ export class T3D1Store {
     this.db = drizzle(d1, { schema });
     this.orgId = orgId ?? DEFAULT_ORGANISATION_ID;
     this.requests = new T3RequestStore(d1, this.orgId);
+    this.providerFailover = new D1ProviderFailoverStore(d1, this.orgId);
     this.explicitOrgScope = orgId !== undefined;
   }
 
@@ -721,6 +760,10 @@ export class T3D1Store {
       diffStat: null,
       pullRequestUrls: null,
       elapsedMs: null,
+      resumeAt: null,
+      failoverAttempt: 0,
+      transientFailures: 0,
+      providerHistory: null,
       id: input.id,
       taskId: input.taskId,
       hostId: hostId ?? null,
@@ -755,6 +798,11 @@ export class T3D1Store {
           diffStat: null,
           pullRequestUrls: null,
           elapsedMs: null,
+          // A relaunch starts at the top of the provider order again (#BIT-297).
+          resumeAt: null,
+          failoverAttempt: 0,
+          transientFailures: 0,
+          providerHistory: null,
           id: record.id,
           hostId: record.hostId,
           t3ProjectId: record.t3ProjectId,
@@ -997,6 +1045,66 @@ export class T3D1Store {
       delete updated.modelOptions;
     }
     return updated;
+  }
+
+  /**
+   * Compare-and-set update for provider failover (#BIT-297). Applies `patch` only while the stored run
+   * is still the `observed` run (same run, thread, state, `resumeAt` and failover counters), so the
+   * cron and concurrent live polls act on a stopped run once. Every failover step changes one of
+   * those fields. Resolves to `undefined` when the run changed in the meantime.
+   */
+  async claimAgentRunFailover(
+    observed: AgentRun,
+    patch: AgentRunFailoverPatch,
+    now = Date.now(),
+  ): Promise<AgentRun | undefined> {
+    if (!(await this.canAccessTask(observed.taskId))) return undefined;
+    const { selection } = patch;
+    const rows = await this.db
+      .update(agentRuns)
+      .set({
+        ...(patch.state !== undefined ? { state: patch.state } : {}),
+        ...(patch.resumeAt !== undefined ? { resumeAt: patch.resumeAt === null ? null : Date.parse(patch.resumeAt) } : {}),
+        threadId: patch.threadId, link: patch.link,
+        ...(patch.failoverAttempt !== undefined ? { failoverAttempt: patch.failoverAttempt } : {}),
+        ...(patch.transientFailures !== undefined ? { transientFailures: patch.transientFailures } : {}),
+        ...(patch.providerHistory !== undefined ? { providerHistory: [...patch.providerHistory] } : {}),
+        // The level is kept (not cleared as on a person's switch), so the run stays comparable to its level.
+        ...(selection
+          ? {
+              model: selection.model,
+              providerInstanceId: selection.providerInstanceId,
+              modelOptions: serializeModelOptions(selection.options),
+              modelSkipReason: null,
+            }
+          : {}),
+        ...(patch.levelKey !== undefined ? { levelKey: patch.levelKey } : {}),
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(agentRuns.taskId, observed.taskId),
+          eq(agentRuns.id, observed.id),
+          eq(agentRuns.threadId, observed.threadId),
+          eq(agentRuns.state, observed.state),
+          observed.resumeAt === undefined
+            ? isNull(agentRuns.resumeAt)
+            : eq(agentRuns.resumeAt, Date.parse(observed.resumeAt)),
+          eq(agentRuns.failoverAttempt, observed.failoverAttempt ?? 0),
+          eq(agentRuns.transientFailures, observed.transientFailures ?? 0),
+          patch.requireHostSlot && observed.hostId
+            ? hostHasFreeSlotCondition({
+                orgId: this.orgId,
+                hostId: observed.hostId,
+                excludeTaskId: observed.taskId,
+                now,
+              })
+            : undefined,
+        ),
+      )
+      .returning();
+    const row = rows[0];
+    return row ? toAgentRun(row) : undefined;
   }
 
   /** Project-level threads (#BIT-127), newest first. Pass a project ID to list one project's threads. */
@@ -2598,4 +2706,3 @@ function toAgentRunChild(row: AgentRunChildRecord): AgentRunChild {
     ...(row.finishedAt !== null ? { finishedAt: toTimestamp(new Date(row.finishedAt)) } : {}),
   });
 }
-

@@ -196,6 +196,10 @@ const STATEMENTS = [
     \`waiting_for_task_id\` text,
     \`hierarchy_mode\` text,
     \`elapsed_ms\` integer,
+    \`resume_at\` integer,
+    \`failover_attempt\` integer DEFAULT 0 NOT NULL,
+    \`transient_failures\` integer DEFAULT 0 NOT NULL,
+    \`provider_history\` text,
     \`started_by\` text,
     \`started_at\` integer NOT NULL,
     \`updated_at\` integer NOT NULL,
@@ -479,6 +483,21 @@ describe("Active-run reconciliation (BIT-251)", () => {
     await seedOrg({ orgId: ORG_QUEUED, key: "QUEUED", hostId: "host-queued", runState: "working", runUpdatedAt: NOW, withWorkQueue: true });
     await seedOrg({ orgId: ORG_IDLE, key: "IDLE", hostId: "host-idle", runState: "finished", runUpdatedAt: NOW });
     await seedOrg({ orgId: DEFAULT_ORGANISATION_ID, key: "ACTIVE", hostId: "host-active", runState: "waiting_for_approval", runUpdatedAt: NOW });
+    const reconciled: string[] = [];
+
+    await runScheduledActiveRunReconciliation(env, {
+      fetchFn: idleT3Host([]),
+      reconcile: (orgId) => {
+        reconciled.push(orgId);
+        return Promise.resolve();
+      },
+    });
+
+    expect(reconciled).toEqual([DEFAULT_ORGANISATION_ID]);
+  });
+
+  it("reconciles an org whose only run is paused until a provider resets, so the cron can resume it (#BIT-299)", async () => {
+    await seedOrg({ orgId: DEFAULT_ORGANISATION_ID, key: "PAUSED", hostId: "host-paused", runState: "limited", runUpdatedAt: NOW });
     const reconciled: string[] = [];
 
     await runScheduledActiveRunReconciliation(env, {

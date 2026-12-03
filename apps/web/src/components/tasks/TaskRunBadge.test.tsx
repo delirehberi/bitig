@@ -12,6 +12,7 @@ import { TaskMentionsProvider } from "../../domain/task-mentions-context";
 import * as t3Service from "../../services/t3";
 import { TaskCard } from "./TaskCard";
 import { TaskDetailPage } from "./TaskDetailPage";
+import { describeRunFailover } from "./run-failover-labels";
 import { TaskList } from "./TaskList";
 
 const NOW = new Date("2026-11-30T12:00:00.000Z");
@@ -176,6 +177,70 @@ describe('TaskRunBadge "turn ended" state (BIT-252)', () => {
         expect(within(badge).queryByRole("link")).not.toBeInTheDocument();
       },
     );
+
+    it("renders failover, retrying, and paused-at-limit badges with local reset time (#BIT-301)", () => {
+      const localNoon = new Date(2026, 10, 30, 12, 0, 0, 0);
+      const localThreePm = new Date(2026, 10, 30, 15, 0, 0, 0);
+      const task = makeTask();
+
+      const { rerender } = render(
+        <TaskCard
+          task={task}
+          projects={[PROJECT]}
+          agentRun={makeRun(task.id, "working", {
+            providerInstanceId: "codex",
+            model: "gpt-5.4",
+            updatedAt: new Date(localNoon.getTime() - 60_000).toISOString(),
+            providerHistory: [
+              {
+                providerInstanceId: "claudeAgent",
+                model: "claude-opus-4-7",
+                startedAt: ONE_HOUR_AGO,
+                leftAt: TWENTY_MIN_AGO,
+                leftReason: "usage_limit",
+              },
+              {
+                providerInstanceId: "codex",
+                model: "gpt-5.4",
+                startedAt: TWENTY_MIN_AGO,
+              },
+            ],
+          })}
+          now={localNoon}
+          {...cardHandlers}
+        />,
+      );
+
+      let badge = screen.getByTestId("task-run-badge");
+      expect(badge).toHaveAttribute("data-kind", "failover_active");
+      expect(badge).toHaveTextContent("On GPT Codex (Claude at limit)");
+
+      rerender(
+        <TaskCard
+          task={task}
+          projects={[PROJECT]}
+          agentRun={makeRun(task.id, "limited", {
+            resumeAt: localThreePm.toISOString(),
+            providerHistory: [
+              {
+                providerInstanceId: "claudeAgent",
+                model: "claude-opus-4-7",
+                startedAt: ONE_HOUR_AGO,
+                leftAt: TWENTY_MIN_AGO,
+                leftReason: "usage_limit",
+              },
+            ],
+          })}
+          now={localNoon}
+          {...cardHandlers}
+        />,
+      );
+
+      badge = screen.getByTestId("task-run-badge");
+      expect(badge).toHaveAttribute("data-kind", "paused_limit");
+      expect(badge).toHaveTextContent("Paused until 15:00, all providers at limit");
+      expect(badge).toHaveAttribute("title");
+    });
   });
 
   describe("TaskList", () => {
@@ -323,5 +388,33 @@ describe('TaskRunBadge "turn ended" state (BIT-252)', () => {
       expect(badge).toHaveAttribute("data-kind", "working");
       expect(badge).not.toHaveTextContent("turn ended");
     });
+  });
+});
+
+describe("describeRunFailover after a provider NOT_FOUND (BIT-336)", () => {
+  const neon = { providerInstanceId: "antigravity", model: "gemini-4-neon", startedAt: ONE_HOUR_AGO } as const;
+
+  it("names the missing model and the model the run moved to", () => {
+    const summary = describeRunFailover(
+      makeRun("task", "working", {
+        providerHistory: [
+          { ...neon, leftAt: TWENTY_MIN_AGO, leftReason: "entity_not_found" },
+          { providerInstanceId: "codex", model: "gpt-codex", startedAt: TWENTY_MIN_AGO },
+        ],
+      }),
+    );
+    expect(summary?.bannerMessage).toBe("gemini-4-neon was not found on Gemini. Continued on gpt-codex.");
+  });
+
+  it("reports a fresh session rather than a provider switch", () => {
+    const summary = describeRunFailover(
+      makeRun("task", "working", {
+        providerHistory: [
+          { ...neon, leftAt: TWENTY_MIN_AGO, leftReason: "stale_session" },
+          { ...neon, startedAt: TWENTY_MIN_AGO, freshSession: true },
+        ],
+      }),
+    );
+    expect(summary?.badgeLabel).toBe("Fresh Gemini session");
   });
 });

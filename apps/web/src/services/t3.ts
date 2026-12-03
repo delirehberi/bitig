@@ -7,6 +7,7 @@ import type {
   ProjectT3Thread,
   ProjectT3ThreadMessagesResponse,
   ProjectT3ThreadsResponse,
+  ProviderHealthEntry,
   ReplyToT3RunInput,
   SendProjectT3MessageInput,
   StartProjectT3ThreadInput,
@@ -16,8 +17,10 @@ import type {
   T3ConnectionStatus,
   T3HostConnectionStatus,
   T3ModelCapability,
+  T3ModelSelection,
   T3ProjectMapping,
   T3RemoteProject,
+  T3ResumeRunResponse,
   T3RunsLiveResponse,
   T3StartOAuthInput,
   T3TaskRunLiveResponse,
@@ -713,4 +716,75 @@ export async function stopAllUmbrellaChildren(
     throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not stop running children"));
   }
   return (await response.json()) as StopUmbrellaChildrenResponse;
+}
+
+/** Tries `pickAvailableModel` right away on a paused or retry-waiting run (#BIT-301). */
+export async function resumeTaskT3Run(taskId: string): Promise<T3ResumeRunResponse> {
+  const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/t3-run/resume`, {
+    method: "POST",
+    headers: baseHeaders(),
+    credentials: "same-origin",
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not resume T3 run"));
+  }
+  return (await response.json()) as T3ResumeRunResponse;
+}
+
+/** Continues a paused or stopped run on a confirmed model at the same level or above (#BIT-301). */
+export async function continueTaskT3Run(
+  taskId: string,
+  selection: T3ModelSelection,
+): Promise<T3TaskRunLiveResponse> {
+  const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/t3-run/continue`, {
+    method: "POST",
+    headers: {
+      ...baseHeaders(),
+      "Content-Type": "application/json",
+    },
+    credentials: "same-origin",
+    body: JSON.stringify({ selection }),
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not continue T3 run"));
+  }
+  return (await response.json()) as T3TaskRunLiveResponse;
+}
+
+/** Lists active (unexpired) provider health entries (`limited` / `degraded`) per host (#BIT-301). */
+export async function fetchT3ProviderHealth(
+  signal?: AbortSignal,
+  hostId?: string,
+): Promise<ProviderHealthEntry[]> {
+  const query = hostId ? `?hostId=${encodeURIComponent(hostId)}` : "";
+  const response = await fetch(`/api/t3/provider-health${query}`, {
+    headers: baseHeaders(),
+    credentials: "same-origin",
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not load provider health"));
+  }
+  const body = (await response.json()) as { entries?: ProviderHealthEntry[] } | null;
+  return Array.isArray(body?.entries) ? body.entries : [];
+}
+
+/** Clears provider health entries for a host + provider instance (owner only, #BIT-301). */
+export async function clearT3ProviderHealth(
+  hostId: string,
+  providerInstanceId: string,
+  pool?: string,
+): Promise<void> {
+  const query = pool ? `?pool=${encodeURIComponent(pool)}` : "";
+  const response = await fetch(
+    `/api/t3/hosts/${encodeURIComponent(hostId)}/provider-health/${encodeURIComponent(providerInstanceId)}${query}`,
+    {
+      method: "DELETE",
+      headers: baseHeaders(),
+      credentials: "same-origin",
+    },
+  );
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not clear provider health"));
+  }
 }

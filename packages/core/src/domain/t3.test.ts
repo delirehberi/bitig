@@ -686,11 +686,13 @@ describe("deriveLiveAgentRunState", () => {
     ).toBe("failed");
   });
 
-  it("identifies queued, working, waiting_for_approval, and waiting_subagent as active agent run states", () => {
+  it("identifies queued, working, waiting_for_approval, waiting_subagent, and limited as active agent run states", () => {
     expect(isActiveAgentRunState("queued")).toBe(true);
     expect(isActiveAgentRunState("working")).toBe(true);
     expect(isActiveAgentRunState("waiting_for_approval")).toBe(true);
     expect(isActiveAgentRunState("waiting_subagent")).toBe(true);
+    // A run paused until a provider is available again still owns its task (#BIT-299).
+    expect(isActiveAgentRunState("limited")).toBe(true);
     expect(isActiveAgentRunState("finished")).toBe(false);
     expect(isActiveAgentRunState("failed")).toBe(false);
     expect(isActiveAgentRunState("stopped")).toBe(false);

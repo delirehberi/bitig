@@ -25,6 +25,15 @@ export {
   T3_REQUEST_LEASE_MS,
   type T3QueuedRequest,
 } from "./t3-request-store";
+export {
+  D1ProviderFailoverStore,
+  DEFAULT_PROVIDER_POOL,
+  type ModelLevelEntry,
+  type ProviderHealthEntry,
+  type RecordProviderHealthInput,
+  type ReplaceModelLevelEntry,
+  type SetModelLevelInput,
+} from "./provider-failover-store";
 export * from "./schema";
 export { McpTokenStore } from "./mcp-token-store";
 export { D1UserStore } from "./user-store";
@@ -72,3 +81,10 @@ export {
   type ListWorkQueuesOptions,
   type TransitionWorkQueueEntryInput,
 } from "./work-queue-store";
+export {
+  HOST_ACTIVE_STATES_SQL,
+  HOST_CAP_STATES_SQL,
+  HOST_SLOT_AGENT_RUN_PREDICATE_SQL,
+  hostHasFreeSlotCondition,
+  type HostFreeSlotInput,
+} from "./host-slot";

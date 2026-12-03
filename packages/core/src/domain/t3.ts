@@ -8,6 +8,7 @@ import {
 import { CommentAuthorSchema, CommentBodySchema, HierarchyModeSchema, IdSchema, TaskActorSchema, TimestampSchema } from "./schemas";
 import type { Checkpoint, Comment, Task } from "./types";
 import type { AgentRunChild } from "./run-profile";
+import type { ProviderHealthEntry, T3ContinueModelOption } from "./provider-failover";
 import { COMMENT_BODY_MAX, NEEDS_HUMAN_MAX } from "./constants";
 import { BitigError, ERROR_CODES, ValidationError } from "./errors";
 import { HOST_PROJECTS_ROOT_CONTAINER, HOST_PROJECTS_ROOT_USER, HostFolderPathSchema } from "./host-folder";
@@ -32,6 +33,11 @@ export const AGENT_RUN_STATES = [
   "waiting_for_approval",
   /** The session handed a related task to a child T3 session and waits for it to finish (#BIT-141). */
   "waiting_subagent",
+  /**
+   * Bitig owns the run until `resume_at` (BIT-294): it waits for a same-provider retry or a provider
+   * switch (#BIT-297), or for every provider at its level to come back (#BIT-299).
+   */
+  "limited",
   "finished",
   "failed",
   "stopped",
@@ -41,12 +47,17 @@ export const AGENT_RUN_STATES = [
 export type AgentRunState = (typeof AGENT_RUN_STATES)[number];
 export const AgentRunStateSchema = z.enum(AGENT_RUN_STATES);
 
-export const ACTIVE_AGENT_RUN_STATES = ["queued", "working", "waiting_for_approval", "waiting_subagent"] as const;
+/**
+ * `limited` counts as active for its task and for umbrella batches (#BIT-299), but it holds no host
+ * slot: the work queue's host cap lists its own slot-holding states.
+ */
+export const ACTIVE_AGENT_RUN_STATES = ["queued", "working", "waiting_for_approval", "waiting_subagent", "limited"] as const;
 export type ActiveAgentRunState = (typeof ACTIVE_AGENT_RUN_STATES)[number];
 
 /**
  * Whether a T3 run state represents an active session: running, waiting on a person (#BIT-126),
- * or waiting on a child task's T3 session (#BIT-141).
+ * waiting on a child task's T3 session (#BIT-141), or paused by Bitig until a provider is
+ * available again (#BIT-299).
  */
 export function isActiveAgentRunState(state: AgentRunState): state is ActiveAgentRunState {
   return (ACTIVE_AGENT_RUN_STATES as readonly AgentRunState[]).includes(state);
@@ -185,9 +196,60 @@ export const AgentRunUsageSchema = z.strictObject({
 });
 export type AgentRunUsage = z.output<typeof AgentRunUsageSchema>;
 
+/** Why a run left a provider during failover (#BIT-297). */
+export const AGENT_RUN_FAILOVER_REASONS = ["usage_limit", "transient", "entity_not_found", "stale_session"] as const;
+export type AgentRunFailoverReason = (typeof AGENT_RUN_FAILOVER_REASONS)[number];
+
+/**
+ * One provider a run has been on (#BIT-297). The last entry is the provider the run is on, or the one
+ * Bitig is moving it to while the run is `limited`. Earlier entries are never picked again.
+ */
+export const AgentRunProviderVisitSchema = T3ModelSelectionSchema.extend({
+  /** The run level the model was picked at. */
+  levelKey: z.string().trim().min(1).max(64).exactOptional(),
+  /** When the run started on this provider. */
+  startedAt: TimestampSchema,
+  /** Progress baseline: the run's head commit when the visit started or last made progress. */
+  headSha: T3GitCommitShaSchema.exactOptional(),
+  /** Progress baseline: the task's latest checkpoint time when the visit started or last made progress. */
+  checkpointAt: TimestampSchema.exactOptional(),
+  /** When the one same-provider retry after a temporary provider error was scheduled. */
+  retriedAt: TimestampSchema.exactOptional(),
+  /** When the run left this provider; absent on the current provider. */
+  leftAt: TimestampSchema.exactOptional(),
+  leftReason: z.enum(AGENT_RUN_FAILOVER_REASONS).exactOptional(),
+  sessionId: z.string().trim().min(1).max(256).exactOptional(),
+  supersededBySessionId: z.string().trim().min(1).max(256).exactOptional(),
+  supersededAt: TimestampSchema.exactOptional(),
+  /** True when the visit starts a new provider session because the resumed one failed at once (#BIT-336). */
+  freshSession: z.literal(true).exactOptional(),
+  /** True while Bitig holds an in-flight failover continuation lease (occupies a host slot until `resumeAt`). */
+  leasing: z.literal(true).exactOptional(),
+});
+export type AgentRunProviderVisit = z.output<typeof AgentRunProviderVisitSchema>;
+
+export const AgentRunFailoverSchema = z.strictObject({
+  /**
+   * While `limited`: when Bitig next acts on the run. That is a scheduled same-provider retry or a
+   * continuation lease (#BIT-297), or the nearest provider reset (#BIT-299).
+   */
+  resumeAt: TimestampSchema.exactOptional(),
+  /** How many times Bitig moved the run to another provider (#BIT-297). Omitted while 0. */
+  failoverAttempt: z.number().int().positive().exactOptional(),
+  /**
+   * Failovers caused by temporary provider errors since the run last made progress (a new checkpoint
+   * or commit). The loop guard stops at 3 (#BIT-297). Omitted while 0.
+   */
+  transientFailures: z.number().int().positive().exactOptional(),
+  /** Every provider the run has been on, oldest first (#BIT-297). Omitted until the first failover step. */
+  providerHistory: z.array(AgentRunProviderVisitSchema).min(1).exactOptional(),
+});
+export type AgentRunFailover = z.output<typeof AgentRunFailoverSchema>;
+
 export const AgentRunSchema = z.strictObject({
   ...T3GitMetadataSchema.shape,
   ...AgentRunUsageSchema.shape,
+  ...AgentRunFailoverSchema.shape,
   id: IdSchema,
   taskId: IdSchema,
   hostId: T3HostIdSchema.exactOptional(),
@@ -405,7 +467,29 @@ export interface T3TaskRunLiveResponse {
         readonly selection?: T3ModelSelection | undefined;
       }
     | undefined;
+  /**
+   * Confirmed models on the run's host at the same level or above, offered in the "Continue on …"
+   * picker when a run is paused or stopped (#BIT-301).
+   */
+  readonly continueOptions?: readonly T3ContinueModelOption[] | undefined;
 }
+
+/** Response from `POST /api/tasks/:id/t3-run/resume` ("Resume now", #BIT-301). */
+export interface T3ResumeRunResponse extends T3TaskRunLiveResponse {
+  readonly resumed: boolean;
+  readonly message?: string | undefined;
+}
+
+/** Response from `GET /api/t3/provider-health` (#BIT-301). */
+export interface T3ProviderHealthResponse {
+  readonly entries: readonly ProviderHealthEntry[];
+}
+
+/** Request body for `POST /api/tasks/:id/t3-run/continue` ("Continue on …", #BIT-301). */
+export const ContinueT3RunInputSchema = z.strictObject({
+  selection: T3ModelSelectionSchema,
+});
+export type ContinueT3RunInput = z.input<typeof ContinueT3RunInputSchema>;
 
 /**
  * Thread statuses the live "Working now" view asks `t3_thread_list` for (#BIT-218). Filtering on
