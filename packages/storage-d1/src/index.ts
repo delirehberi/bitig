@@ -31,6 +31,7 @@ export {
   type ModelLevelEntry,
   type ProviderHealthEntry,
   type RecordProviderHealthInput,
+  type ReplaceModelLevelEntry,
   type SetModelLevelInput,
 } from "./provider-failover-store";
 export * from "./schema";

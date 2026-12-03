@@ -17,6 +17,9 @@ import { hostProviderOrders, modelLevels, providerHealth, type ModelLevelRecord 
 /** The `pool` value for a provider's default account pool; the column is never NULL. */
 export const DEFAULT_PROVIDER_POOL = "";
 
+/** `model_levels` has 10 columns and D1 binds at most 100 parameters per statement. */
+const MODEL_LEVEL_ROWS_PER_INSERT = 9;
+
 export interface RecordProviderHealthInput {
   hostId: string;
   providerInstanceId: string;
@@ -54,6 +57,9 @@ export interface SetModelLevelInput {
   /** Epoch milliseconds. */
   now: number;
 }
+
+/** One row of a scope written by `replaceModelLevels`. */
+export type ReplaceModelLevelEntry = Omit<SetModelLevelInput, "hostId" | "now">;
 
 export interface ModelLevelEntry {
   /** NULL for an org-wide default that applies to every host without its own mapping. */
@@ -175,6 +181,47 @@ export class D1ProviderFailoverStore {
           updatedAt: input.now,
         },
       });
+  }
+
+  /** The mappings of exactly one scope: a host, or the org-wide default when `hostId` is null. */
+  async listModelLevelScope(hostId: string | null): Promise<ModelLevelEntry[]> {
+    const rows = await this.db
+      .select()
+      .from(modelLevels)
+      .where(and(eq(modelLevels.orgId, this.orgId), this.scopeOf(hostId)))
+      .orderBy(asc(modelLevels.levelKey), asc(modelLevels.rank), asc(modelLevels.model));
+    return rows.map(toModelLevelEntry);
+  }
+
+  /**
+   * Replaces every mapping in one scope at once (BIT-296), so the Settings grid saves ranks, statuses
+   * and removals together. The other scopes are left alone.
+   */
+  async replaceModelLevels(hostId: string | null, entries: readonly ReplaceModelLevelEntry[], now: number): Promise<void> {
+    const rows = entries.map((entry) => ({
+      orgId: this.orgId,
+      hostId,
+      providerInstanceId: entry.providerInstanceId,
+      model: entry.model,
+      options: entry.options ?? null,
+      levelKey: entry.levelKey,
+      rank: entry.rank,
+      status: entry.status,
+      source: entry.source,
+      updatedAt: now,
+    }));
+    const inserts = [];
+    for (let start = 0; start < rows.length; start += MODEL_LEVEL_ROWS_PER_INSERT) {
+      inserts.push(this.db.insert(modelLevels).values(rows.slice(start, start + MODEL_LEVEL_ROWS_PER_INSERT)));
+    }
+    await this.db.batch([
+      this.db.delete(modelLevels).where(and(eq(modelLevels.orgId, this.orgId), this.scopeOf(hostId))),
+      ...inserts,
+    ]);
+  }
+
+  private scopeOf(hostId: string | null) {
+    return hostId === null ? isNull(modelLevels.hostId) : eq(modelLevels.hostId, hostId);
   }
 
   /**

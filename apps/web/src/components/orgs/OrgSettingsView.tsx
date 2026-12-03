@@ -11,6 +11,7 @@ import {
 } from "../../services/multi-user";
 import { useRunProfiles } from "../../domain/run-profiles";
 import { AiRouterSection } from "./AiRouterSection";
+import { ModelLevelsSection } from "./model-levels/ModelLevelsSection";
 import { TaskLevelsEditor } from "./TaskLevelsEditor";
 
 interface OrgSettingsViewProps {
@@ -25,6 +26,8 @@ export function OrgSettingsView({ slug }: OrgSettingsViewProps) {
   const isOwner = membership?.role === "owner";
   const isActiveOrg = currentOrg?.slug === slug;
   const { setLevels } = useRunProfiles();
+  // Remounts the model level grid after the levels change, so its rows match them.
+  const [levelsRevision, setLevelsRevision] = useState(0);
 
   const [name, setName] = useState(membership?.organisation.name ?? "");
   const [newSlug, setNewSlug] = useState(membership?.organisation.slug ?? slug);
@@ -210,12 +213,14 @@ export function OrgSettingsView({ slug }: OrgSettingsViewProps) {
       {isOwner && (
         <TaskLevelsEditor
           orgSlug={slug}
-          isActiveOrg={isActiveOrg}
           onSaved={(saved) => {
+            setLevelsRevision((revision) => revision + 1);
             if (isActiveOrg) setLevels(saved.levels);
           }}
         />
       )}
+
+      {isOwner && <ModelLevelsSection key={levelsRevision} orgSlug={slug} isActiveOrg={isActiveOrg} />}
 
       {isOwner && <AiRouterSection orgSlug={slug} />}
 

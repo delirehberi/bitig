@@ -101,6 +101,31 @@ describe("D1ProviderFailoverStore (BIT-294)", () => {
     expect(onOtherHost.find((entry) => entry.model === "claude-sonnet-5-5")).toMatchObject({ hostId: null, levelKey: "standard" });
   });
 
+  it("replaces one scope's mappings at once and leaves the other scopes alone (BIT-296)", async () => {
+    const entries = Array.from({ length: 12 }, (_, index) => ({
+      providerInstanceId: CODEX,
+      model: `gpt-${String(index)}`,
+      levelKey: "standard",
+      rank: index,
+      status: index === 0 ? ("rejected" as const) : ("suggested" as const),
+      source: "router" as const,
+    }));
+
+    await store.replaceModelLevels(HOST_ID, entries, NOW);
+    const hostScope = await store.listModelLevelScope(HOST_ID);
+
+    expect(hostScope).toHaveLength(12);
+    expect(hostScope.map((entry) => entry.model)).not.toContain("claude-opus-5-5");
+    expect(hostScope[0]).toMatchObject({ hostId: HOST_ID, model: "gpt-0", status: "rejected", rank: 0 });
+    expect(await store.listModelLevelScope(null)).toEqual([
+      expect.objectContaining({ hostId: null, model: "claude-sonnet-5-5", levelKey: "standard" }),
+    ]);
+
+    await store.replaceModelLevels(null, [], NOW);
+    expect(await store.listModelLevelScope(null)).toEqual([]);
+    expect(await store.listModelLevelScope(HOST_ID)).toHaveLength(12);
+  });
+
   it("records a limit per host and provider scope, replacing the previous row for that scope", async () => {
     await store.recordProviderHealth({ hostId: HOST_ID, providerInstanceId: CLAUDE, status: "limited", untilSource: "parsed", until: RESET, now: NOW, reason: "hit limit" });
     await store.recordProviderHealth({ hostId: HOST_ID, providerInstanceId: CLAUDE, status: "degraded", untilSource: "default", until: RESET, now: NOW, reason: "overloaded" });

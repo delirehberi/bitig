@@ -1,26 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Gauge, Plus, Save, Trash2 } from "lucide-react";
-import type { T3HostConnectionStatus, T3ModelCapability, T3ModelSelection } from "@bitig/core";
 import {
   fetchRunLevels,
   RunOrchestrationApiError,
   saveRunLevels,
   type RunLevelsResponse,
 } from "../../services/run-orchestration";
-import { fetchT3Capabilities, fetchT3Hosts } from "../../services/t3";
-import { T3ModelPicker } from "../tasks/T3ModelPicker";
 import { draftsFromServer, removedKeys, toSaveInput, validateDrafts, type LevelDraft } from "./run-levels-draft";
 
 interface TaskLevelsEditorProps {
   readonly orgSlug: string;
-  /** Model lists come from the active organisation's T3 hosts; another organisation shows none. */
-  readonly isActiveOrg: boolean;
   readonly onSaved?: ((response: RunLevelsResponse) => void) | undefined;
-}
-
-interface HostModels {
-  readonly host: T3HostConnectionStatus;
-  readonly capabilities: T3ModelCapability[];
 }
 
 /** Asked after the server refuses to remove levels that tasks or projects still use. */
@@ -31,27 +21,18 @@ interface ReplacementPrompt {
 
 const NEW_LEVEL_LABEL = "New level";
 
-function capabilityKey(cap: { readonly providerInstanceId: string; readonly model: string }): string {
-  return `${cap.providerInstanceId}::${cap.model}`;
-}
-
-function hostName(host: T3HostConnectionStatus): string {
-  return host.label ?? host.id;
-}
-
 function nextRowId(): string {
   return `new:${crypto.randomUUID()}`;
 }
 
 /**
- * Organisation Task levels editor (#BIT-188, owners only): add, rename, reorder and remove levels, write
- * each level's "when to use" description (what the AI router reads), and map each level to a provider,
- * model and options for every host, with optional per-host overrides.
+ * Organisation Task levels editor (#BIT-188, owners only): add, rename, reorder and remove levels, and
+ * write each level's "when to use" description (what the AI router reads). Which models run at each
+ * level is set in the model level grid (BIT-296).
  */
-export function TaskLevelsEditor({ orgSlug, isActiveOrg, onSaved }: TaskLevelsEditorProps) {
+export function TaskLevelsEditor({ orgSlug, onSaved }: TaskLevelsEditorProps) {
   const [drafts, setDrafts] = useState<LevelDraft[] | null>(null);
   const [savedKeys, setSavedKeys] = useState<string[]>([]);
-  const [hostModels, setHostModels] = useState<HostModels[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -62,7 +43,7 @@ export function TaskLevelsEditor({ orgSlug, isActiveOrg, onSaved }: TaskLevelsEd
     fetchRunLevels(orgSlug, controller.signal)
       .then((res) => {
         if (controller.signal.aborted) return;
-        setDrafts(draftsFromServer(res.levels, res.models));
+        setDrafts(draftsFromServer(res.levels));
         setSavedKeys(res.levels.map((l) => l.key));
       })
       .catch((err: unknown) => {
@@ -73,46 +54,6 @@ export function TaskLevelsEditor({ orgSlug, isActiveOrg, onSaved }: TaskLevelsEd
       controller.abort();
     };
   }, [orgSlug]);
-
-  useEffect(() => {
-    if (!isActiveOrg) return;
-    const controller = new AbortController();
-    fetchT3Hosts(controller.signal)
-      .then(async (hosts) => {
-        const usable = hosts.filter((h) => !h.expired);
-        const lists = await Promise.all(
-          usable.map(async (host) => ({
-            host,
-            capabilities: await fetchT3Capabilities(controller.signal, { hostId: host.id }).catch(
-              (err: unknown): T3ModelCapability[] => {
-                console.warn("Could not load models for T3 host", host.id, err);
-                return [];
-              },
-            ),
-          })),
-        );
-        if (!controller.signal.aborted) setHostModels(lists);
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        // Levels can still be edited; only the model pickers stay hidden.
-        console.warn("Could not load T3 hosts", err);
-      });
-    return () => {
-      controller.abort();
-    };
-  }, [isActiveOrg]);
-
-  // The default model applies on every host, so offer each model any host has.
-  const allCapabilities = useMemo(() => {
-    const byKey = new Map<string, T3ModelCapability>();
-    for (const { capabilities } of hostModels) {
-      for (const cap of capabilities) {
-        if (!byKey.has(capabilityKey(cap))) byKey.set(capabilityKey(cap), cap);
-      }
-    }
-    return [...byKey.values()];
-  }, [hostModels]);
 
   if (!drafts) {
     return (
@@ -158,16 +99,9 @@ export function TaskLevelsEditor({ orgSlug, isActiveOrg, onSaved }: TaskLevelsEd
   function add() {
     setDrafts((prev) => [
       ...(prev ?? []),
-      { rowId: nextRowId(), key: undefined, label: NEW_LEVEL_LABEL, description: "", selection: null, hostOverrides: {} },
+      { rowId: nextRowId(), key: undefined, label: NEW_LEVEL_LABEL, description: "" },
     ]);
     setNotice(null);
-  }
-
-  function setHostOverride(draft: LevelDraft, hostId: string, selection: T3ModelSelection | null) {
-    const others = Object.entries(draft.hostOverrides).filter(([id]) => id !== hostId);
-    update(draft.rowId, {
-      hostOverrides: Object.fromEntries(selection ? [...others, [hostId, selection]] : others),
-    });
   }
 
   async function save(replacementKeys?: Record<string, string>) {
@@ -177,7 +111,7 @@ export function TaskLevelsEditor({ orgSlug, isActiveOrg, onSaved }: TaskLevelsEd
     try {
       const { input } = toSaveInput(currentDrafts, replacementKeys);
       const saved = await saveRunLevels(orgSlug, input);
-      setDrafts(draftsFromServer(saved.levels, saved.models));
+      setDrafts(draftsFromServer(saved.levels));
       setSavedKeys(saved.levels.map((l) => l.key));
       setReplacement(null);
       setNotice("Task levels saved.");
@@ -215,8 +149,8 @@ export function TaskLevelsEditor({ orgSlug, isActiveOrg, onSaved }: TaskLevelsEd
       </h2>
       <p className="m-0 mb-4 text-xs text-ink-3">
         Ordered from cheapest to strongest. The AI router reads each &quot;when to use&quot; description to pick a
-        level, and &quot;Retry on the next level up&quot; moves one row down.
-        {!isActiveOrg && " Switch to this organisation to pick models from its T3 hosts."}
+        level, and &quot;Retry on the next level up&quot; moves one row down. Map models to levels in Model levels
+        below.
       </p>
 
       {error && (
@@ -304,37 +238,6 @@ export function TaskLevelsEditor({ orgSlug, isActiveOrg, onSaved }: TaskLevelsEd
                 }}
                 className="mt-1 w-full rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink"
               />
-
-              {allCapabilities.length > 0 && (
-                <div className="mt-2 flex flex-col gap-1.5">
-                  <T3ModelPicker
-                    idSuffix={`${idBase}-default`}
-                    label="Model"
-                    keepLabel="T3 default model"
-                    capabilities={allCapabilities}
-                    value={draft.selection}
-                    onChange={(selection) => {
-                      update(draft.rowId, { selection });
-                    }}
-                    disabled={isSaving}
-                  />
-                  {hostModels.length > 1 &&
-                    hostModels.map(({ host, capabilities }) => (
-                      <T3ModelPicker
-                        key={host.id}
-                        idSuffix={`${idBase}-host-${host.id}`}
-                        label={`On ${hostName(host)}`}
-                        keepLabel="Same as above"
-                        capabilities={capabilities}
-                        value={draft.hostOverrides[host.id] ?? null}
-                        onChange={(selection) => {
-                          setHostOverride(draft, host.id, selection);
-                        }}
-                        disabled={isSaving}
-                      />
-                    ))}
-                </div>
-              )}
             </li>
           );
         })}

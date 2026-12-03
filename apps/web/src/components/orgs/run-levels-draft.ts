@@ -1,9 +1,4 @@
-import {
-  RUN_LEVEL_KEY_MAX,
-  type RunLevel,
-  type RunLevelModelBinding,
-  type T3ModelSelection,
-} from "@bitig/core";
+import { RUN_LEVEL_KEY_MAX, type RunLevel } from "@bitig/core";
 import type { SaveRunLevelsInput } from "../../services/run-orchestration";
 
 /** One level row in the Task levels editor (#BIT-188). `key` is fixed once saved; renaming changes `label`. */
@@ -14,10 +9,6 @@ export interface LevelDraft {
   readonly key: string | undefined;
   readonly label: string;
   readonly description: string;
-  /** The model for every host, or `null` for T3's default. */
-  readonly selection: T3ModelSelection | null;
-  /** Host ID → the model used on that host instead of `selection`. */
-  readonly hostOverrides: Readonly<Record<string, T3ModelSelection>>;
 }
 
 const FALLBACK_KEY = "level";
@@ -37,26 +28,16 @@ export function levelKeyFromLabel(label: string, taken: ReadonlySet<string>): st
   }
 }
 
-/** Builds editor rows from `GET /api/orgs/:id/run-levels`. */
-export function draftsFromServer(levels: readonly RunLevel[], models: readonly RunLevelModelBinding[]): LevelDraft[] {
+/** Builds editor rows from `GET /api/orgs/:id/run-levels`. Models are mapped in the model level grid (BIT-296). */
+export function draftsFromServer(levels: readonly RunLevel[]): LevelDraft[] {
   return [...levels]
     .sort((a, b) => a.order - b.order)
-    .map((level) => {
-      const bindings = models.filter((m) => m.levelKey === level.key);
-      const defaultBinding = bindings.find((m) => !m.hostId);
-      const hostOverrides: Record<string, T3ModelSelection> = {};
-      for (const binding of bindings) {
-        if (binding.hostId) hostOverrides[binding.hostId] = binding.selection;
-      }
-      return {
-        rowId: `saved:${level.key}`,
-        key: level.key,
-        label: level.label,
-        description: level.description,
-        selection: defaultBinding?.selection ?? level.selection ?? null,
-        hostOverrides,
-      };
-    });
+    .map((level) => ({
+      rowId: `saved:${level.key}`,
+      key: level.key,
+      label: level.label,
+      description: level.description,
+    }));
 }
 
 /** The first problem that stops a save, or `undefined` when the drafts can be saved. */
@@ -69,7 +50,10 @@ export function validateDrafts(drafts: readonly LevelDraft[]): string | undefine
   return undefined;
 }
 
-/** The `PUT /api/orgs/:id/run-levels` body: order follows the rows, and the model map is sent in full. */
+/**
+ * The `PUT /api/orgs/:id/run-levels` body: order follows the rows. No models are sent, so the server
+ * keeps the level models the model level grid derives (BIT-296).
+ */
 export function toSaveInput(
   drafts: readonly LevelDraft[],
   replacementKeys?: Readonly<Record<string, string>>,
@@ -81,14 +65,6 @@ export function toSaveInput(
     taken.add(key);
     return key;
   });
-  const models: SaveRunLevelsInput["models"][number][] = [];
-  drafts.forEach((d, index) => {
-    const levelKey = keys[index] ?? "";
-    if (d.selection) models.push({ levelKey, hostId: null, selection: d.selection });
-    for (const [hostId, selection] of Object.entries(d.hostOverrides)) {
-      models.push({ levelKey, hostId, selection });
-    }
-  });
   return {
     keys,
     input: {
@@ -98,7 +74,6 @@ export function toSaveInput(
         description: d.description.trim(),
         order: index,
       })),
-      models,
       ...(replacementKeys && Object.keys(replacementKeys).length > 0 ? { replacementKeys } : {}),
     },
   };

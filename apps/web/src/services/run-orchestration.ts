@@ -94,7 +94,7 @@ async function toApiError(response: Response, fallback: string): Promise<RunOrch
 /** Checks a response body's shape, so an unexpected answer fails as an error instead of breaking a view. */
 type Guard<T> = (body: unknown) => body is T;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
@@ -140,7 +140,7 @@ interface RequestOptions {
   readonly fallback: string;
 }
 
-async function request<T>(path: string, options: RequestOptions, guard: Guard<T>): Promise<T> {
+export async function request<T>(path: string, options: RequestOptions, guard: Guard<T>): Promise<T> {
   const hasBody = options.body !== undefined;
   const response = await fetch(path, {
     method: options.method ?? "GET",
@@ -159,7 +159,7 @@ async function request<T>(path: string, options: RequestOptions, guard: Guard<T>
   return body;
 }
 
-function orgPath(orgIdOrSlug: string, suffix: string): string {
+export function orgPath(orgIdOrSlug: string, suffix: string): string {
   return `/api/orgs/${encodeURIComponent(orgIdOrSlug)}/${suffix}`;
 }
 
@@ -174,8 +174,6 @@ export interface RunLevelsResponse {
 
 export interface SaveRunLevelsInput {
   readonly levels: readonly { key: string; label: string; description: string; order: number }[];
-  /** The full model map: `hostId: null` is the default for every host, other entries override one host. */
-  readonly models: readonly { levelKey: string; hostId: string | null; selection: T3ModelSelection }[];
   /** Removed level key → the kept level that takes over its tasks and projects. */
   readonly replacementKeys?: Readonly<Record<string, string>> | undefined;
 }

@@ -1,0 +1,87 @@
+/** Every D1 migration in order, so a spec can run on the real schema instead of hand-written tables. */
+import m0000 from "../../../../packages/storage-d1/migrations/0000_confused_sage.sql?raw";
+import m0001 from "../../../../packages/storage-d1/migrations/0001_task_checklist.sql?raw";
+import m0002 from "../../../../packages/storage-d1/migrations/0002_project_resources.sql?raw";
+import m0003 from "../../../../packages/storage-d1/migrations/0003_ticket_codes.sql?raw";
+import m0004 from "../../../../packages/storage-d1/migrations/0004_task_needs_human.sql?raw";
+import m0005 from "../../../../packages/storage-d1/migrations/0005_task_comments.sql?raw";
+import m0006 from "../../../../packages/storage-d1/migrations/0006_project_archived.sql?raw";
+import m0007 from "../../../../packages/storage-d1/migrations/0007_task_time_tracking.sql?raw";
+import m0008 from "../../../../packages/storage-d1/migrations/0008_webhooks.sql?raw";
+import m0009 from "../../../../packages/storage-d1/migrations/0009_task_llm_marking.sql?raw";
+import m0010 from "../../../../packages/storage-d1/migrations/0010_task_pending_approval.sql?raw";
+import m0011 from "../../../../packages/storage-d1/migrations/0011_task_depends_on.sql?raw";
+import m0012 from "../../../../packages/storage-d1/migrations/0012_task_checkpoints.sql?raw";
+import m0013 from "../../../../packages/storage-d1/migrations/0013_checkpoint_created_by.sql?raw";
+import m0014 from "../../../../packages/storage-d1/migrations/0014_unique_task_number.sql?raw";
+import m0015 from "../../../../packages/storage-d1/migrations/0015_task_attachments.sql?raw";
+import m0016 from "../../../../packages/storage-d1/migrations/0016_condemned_siren.sql?raw";
+import m0017 from "../../../../packages/storage-d1/migrations/0017_mcp_tokens.sql?raw";
+import m0018 from "../../../../packages/storage-d1/migrations/0018_agent_run_model_selection.sql?raw";
+import m0019 from "../../../../packages/storage-d1/migrations/0019_project_t3_threads.sql?raw";
+import m0020 from "../../../../packages/storage-d1/migrations/0020_multi_user.sql?raw";
+import m0021 from "../../../../packages/storage-d1/migrations/0021_agent_run_subagents.sql?raw";
+import m0022 from "../../../../packages/storage-d1/migrations/0022_user_nip05.sql?raw";
+import m0023 from "../../../../packages/storage-d1/migrations/0023_agent_run_git_metadata.sql?raw";
+import m0024 from "../../../../packages/storage-d1/migrations/0024_t3_run_requests.sql?raw";
+import m0025 from "../../../../packages/storage-d1/migrations/0025_multi_host_t3.sql?raw";
+import m0026 from "../../../../packages/storage-d1/migrations/0026_project_mapping_workspace_root.sql?raw";
+import m0027 from "../../../../packages/storage-d1/migrations/0027_run_orchestration.sql?raw";
+import m0028 from "../../../../packages/storage-d1/migrations/0028_feedback_forms.sql?raw";
+import m0029 from "../../../../packages/storage-d1/migrations/0029_task_parent_id.sql?raw";
+import m0030 from "../../../../packages/storage-d1/migrations/0030_work_queues.sql?raw";
+import m0031 from "../../../../packages/storage-d1/migrations/0031_agent_run_usage.sql?raw";
+import m0032 from "../../../../packages/storage-d1/migrations/0032_provider_failover.sql?raw";
+
+const MIGRATIONS: readonly string[] = [
+  m0000,
+  m0001,
+  m0002,
+  m0003,
+  m0004,
+  m0005,
+  m0006,
+  m0007,
+  m0008,
+  m0009,
+  m0010,
+  m0011,
+  m0012,
+  m0013,
+  m0014,
+  m0015,
+  m0016,
+  m0017,
+  m0018,
+  m0019,
+  m0020,
+  m0021,
+  m0022,
+  m0023,
+  m0024,
+  m0025,
+  m0026,
+  m0027,
+  m0028,
+  m0029,
+  m0030,
+  m0031,
+  m0032,
+];
+
+/** Applies all migrations once per isolated test storage; a no-op when the schema is already there. */
+export async function applyD1Migrations(db: D1Database): Promise<void> {
+  const existing = await db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'model_levels'")
+    .first<{ name: string }>();
+  if (existing) return;
+  for (const migration of MIGRATIONS) {
+    const statements = migration
+      .split("--> statement-breakpoint")
+      .map((statement) => statement.trim())
+      .filter((statement) => statement.length > 0);
+    for (const statement of statements) {
+      await db.prepare(statement).run();
+    }
+  }
+}

@@ -11,8 +11,12 @@ export type ProviderHealthStatus = (typeof PROVIDER_HEALTH_STATUSES)[number];
 export const PROVIDER_HEALTH_UNTIL_SOURCES = ["runtime", "parsed", "default"] as const;
 export type ProviderHealthUntilSource = (typeof PROVIDER_HEALTH_UNTIL_SOURCES)[number];
 
-/** A model maps to one level as a suggestion until a person confirms it; only confirmed rows drive failover. */
-export const MODEL_LEVEL_STATUSES = ["suggested", "confirmed"] as const;
+/**
+ * A model maps to one level as a suggestion until a person confirms it; only confirmed rows drive failover.
+ * A rejected row keeps a person's "no" (BIT-296): it hides an org-wide default on that host and stops the
+ * model from being suggested again.
+ */
+export const MODEL_LEVEL_STATUSES = ["suggested", "confirmed", "rejected"] as const;
 export type ModelLevelStatus = (typeof MODEL_LEVEL_STATUSES)[number];
 
 /** Who assigned a model to a level: a built-in family rule, the AI router (BIT-188), or a person. */
