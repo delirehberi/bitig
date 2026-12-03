@@ -36,6 +36,7 @@ import type { AppEnv } from "../index";
 import { publishRealtimeEvent, withRealtimeBroadcast } from "../realtime";
 import { T3McpError, T3OAuthError, exchangeT3OAuthCode, startT3OAuthFlow } from "../t3/client";
 import { encryptT3Token } from "../t3/crypto";
+import { listAndWatchT3Runs } from "../t3/activity-runs";
 import {
   HostFolderError,
   checkHostFolder,
@@ -58,7 +59,6 @@ import {
   listProjectT3ThreadsLive,
   listT3HostConnectionStatuses,
   listT3ModelCapabilities,
-  listT3RunsLive,
   readProjectT3ThreadMessages,
   replyToTaskT3Run,
   resolveTaskRunProfileWithSelection,
@@ -538,7 +538,7 @@ export const t3ApiRouter = new Hono<AppEnv>()
     return c.json({ profiles, levels });
   })
   .get("/runs", async (c) => {
-    const result = await listT3RunsLive(buildServiceDeps(c));
+    const result = await listAndWatchT3Runs(buildServiceDeps(c), c.env, c.get("orgId"));
     return c.json(result);
   })
   // Active provider health ledger per host (#BIT-301): readable by all org members, clearable by owners only.

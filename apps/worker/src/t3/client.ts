@@ -1020,7 +1020,7 @@ export class T3McpClient {
     this.fetchFn = options.fetchFn;
   }
 
-  private async withSession<T>(
+  async withSession<T>(
     run: (
       callTool: (name: T3AllowedMcpTool, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
     ) => Promise<T>,

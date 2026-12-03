@@ -1,5 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
-import type { RealtimeEvent } from "@bitig/core";
+import type { AgentRun, RealtimeEvent } from "@bitig/core";
+import { ACTIVITY_POLL_INTERVAL_MS, RunActivityPoller } from "./t3/activity-poller";
+import { readRunActivity } from "./t3/activity-host";
 
 const HTTP_SWITCHING_PROTOCOLS = 101;
 const HTTP_UPGRADE_REQUIRED = 426;
@@ -14,9 +16,22 @@ const WS_INTERNAL_ERROR = 1011;
  * that organisation.
  */
 export class RealtimeHub extends DurableObject<Env> {
+  private readonly activity: RunActivityPoller;
+  private activityTimer: ReturnType<typeof setTimeout> | undefined;
+  private polling = false;
+  private orgId: string | undefined;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    this.activity = new RunActivityPoller({
+      now: Date.now,
+      publish: (event) => { this.publish(event); },
+      read: (run, signal) => {
+        if (!this.orgId) throw new Error("T3 activity organisation is not registered");
+        return readRunActivity({ env: this.env, orgId: this.orgId, run, signal });
+      },
+    });
   }
 
   override fetch(request: Request): Response {
@@ -32,11 +47,13 @@ export class RealtimeHub extends DurableObject<Env> {
     const client = pair[0];
     const server = pair[1];
     this.ctx.acceptWebSocket(server, userId ? [userId] : undefined);
+    for (const event of this.activity.snapshots()) server.send(JSON.stringify(event));
     return new Response(null, { status: HTTP_SWITCHING_PROTOCOLS, webSocket: client });
   }
 
   /** Broadcasts a mutation event to all active WebSocket connections in this organisation. */
-  publish(event: RealtimeEvent): number {
+  publish(event: RealtimeEvent, orgId?: string): number {
+    if (event.type === "agent_run.updated" && orgId) this.watchRuns([event.run], orgId);
     const payload = JSON.stringify(event);
     let delivered = 0;
     for (const ws of this.ctx.getWebSockets()) {
@@ -49,6 +66,32 @@ export class RealtimeHub extends DurableObject<Env> {
       }
     }
     return delivered;
+  }
+
+  watchRuns(runs: readonly AgentRun[], orgId: string): void {
+    this.orgId = orgId;
+    for (const run of runs) this.activity.track(run);
+    this.scheduleActivityPoll(0);
+  }
+
+  private scheduleActivityPoll(delay: number): void {
+    if (this.activityTimer !== undefined || this.polling || !this.activity.active) return;
+    this.activityTimer = setTimeout(() => {
+      this.activityTimer = undefined;
+      this.ctx.waitUntil(this.pollActivity());
+    }, delay);
+  }
+
+  private async pollActivity(): Promise<void> {
+    this.polling = true;
+    try {
+      await this.activity.poll();
+    } catch (error) {
+      console.error("T3 activity poll failed", { orgId: this.orgId, error });
+    } finally {
+      this.polling = false;
+      this.scheduleActivityPoll(ACTIVITY_POLL_INTERVAL_MS);
+    }
   }
 
   /** Closes all active WebSocket connections belonging to a removed or disabled user. */

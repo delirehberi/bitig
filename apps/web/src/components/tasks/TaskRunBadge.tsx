@@ -1,6 +1,8 @@
 import { ExternalLink } from "lucide-react";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { TASK_RUN_BADGE_LABELS, type TaskRunBadge as TaskRunBadgeModel, type TaskRunBadgeKind } from "./task-run-liveness";
+import { useRunActivity } from "../../hooks/useRunActivity";
+import { RunActivityLine } from "./RunActivityLine";
 
 const BADGE_CLASSES: Record<TaskRunBadgeKind, string> = {
   working: "border-accent/40 bg-accent-soft text-accent-ink",
@@ -24,6 +26,13 @@ export function TaskRunBadge({
   readonly now?: Date | undefined;
   readonly className?: string | undefined;
 }) {
+  const live = useRunActivity(badge.runId);
+  if (badge.runId && live.ended) return null;
+  if (live.activity) return (
+    <span data-testid="task-run-badge" data-kind="working" className={`inline-flex max-w-full text-2xs font-semibold text-accent-ink ${className}`}>
+      <RunActivityLine activity={live.activity} now={now} />
+    </span>
+  );
   const { kind, label, tooltip, lastActivityAt, threadLink } = badge;
   return (
     <span

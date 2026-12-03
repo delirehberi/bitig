@@ -54,6 +54,7 @@ export const TASK_RUN_BADGE_LABELS: Record<TaskRunBadgeKind, string> = {
 };
 
 export interface TaskRunBadge {
+  readonly runId?: string | undefined;
   readonly kind: TaskRunBadgeKind;
   /** Optional custom badge copy (e.g. failover/pause text in #BIT-301 or failure class in #BIT-312). */
   readonly label?: string | undefined;
@@ -195,27 +196,29 @@ export function taskRunBadge(input: TaskRunActivityInput): TaskRunBadge | undefi
       if (failover) {
         return {
           kind: failover.kind,
+          runId: run.id,
           label: failover.badgeLabel,
           ...(failover.tooltip ? { tooltip: failover.tooltip } : {}),
           lastActivityAt,
         };
       }
-      return { kind: "working", lastActivityAt };
+      return { kind: "working", lastActivityAt, runId: run.id };
     }
     case "working": {
       if (isPossiblyStuck(run.state, lastActivityAt, now)) {
-        return { kind: "possibly_stuck", lastActivityAt };
+        return { kind: "possibly_stuck", lastActivityAt, runId: run.id };
       }
       const failover = describeRunFailover(run, now);
       if (failover) {
         return {
           kind: failover.kind,
+          runId: run.id,
           label: failover.badgeLabel,
           ...(failover.tooltip ? { tooltip: failover.tooltip } : {}),
           lastActivityAt,
         };
       }
-      return { kind: "working", lastActivityAt };
+      return { kind: "working", lastActivityAt, runId: run.id };
     }
     case "waiting_for_approval":
       return { kind: "waiting_for_you", lastActivityAt };

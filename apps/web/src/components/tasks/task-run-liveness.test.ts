@@ -159,7 +159,7 @@ describe("task-run-liveness", () => {
         taskUpdatedAt: TWO_HOURS_AGO,
         now: NOW,
       }),
-    ).toEqual({ kind: "working", lastActivityAt: FIVE_MIN_AGO });
+    ).toEqual({ kind: "working", lastActivityAt: FIVE_MIN_AGO, runId: makeRun("working").id });
 
     expect(
       taskRunBadge({
@@ -168,7 +168,7 @@ describe("task-run-liveness", () => {
         taskUpdatedAt: FIVE_MIN_AGO,
         now: NOW,
       }),
-    ).toEqual({ kind: "possibly_stuck", lastActivityAt: OVER_STUCK });
+    ).toEqual({ kind: "possibly_stuck", lastActivityAt: OVER_STUCK, runId: makeRun("working").id });
 
     expect(
       taskRunBadge({
@@ -337,7 +337,7 @@ describe("task-run-liveness", () => {
         taskUpdatedAt: TWO_HOURS_AGO,
         now: NOW,
       }),
-    ).toEqual({ kind: "possibly_stuck", lastActivityAt: OVER_STUCK });
+    ).toEqual({ kind: "possibly_stuck", lastActivityAt: OVER_STUCK, runId: makeRun("working").id });
 
     // Limited run waiting for same-provider transient retry
     const retryingRun = makeRun("limited", {

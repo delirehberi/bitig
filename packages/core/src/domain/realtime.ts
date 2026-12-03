@@ -1,14 +1,29 @@
 import { z } from "zod";
-import { AttachmentSchema, CommentSchema, IdSchema, ProjectSchema, TaskSchema, WebhookSchema } from "./schemas";
+import { AttachmentSchema, CommentSchema, IdSchema, ProjectSchema, TaskSchema, TimestampSchema, WebhookSchema } from "./schemas";
 import { AgentRunChildSchema } from "./run-profile";
 import { AgentRunSchema } from "./t3";
 import { WorkQueueSchema, WorkQueueEntrySchema } from "./work-queue";
+
+export const RunActivitySchema = z.strictObject({
+  kind: z.enum(["command", "edit", "read", "thinking", "waiting"]),
+  label: z.string().trim().min(1).max(120),
+  startedAt: TimestampSchema,
+  lastEventAt: TimestampSchema,
+});
+
+export type RunActivity = z.output<typeof RunActivitySchema>;
 
 /**
  * Live workspace mutation events broadcast by the Worker's RealtimeHub Durable
  * Object over `/api/realtime`.
  */
 export const RealtimeEventSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("agent_run.activity"),
+    runId: IdSchema,
+    taskId: IdSchema,
+    activity: RunActivitySchema.nullable(),
+  }),
   z.strictObject({
     type: z.literal("work_queue.updated"),
     queue: WorkQueueSchema,

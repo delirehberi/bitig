@@ -3,6 +3,8 @@ import type { AgentRun } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { isBusyRunState, isPossiblyStuck } from "./task-run-liveness";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
+import { useRunActivity } from "../../hooks/useRunActivity";
+import { RunActivityLine } from "./RunActivityLine";
 
 const DOT_COUNT = 3;
 const DOT_STAGGER_MS = 150;
@@ -22,7 +24,19 @@ export interface TaskRunActivityRowProps {
  * an announced status for assistive tech. Under reduced motion the dots stay still, and a run that
  * has been silent too long turns into a static warning.
  */
-export function TaskRunActivityRow({
+export function TaskRunActivityRow(props: TaskRunActivityRowProps) {
+  const live = useRunActivity(props.run?.id);
+  if (!props.run || !isBusyRunState(props.run.state) || live.ended) return null;
+  if (!live.activity) return <FallbackTaskRunActivityRow {...props} />;
+  return (
+    <div role="status" aria-live="polite" data-testid="task-run-activity" data-state={props.run.state}
+      className="ml-9 inline-flex max-w-full self-start px-3 py-1.5 text-2xs text-ink-2">
+      <RunActivityLine activity={live.activity} now={props.now ?? live.now} />
+    </div>
+  );
+}
+
+function FallbackTaskRunActivityRow({
   run,
   agentName,
   waitingForCode,

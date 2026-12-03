@@ -17,7 +17,7 @@ export async function publishRealtimeEvent(
 ): Promise<void> {
   try {
     const stub = env.REALTIME_HUB.get(env.REALTIME_HUB.idFromName(orgId));
-    await stub.publish(event);
+    await stub.publish(event, orgId);
   } catch (error) {
     console.error("realtime hub unavailable, event not broadcast", { type: event.type, orgId, error });
   }

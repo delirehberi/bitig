@@ -57,7 +57,13 @@ export function keepLastKnownSessions(
   next: readonly T3ProjectActiveSession[],
   hostErrors: readonly T3RunsLiveHostError[],
 ): T3ProjectActiveSession[] {
-  if (hostErrors.length === 0) return [...next];
+  const previousByKey = new Map(previous.map((session) => [sessionKey(session), session]));
+  const current = next.map((session) => {
+    const lastKnown = previousByKey.get(sessionKey(session));
+    return lastKnown?.updatedAt && (!session.updatedAt || Date.parse(lastKnown.updatedAt) > Date.parse(session.updatedAt))
+      ? { ...session, updatedAt: lastKnown.updatedAt } : session;
+  });
+  if (hostErrors.length === 0) return current;
   const failedHostIds = new Set(hostErrors.map((hostError) => hostError.hostId));
   const nextKeys = new Set(next.map(sessionKey));
   const kept = previous
@@ -66,7 +72,7 @@ export function keepLastKnownSessions(
         session.hostId !== undefined && failedHostIds.has(session.hostId) && !nextKeys.has(sessionKey(session)),
     )
     .map((session) => ({ ...session, stale: true }));
-  return [...next, ...kept];
+  return [...current, ...kept];
 }
 
 function upsertRun(runs: readonly AgentRun[], run: AgentRun): AgentRun[] {
@@ -167,6 +173,14 @@ export function useT3Runs({ enabled = true, pollIntervalMs }: UseT3RunsOptions =
       }
     } else if (event.type === "agent_run_child.updated") {
       setUmbrellaChildren((prev) => upsertRunChild(prev, event.child));
+    } else if (event.type === "agent_run.activity" && event.activity) {
+      const run = runs.find((candidate) => candidate.id === event.runId);
+      const timestamp = event.activity.lastEventAt;
+      if (!run) return;
+      setActiveSessions((prev) => prev.map((session) =>
+        session.threadId === run.threadId && session.hostId === run.hostId &&
+        (session.updatedAt === undefined || Date.parse(timestamp) > Date.parse(session.updatedAt))
+          ? { ...session, updatedAt: timestamp, stale: false } : session));
     }
   });
 
