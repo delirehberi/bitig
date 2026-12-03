@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Clock,
   Edit2,
-  Hand,
   Link2,
   MoreHorizontal,
   ShieldCheck,
@@ -25,9 +24,7 @@ import {
   hasExplicitUmbrellaMarker,
   taskCode,
   type AgentRun,
-  type Checkpoint,
   type ChecklistItem,
-  type Comment,
   type DependencyLinks,
   type HierarchyLinks,
   type HierarchyMode,
@@ -36,7 +33,6 @@ import {
   type T3ModelCapability,
   type T3ProjectActiveSession,
   type Task,
-  type TaskActivityEntry,
   type TaskLinks,
   type TaskPriority,
   type TaskStatus,
@@ -63,6 +59,9 @@ import { TaskChildrenList } from "./TaskChildrenList";
 import { agentNameForT3, STATE_LABELS } from "./t3-run-state";
 import { TaskRunActivityRow } from "./TaskRunActivityRow";
 import { TaskRunBadge } from "./TaskRunBadge";
+import { buildTimelineItems } from "./timeline/items";
+import { initialsFor, STATUS_LABELS } from "./timeline/labels";
+import { TimelineList } from "./timeline/TimelineList";
 import {
   latestActivityAt,
   runLastActivityAt,
@@ -104,13 +103,6 @@ export interface TaskDetailPageProps {
   readonly isUmbrella?: boolean | undefined;
 }
 
-const STATUS_LABELS: Record<TaskStatus, string> = {
-  todo: "To Do",
-  in_progress: "In Progress",
-  done: "Done",
-  archived: "Archived",
-};
-
 const PRIORITY_LABELS: Record<TaskPriority, string> = {
   urgent: "Urgent",
   high: "High",
@@ -126,70 +118,6 @@ const PRIORITY_BADGES: Record<TaskPriority, string> = {
   low: "bg-paper-3 text-ink-2 border-rule",
   trivial: "bg-paper-3 text-ink-3 border-rule",
 };
-
-function initialsFor(name: string): string {
-  const parts = name
-    .trim()
-    .split(/[\s_-]+/)
-    .filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) {
-    return (parts[0] ?? "?").slice(0, 2).toUpperCase();
-  }
-  return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
-}
-
-function formatActivityAction(entry: TaskActivityEntry): string {
-  switch (entry.action) {
-    case "created":
-      return entry.toStatus && entry.toStatus !== "todo"
-        ? `created task in ${STATUS_LABELS[entry.toStatus]}`
-        : "created task";
-    case "status_changed":
-      if (entry.fromStatus && entry.toStatus) {
-        return `moved from ${STATUS_LABELS[entry.fromStatus]} to ${STATUS_LABELS[entry.toStatus]}`;
-      }
-      return entry.toStatus ? `moved to ${STATUS_LABELS[entry.toStatus]}` : "changed status";
-    case "completed":
-      return "completed task";
-    case "updated":
-      return "updated task";
-    case "dependency_override": {
-      const verb = entry.toStatus === "done" ? "completed" : "started";
-      return `${verb} despite unfinished ${entry.blockedBy?.join(", ") ?? "dependencies"}`;
-    }
-  }
-}
-
-type TimelineItem =
-  | {
-      readonly kind: "comment";
-      readonly id: string;
-      readonly timestamp: string;
-      readonly sortOrder: number;
-      readonly comment: Comment;
-    }
-  | {
-      readonly kind: "event";
-      readonly id: string;
-      readonly timestamp: string;
-      readonly sortOrder: number;
-      readonly eventType:
-        | "run_started"
-        | "run_ended"
-        | "checkpoint"
-        | "activity"
-        | "needs_human_set"
-        | "needs_human_cleared";
-      readonly actor?: string | undefined;
-      readonly text: string;
-      readonly monoDetail?: string | undefined;
-    };
-
-function parseTimeMs(iso: string): number {
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? 0 : ms;
-}
 
 /**
  * Dedicated full-page task detail view (#BIT-168) structured as a chat-style thread:
@@ -998,272 +926,6 @@ function DescriptionMessage({
         </div>
       </div>
     </article>
-  );
-}
-
-function buildTimelineItems({
-  task,
-  comments,
-  checkpoints,
-  run,
-  agentName,
-  needsHumanClearedAt,
-}: {
-  readonly task: Task;
-  readonly comments: readonly Comment[];
-  readonly checkpoints: readonly Checkpoint[];
-  readonly run: AgentRun | null;
-  readonly agentName: string;
-  readonly needsHumanClearedAt: string | null;
-}): TimelineItem[] {
-  const items: TimelineItem[] = [];
-
-  if (run) {
-    const details = [
-      ...(run.model ? [run.model] : []),
-      ...(run.workspaceStrategy === "worktree" ? ["worktree"] : []),
-    ].join(" · ");
-    items.push({
-      kind: "event",
-      id: `run-started-${run.id}`,
-      timestamp: run.startedAt,
-      sortOrder: 1,
-      eventType: "run_started",
-      actor: agentName,
-      text: "started a T3 run",
-      ...(details ? { monoDetail: details } : {}),
-    });
-
-    if (run.state === "finished" || run.state === "failed" || run.state === "stopped") {
-      items.push({
-        kind: "event",
-        id: `run-ended-${run.id}-${run.state}`,
-        timestamp: run.updatedAt,
-        sortOrder: 4,
-        eventType: "run_ended",
-        actor: agentName,
-        text: `run ${STATE_LABELS[run.state]}`,
-      });
-    }
-  }
-
-  for (const [idx, entry] of (task.activity ?? []).entries()) {
-    if (entry.action === "created") continue;
-    items.push({
-      kind: "event",
-      id: `activity-${entry.timestamp}-${entry.action}-${String(idx)}`,
-      timestamp: entry.timestamp,
-      sortOrder: 2,
-      eventType: "activity",
-      actor: entry.actor,
-      text: formatActivityAction(entry),
-    });
-  }
-
-  for (const cp of checkpoints) {
-    items.push({
-      kind: "event",
-      id: `checkpoint-${cp.id}`,
-      timestamp: cp.createdAt,
-      sortOrder: 3,
-      eventType: "checkpoint",
-      actor: cp.createdBy,
-      text: `Checkpoint saved: “${cp.stateSnapshot.summary}”`,
-    });
-  }
-
-  if (task.needsHuman !== undefined) {
-    items.push({
-      kind: "event",
-      id: `needs-human-set-${task.id}`,
-      timestamp: task.updatedAt,
-      sortOrder: 3,
-      eventType: "needs_human_set",
-      text: `Needs-human set: ${task.needsHuman}`,
-    });
-  } else if (needsHumanClearedAt !== null) {
-    items.push({
-      kind: "event",
-      id: `needs-human-cleared-${task.id}`,
-      timestamp: needsHumanClearedAt,
-      sortOrder: 5,
-      eventType: "needs_human_cleared",
-      text: "Needs-human cleared",
-    });
-  }
-
-  for (const comment of comments) {
-    items.push({
-      kind: "comment",
-      id: `comment-${comment.id}`,
-      timestamp: comment.createdAt,
-      sortOrder: 3,
-      comment,
-    });
-  }
-
-  // Newest first: the chat reads from the top down to the oldest entry.
-  return items.sort((a, b) => {
-    const diff = parseTimeMs(b.timestamp) - parseTimeMs(a.timestamp);
-    if (diff !== 0) return diff;
-    return b.sortOrder - a.sortOrder;
-  });
-}
-
-function TimelineList({
-  items,
-  task,
-  storage,
-  agentName,
-  isWaitingForHuman,
-  onDeleteComment,
-}: {
-  readonly items: readonly TimelineItem[];
-  readonly task: Task;
-  readonly storage?: StorageProvider | undefined;
-  readonly agentName: string;
-  readonly isWaitingForHuman: boolean;
-  readonly onDeleteComment?: ((id: string) => void) | undefined;
-}) {
-  // Highlight the latest agent comment when the task/run is waiting on a person (items are newest first).
-  const waitingCommentId = useMemo(() => {
-    if (!isWaitingForHuman) return undefined;
-    for (const item of items) {
-      if (item.kind === "comment" && item.comment.authorType === "agent") {
-        return item.comment.id;
-      }
-    }
-    return undefined;
-  }, [items, isWaitingForHuman]);
-
-  return (
-    <>
-      {items.map((item) => {
-        if (item.kind === "event") {
-          return (
-            <div
-              key={item.id}
-              data-testid="thread-event"
-              className="ml-9 flex flex-wrap items-center gap-1.5 text-2xs text-ink-3"
-            >
-              {item.eventType === "checkpoint" ? (
-                <Check size={12} aria-hidden="true" className="shrink-0 text-ok" />
-              ) : item.eventType === "needs_human_set" ? (
-                <Hand size={12} aria-hidden="true" className="shrink-0 text-accent-ink" />
-              ) : (
-                <span className="size-1.5 shrink-0 rounded-full bg-ink-3" aria-hidden="true" />
-              )}
-              {item.actor && <strong className="font-semibold text-ink-2">{item.actor}</strong>}
-              <span>{item.text}</span>
-              {item.monoDetail && (
-                <code className="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink-2">
-                  {item.monoDetail}
-                </code>
-              )}
-              <span>·</span>
-              <time dateTime={item.timestamp} title={formatFullTimestamp(item.timestamp)}>
-                {formatTimeAgo(item.timestamp)}
-              </time>
-            </div>
-          );
-        }
-
-        const { comment } = item;
-        const isAgent = comment.authorType === "agent";
-        const name = comment.author ?? (isAgent ? agentName : "You");
-        const isWaitingQuestion = comment.id === waitingCommentId;
-
-        return (
-          <article
-            key={item.id}
-            data-testid={isWaitingQuestion ? "highlighted-agent-question" : "thread-comment"}
-            className="grid grid-cols-[28px_minmax(0,1fr)] gap-2.5"
-          >
-            <div
-              aria-hidden="true"
-              className={`grid size-7 place-items-center rounded-md text-2xs font-bold ${
-                isAgent
-                  ? "bg-accent-soft text-accent-ink"
-                  : "border border-rule bg-paper-2 text-ink-2"
-              }`}
-            >
-              {initialsFor(name)}
-            </div>
-            <div className="min-w-0">
-              <div className="mb-1 flex flex-wrap items-baseline gap-2 text-2xs text-ink-3">
-                <strong className="text-xs font-semibold text-ink">{name}</strong>
-                {isWaitingQuestion ? (
-                  <span className="rounded bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent-ink">
-                    Needs you
-                  </span>
-                ) : isAgent ? (
-                  <span className="rounded bg-paper-2 px-1.5 py-0.5 text-2xs font-medium text-ink-3">
-                    Agent
-                  </span>
-                ) : null}
-                <time dateTime={comment.createdAt} title={formatFullTimestamp(comment.createdAt)}>
-                  {formatTimeAgo(comment.createdAt)}
-                </time>
-                {onDeleteComment && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onDeleteComment(comment.id);
-                    }}
-                    aria-label={`Delete comment by ${name}`}
-                    className="ml-auto text-ink-3 transition-colors hover:text-danger focus-visible:outline-focus"
-                  >
-                    <Trash2 size={12} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-              <div
-                className={
-                  isWaitingQuestion
-                    ? "rounded-r-md border-l-2 border-accent bg-accent-soft/50 px-3 py-2"
-                    : ""
-                }
-              >
-                <Markdown content={comment.body} storage={storage} className="text-sm text-ink" />
-                {isWaitingQuestion &&
-                  task.needsHuman !== undefined &&
-                  !comment.body.includes(task.needsHuman) && (
-                    <p className="m-0 mt-1.5 text-xs font-semibold text-accent-ink">
-                      Needs you: {task.needsHuman}
-                    </p>
-                  )}
-              </div>
-            </div>
-          </article>
-        );
-      })}
-
-      {/* When needsHuman is set without an agent comment yet, highlight the question directly */}
-      {isWaitingForHuman && waitingCommentId === undefined && task.needsHuman !== undefined && (
-        <article
-          data-testid="highlighted-agent-question"
-          className="grid grid-cols-[28px_minmax(0,1fr)] gap-2.5"
-        >
-          <div
-            aria-hidden="true"
-            className="grid size-7 place-items-center rounded-md bg-accent-soft text-2xs font-bold text-accent-ink"
-          >
-            {initialsFor(agentName)}
-          </div>
-          <div className="min-w-0">
-            <div className="mb-1 flex flex-wrap items-baseline gap-2 text-2xs text-ink-3">
-              <strong className="text-xs font-semibold text-ink">{agentName}</strong>
-              <span className="rounded bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent-ink">
-                Needs you
-              </span>
-            </div>
-            <div className="rounded-r-md border-l-2 border-accent bg-accent-soft/50 px-3 py-2 text-sm text-ink">
-              {task.needsHuman}
-            </div>
-          </div>
-        </article>
-      )}
-    </>
   );
 }
 
