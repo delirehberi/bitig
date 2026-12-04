@@ -86,6 +86,26 @@ export class D1RunMilestoneStore {
     return toRunMilestone(row);
   }
 
+  /** Alert insertion is atomic: reconnects and restarted pollers never replace or repeat it. */
+  async saveStuck({ run, detail, now }: SaveRunMilestoneInput): Promise<RunMilestone | undefined> {
+    const parsed = RunMilestoneDetailSchema.parse(detail);
+    if (parsed.kind !== "stuck") throw new Error("saveStuck requires a stuck milestone");
+    const [row] = await this.db.insert(runMilestones).values({
+      id: defaultIdGenerator(), taskId: run.taskId, runId: run.id, key: runMilestoneKey(parsed),
+      runStartedAt: Date.parse(run.startedAt), runModel: run.model ?? null,
+      detail: parsed, createdAt: now, updatedAt: now,
+    }).onConflictDoNothing({ target: [runMilestones.runId, runMilestones.key] }).returning();
+    return row ? toRunMilestone(row) : undefined;
+  }
+
+  async listStuck(taskId: string, runId: string): Promise<RunMilestone[]> {
+    const keys = ["idle", "command_loop", "edit_loop", "slow_step"].map((reason) => `stuck:${reason}`);
+    const rows = await this.db.select().from(runMilestones)
+      .where(and(eq(runMilestones.taskId, taskId), eq(runMilestones.runId, runId), inArray(runMilestones.key, keys)))
+      .orderBy(asc(runMilestones.createdAt));
+    return rows.map(toRunMilestone);
+  }
+
   /** The task's milestones, oldest first. */
   async listByTask(taskId: string): Promise<RunMilestone[]> {
     const rows = await this.db

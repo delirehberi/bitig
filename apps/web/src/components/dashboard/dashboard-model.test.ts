@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { resolveWorkspaceActiveSessions, type ResolvedProjectActiveSession } from "../projects/activeSessions";
 import { POSSIBLY_STUCK_AFTER_MS } from "../tasks/task-run-liveness";
 import {
-  STALLED_AFTER_MS,
   buildAttentionItems,
   findStalledTasks,
   isPossiblyStuckSession,
@@ -13,7 +12,7 @@ import {
 
 const NOW = new Date("2026-03-10T12:00:00.000Z");
 const LONG_AGO = "2026-03-01T00:00:00.000Z";
-const RECENT = new Date(NOW.getTime() - STALLED_AFTER_MS / 2).toISOString();
+const RECENT = new Date(NOW.getTime() - POSSIBLY_STUCK_AFTER_MS / 2).toISOString();
 
 const ALPHA: Project = {
   id: "01940000-0000-7000-8000-000000000001",

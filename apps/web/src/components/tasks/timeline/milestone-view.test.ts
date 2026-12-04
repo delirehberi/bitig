@@ -7,6 +7,7 @@ const REQUEST_ID = "01940000-0000-7000-8000-000000000002";
 type Case = [RunMilestoneDetail, string, readonly string[]];
 
 const CASES: Readonly<Record<RunMilestoneKind, Case>> = {
+  stuck: [{ kind: "stuck", reason: "idle", summary: "No T3 events", lines: ["Last event: yesterday"] }, "Possibly stuck · No T3 events", ["Last event: yesterday"]],
   steered: [
     { kind: "steered", requestId: REQUEST_ID, actor: "Emre", text: "Skip item 6\nkeep the hook" },
     "Steered by Emre · Skip item 6",

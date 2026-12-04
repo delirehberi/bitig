@@ -57,6 +57,10 @@ const configSchema = z.object({
     .string()
     .default("")
     .transform((val) => val.trim()),
+  T3_STUCK_IDLE_MINUTES: z.coerce.number().positive().default(10),
+  T3_STUCK_EDIT_LIMIT: z.coerce.number().int().positive().default(5),
+  T3_STUCK_STEP_MINUTES: z.coerce.number().positive().default(10),
+  T3_STUCK_STEP_MULTIPLIER: z.coerce.number().min(2).default(3),
   // Cloudflare Turnstile site and secret keys for public feedback forms. Empty skips verification.
   TURNSTILE_SITE_KEY: z
     .string()
@@ -105,4 +109,3 @@ export function parseConfig(env: unknown): AppConfig {
   }
   return result.data;
 }
-

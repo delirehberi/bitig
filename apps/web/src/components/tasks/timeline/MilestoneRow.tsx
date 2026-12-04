@@ -1,6 +1,7 @@
 import type { AgentRun, RunMilestone } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../../domain/time-ago";
 import { RunApprovalActions } from "../RunApprovalActions";
+import { RunStuckActions } from "../RunStuckActions";
 import { milestoneView } from "./milestone-view";
 
 /** The run when it still waits on the approval this milestone asked for. */
@@ -52,6 +53,9 @@ export function MilestoneRow({ milestone, run }: { readonly milestone: RunMilest
         <div className="mt-1 pl-4">
           <RunApprovalActions taskId={milestone.taskId} run={awaiting} />
         </div>
+      )}
+      {milestone.detail.kind === "stuck" && run?.id === milestone.runId && run.state === "working" && (
+        <div className="pl-4"><RunStuckActions taskId={milestone.taskId} run={run} /></div>
       )}
     </li>
   );

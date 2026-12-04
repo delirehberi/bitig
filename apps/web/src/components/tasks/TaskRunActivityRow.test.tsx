@@ -21,7 +21,7 @@ import { REDUCED_MOTION_QUERY } from "./usePrefersReducedMotion";
 
 const NOW = new Date("2026-11-30T12:00:00.000Z");
 const FIVE_MIN_AGO = new Date(NOW.getTime() - 5 * 60_000).toISOString();
-const THIRTY_FIVE_MIN_AGO = new Date(NOW.getTime() - POSSIBLY_STUCK_AFTER_MS - 5 * 60_000).toISOString();
+const FIFTEEN_MIN_AGO = new Date(NOW.getTime() - POSSIBLY_STUCK_AFTER_MS - 5 * 60_000).toISOString();
 const ONE_HOUR_AGO = new Date(NOW.getTime() - 60 * 60_000).toISOString();
 
 const PROJECT: Project = {
@@ -193,10 +193,10 @@ describe("TaskRunActivityRow", () => {
 
     rerender(
       <TaskRunActivityRow
-        run={makeRun(task.id, "waiting_subagent", { updatedAt: THIRTY_FIVE_MIN_AGO })}
+        run={makeRun(task.id, "waiting_subagent", { updatedAt: FIFTEEN_MIN_AGO })}
         agentName="Claude"
         waitingForCode="BIT-254"
-        lastActivityAt={THIRTY_FIVE_MIN_AGO}
+        lastActivityAt={FIFTEEN_MIN_AGO}
         now={NOW}
       />,
     );
@@ -232,14 +232,14 @@ describe("TaskRunActivityRow", () => {
     media.restore();
   });
 
-  it("switches to a static possibly stuck warning after 30 minutes of silence on a working run", () => {
+  it("switches to a static possibly stuck warning after 10 minutes of silence on a working run", () => {
     mockMatchMedia(false);
     const task = makeTask();
     render(
       <TaskRunActivityRow
-        run={makeRun(task.id, "working", { updatedAt: THIRTY_FIVE_MIN_AGO })}
+        run={makeRun(task.id, "working", { updatedAt: FIFTEEN_MIN_AGO })}
         agentName="Claude"
-        lastActivityAt={THIRTY_FIVE_MIN_AGO}
+        lastActivityAt={FIFTEEN_MIN_AGO}
         now={NOW}
       />,
     );
@@ -248,7 +248,7 @@ describe("TaskRunActivityRow", () => {
     expect(row).toHaveAttribute("data-stuck", "true");
     expect(row).toHaveAttribute("data-motion", "static");
     expect(row).toHaveTextContent("Claude is possibly stuck");
-    expect(row).toHaveTextContent("35 minutes ago");
+    expect(row).toHaveTextContent("15 minutes ago");
     expect(screen.queryByTestId("task-run-activity-dot")).not.toBeInTheDocument();
   });
 
@@ -299,15 +299,15 @@ describe("TaskCard, TaskBoard, and TaskList run badges", () => {
       <TaskCard
         task={task}
         projects={[PROJECT]}
-        agentRun={makeRun(task.id, "working", { updatedAt: THIRTY_FIVE_MIN_AGO })}
-        threadUpdatedAt={THIRTY_FIVE_MIN_AGO}
+        agentRun={makeRun(task.id, "working", { updatedAt: FIFTEEN_MIN_AGO })}
+        threadUpdatedAt={FIFTEEN_MIN_AGO}
         now={NOW}
         {...cardHandlers}
       />,
     );
     expect(screen.getByTestId("task-run-badge")).toHaveAttribute("data-kind", "possibly_stuck");
     expect(screen.getByTestId("task-run-badge")).toHaveTextContent("possibly stuck");
-    expect(screen.getByTestId("task-run-badge")).toHaveTextContent("35 minutes ago");
+    expect(screen.getByTestId("task-run-badge")).toHaveTextContent("15 minutes ago");
 
     for (const [state, kind, label] of [
       ["waiting_for_approval", "waiting_for_you", "waiting for you"],
@@ -361,11 +361,11 @@ describe("TaskCard, TaskBoard, and TaskList run badges", () => {
     const stuckRun = makeRun(stuckTask.id, "working", {
       id: "01940000-0000-7000-8000-000000000098",
       threadId: "thread-stuck",
-      updatedAt: THIRTY_FIVE_MIN_AGO,
+      updatedAt: FIFTEEN_MIN_AGO,
     });
     const sessions = [
       makeSession(workingRun, "working", FIVE_MIN_AGO),
-      makeSession(stuckRun, "working", THIRTY_FIVE_MIN_AGO),
+      makeSession(stuckRun, "working", FIFTEEN_MIN_AGO),
     ];
 
     const { unmount } = render(
@@ -386,7 +386,7 @@ describe("TaskCard, TaskBoard, and TaskList run badges", () => {
     expect(within(activeCard).getByTestId("task-run-badge")).toHaveTextContent("working");
     expect(within(activeCard).getByTestId("task-run-badge")).toHaveTextContent("5 minutes ago");
     expect(within(stuckCard).getByTestId("task-run-badge")).toHaveTextContent("possibly stuck");
-    expect(within(stuckCard).getByTestId("task-run-badge")).toHaveTextContent("35 minutes ago");
+    expect(within(stuckCard).getByTestId("task-run-badge")).toHaveTextContent("15 minutes ago");
 
     unmount();
 
@@ -407,7 +407,7 @@ describe("TaskCard, TaskBoard, and TaskList run badges", () => {
     expect(within(activeRow).getByTestId("task-run-badge")).toHaveTextContent("working");
     expect(within(activeRow).getByTestId("task-run-badge")).toHaveTextContent("5 minutes ago");
     expect(within(stuckRow).getByTestId("task-run-badge")).toHaveTextContent("possibly stuck");
-    expect(within(stuckRow).getByTestId("task-run-badge")).toHaveTextContent("35 minutes ago");
+    expect(within(stuckRow).getByTestId("task-run-badge")).toHaveTextContent("15 minutes ago");
   });
 });
 
@@ -488,11 +488,11 @@ describe("TaskDetailPage live activity integration", () => {
     expect(activity).toHaveTextContent("waiting for child task BIT-254…");
   });
 
-  it("switches both header badge and chat activity row to possibly stuck after 30 min", () => {
-    const run = makeRun(task.id, "working", { updatedAt: THIRTY_FIVE_MIN_AGO });
+  it("switches both header badge and chat activity row to possibly stuck after 10 min", () => {
+    const run = makeRun(task.id, "working", { updatedAt: FIFTEEN_MIN_AGO });
     renderDetail({
       agentRun: run,
-      activeSessions: [makeSession(run, "working", THIRTY_FIVE_MIN_AGO)],
+      activeSessions: [makeSession(run, "working", FIFTEEN_MIN_AGO)],
     });
 
     expect(screen.getByTestId("task-run-badge")).toHaveAttribute("data-kind", "possibly_stuck");

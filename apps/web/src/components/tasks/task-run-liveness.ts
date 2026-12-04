@@ -1,4 +1,4 @@
-import { runPauseLabel, type AgentRun, type AgentRunState, type T3ProjectActiveSession, type TaskStatus } from "@bitig/core";
+import { DEFAULT_RUN_IDLE_MS, isRunIdle, runPauseLabel, type AgentRun, type AgentRunState, type T3ProjectActiveSession, type TaskStatus } from "@bitig/core";
 import { cleanT3Link } from "../projects/activeSessions";
 import { describeRunFailover } from "./run-failover-labels";
 
@@ -8,7 +8,7 @@ import { describeRunFailover } from "./run-failover-labels";
  * T3 can leave a thread at `working` after the agent finished, but a long tool run can also stay
  * quiet for a while, so the threshold is a warning, not a verdict.
  */
-export const POSSIBLY_STUCK_AFTER_MS = 1_800_000;
+export const POSSIBLY_STUCK_AFTER_MS = DEFAULT_RUN_IDLE_MS;
 
 /** Run states whose agent is busy, so the task timeline shows the animated activity row. */
 const BUSY_RUN_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>([
@@ -168,10 +168,7 @@ export function isPossiblyStuck(
   lastActivityAt: string | undefined,
   now: Date,
 ): boolean {
-  if (state !== "working" || lastActivityAt === undefined) return false;
-  const parsed = Date.parse(lastActivityAt);
-  if (Number.isNaN(parsed)) return false;
-  return now.getTime() - parsed > POSSIBLY_STUCK_AFTER_MS;
+  return isRunIdle(state, lastActivityAt, now.getTime());
 }
 
 /** The header and card badge for a task's run, or `undefined` when the run has nothing to show. */

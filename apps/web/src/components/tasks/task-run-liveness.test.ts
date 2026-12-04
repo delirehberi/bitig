@@ -35,8 +35,8 @@ function makeRun(state: AgentRunState, overrides: Partial<AgentRun> = {}): Agent
 }
 
 describe("task-run-liveness", () => {
-  it("shares a 30-minute POSSIBLY_STUCK_AFTER_MS constant with the dashboard model", () => {
-    expect(POSSIBLY_STUCK_AFTER_MS).toBe(30 * 60 * 1000);
+  it("shares the 10-minute idle detector default with the dashboard model", () => {
+    expect(POSSIBLY_STUCK_AFTER_MS).toBe(10 * 60 * 1000);
     expect(DASHBOARD_STUCK_MS).toBe(POSSIBLY_STUCK_AFTER_MS);
   });
 

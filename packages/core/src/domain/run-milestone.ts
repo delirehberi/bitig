@@ -15,6 +15,7 @@ import {
 import { ApprovalMilestoneSchema } from "./approval-gates";
 import { AgentRunUsageSchema, T3GitMetadataSchema } from "./t3";
 import type { Checkpoint, ChecklistItem } from "./types";
+import { RunStuckSchema } from "./run-stuck";
 
 export const CHECK_STATUSES = ["passed", "failed"] as const;
 export const CHECK_COMMAND_MAX = 200;
@@ -33,6 +34,7 @@ const CheckSummarySchema = z.string().trim().min(1).max(CHECK_SUMMARY_MAX);
 const CheckStatusSchema = z.enum(CHECK_STATUSES);
 
 export const RunMilestoneDetailSchema = z.discriminatedUnion("kind", [
+  RunStuckSchema.extend({ kind: z.literal("stuck") }),
   z.strictObject({ kind: z.literal("steered"), requestId: z.uuid(), actor: z.string().min(1), text: z.string().trim().min(1).max(RUN_MILESTONE_NOTE_MAX) }),
   z.strictObject({ kind: z.literal("pause_requested"), requestId: z.uuid(), actor: z.string().min(1) }),
   z.strictObject({ kind: z.literal("resumed"), requestId: z.uuid(), actor: z.string().min(1) }),
@@ -113,6 +115,8 @@ export function approvalMilestoneKey(approvalId: string): string {
 /** The identity of a milestone within its run; saving the same key again replaces it. */
 export function runMilestoneKey(detail: RunMilestoneDetail): string {
   switch (detail.kind) {
+    case "stuck":
+      return `${detail.kind}:${detail.reason}`;
     case "steered":
     case "pause_requested":
     case "resumed":

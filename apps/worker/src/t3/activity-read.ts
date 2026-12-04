@@ -1,9 +1,11 @@
-import { deriveLiveAgentRunState, type AgentRunState, type RunActivity } from "@bitig/core";
+import { deriveLiveAgentRunState, type AgentRunState, type ChecklistItem, type RunActivity } from "@bitig/core";
 import { z } from "zod";
 import { parsePendingBackgroundTasks, type T3McpClient } from "./client";
+import { streamItems, stuckEvents, type StuckEvent } from "./stuck-events";
+import { DEFAULT_STUCK_THRESHOLDS, type StuckThresholds } from "./stuck-detector";
 
 const ACTIVITY_TAIL_SIZE = 30;
-const ACTIVITY_TEXT_LIMIT = 120;
+const ACTIVITY_TEXT_LIMIT = 16_000;
 const ACTIVITY_TIMEOUT_MS = 10_000;
 const ThreadSchema = z.looseObject({
   status: z.string().optional(),
@@ -32,6 +34,11 @@ export interface ActivityReadout {
   readonly state: AgentRunState;
   readonly key: string;
   readonly activity: RunActivity;
+  readonly detection?: {
+    readonly events: readonly StuckEvent[];
+    readonly checklist: readonly ChecklistItem[];
+    readonly thresholds: StuckThresholds;
+  };
 }
 
 export function parseActivityReadout(payload: Record<string, unknown>, now: number): ActivityReadout {
@@ -75,6 +82,8 @@ export async function readThreadActivity(
           afterPosition: Math.max(0, (thread.itemCount ?? 0) - ACTIVITY_TAIL_SIZE - 1),
         })
       : head;
-    return parseActivityReadout(tail, Date.now());
+    const readout = parseActivityReadout(tail, Date.now());
+    const events = await stuckEvents(streamItems(tail.items), thread.activeRunId ?? undefined);
+    return { ...readout, detection: { events, checklist: [], thresholds: DEFAULT_STUCK_THRESHOLDS } };
   }, { signal, timeoutMs: ACTIVITY_TIMEOUT_MS });
 }

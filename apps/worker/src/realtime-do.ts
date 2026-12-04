@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import type { AgentRun, RealtimeEvent } from "@bitig/core";
 import { ACTIVITY_POLL_INTERVAL_MS, RunActivityPoller } from "./t3/activity-poller";
 import { readRunActivity } from "./t3/activity-host";
+import { saveStuckMilestone } from "./t3/stuck-milestone";
 
 const HTTP_SWITCHING_PROTOCOLS = 101;
 const HTTP_UPGRADE_REQUIRED = 426;
@@ -27,6 +28,11 @@ export class RealtimeHub extends DurableObject<Env> {
     this.activity = new RunActivityPoller({
       now: Date.now,
       publish: (event) => { this.publish(event); },
+      alert: async (run, alert, signal) => {
+        if (!this.orgId) throw new Error("T3 activity organisation is not registered");
+        const milestone = await saveStuckMilestone({ env: this.env, orgId: this.orgId, run, alert, signal });
+        if (milestone) this.publish({ type: "run_milestone.saved", milestone });
+      },
       read: (run, signal) => {
         if (!this.orgId) throw new Error("T3 activity organisation is not registered");
         return readRunActivity({ env: this.env, orgId: this.orgId, run, signal });

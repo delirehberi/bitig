@@ -1,5 +1,6 @@
-import { isActiveAgentRunState, type AgentRun, type RealtimeEvent, type RunActivity } from "@bitig/core";
+import { isActiveAgentRunState, type AgentRun, type RealtimeEvent, type RunActivity, type RunStuck } from "@bitig/core";
 import type { ActivityReadout } from "./activity-read";
+import { StuckDetector } from "./stuck-detector";
 
 export const ACTIVITY_POLL_INTERVAL_MS = 2_500;
 export const ACTIVITY_TTL_MS = 10 * 60_000;
@@ -14,6 +15,8 @@ interface TrackedRun {
   emittedAt: number;
   key?: string;
   activity?: RunActivity;
+  readonly detector: StuckDetector;
+  readonly alerted: Set<RunStuck["reason"]>;
 }
 
 export class RunActivityPoller {
@@ -24,6 +27,7 @@ export class RunActivityPoller {
     readonly read: (run: AgentRun, signal: AbortSignal) => Promise<ActivityReadout>;
     readonly publish: (event: ActivityEvent) => void;
     readonly now: () => number;
+    readonly alert?: (run: AgentRun, alert: RunStuck, signal: AbortSignal) => Promise<void>;
   }) {}
 
   track(run: AgentRun): void {
@@ -52,6 +56,7 @@ export class RunActivityPoller {
     this.runs.set(run.id, {
       run, controller: new AbortController(), expiresAt: this.deps.now() + ACTIVITY_TTL_MS,
       emittedAt: Number.NEGATIVE_INFINITY,
+      detector: new StuckDetector(), alerted: new Set(),
     });
   }
 
@@ -85,11 +90,24 @@ export class RunActivityPoller {
       const startedAt = entry.key === readout.key ? entry.activity?.startedAt : undefined;
       entry.key = readout.key;
       entry.activity = { ...readout.activity, startedAt: startedAt ?? readout.activity.startedAt };
+      await this.detect(entry, readout, now);
+      if (this.runs.get(entry.run.id) !== entry) return;
       if (now - entry.emittedAt < ACTIVITY_POLL_INTERVAL_MS) return;
       entry.emittedAt = now;
       this.deps.publish({ type: "agent_run.activity", runId: entry.run.id, taskId: entry.run.taskId, activity: entry.activity });
     } catch (error) {
       if (!entry.controller.signal.aborted) console.warn("T3 activity polling failed", { runId: entry.run.id, error });
+    }
+  }
+
+  private async detect(entry: TrackedRun, readout: ActivityReadout, now: number): Promise<void> {
+    const alerts = entry.detector.inspect(readout, entry.run.startedAt, now);
+    const stuck = alerts.at(-1);
+    if (stuck && entry.activity) entry.activity = { ...entry.activity, stuck };
+    for (const alert of alerts) {
+      if (entry.alerted.has(alert.reason) || entry.controller.signal.aborted) continue;
+      await this.deps.alert?.(entry.run, alert, entry.controller.signal);
+      entry.alerted.add(alert.reason);
     }
   }
 

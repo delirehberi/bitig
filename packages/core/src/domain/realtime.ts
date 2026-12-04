@@ -4,12 +4,14 @@ import { RunMilestoneSchema } from "./run-milestone";
 import { AgentRunChildSchema } from "./run-profile";
 import { AgentRunSchema } from "./t3";
 import { WorkQueueSchema, WorkQueueEntrySchema } from "./work-queue";
+import { RunStuckSchema } from "./run-stuck";
 
 export const RunActivitySchema = z.strictObject({
   kind: z.enum(["command", "edit", "read", "thinking", "waiting"]),
   label: z.string().trim().min(1).max(120),
   startedAt: TimestampSchema,
   lastEventAt: TimestampSchema,
+  stuck: RunStuckSchema.exactOptional(),
 });
 
 export type RunActivity = z.output<typeof RunActivitySchema>;

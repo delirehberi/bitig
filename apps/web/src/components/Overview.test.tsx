@@ -316,7 +316,7 @@ describe("Overview", () => {
 
   it("keeps a recently updated working thread as working, without a Stop control (#BIT-217)", () => {
     renderOverview({
-      agentRuns: [run(WORKING, "working", { model: "opus", updatedAt: "2026-03-10T11:30:00.000Z" })],
+      agentRuns: [run(WORKING, "working", { model: "opus", updatedAt: "2026-03-10T11:55:00.000Z" })],
       onStopRun: vi.fn<(taskId: string) => Promise<void>>(),
     });
 

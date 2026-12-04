@@ -38,6 +38,11 @@ describe("planMilestones (#BIT-285)", () => {
 });
 
 describe("runMilestoneKey", () => {
+  it("keeps one stuck key per reason regardless of subsequent evidence", () => {
+    const stuck = { kind: "stuck" as const, reason: "idle" as const, summary: "No events", lines: [] };
+    expect(runMilestoneKey(stuck)).toBe(runMilestoneKey({ ...stuck, lines: ["Later observation"] }));
+    expect(runMilestoneKey(stuck)).not.toBe(runMilestoneKey({ ...stuck, reason: "edit_loop" }));
+  });
   it("replaces a re-run of the same check but keeps different commands apart", () => {
     const failed = runMilestoneKey({ kind: "checks_result", command: "make check", status: "failed" });
     const passed = runMilestoneKey({ kind: "checks_result", command: "make check", status: "passed" });

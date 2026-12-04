@@ -11,6 +11,7 @@ import {
   ShieldX,
   SkipForward,
   Check,
+  TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
 import type { RunMilestoneDetail, RunMilestoneKind } from "@bitig/core";
@@ -101,6 +102,7 @@ function summaryView(detail: Detail<"run_summary">): MilestoneView {
 }
 
 const RENDERERS: Renderers = {
+  stuck: (detail) => ({ icon: TriangleAlert, iconClass: "text-amber-800 dark:text-amber-300", line: `Possibly stuck · ${detail.summary}`, more: detail.lines }),
   steered: (detail) => waitingView(`Steered by ${detail.actor}`, SkipForward, detail.text),
   pause_requested: (detail) => ({ icon: Hand, iconClass: "text-ink-2", line: `Stop after current step requested by ${detail.actor}`, more: [] }),
   resumed: (detail) => ({ icon: SkipForward, iconClass: "text-ink-2", line: `Resumed by ${detail.actor}`, more: [] }),

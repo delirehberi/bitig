@@ -46,6 +46,17 @@ describe("live task activity lines", () => {
     expect(screen.getAllByTestId("run-live-line")[0]).toHaveAttribute("title", expect.stringContaining("Last activity just now"));
   });
 
+  it("marks both live surfaces amber when the stream reports a stuck reason", () => {
+    renderStatus();
+    send({ ...ACTIVITY, stuck: { reason: "command_loop", summary: "Same command failed three times", lines: [] } });
+    expect(screen.getByTestId("task-run-badge")).toHaveAttribute("data-kind", "possibly_stuck");
+    for (const line of screen.getAllByTestId("run-live-line")) {
+      expect(line).toHaveAttribute("data-stuck", "command_loop");
+      expect(line).toHaveClass("text-amber-800");
+      expect(line).toHaveTextContent("Possibly stuck");
+    }
+  });
+
   it("clears both live lines on termination and rejects late activity until resumed", () => {
     renderStatus();
     send(ACTIVITY);
