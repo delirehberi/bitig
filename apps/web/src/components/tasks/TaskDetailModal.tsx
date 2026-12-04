@@ -24,6 +24,7 @@ import {
   type HierarchyLinks,
   type HierarchyMode,
   type Project,
+  type RunNotificationLevel,
   type StorageProvider,
   type Task,
   type TaskActivityEntry,
@@ -44,6 +45,7 @@ import { Markdown } from "../Markdown";
 import { ChecklistProgressBadge, ChecklistView, CurrentChecklistStep } from "./Checklist";
 import { ApprovalNote } from "./Approval";
 import { NeedsHumanNote } from "./NeedsHuman";
+import { RunNotificationLevelToggle } from "./RunNotificationLevelToggle";
 import { TaskCode } from "./TaskCode";
 import { TaskCheckpoint } from "./TaskCheckpoint";
 import { TaskAttachments } from "./TaskAttachments";
@@ -70,6 +72,8 @@ interface TaskDetailModalProps {
   readonly onNeedsHumanResolve?: ((task: Task) => void) | undefined;
   /** Approves a task an agent or webhook created; omit to show the flag read-only. */
   readonly onApprove?: ((task: Task) => void) | undefined;
+  /** Updates the task's per-task run notification level, or resets to the project default (`null`) (#BIT-290). */
+  readonly onNotificationLevelChange?: ((task: Task, level: RunNotificationLevel | null) => unknown) | undefined;
   /** Loads and saves the task's comments; omit to hide them. */
   readonly storage?: StorageProvider | undefined;
   /** Loads the feedback behind a feedback task; omit to hide the Feedback panel (#BIT-181). */
@@ -165,6 +169,7 @@ export function TaskDetailModal({
   onChecklistChange,
   onNeedsHumanResolve,
   onApprove,
+  onNotificationLevelChange,
   storage,
   feedbackApi,
   hierarchy,
@@ -297,6 +302,14 @@ export function TaskDetailModal({
                 {formatDuration(spentMs)}
               </span>
             )}
+            {onNotificationLevelChange && (
+              <RunNotificationLevelToggle
+                placement="task-header"
+                value={task.runNotificationLevel}
+                projectDefault={project?.runNotificationLevel}
+                onChange={(level) => onNotificationLevelChange(task, level)}
+              />
+            )}
             <Link
               href={taskPageHref(taskRef(task, projects))}
               className="ml-auto inline-flex items-center gap-1 rounded-pill border border-rule bg-paper-2 px-2.5 py-0.5 text-2xs font-semibold text-accent-ink transition-colors hover:bg-paper-3 focus-visible:outline-focus"
@@ -362,6 +375,11 @@ export function TaskDetailModal({
                 ),
               )}
               onT3ContextChange={handleT3ContextChange}
+              onNotificationLevelChange={
+                onNotificationLevelChange
+                  ? (level) => onNotificationLevelChange(task, level)
+                  : undefined
+              }
             />
             <UmbrellaChildrenPanel
               key={`children-${task.id}`}

@@ -787,6 +787,9 @@ export function TasksView({
           void onUpdateTask(t.id, { needsHuman: null });
         }}
         onApprove={handleApprove}
+        onNotificationLevelChange={(t, runNotificationLevel) =>
+          onUpdateTask(t.id, { runNotificationLevel })
+        }
         onMoveToBacklog={handleMoveToBacklog}
         storage={storage}
         feedbackApi={feedbackApi}

@@ -1,4 +1,4 @@
-import type { AgentRun, Project, Task } from "@bitig/core";
+import type { AgentRun, Project, RunMilestone, RunMilestoneDetail, Task } from "@bitig/core";
 import { vi } from "vitest";
 
 const LONG_AGO = "2026-03-01T00:00:00.000Z";
@@ -37,6 +37,25 @@ export function notifyRun(forTask: Task, state: AgentRun["state"]): AgentRun {
     state,
     startedAt: "2026-03-10T10:00:00.000Z",
     updatedAt: "2026-03-10T11:00:00.000Z",
+  };
+}
+
+export function notifyMilestone(
+  forTask: Task,
+  detail: RunMilestoneDetail,
+  seq = 1,
+  overrides: Partial<RunMilestone> = {},
+): RunMilestone {
+  const ts = `2026-03-10T10:${String(seq).padStart(2, "0")}:00.000Z`;
+  return {
+    id: `01940000-0000-7000-8000-${String(5000 + seq).padStart(12, "0")}`,
+    taskId: forTask.id,
+    runId: `01940000-0000-7000-8000-${String(900 + Number(forTask.number)).padStart(12, "0")}`,
+    runStartedAt: "2026-03-10T10:00:00.000Z",
+    createdAt: ts,
+    updatedAt: ts,
+    detail,
+    ...overrides,
   };
 }
 

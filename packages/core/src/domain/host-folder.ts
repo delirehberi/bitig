@@ -6,6 +6,7 @@ import {
   ProjectKindSchema,
   ProjectNameSchema,
   ProjectResourcesSchema,
+  RunNotificationLevelSchema,
 } from "./schemas";
 
 /**
@@ -163,6 +164,7 @@ export const UpdateHostBoundProjectInputSchema = z
     resources: ProjectResourcesSchema.nullable().optional(),
     key: ProjectKeySchema.optional(),
     archived: z.boolean().nullable().optional(),
+    runNotificationLevel: RunNotificationLevelSchema.nullable().optional(),
     hostId: z.string().trim().min(1).max(HOST_ID_MAX).nullable().optional(),
     workspaceRoot: HostFolderPathSchema.nullable().optional(),
     force: z.boolean().optional(),

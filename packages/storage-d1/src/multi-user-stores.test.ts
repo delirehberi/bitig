@@ -123,6 +123,7 @@ const STATEMENTS = [
     \`resources\` text,
     \`key\` text,
     \`archived\` integer,
+    \`run_notification_level\` text,
     \`created_at\` integer NOT NULL,
     \`updated_at\` integer NOT NULL
   )`,
@@ -143,6 +144,7 @@ const STATEMENTS = [
     \`needs_human\` text,
     \`pending_approval\` integer,
     \`depends_on\` text,
+    \`run_notification_level\` text,
     \`parent_id\` text,
     \`number\` integer,
     \`started_at\` integer,

@@ -1,4 +1,4 @@
-import type { AgentRun, AgentRunChild, Project, Task } from "@bitig/core";
+import { resolveRunNotificationLevel, type AgentRun, type AgentRunChild, type Project, type Task } from "@bitig/core";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { taskRef } from "../domain/task-ref";
 import { navigate, taskHref } from "../routing/router";
@@ -93,7 +93,7 @@ export interface NotificationDispatcherInput {
 }
 
 /**
- * Raises browser notifications for realtime task and agent run transitions (#BIT-169, #BIT-191).
+ * Raises browser notifications for realtime task and agent run transitions (#BIT-169, #BIT-191, #BIT-290).
  *
  * Only shown while Bitig is in the background, since the in-page dashboard already surfaces the
  * same attention items. Transitions are still recorded while the page is active or a trigger is
@@ -132,6 +132,13 @@ export function useNotificationDispatcher({
       forTaskId: (taskId) => {
         const task = current.tasks.find((candidate) => candidate.id === taskId);
         return task === undefined ? undefined : { ref: taskRef(task, current.projects), title: task.title };
+      },
+      levelForTask: (taskId, task) => {
+        const resolvedTask = task ?? current.tasks.find((candidate) => candidate.id === taskId);
+        const project = resolvedTask
+          ? current.projects.find((candidate) => candidate.id === resolvedTask.projectId)
+          : undefined;
+        return resolveRunNotificationLevel(project?.runNotificationLevel, resolvedTask?.runNotificationLevel);
       },
     };
     const intents = tracker.handleEvent(event, labels);

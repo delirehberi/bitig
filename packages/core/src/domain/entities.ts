@@ -35,6 +35,7 @@ import type {
   ParsedUpdateTaskInput,
   Project,
   ProjectResource,
+  RunNotificationLevel,
   Task,
   TaskActivityEntry,
   TaskPriority,
@@ -68,6 +69,7 @@ type TaskRequiredFields = Omit<
   | "number"
   | "commentCount"
   | "attachmentCount"
+  | "runNotificationLevel"
 >;
 
 interface TaskOptionalValues {
@@ -90,6 +92,7 @@ interface TaskOptionalValues {
   readonly number: number | undefined;
   readonly commentCount?: number | undefined;
   readonly attachmentCount?: number | undefined;
+  readonly runNotificationLevel?: RunNotificationLevel | undefined;
 }
 
 /** Builds a task that omits unset optional fields (exactOptionalPropertyTypes). */
@@ -125,6 +128,9 @@ function assembleTask(base: TaskRequiredFields, optional: TaskOptionalValues): T
   }
   if (optional.attachmentCount !== undefined && optional.attachmentCount > 0) {
     task.attachmentCount = optional.attachmentCount;
+  }
+  if (optional.runNotificationLevel !== undefined) {
+    task.runNotificationLevel = optional.runNotificationLevel;
   }
   return task;
 }
@@ -361,6 +367,9 @@ export function buildProject(input: CreateProjectInput, deps: RuntimeDeps, taken
         createdAt: now,
         updatedAt: now,
         key: parsed.key ?? deriveProjectKey(parsed.name, taken),
+        ...(parsed.runNotificationLevel !== undefined
+          ? { runNotificationLevel: parsed.runNotificationLevel }
+          : {}),
       },
       parsed.resources,
     ),
@@ -379,9 +388,10 @@ export function applyProjectPatch(
   if (parsed.key !== undefined && parsed.key !== project.key) {
     assertProjectKeyAvailable(parsed.key, otherKeys, "updateProject");
   }
-  const { resources, archived, ...rest } = project;
+  const { resources, archived, runNotificationLevel, ...rest } = project;
   const nextArchived =
     parsed.archived === undefined ? archived : parsed.archived === true ? (true as const) : undefined;
+  const nextRunNotificationLevel = resolveClearable(runNotificationLevel, parsed.runNotificationLevel);
   return parseOrThrow(
     ProjectSchema,
     withResources(
@@ -393,6 +403,9 @@ export function applyProjectPatch(
         updatedAt: nextUpdatedAt(project.updatedAt, now),
         ...(parsed.key !== undefined ? { key: parsed.key } : {}),
         ...(nextArchived !== undefined ? { archived: nextArchived } : {}),
+        ...(nextRunNotificationLevel !== undefined
+          ? { runNotificationLevel: nextRunNotificationLevel }
+          : {}),
       },
       resolveClearable(resources, parsed.resources),
     ),
@@ -459,6 +472,7 @@ export function buildTask(
       pendingApproval: parsed.pendingApproval,
       dependsOn: parsed.dependsOn,
       number,
+      runNotificationLevel: parsed.runNotificationLevel,
     },
   );
   return parseOrThrow(TaskSchema, task, "saveTask result");
@@ -520,6 +534,7 @@ export function applyTaskPatch(
       number: task.number,
       commentCount: task.commentCount,
       attachmentCount: task.attachmentCount,
+      runNotificationLevel: resolveClearable(task.runNotificationLevel, parsed.runNotificationLevel),
     },
   );
   return parseOrThrow(TaskSchema, next, "updateTask result");
@@ -563,6 +578,7 @@ export function touchTaskEntity(task: Task, now: Date, actor?: string, user?: Ac
         number: task.number,
         commentCount: task.commentCount,
         attachmentCount: task.attachmentCount,
+        runNotificationLevel: task.runNotificationLevel,
       },
     ),
     "touchTask result",
@@ -629,6 +645,7 @@ export function completeTaskEntity(
       number: task.number,
       commentCount: task.commentCount,
       attachmentCount: task.attachmentCount,
+      runNotificationLevel: task.runNotificationLevel,
     },
   );
   return parseOrThrow(TaskSchema, next, "completeTask result");

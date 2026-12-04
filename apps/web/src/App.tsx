@@ -525,6 +525,9 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                   onApprove={(t) => {
                     void updateTask(t.id, { pendingApproval: null, status: "todo" });
                   }}
+                  onNotificationLevelChange={(t, runNotificationLevel) =>
+                    updateTask(t.id, { runNotificationLevel })
+                  }
                   onMoveToBacklog={(t) => {
                     void updateTask(t.id, { pendingApproval: true, status: "todo" });
                   }}
@@ -607,6 +610,9 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                   onApprove={(t) => {
                     void updateTask(t.id, { pendingApproval: null, status: "todo" });
                   }}
+                  onNotificationLevelChange={(t, runNotificationLevel) =>
+                    updateTask(t.id, { runNotificationLevel })
+                  }
                   onMoveToBacklog={(t) => {
                     void updateTask(t.id, { pendingApproval: true, status: "todo" });
                   }}

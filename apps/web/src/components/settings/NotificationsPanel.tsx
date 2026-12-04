@@ -12,7 +12,10 @@ const TRIGGER_COPY: Readonly<Record<NotificationTrigger, { readonly label: strin
   taskCompleted: { label: "Task completed", hint: "A task moves to done." },
   needsHuman: { label: "Human input required", hint: "An agent marks a task as needing you." },
   awaitingApproval: { label: "Task awaiting approval", hint: "An agent or webhook creates a task for you to approve." },
-  agentRun: { label: "Agent run needs attention", hint: "A T3 run waits for approval, finishes, fails, or stops." },
+  agentRun: {
+    label: "Agent run needs attention",
+    hint: "Follows each task's notification level (silent, blocked only, or milestones).",
+  },
 };
 
 const PERMISSION_COPY: Readonly<Record<NotificationSupport, string>> = {

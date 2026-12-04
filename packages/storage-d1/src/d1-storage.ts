@@ -213,6 +213,9 @@ function recordToProject(row: ProjectRecord): Project {
   if (row.archived === true) {
     project.archived = true;
   }
+  if (row.runNotificationLevel !== null) {
+    project.runNotificationLevel = row.runNotificationLevel;
+  }
   return project;
 }
 
@@ -253,6 +256,9 @@ function recordToTask(row: TaskRecord): Task {
   }
   if (row.dependsOn !== null && row.dependsOn.length > 0) {
     task.dependsOn = [...row.dependsOn];
+  }
+  if (row.runNotificationLevel !== null) {
+    task.runNotificationLevel = row.runNotificationLevel;
   }
   if (row.number !== null) {
     task.number = row.number;
@@ -495,6 +501,7 @@ export class D1Storage implements StorageProvider {
       resources: project.resources ?? null,
       key: project.key ?? null,
       archived: project.archived ?? null,
+      runNotificationLevel: project.runNotificationLevel ?? null,
       createdAt: Date.parse(project.createdAt),
       updatedAt: Date.parse(project.updatedAt),
     });
@@ -525,6 +532,7 @@ export class D1Storage implements StorageProvider {
         resources: next.resources ?? null,
         key: next.key ?? null,
         archived: next.archived ?? null,
+        runNotificationLevel: next.runNotificationLevel ?? null,
         updatedAt: Date.parse(next.updatedAt),
       })
       .where(and(eq(projects.id, validId), eq(projects.orgId, this.#orgId)));
@@ -730,6 +738,7 @@ export class D1Storage implements StorageProvider {
             needsHuman: task.needsHuman ?? null,
             pendingApproval: task.pendingApproval ?? null,
             dependsOn: task.dependsOn ? [...task.dependsOn] : null,
+            runNotificationLevel: task.runNotificationLevel ?? null,
             number: task.number ?? null,
             startedAt: task.startedAt !== undefined ? Date.parse(task.startedAt) : null,
             completedAt: task.completedAt !== undefined ? Date.parse(task.completedAt) : null,
@@ -746,7 +755,7 @@ export class D1Storage implements StorageProvider {
             INSERT INTO tasks (
               id, project_id, parent_id, title, description, status, is_public,
               due_date, priority, labels, "order", checklist, needs_human,
-              pending_approval, depends_on, number, started_at, completed_at,
+              pending_approval, depends_on, run_notification_level, number, started_at, completed_at,
               created_by, started_by, completed_by, updated_by, activity,
               created_at, updated_at
             )
@@ -766,6 +775,7 @@ export class D1Storage implements StorageProvider {
               ${task.needsHuman ?? null},
               ${task.pendingApproval ? 1 : null},
               ${task.dependsOn ? JSON.stringify([...task.dependsOn]) : null},
+              ${task.runNotificationLevel ?? null},
               ${task.number ?? null},
               ${task.startedAt !== undefined ? Date.parse(task.startedAt) : null},
               ${task.completedAt !== undefined ? Date.parse(task.completedAt) : null},
@@ -907,6 +917,7 @@ export class D1Storage implements StorageProvider {
             needsHuman: next.needsHuman ?? null,
             pendingApproval: next.pendingApproval ?? null,
             dependsOn: next.dependsOn ? [...next.dependsOn] : null,
+            runNotificationLevel: next.runNotificationLevel ?? null,
             number: next.number ?? null,
             startedAt: next.startedAt !== undefined ? Date.parse(next.startedAt) : null,
             completedAt: next.completedAt !== undefined ? Date.parse(next.completedAt) : null,
@@ -1473,6 +1484,7 @@ export class D1Storage implements StorageProvider {
       resources: validated.project.resources ?? null,
       key: validated.project.key ?? null,
       archived: validated.project.archived ?? null,
+      runNotificationLevel: validated.project.runNotificationLevel ?? null,
       createdAt: Date.parse(validated.project.createdAt),
       updatedAt: Date.parse(validated.project.updatedAt),
     };
@@ -1504,6 +1516,7 @@ export class D1Storage implements StorageProvider {
         needsHuman: task.needsHuman ?? null,
         pendingApproval: task.pendingApproval ?? null,
         dependsOn: task.dependsOn ? [...task.dependsOn] : null,
+        runNotificationLevel: task.runNotificationLevel ?? null,
         number: task.number ?? null,
         startedAt: task.startedAt !== undefined ? Date.parse(task.startedAt) : null,
         completedAt: task.completedAt !== undefined ? Date.parse(task.completedAt) : null,

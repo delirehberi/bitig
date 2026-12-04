@@ -29,6 +29,7 @@ import {
   type HierarchyLinks,
   type HierarchyMode,
   type Project,
+  type RunNotificationLevel,
   type StorageProvider,
   type T3ModelCapability,
   type T3ProjectActiveSession,
@@ -46,6 +47,7 @@ import { Link } from "../../routing/Link";
 import { hrefFor, taskHref, taskPageHref, useLocationHref } from "../../routing/router";
 import { Markdown } from "../Markdown";
 import { ChecklistView } from "./Checklist";
+import { RunNotificationLevelToggle } from "./RunNotificationLevelToggle";
 import { TaskAttachments } from "./TaskAttachments";
 import { RailSectionToggle } from "./RailSectionToggle";
 import { TaskFeedbackPanel } from "./TaskFeedbackPanel";
@@ -84,6 +86,8 @@ export interface TaskDetailPageProps {
   readonly onChecklistChange?: ((task: Task, checklist: ChecklistItem[]) => Promise<unknown>) | undefined;
   readonly onNeedsHumanResolve?: ((task: Task) => void) | undefined;
   readonly onApprove?: ((task: Task) => void) | undefined;
+  /** Updates the task's per-task run notification level, or resets to the project default (`null`) (#BIT-290). */
+  readonly onNotificationLevelChange?: ((task: Task, level: RunNotificationLevel | null) => unknown) | undefined;
   readonly storage?: StorageProvider | undefined;
   /** Loads the feedback behind a feedback task; omit to hide the Feedback panel (#BIT-181). */
   readonly feedbackApi?: Pick<TaskFeedbackClient, "getTaskFeedback"> | undefined;
@@ -138,6 +142,7 @@ export function TaskDetailPage({
   onChecklistChange,
   onNeedsHumanResolve,
   onApprove,
+  onNotificationLevelChange,
   storage,
   feedbackApi,
   hierarchy,
@@ -374,6 +379,14 @@ export function TaskDetailPage({
               {formatDuration(spentMs)}
             </span>
           )}
+          {onNotificationLevelChange && (
+            <RunNotificationLevelToggle
+              placement="task-header"
+              value={task.runNotificationLevel}
+              projectDefault={project?.runNotificationLevel}
+              onChange={(level) => onNotificationLevelChange(task, level)}
+            />
+          )}
         </div>
       </header>
 
@@ -414,6 +427,12 @@ export function TaskDetailPage({
                   ? () => {
                       onNeedsHumanResolve(task);
                     }
+                  : undefined
+              }
+              projectNotificationLevel={project?.runNotificationLevel}
+              onNotificationLevelChange={
+                onNotificationLevelChange
+                  ? (level) => onNotificationLevelChange(task, level)
                   : undefined
               }
               actionRow={
@@ -475,6 +494,12 @@ export function TaskDetailPage({
                   agentName={agentNameForT3(effectiveT3Context)}
                   isWaitingForHuman={isWaitingForHuman}
                   run={activeRun}
+                  projectNotificationLevel={project?.runNotificationLevel}
+                  onNotificationLevelChange={
+                    onNotificationLevelChange
+                      ? (level) => onNotificationLevelChange(task, level)
+                      : undefined
+                  }
                 />
               </div>
               <div
@@ -944,6 +969,8 @@ function ThreadWithStorage({
   now,
   needsHumanClearedAt,
   onNeedsHumanResolve,
+  projectNotificationLevel,
+  onNotificationLevelChange,
   actionRow,
 }: {
   readonly task: Task;
@@ -958,6 +985,8 @@ function ThreadWithStorage({
   readonly now?: Date | undefined;
   readonly needsHumanClearedAt: string | null;
   readonly onNeedsHumanResolve?: (() => void) | undefined;
+  readonly projectNotificationLevel?: RunNotificationLevel | undefined;
+  readonly onNotificationLevelChange?: ((level: RunNotificationLevel | null) => unknown) | undefined;
   readonly actionRow: React.ReactNode;
 }) {
   const { comments, addComment, deleteComment } = useComments(storage, task.id);
@@ -1044,6 +1073,8 @@ function ThreadWithStorage({
           agentName={agentName}
           isWaitingForHuman={isWaitingForHuman}
           run={t3?.run}
+          projectNotificationLevel={projectNotificationLevel}
+          onNotificationLevelChange={onNotificationLevelChange}
           onDeleteComment={(id) => {
             void deleteComment(id).catch(() => undefined);
           }}

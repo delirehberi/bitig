@@ -120,4 +120,56 @@ describe("run group in the timeline (BIT-285)", () => {
     });
     expect(result.current.milestones.map((item) => item.detail.kind)).toEqual(["plan_set", "step_done"]);
   });
+
+  it("renders a run-header notification toggle that changes level without collapsing the run group and never hides timeline milestones (BIT-290)", async () => {
+    const user = userEvent.setup();
+    const onNotificationLevelChange = vi.fn().mockResolvedValue(undefined);
+    const silentTask: Task = { ...task, runNotificationLevel: "silent" };
+
+    render(
+      <TimelineList
+        items={build(milestones, run)}
+        task={silentTask}
+        agentName="Claude"
+        isWaitingForHuman={false}
+        run={run}
+        projectNotificationLevel="blocked_only"
+        onNotificationLevelChange={onNotificationLevelChange}
+      />,
+    );
+
+    const group = screen.getByTestId("run-group");
+    // Timeline still records and displays all milestones even when notifications are silent.
+    expect(within(group).getAllByTestId("run-milestone")).toHaveLength(4);
+
+    const toggle = within(group).getByRole("combobox", { name: "Run notifications" });
+    expect(toggle).toHaveValue("silent");
+
+    await user.selectOptions(toggle, "milestones");
+    expect(onNotificationLevelChange).toHaveBeenCalledWith("milestones");
+    // Changing the toggle must not collapse the run group.
+    expect(within(group).getAllByTestId("run-milestone")).toHaveLength(4);
+  });
+
+  it("renders the run-header toggle on the run_started row when a run has no milestones yet (BIT-290)", async () => {
+    const user = userEvent.setup();
+    const onNotificationLevelChange = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <TimelineList
+        items={build([], { ...run, state: "working" })}
+        task={task}
+        agentName="Claude"
+        isWaitingForHuman={false}
+        run={{ ...run, state: "working" }}
+        projectNotificationLevel="blocked_only"
+        onNotificationLevelChange={onNotificationLevelChange}
+      />,
+    );
+
+    const toggle = screen.getByRole("combobox", { name: "Run notifications" });
+    expect(toggle).toHaveValue("");
+    await user.selectOptions(toggle, "silent");
+    expect(onNotificationLevelChange).toHaveBeenCalledWith("silent");
+  });
 });

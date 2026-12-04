@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIME_TYPES, ATTACHMENT_NAME_MAX, CHECKLIST_ITEM_TEXT_MAX, CHECKLIST_MAX_ITEMS, PLAN_STEP_STATUSES, COMMENT_AUTHOR_MAX, COMMENT_AUTHOR_TYPES, COMMENT_BODY_MAX, DESCRIPTION_MAX, HIERARCHY_MODES, LABELS_MAX_COUNT, DEPENDS_ON_MAX_COUNT, LABEL_MAX, NEEDS_HUMAN_MAX, PROJECT_KINDS, PROJECT_KEY_PATTERN, PROJECT_NAME_MAX, RESOURCES_MAX_COUNT, RESOURCE_LABEL_MAX, RESOURCE_TYPES, RESOURCE_URL_MAX, TASK_ACTIVITY_ACTIONS, TASK_ACTIVITY_MAX_ITEMS, TASK_ACTOR_MAX, TASK_PRIORITIES, TASK_STATUSES, TASK_TITLE_MAX, WEBHOOK_MAPPING_PATH_MAX, WEBHOOK_NAME_MAX, WEBHOOK_PROVIDERS, WEBHOOK_TOKEN_PATTERN } from "./constants";
+import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIME_TYPES, ATTACHMENT_NAME_MAX, CHECKLIST_ITEM_TEXT_MAX, CHECKLIST_MAX_ITEMS, PLAN_STEP_STATUSES, COMMENT_AUTHOR_MAX, COMMENT_AUTHOR_TYPES, COMMENT_BODY_MAX, DESCRIPTION_MAX, HIERARCHY_MODES, LABELS_MAX_COUNT, DEPENDS_ON_MAX_COUNT, LABEL_MAX, NEEDS_HUMAN_MAX, PROJECT_KINDS, PROJECT_KEY_PATTERN, PROJECT_NAME_MAX, RESOURCES_MAX_COUNT, RESOURCE_LABEL_MAX, RESOURCE_TYPES, RESOURCE_URL_MAX, RUN_NOTIFICATION_LEVELS, TASK_ACTIVITY_ACTIONS, TASK_ACTIVITY_MAX_ITEMS, TASK_ACTOR_MAX, TASK_PRIORITIES, TASK_STATUSES, TASK_TITLE_MAX, WEBHOOK_MAPPING_PATH_MAX, WEBHOOK_NAME_MAX, WEBHOOK_PROVIDERS, WEBHOOK_TOKEN_PATTERN } from "./constants";
 import { IdSchema, TaskActorSchema, TimestampSchema } from "./checkpoint-schemas";
 
 // ---------------------------------------------------------------------------
@@ -14,6 +14,7 @@ export const DueDateSchema = z.iso.date();
 export const TaskStatusSchema = z.enum(TASK_STATUSES);
 export const TaskPrioritySchema = z.enum(TASK_PRIORITIES);
 export const ProjectKindSchema = z.enum(PROJECT_KINDS);
+export const RunNotificationLevelSchema = z.enum(RUN_NOTIFICATION_LEVELS);
 
 export const ProjectNameSchema = z.string().trim().min(1).max(PROJECT_NAME_MAX);
 
@@ -165,6 +166,8 @@ export const ProjectSchema = z.strictObject({
   key: ProjectKeySchema.exactOptional(),
   /** Set while the project is archived; omitted on active projects. */
   archived: z.literal(true).exactOptional(),
+  /** Default run-event notification level for tasks in this project (#BIT-290); omitted means `blocked_only`. */
+  runNotificationLevel: RunNotificationLevelSchema.exactOptional(),
 });
 
 export const TaskSchema = z.strictObject({
@@ -211,6 +214,8 @@ export const TaskSchema = z.strictObject({
   commentCount: z.int().positive().exactOptional(),
   /** Number of file attachments on the task; omitted when zero. */
   attachmentCount: z.int().positive().exactOptional(),
+  /** Per-task run-event notification level override (#BIT-290); omitted inherits from the project. */
+  runNotificationLevel: RunNotificationLevelSchema.exactOptional(),
 });
 
 /** A note on a task. Comments are never edited: they are added and deleted. */

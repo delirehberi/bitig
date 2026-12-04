@@ -446,5 +446,58 @@ describe("TaskDetailPage", () => {
       expect(toggle).toHaveAttribute("aria-expanded", "true");
       expect(content.className).toContain("block");
     });
+
+    it("renders task-header and run-header notification toggles outside the collapsed mobile rail and keeps them in sync (BIT-290)", async () => {
+      const user = userEvent.setup();
+      const run = makeRun(task.id, "working");
+      vi.spyOn(t3Service, "fetchTaskT3Run").mockResolvedValue({ run, pendingQuestions: [] });
+
+      const onNotificationLevelChange = vi.fn().mockResolvedValue(undefined);
+      const { rerender } = renderPage({
+        agentRun: run,
+        onNotificationLevelChange,
+      });
+
+      const rail = screen.getByRole("complementary", { name: "Task details" });
+      const railContent = within(rail).getByTestId("task-rail-content");
+      // Mobile rail starts collapsed (`hidden`), proving both toggles remain accessible on mobile.
+      expect(railContent.className).toContain("hidden");
+
+      const taskHeaderToggle = screen.getByRole("combobox", { name: "Task run notifications" });
+      const runHeaderToggle = await screen.findByRole("combobox", { name: "Run notifications" });
+
+      expect(railContent.contains(taskHeaderToggle)).toBe(false);
+      expect(railContent.contains(runHeaderToggle)).toBe(false);
+      expect(taskHeaderToggle).toHaveValue("");
+      expect(runHeaderToggle).toHaveValue("");
+
+      await user.selectOptions(taskHeaderToggle, "milestones");
+      expect(onNotificationLevelChange).toHaveBeenCalledWith(task, "milestones");
+
+      const updatedTask: Task = { ...task, runNotificationLevel: "milestones" };
+      rerender(
+        <FeatureFlagsProvider mode="cloudflare">
+          <TaskMentionsProvider projects={[project]} tasks={[updatedTask]}>
+            <TaskDetailPage
+              task={updatedTask}
+              projects={[project]}
+              storage={storage}
+              agentRun={run}
+              onEdit={vi.fn()}
+              onDelete={vi.fn()}
+              onComplete={vi.fn()}
+              onStatusChange={vi.fn()}
+              onNotificationLevelChange={onNotificationLevelChange}
+            />
+          </TaskMentionsProvider>
+        </FeatureFlagsProvider>,
+      );
+
+      expect(screen.getByRole("combobox", { name: "Task run notifications" })).toHaveValue("milestones");
+      expect(screen.getByRole("combobox", { name: "Run notifications" })).toHaveValue("milestones");
+
+      await user.selectOptions(screen.getByRole("combobox", { name: "Run notifications" }), "silent");
+      expect(onNotificationLevelChange).toHaveBeenCalledWith(updatedTask, "silent");
+    });
   });
 });

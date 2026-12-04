@@ -1,8 +1,12 @@
 import { useState, type SyntheticEvent } from "react";
 import {
+  DEFAULT_RUN_NOTIFICATION_LEVEL,
   HOST_PROJECTS_ROOT_CONTAINER,
   HOST_PROJECTS_ROOT_USER,
   PROJECT_KINDS,
+  RUN_NOTIFICATION_LEVELS,
+  RUN_NOTIFICATION_LEVEL_DESCRIPTIONS,
+  RUN_NOTIFICATION_LEVEL_LABELS,
   deriveProjectKey,
   findHostFolderPathIssue,
   hostFolderPathIssueMessage,
@@ -11,6 +15,7 @@ import {
   type HostFolderCheckResult,
   type Project,
   type ProjectKind,
+  type RunNotificationLevel,
   type T3HostConnectionStatus,
 } from "@bitig/core";
 import { AlertTriangle, CheckCircle2, FolderKanban, Server, X } from "lucide-react";
@@ -70,6 +75,9 @@ export function ProjectModal({
   const [name, setName] = useState(project?.name ?? "");
   const [description, setDescription] = useState(project?.description ?? "");
   const [kind, setKind] = useState<ProjectKind>(project?.kind ?? "hobby");
+  const [runNotificationLevel, setRunNotificationLevel] = useState<RunNotificationLevel>(
+    project?.runNotificationLevel ?? DEFAULT_RUN_NOTIFICATION_LEVEL,
+  );
   // Empty means "derive from the name" for a new project and "keep" for one without a key yet.
   const [key, setKey] = useState(project?.key ?? "");
   const [resources, setResources] = useState<ResourceDraft[]>(
@@ -153,10 +161,16 @@ export function ProjectModal({
     setError(null);
 
     try {
+      const initialLevel = project?.runNotificationLevel ?? DEFAULT_RUN_NOTIFICATION_LEVEL;
+      const includeNotificationLevel =
+        runNotificationLevel !== initialLevel ||
+        (isEditing && project?.runNotificationLevel !== undefined) ||
+        (!isEditing && runNotificationLevel !== DEFAULT_RUN_NOTIFICATION_LEVEL);
       const input: CreateProjectInput = {
         name: name.trim(),
         description: description.trim(),
         kind,
+        ...(includeNotificationLevel ? { runNotificationLevel } : {}),
         ...(key.trim() !== "" && key.trim().toUpperCase() !== project?.key ? { key: key.trim() } : {}),
         // When editing, an empty list is sent so removing every link clears them.
         ...(links.resources.length > 0 || isEditing ? { resources: links.resources } : {}),
@@ -281,6 +295,31 @@ export function ProjectModal({
                 </option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label htmlFor="project-run-notifications" className="block text-xs font-semibold text-ink-2">
+              Default run notifications
+            </label>
+            <select
+              id="project-run-notifications"
+              value={runNotificationLevel}
+              onChange={(e) => {
+                setRunNotificationLevel(e.target.value as RunNotificationLevel);
+              }}
+              aria-describedby="project-run-notifications-hint"
+              className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink focus-visible:outline-focus"
+              disabled={isSubmitting}
+            >
+              {RUN_NOTIFICATION_LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  {RUN_NOTIFICATION_LEVEL_LABELS[level]}
+                </option>
+              ))}
+            </select>
+            <p id="project-run-notifications-hint" className="m-0 mt-1 text-xs text-ink-3">
+              {RUN_NOTIFICATION_LEVEL_DESCRIPTIONS[runNotificationLevel]} Individual tasks can override this.
+            </p>
           </div>
 
           <div>

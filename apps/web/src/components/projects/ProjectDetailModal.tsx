@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
+  Bell,
   Edit2,
   FolderKanban,
   Hand,
@@ -11,7 +12,16 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import type { Project, ProjectKind, T3ProjectMapping, Task } from "@bitig/core";
+import {
+  DEFAULT_RUN_NOTIFICATION_LEVEL,
+  RUN_NOTIFICATION_LEVELS,
+  RUN_NOTIFICATION_LEVEL_LABELS,
+  type Project,
+  type ProjectKind,
+  type RunNotificationLevel,
+  type T3ProjectMapping,
+  type Task,
+} from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { Markdown } from "../Markdown";
@@ -40,6 +50,8 @@ interface ProjectDetailModalProps {
   readonly canManageHostFolder?: boolean | undefined;
   /** Notifies the parent when the project's host folder mapping changes (#BIT-152). */
   readonly onMappingChange?: ((projectId: string, mapping: T3ProjectMapping | undefined) => void) | undefined;
+  /** Updates the project's default run notification level for tasks (#BIT-290). */
+  readonly onNotificationLevelChange?: ((project: Project, level: RunNotificationLevel) => unknown) | undefined;
   readonly onClose: () => void;
   readonly onEdit: (project: Project) => void;
   readonly onDelete: (project: Project) => void;
@@ -87,6 +99,7 @@ export function ProjectDetailModal({
   feedbackFormsEnabled = false,
   canEditFeedbackForms = false,
   onMappingChange,
+  onNotificationLevelChange,
   onClose,
   onEdit,
   onDelete,
@@ -261,6 +274,32 @@ export function ProjectDetailModal({
           </Field>
           <Field label="Key" icon={KeyRound}>
             {project.key ? <span className="font-mono">{project.key}</span> : "—"}
+          </Field>
+          <Field label="Run notifications" icon={Bell}>
+            {onNotificationLevelChange && project.archived !== true ? (
+              <select
+                aria-label="Project default run notifications"
+                value={project.runNotificationLevel ?? DEFAULT_RUN_NOTIFICATION_LEVEL}
+                onChange={(e) => {
+                  void Promise.resolve(
+                    onNotificationLevelChange(project, e.target.value as RunNotificationLevel),
+                  ).catch(() => undefined);
+                }}
+                className="rounded-md border border-rule bg-paper-2 px-2 py-1 text-xs font-medium text-ink focus-visible:outline-focus"
+              >
+                {RUN_NOTIFICATION_LEVELS.map((level) => (
+                  <option key={level} value={level}>
+                    {RUN_NOTIFICATION_LEVEL_LABELS[level]}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span>
+                {RUN_NOTIFICATION_LEVEL_LABELS[
+                  project.runNotificationLevel ?? DEFAULT_RUN_NOTIFICATION_LEVEL
+                ]}
+              </span>
+            )}
           </Field>
           {needsHumanTasks.length > 0 && (
             <Field label="Needs you" icon={Hand}>

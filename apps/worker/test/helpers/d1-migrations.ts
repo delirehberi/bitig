@@ -35,6 +35,7 @@ import m0032 from "../../../../packages/storage-d1/migrations/0032_provider_fail
 import m0033 from "../../../../packages/storage-d1/migrations/0033_run_milestones.sql?raw";
 import m0034 from "../../../../packages/storage-d1/migrations/0034_run_controls.sql?raw";
 import m0035 from "../../../../packages/storage-d1/migrations/0035_approval_gates.sql?raw";
+import m0036 from "../../../../packages/storage-d1/migrations/0036_run_notification_level.sql?raw";
 
 const MIGRATIONS: readonly string[] = [
   m0000,
@@ -73,6 +74,7 @@ const MIGRATIONS: readonly string[] = [
   m0033,
   m0034,
   m0035,
+  m0036,
 ];
 
 /** Applies all migrations once per isolated test storage; a no-op when the schema is already there. */

@@ -19,6 +19,7 @@ import type {
   ProjectResourceSchema,
   ProjectSchema,
   ResourceTypeSchema,
+  RunNotificationLevelSchema,
   TaskActivityActionSchema,
   TaskActivityEntrySchema,
   TaskFilterSchema,
@@ -45,6 +46,7 @@ export type SaveCheckpointInput = z.input<typeof SaveCheckpointInputSchema>;
 export type Task = z.output<typeof TaskSchema>;
 export type TaskStatus = z.output<typeof TaskStatusSchema>;
 export type TaskPriority = z.output<typeof TaskPrioritySchema>;
+export type RunNotificationLevel = z.output<typeof RunNotificationLevelSchema>;
 export type TaskActivityAction = z.output<typeof TaskActivityActionSchema>;
 export type TaskActivityEntry = z.output<typeof TaskActivityEntrySchema>;
 export type ProjectKind = z.output<typeof ProjectKindSchema>;

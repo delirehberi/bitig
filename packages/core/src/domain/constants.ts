@@ -25,6 +25,13 @@ export const TASK_PRIORITIES = ["trivial", "low", "medium", "high", "urgent"] as
 export const PROJECT_KINDS = ["paid", "hobby", "open_source", "personal", "internal"] as const;
 export const DEFAULT_PROJECT_KIND = "hobby" satisfies (typeof PROJECT_KINDS)[number];
 
+/**
+ * Per-task notification level for run events (#BIT-290).
+ * Controls notifications only; never changes what the timeline records.
+ */
+export const RUN_NOTIFICATION_LEVELS = ["silent", "blocked_only", "milestones"] as const;
+export const DEFAULT_RUN_NOTIFICATION_LEVEL = "blocked_only" satisfies (typeof RUN_NOTIFICATION_LEVELS)[number];
+
 export const DEFAULT_DESCRIPTION = "";
 export const DEFAULT_IS_PUBLIC = false;
 

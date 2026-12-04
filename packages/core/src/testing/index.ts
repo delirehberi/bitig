@@ -146,6 +146,21 @@ export function runStorageContractSuite(name: string, factory: StorageFactory): 
         const project = await createProject();
         expect(project).not.toHaveProperty("resources");
         expect(project).not.toHaveProperty("archived");
+        expect(project).not.toHaveProperty("runNotificationLevel");
+      });
+
+      it("persists and clears project runNotificationLevel", async () => {
+        const created = await storage.createProject({ name: "Notified", runNotificationLevel: "milestones" });
+        expect(created.runNotificationLevel).toBe("milestones");
+        expect(await storage.getProject(created.id)).toEqual(created);
+
+        const updated = await storage.updateProject(created.id, { runNotificationLevel: "silent" });
+        expect(updated.runNotificationLevel).toBe("silent");
+        expect(await storage.getProject(created.id)).toEqual(updated);
+
+        const cleared = await storage.updateProject(created.id, { runNotificationLevel: null });
+        expect(cleared).not.toHaveProperty("runNotificationLevel");
+        expect(await storage.getProject(created.id)).toEqual(cleared);
       });
 
       it("archives and recovers a project", async () => {
@@ -285,6 +300,7 @@ export function runStorageContractSuite(name: string, factory: StorageFactory): 
           ],
           needsHuman: "Pick a pricing tier",
           pendingApproval: true,
+          runNotificationLevel: "milestones",
         });
         expect(await storage.getTask(task.id)).toEqual(task);
         expect(task).toMatchObject({
@@ -298,9 +314,25 @@ export function runStorageContractSuite(name: string, factory: StorageFactory): 
           ],
           needsHuman: "Pick a pricing tier",
           pendingApproval: true,
+          runNotificationLevel: "milestones",
           isPublic: true,
           status: "in_progress",
         });
+      });
+
+      it("persists and clears task runNotificationLevel", async () => {
+        const project = await createProject();
+        const task = await storage.saveTask({ projectId: project.id, title: "Notify", runNotificationLevel: "silent" });
+        expect(task.runNotificationLevel).toBe("silent");
+        expect(await storage.getTask(task.id)).toEqual(task);
+
+        const updated = await storage.updateTask(task.id, { runNotificationLevel: "milestones" });
+        expect(updated.runNotificationLevel).toBe("milestones");
+        expect(await storage.getTask(task.id)).toEqual(updated);
+
+        const cleared = await storage.updateTask(task.id, { runNotificationLevel: null });
+        expect(cleared).not.toHaveProperty("runNotificationLevel");
+        expect(await storage.getTask(task.id)).toEqual(cleared);
       });
 
       it("requires an existing project", async () => {

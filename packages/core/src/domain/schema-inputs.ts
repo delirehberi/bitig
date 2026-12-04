@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { DEFAULT_COMMENT_AUTHOR_TYPE, DEFAULT_DESCRIPTION, DEFAULT_IS_PUBLIC, DEFAULT_PROJECT_KIND, DEFAULT_TASK_STATUS, DEFAULT_WEBHOOK_ENABLED, DEFAULT_WEBHOOK_PROVIDER, RESOURCE_URL_MAX } from "./constants";
 import { IdSchema } from "./checkpoint-schemas";
-import { DueDateSchema, TaskStatusSchema, TaskPrioritySchema, ProjectKindSchema, ProjectNameSchema, ProjectKeySchema, TaskTitleSchema, DescriptionSchema, LabelsSchema, TaskOrderSchema, DependsOnSchema, ChecklistSchema, NeedsHumanSchema, ProjectResourcesSchema, CommentAuthorTypeSchema, CommentBodySchema, CommentAuthorSchema, AttachmentNameSchema, WebhookProviderSchema, WebhookNameSchema, WebhookMappingSchema } from "./schema-base";
+import { DueDateSchema, TaskStatusSchema, TaskPrioritySchema, ProjectKindSchema, ProjectNameSchema, ProjectKeySchema, RunNotificationLevelSchema, TaskTitleSchema, DescriptionSchema, LabelsSchema, TaskOrderSchema, DependsOnSchema, ChecklistSchema, NeedsHumanSchema, ProjectResourcesSchema, CommentAuthorTypeSchema, CommentBodySchema, CommentAuthorSchema, AttachmentNameSchema, WebhookProviderSchema, WebhookNameSchema, WebhookMappingSchema } from "./schema-base";
 
 // ---------------------------------------------------------------------------
 // Inputs
@@ -21,6 +21,8 @@ export const CreateProjectInputSchema = z.strictObject({
   resources: ProjectResourcesSchema.optional(),
   /** Derived from the name when omitted. */
   key: ProjectKeySchema.optional(),
+  /** Default run-event notification level for tasks in this project (#BIT-290). */
+  runNotificationLevel: RunNotificationLevelSchema.optional(),
 });
 
 /** `undefined` leaves a field unchanged; `resources` can be cleared with `null` or `[]`, and `archived` with `false` or `null`. */
@@ -35,6 +37,8 @@ export const UpdateProjectInputSchema = z
     key: ProjectKeySchema.optional(),
     /** `true` archives the project; `false` or `null` recovers it. */
     archived: z.boolean().nullable().optional(),
+    /** Default run-event notification level for tasks in this project; `null` resets to default (`blocked_only`). */
+    runNotificationLevel: RunNotificationLevelSchema.nullable().optional(),
   })
   .refine(hasAnyDefinedField, { message: EMPTY_PATCH_MESSAGE });
 
@@ -55,6 +59,8 @@ export const CreateTaskInputSchema = z.strictObject({
   /** Set by MCP and webhook creation; people create approved tasks. */
   pendingApproval: z.literal(true).optional(),
   dependsOn: DependsOnSchema.optional(),
+  /** Per-task run-event notification level override (#BIT-290). */
+  runNotificationLevel: RunNotificationLevelSchema.optional(),
 });
 
 /** `undefined` (or a missing key) leaves a field unchanged; `null` clears an
@@ -80,6 +86,8 @@ export const UpdateTaskInputSchema = z
     pendingApproval: z.literal(true).nullable().optional(),
     /** Replaces the whole list; `null` or `[]` removes it. */
     dependsOn: DependsOnSchema.nullable().optional(),
+    /** Per-task run-event notification level; `null` resets to inherit from project. */
+    runNotificationLevel: RunNotificationLevelSchema.nullable().optional(),
   })
   .refine(hasAnyDefinedField, { message: EMPTY_PATCH_MESSAGE })
   .transform((patch): typeof patch => patch.pendingApproval === true ? { ...patch, status: DEFAULT_TASK_STATUS } : patch);

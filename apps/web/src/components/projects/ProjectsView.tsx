@@ -626,6 +626,9 @@ export function ProjectsView({
               : prev.filter((m) => m.projectId !== projectId),
           );
         }}
+        onNotificationLevelChange={(p, runNotificationLevel) =>
+          onUpdateProject(p.id, { runNotificationLevel })
+        }
         onClose={() => {
           setViewProjectId(null);
         }}

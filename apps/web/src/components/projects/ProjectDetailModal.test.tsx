@@ -170,5 +170,28 @@ describe("ProjectDetailModal", () => {
     await user.click(screen.getByRole("button", { name: PROJECT.name }));
     expect(onView).toHaveBeenCalledWith(PROJECT);
   });
+
+  it("lets users change the project default run notification level (BIT-290)", async () => {
+    const user = userEvent.setup();
+    const onNotificationLevelChange = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <ProjectDetailModal
+        project={PROJECT}
+        tasks={TASKS}
+        onNotificationLevelChange={onNotificationLevelChange}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onSelectTasks={vi.fn()}
+      />,
+    );
+
+    const select = screen.getByRole("combobox", { name: "Project default run notifications" });
+    expect(select).toHaveValue("blocked_only");
+
+    await user.selectOptions(select, "milestones");
+    expect(onNotificationLevelChange).toHaveBeenCalledWith(PROJECT, "milestones");
+  });
 });
 

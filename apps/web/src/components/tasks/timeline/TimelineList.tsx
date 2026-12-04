@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { Check, Hand, Trash2 } from "lucide-react";
-import type { AgentRun, StorageProvider, Task } from "@bitig/core";
+import type { AgentRun, RunNotificationLevel, StorageProvider, Task } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../../domain/time-ago";
 import { Markdown } from "../../Markdown";
+import { RunNotificationLevelToggle } from "../RunNotificationLevelToggle";
 import type { TimelineItem } from "./items";
 import { initialsFor } from "./labels";
 import { RunGroupItem } from "./RunGroupItem";
@@ -15,6 +16,8 @@ export function TimelineList({
   isWaitingForHuman,
   onDeleteComment,
   run,
+  projectNotificationLevel,
+  onNotificationLevelChange,
 }: {
   readonly items: readonly TimelineItem[];
   readonly task: Task;
@@ -24,6 +27,8 @@ export function TimelineList({
   readonly onDeleteComment?: ((id: string) => void) | undefined;
   /** The task's current run, for answering the approval it waits on. */
   readonly run?: AgentRun | null | undefined;
+  readonly projectNotificationLevel?: RunNotificationLevel | undefined;
+  readonly onNotificationLevelChange?: ((level: RunNotificationLevel | null) => unknown) | undefined;
 }) {
   // Highlight the latest agent comment when the task/run is waiting on a person (items are newest first).
   const waitingCommentId = useMemo(() => {
@@ -36,13 +41,33 @@ export function TimelineList({
     return undefined;
   }, [items, isWaitingForHuman]);
 
+  // Attach the run-header notification toggle once on the newest run group (or on the run_started
+  // row if a run has no milestones yet) so historical runs never duplicate controls.
+  const latestRunGroupIndex = items.findIndex((item) => item.kind === "run");
+  const fallbackRunEventIndex =
+    latestRunGroupIndex === -1
+      ? items.findIndex((item) => item.kind === "event" && item.eventType === "run_started")
+      : -1;
+
   return (
     <>
-      {items.map((item) => {
+      {items.map((item, index) => {
         if (item.kind === "run") {
-          return <RunGroupItem key={item.id} group={item.group} defaultOpen={item.defaultOpen} run={run} />;
+          const showRunToggle = index === latestRunGroupIndex && onNotificationLevelChange !== undefined;
+          return (
+            <RunGroupItem
+              key={item.id}
+              group={item.group}
+              defaultOpen={item.defaultOpen}
+              run={run}
+              notificationLevel={task.runNotificationLevel}
+              projectNotificationLevel={projectNotificationLevel}
+              onNotificationLevelChange={showRunToggle ? onNotificationLevelChange : undefined}
+            />
+          );
         }
         if (item.kind === "event") {
+          const showRunEventToggle = index === fallbackRunEventIndex && onNotificationLevelChange !== undefined;
           return (
             <div
               key={item.id}
@@ -67,6 +92,17 @@ export function TimelineList({
               <time dateTime={item.timestamp} title={formatFullTimestamp(item.timestamp)}>
                 {formatTimeAgo(item.timestamp)}
               </time>
+              {showRunEventToggle && (
+                <span className="ml-auto">
+                  <RunNotificationLevelToggle
+                    placement="run-header"
+                    size="xs"
+                    value={task.runNotificationLevel}
+                    projectDefault={projectNotificationLevel}
+                    onChange={onNotificationLevelChange}
+                  />
+                </span>
+              )}
             </div>
           );
         }

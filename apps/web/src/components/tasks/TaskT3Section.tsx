@@ -15,6 +15,7 @@ import { isActiveAgentRunState, taskCode, T3PullRequestUrlSchema, T3_SHORT_SHA_L
 import type {
   AgentRun,
   Project,
+  RunNotificationLevel,
   StorageProvider,
   T3ConnectionStatus,
   T3ContinueModelOption,
@@ -45,6 +46,7 @@ import {
 import { fetchTaskRunProfile, type TaskRunProfileResponse } from "../../services/run-orchestration";
 import { useRunProfiles } from "../../domain/run-profiles";
 import { RunLevelChip } from "./RunLevelChip";
+import { RunNotificationLevelToggle } from "./RunNotificationLevelToggle";
 import { RailSectionToggle } from "./RailSectionToggle";
 import { TaskRunProfileControl } from "./TaskRunProfileControl";
 import { ApprovalGatesSettings } from "./ApprovalGatesSettings";
@@ -65,6 +67,8 @@ interface TaskT3SectionProps {
   readonly onTaskUpdated?: ((task: Task) => void) | undefined;
   /** Reports the task's run and the T3 model list, so the comment box can switch models (#BIT-119). */
   readonly onT3ContextChange?: ((context: { run: AgentRun | null; capabilities: T3ModelCapability[] }) => void) | undefined;
+  /** When provided, renders the run-header notification toggle next to the T3 run chip (#BIT-290). */
+  readonly onNotificationLevelChange?: ((level: RunNotificationLevel | null) => unknown) | undefined;
 }
 
 const MODEL_KEY_SEPARATOR = "::";
@@ -119,6 +123,7 @@ export function TaskT3Section({
   initialRun,
   onTaskUpdated,
   onT3ContextChange,
+  onNotificationLevelChange,
 }: TaskT3SectionProps) {
   const locationHref = useLocationHref();
   const [run, setRun] = useState<AgentRun | null>(initialRun ?? null);
@@ -656,6 +661,16 @@ export function TaskT3Section({
                   {run.model ? ` · ${run.model}` : ""}
                 </span>
               </span>
+
+              {onNotificationLevelChange && (
+                <RunNotificationLevelToggle
+                  placement="run-header"
+                  size="xs"
+                  value={task.runNotificationLevel}
+                  projectDefault={project?.runNotificationLevel}
+                  onChange={onNotificationLevelChange}
+                />
+              )}
 
               <button
                 type="button"
