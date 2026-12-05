@@ -18,7 +18,7 @@ const CHANGELOG_TITLE = "# Changelog";
 const CHANGELOG_INTRO = "All notable changes to this project are documented in this file. Each section is generated from Git history between release tags.";
 const VERSION_HEADING_PREFIX = "## [";
 const NO_CHANGES_LINE = "No notable changes.";
-const RELEASE_COMMIT_PATTERN = /^chore\(release\): v/;
+const RELEASE_COMMIT_PATTERN = /^chore\((?:release|deploy)\): v/;
 const CONVENTIONAL_PATTERN = /^(?<type>[a-z]+)(?:\((?<scope>[^()\r\n]+)\))?(?<bang>!)?: (?<description>\S.*)$/;
 const BREAKING_FOOTER_PATTERN = /^BREAKING[ -]CHANGE: /m;
 const NO_TAG_MESSAGE = "No names found";
@@ -86,16 +86,17 @@ export function parseLog(raw) {
     });
 }
 
-// Maps one commit to a changelog entry, or null when it is a release commit that should not be listed.
+// Maps one commit to a changelog entry, or null when it is a release/deploy bookkeeping commit.
 export function classifyCommit({ hash, subject, body }) {
   if (RELEASE_COMMIT_PATTERN.test(subject)) return null;
   const shortHash = hash.slice(0, SHORT_HASH_LENGTH);
+  const hasBreakingFooter = BREAKING_FOOTER_PATTERN.test(body);
   const match = CONVENTIONAL_PATTERN.exec(subject);
   if (match?.groups === undefined) {
-    return { section: "other", scope: null, description: subject, shortHash };
+    return { section: hasBreakingFooter ? "breaking" : "other", scope: null, description: subject, shortHash };
   }
   const { type = "", scope, bang, description = subject } = match.groups;
-  const breaking = bang === "!" || BREAKING_FOOTER_PATTERN.test(body);
+  const breaking = bang === "!" || hasBreakingFooter;
   const section = breaking ? "breaking" : KNOWN_TYPES.has(type) ? type : "other";
   return { section, scope: scope ?? null, description, shortHash };
 }
