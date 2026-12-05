@@ -1,10 +1,9 @@
 import type { AgentRun, Project, StorageMode, T3ProjectActiveSession, Task } from "@bitig/core";
 import { useMemo } from "react";
-import { dispatchRealtimeEvent } from "../hooks/useRealtime";
+import { useDashboardRunActions } from "../hooks/useDashboardRunActions";
 import { useT3Runs } from "../hooks/useT3Runs";
 import { Link } from "../routing/Link";
 import { hrefFor } from "../routing/router";
-import { dispatchTaskT3Run, startTaskT3Run, stopTaskT3Run } from "../services/t3";
 import { buildAttentionItems, findStalledTasks, workingSessions } from "./dashboard/dashboard-model";
 import { NeedsYou } from "./dashboard/NeedsYou";
 import { Stalled } from "./dashboard/Stalled";
@@ -39,35 +38,6 @@ interface OverviewProps {
  */
 export const DASHBOARD_T3_POLL_INTERVAL_MS = 30_000;
 
-async function startT3ThreadFromDashboard(task: Task): Promise<void> {
-  // Default model and an isolated worktree; the task view offers the full launch options.
-  const launched = await startTaskT3Run(task.id);
-  // Feed the result through the same channel as server pushes so every view updates at once.
-  dispatchRealtimeEvent({ type: "task.updated", task: launched.task });
-  dispatchRealtimeEvent({ type: "agent_run.updated", run: launched.run });
-}
-
-async function dispatchQueuedRunFromDashboard(taskId: string): Promise<void> {
-  const updated = await dispatchTaskT3Run(taskId);
-  if (updated.run) {
-    dispatchRealtimeEvent({ type: "agent_run.updated", run: updated.run });
-  }
-}
-
-async function cancelQueuedRunFromDashboard(taskId: string): Promise<void> {
-  const updated = await stopTaskT3Run(taskId);
-  if (updated.run) {
-    dispatchRealtimeEvent({ type: "agent_run.updated", run: updated.run });
-  }
-}
-
-async function stopRunFromDashboard(taskId: string): Promise<void> {
-  const updated = await stopTaskT3Run(taskId);
-  if (updated.run) {
-    dispatchRealtimeEvent({ type: "agent_run.updated", run: updated.run });
-  }
-}
-
 export function Overview({
   mode,
   projects = [],
@@ -100,10 +70,13 @@ export function Overview({
   const nowTime = now.getTime();
   const stalled = useMemo(() => findStalledTasks(dashboardInput, new Date(nowTime)), [dashboardInput, nowTime]);
 
-  const startT3Thread = onStartT3Thread ?? (t3Available ? startT3ThreadFromDashboard : undefined);
-  const dispatchQueued = onDispatchQueuedRun ?? (t3Available ? dispatchQueuedRunFromDashboard : undefined);
-  const cancelQueued = onCancelQueuedRun ?? (t3Available ? cancelQueuedRunFromDashboard : undefined);
-  const stopRun = onStopRun ?? (t3Available ? stopRunFromDashboard : undefined);
+  const { startT3Thread, dispatchQueuedRun, cancelQueuedRun, stopRun } = useDashboardRunActions({
+    mode,
+    onStartT3Thread,
+    onDispatchQueuedRun,
+    onCancelQueuedRun,
+    onStopRun,
+  });
 
   return (
     <div className="flex flex-col gap-8">
@@ -150,8 +123,8 @@ export function Overview({
               onRetry={() => {
                 void t3Runs.refresh();
               }}
-              onDispatchQueuedRun={dispatchQueued}
-              onCancelQueuedRun={cancelQueued}
+              onDispatchQueuedRun={dispatchQueuedRun}
+              onCancelQueuedRun={cancelQueuedRun}
               onStopRun={stopRun}
             />
           )}
