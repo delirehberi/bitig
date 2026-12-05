@@ -261,6 +261,8 @@ export function confirmWorkQueue(input: ConfirmWorkQueueInput, signal?: AbortSig
 }
 
 const QUEUES_PATH = "/api/work-queues";
+/** The worker's query flag that adds finished and cancelled queues to the list. */
+const INCLUDE_CLOSED_QUERY = "all=true";
 const ITEMS_PATH = "/api/work-queue-items";
 
 function isQueueView(value: unknown): value is WorkQueueView {
@@ -300,6 +302,18 @@ async function send<T>(
 /** Open work queues (planning, active, paused) with their entries, for the dashboard panel. */
 export function fetchWorkQueues(signal?: AbortSignal): Promise<WorkQueueView[]> {
   return send("GET", QUEUES_PATH, "Could not load the work queues", isQueueList, undefined, signal);
+}
+
+/** Every work queue, finished and cancelled ones included (`?all=true`), for the Queue page history. */
+export function fetchAllWorkQueues(signal?: AbortSignal): Promise<WorkQueueView[]> {
+  return send(
+    "GET",
+    `${QUEUES_PATH}?${INCLUDE_CLOSED_QUERY}`,
+    "Could not load the work queue history",
+    isQueueList,
+    undefined,
+    signal,
+  );
 }
 
 /** Pauses an active queue: no new entries start until it is resumed. */

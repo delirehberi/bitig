@@ -9,8 +9,6 @@ import { buildAttentionItems, findStalledTasks, workingSessions } from "./dashbo
 import { NeedsYou } from "./dashboard/NeedsYou";
 import { Stalled } from "./dashboard/Stalled";
 import { WorkingNow } from "./dashboard/WorkingNow";
-import { WorkQueuePanel } from "./dashboard/WorkQueuePanel";
-import { WorkQueuePrompt } from "./dashboard/WorkQueuePrompt";
 import { resolveWorkspaceActiveSessions } from "./projects/activeSessions";
 import { WhereYouLeftOff } from "./WhereYouLeftOff";
 
@@ -33,8 +31,6 @@ interface OverviewProps {
   readonly activeSessions?: readonly T3ProjectActiveSession[];
   /** The current time; tests pass a fixed one. */
   readonly now?: Date;
-  /** Known T3 connection for the work queue prompt (tests); the prompt checks it itself otherwise. */
-  readonly t3Connected?: boolean;
 }
 
 /**
@@ -84,7 +80,6 @@ export function Overview({
   agentRuns,
   activeSessions,
   now = new Date(),
-  t3Connected,
 }: OverviewProps) {
   const t3Available = mode === "cloudflare";
   const suppliedRuns = agentRuns !== undefined || activeSessions !== undefined;
@@ -112,7 +107,17 @@ export function Overview({
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="m-0 font-display text-display font-bold tracking-tight text-ink leading-tight">Overview</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="m-0 font-display text-display font-bold tracking-tight text-ink leading-tight">Overview</h1>
+        {t3Available && projects.length > 0 && (
+          <Link
+            href={hrefFor({ name: "queue", focusPrompt: true })}
+            className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-paper transition-colors hover:bg-accent-ink focus-visible:outline-focus"
+          >
+            Start work
+          </Link>
+        )}
+      </div>
 
       {projects.length === 0 ? (
         <section
@@ -132,8 +137,6 @@ export function Overview({
         </section>
       ) : (
         <>
-          <WorkQueuePrompt enabled={t3Available} projects={projects} t3Connected={t3Connected} />
-          <WorkQueuePanel enabled={t3Available} />
           <NeedsYou items={attention} now={now} onArchiveTask={onArchiveTask} />
           {t3Available && (
             <WorkingNow

@@ -27,6 +27,13 @@ export type Route =
       readonly taskRef?: string;
     }
   | { readonly name: "webhooks"; readonly projectId?: string; readonly taskRef?: string }
+  | {
+      /** Work queues: planning, active and finished queues (`/queue`). */
+      readonly name: "queue";
+      /** `?new=1` puts the cursor in the Start work prompt on arrival. */
+      readonly focusPrompt?: true;
+      readonly taskRef?: string;
+    }
   | { readonly name: "settings"; readonly taskRef?: string }
   | { readonly name: "reports"; readonly taskRef?: string }
   | { readonly name: "profile"; readonly taskRef?: string }
@@ -54,6 +61,9 @@ const BLOCKED_PARAM = "blocked";
 const TASK_PARAM = "task";
 const NEXT_PARAM = "next";
 const INVITE_PARAM = "invite";
+/** `/queue?new=1` focuses the Start work prompt. */
+const NEW_PARAM = "new";
+const NEW_QUEUE_VALUE = "1";
 
 export const LOGIN_PATH = "/login";
 export const REGISTER_PATH = "/register";
@@ -61,6 +71,8 @@ export const REGISTER_PATH = "/register";
 export const APP_PATH = "/app";
 /** Time spent and completion reports, moved off the dashboard (#BIT-140). */
 const REPORTS_PATH = "/reports";
+/** Work queues page: planning, active and finished queues (#BIT-342). */
+const QUEUE_PATH = "/queue";
 
 function trimTrailingSlash(pathname: string): string {
   return pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
@@ -136,6 +148,12 @@ export function parseRoute(pathname: string, search: string): Route {
         ...task,
       };
     }
+    case QUEUE_PATH:
+      return {
+        name: "queue",
+        ...(params.get(NEW_PARAM) === NEW_QUEUE_VALUE ? { focusPrompt: true as const } : {}),
+        ...task,
+      };
     case "/settings":
       return { name: "settings", ...task };
     case "/profile":
@@ -213,6 +231,12 @@ export function hrefFor(route: Route): string {
       if (route.taskRef) params.set(TASK_PARAM, route.taskRef);
       return withQuery("/webhooks", params);
     }
+    case "queue": {
+      const params = new URLSearchParams();
+      if (route.focusPrompt) params.set(NEW_PARAM, NEW_QUEUE_VALUE);
+      if (route.taskRef) params.set(TASK_PARAM, route.taskRef);
+      return withQuery(QUEUE_PATH, params);
+    }
     case "settings": {
       const params = new URLSearchParams();
       if (route.taskRef) params.set(TASK_PARAM, route.taskRef);
@@ -289,6 +313,7 @@ export function taskHref(
     route.name === "tasks" ||
     route.name === "task" ||
     route.name === "webhooks" ||
+    route.name === "queue" ||
     route.name === "settings" ||
     route.name === "reports" ||
     route.name === "profile" ||

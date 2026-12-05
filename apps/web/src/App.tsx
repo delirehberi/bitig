@@ -27,6 +27,7 @@ import { Header } from "./components/Header";
 import { OrgMembersView } from "./components/orgs/OrgMembersView";
 import { OrgSettingsView } from "./components/orgs/OrgSettingsView";
 import { Overview } from "./components/Overview";
+import { QueuePage } from "./components/queue/QueuePage";
 import { Reports } from "./components/Reports";
 import { ProjectsView } from "./components/projects/ProjectsView";
 import { Rail, type NavigationTab } from "./components/Rail";
@@ -400,6 +401,14 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                 onArchiveTask={(t) => {
                   void updateTask(t.id, { status: "archived" });
                 }}
+              />
+            )}
+
+            {activeTab === "queue" && (
+              <QueuePage
+                mode={mode}
+                projects={projects.filter((project) => !project.archived)}
+                focusOnArrival={route.focusPrompt === true}
               />
             )}
 
