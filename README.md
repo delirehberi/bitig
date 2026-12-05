@@ -359,6 +359,8 @@ Every worker build, dev start, test run and deploy runs `scripts/generate-build-
 
 The worker serves this identity without authentication at `GET /api/version` (`version`, `commit`, `dirty`, `buildId`, `builtAt`). Outside a Git checkout the commit is reported as `unknown`. `pnpm install` also generates the file, so typechecking works on a fresh clone.
 
+`make deploy` also automatically bumps the root `package.json` SemVer version (`major`, `minor`, or `patch`) by comparing commits since the hash recorded in `.deploy` (falling back to the latest `vX.Y.Z` tag on the first deploy), commits `package.json` and `.deploy` locally before deploying, and rolls back automatically if deployment fails. Preview with `make deploy DRY_RUN=1`.
+
 ---
 
 ## Multi-User & Authentication (Cloudflare Mode)

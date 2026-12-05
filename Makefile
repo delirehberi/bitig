@@ -89,9 +89,12 @@ mcp: ## Run STDIO MCP server
 migrate-remote: ## Apply pending D1 migrations to the production database
 	@$(NODE_ENV_SETUP) pnpm --filter @bitig/worker exec wrangler d1 migrations apply $(D1_DATABASE) --remote
 
-# Migrations run first so the schema is in place before new code goes live.
-deploy: migrate-remote ## Apply remote migrations, build the web app and deploy the worker
-	@$(NODE_ENV_SETUP) pnpm --filter @bitig/web run build && pnpm --filter @bitig/worker run deploy
+# DRY_RUN=1 previews the automatic version bump without deploying; LEVEL=major|minor|patch overrides detection.
+DEPLOY_FLAGS = $(if $(filter 1,$(DRY_RUN)),--dry-run) $(if $(LEVEL),--level $(LEVEL))
+
+# Auto-bumps root version from commits since .deploy, builds web, runs remote D1 migrations, and deploys the worker.
+deploy: ## Auto-bump version from .deploy, build web, migrate remote D1 and deploy worker (DRY_RUN=1 previews)
+	@$(NODE_ENV_SETUP) node scripts/release/deploy.mjs --d1-database $(D1_DATABASE) $(DEPLOY_FLAGS)
 
 clean: ## Remove build output and caches
 	@rm -rf apps/*/dist packages/*/dist apps/*/.tsbuild packages/*/.tsbuild apps/*/.wrangler
