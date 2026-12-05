@@ -4,6 +4,7 @@ import { resolveWorkspaceActiveSessions, type ResolvedProjectActiveSession } fro
 import { POSSIBLY_STUCK_AFTER_MS } from "../tasks/task-run-liveness";
 import {
   buildAttentionItems,
+  countNeedsYou,
   findStalledTasks,
   isPossiblyStuckSession,
   workingSessions,
@@ -136,14 +137,20 @@ describe("buildAttentionItems", () => {
     ]);
   });
 
-  it("leaves Backlog tasks out, even with a question or a waiting thread", () => {
+  it("surfaces each Backlog task once as awaiting approval, whatever else it carries", () => {
     const backlog = task({ title: "Agent idea", status: "todo", pendingApproval: true });
     const backlogQuestion = task({ status: "todo", pendingApproval: true, needsHuman: "Worth doing?" });
     const backlogThread = task({ pendingApproval: true });
     const items = buildAttentionItems(
       input([backlog, backlogQuestion, backlogThread], [run(backlogThread, "waiting_for_approval")]),
     );
-    expect(items).toEqual([]);
+    expect(items.map((item) => item.reason)).toEqual(["awaiting_approval", "awaiting_approval", "awaiting_approval"]);
+    expect(items.map((item) => item.task?.id)).toEqual([backlog.id, backlogQuestion.id, backlogThread.id]);
+  });
+
+  it("leaves archived Backlog tasks out", () => {
+    const archivedBacklog = task({ status: "archived", pendingApproval: true });
+    expect(buildAttentionItems(input([archivedBacklog]))).toEqual([]);
   });
 
   it("does not treat an offline or waiting_subagent run as waiting on the person", () => {
@@ -259,6 +266,20 @@ describe("isPossiblyStuckSession", () => {
     };
     expect(isPossiblyStuckSession(unknownUpdate, NOW)).toBe(false);
     expect(isPossiblyStuckSession(sessionFor("working", "not-a-date"), NOW)).toBe(false);
+  });
+});
+
+describe("countNeedsYou", () => {
+  it("counts the waiting items, Backlog approvals and stalled tasks apart", () => {
+    const question = task({ needsHuman: "Postgres or SQLite?" });
+    const backlog = task({ status: "todo", pendingApproval: true });
+    const stuck = task();
+    const data = input([question, backlog, stuck]);
+    expect(countNeedsYou(buildAttentionItems(data), findStalledTasks(data, NOW))).toEqual({
+      waitingOnYou: 1,
+      awaitingApproval: 1,
+      stalled: 1,
+    });
   });
 });
 

@@ -408,6 +408,9 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                 onArchiveTask={(t) => {
                   void updateTask(t.id, { status: "archived" });
                 }}
+                onApproveTask={(t) => {
+                  void updateTask(t.id, { pendingApproval: null, status: "todo" });
+                }}
               />
             )}
 

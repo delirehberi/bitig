@@ -8,7 +8,6 @@ import { dispatchTaskT3Run, startTaskT3Run, stopTaskT3Run } from "../services/t3
 import { DashboardConversations } from "./dashboard/DashboardConversations";
 import { buildAttentionItems, findStalledTasks, workingSessions } from "./dashboard/dashboard-model";
 import { NeedsYou } from "./dashboard/NeedsYou";
-import { Stalled } from "./dashboard/Stalled";
 import { WorkingNow } from "./dashboard/WorkingNow";
 import { resolveWorkspaceActiveSessions } from "./projects/activeSessions";
 import { WhereYouLeftOff } from "./WhereYouLeftOff";
@@ -19,7 +18,9 @@ interface OverviewProps {
   readonly projects?: readonly Project[];
   readonly tasks?: readonly Task[];
   readonly onArchiveTask?: (task: Task) => void;
-  /** Overrides the T3 launch from the Stalled list; defaults to the Worker API in `cloudflare` mode. */
+  /** Approves a Backlog task from the Awaiting approval group (the task view's Approve action). */
+  readonly onApproveTask?: (task: Task) => void;
+  /** Overrides the T3 launch from the Stalled group; defaults to the Worker API in `cloudflare` mode. */
   readonly onStartT3Thread?: (task: Task) => Promise<void>;
   /** Overrides dispatching a queued run from Agents working now; defaults to the Worker API in `cloudflare` mode. */
   readonly onDispatchQueuedRun?: (taskId: string) => Promise<void>;
@@ -78,6 +79,7 @@ export function Overview({
   projects = [],
   tasks = [],
   onArchiveTask,
+  onApproveTask,
   onStartT3Thread,
   onDispatchQueuedRun,
   onCancelQueuedRun,
@@ -153,7 +155,14 @@ export function Overview({
               now={now}
             />
           )}
-          <NeedsYou items={attention} now={now} onArchiveTask={onArchiveTask} />
+          <NeedsYou
+            items={attention}
+            stalled={stalled}
+            now={now}
+            onArchiveTask={onArchiveTask}
+            onApproveTask={onApproveTask}
+            onStartT3Thread={startT3Thread}
+          />
           {t3Available && (
             <WorkingNow
               sessions={working}
@@ -171,7 +180,6 @@ export function Overview({
               onStopRun={stopRun}
             />
           )}
-          <Stalled stalled={stalled} now={now} onStartT3Thread={startT3Thread} />
           <WhereYouLeftOff projects={projects} tasks={tasks} now={now} />
         </>
       )}
