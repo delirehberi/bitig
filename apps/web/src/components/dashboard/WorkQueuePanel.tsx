@@ -349,7 +349,7 @@ export function WorkQueuePanel({ enabled }: WorkQueuePanelProps) {
       className="flex flex-col gap-4 rounded-lg border border-rule bg-paper p-6 shadow-xs"
     >
       <h2 id="work-queues-heading" className="m-0 font-display text-lg font-semibold text-ink">
-        Work queues
+        Active queues
       </h2>
 
       {loadError && (

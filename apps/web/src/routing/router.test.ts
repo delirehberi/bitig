@@ -113,6 +113,15 @@ describe("task links", () => {
     expect(taskHref("BIT-64", "/reports")).toBe("/reports?task=BIT-64");
   });
 
+  it("round-trips the queue route and its ?new=1 prompt focus", () => {
+    expect(parseRoute("/queue", "")).toEqual({ name: "queue" });
+    expect(parseRoute("/queue", "?new=1")).toEqual({ name: "queue", focusPrompt: true });
+    expect(parseRoute("/queue", "?new=0")).toEqual({ name: "queue" });
+    expect(hrefFor({ name: "queue" })).toBe("/queue");
+    expect(hrefFor({ name: "queue", focusPrompt: true })).toBe("/queue?new=1");
+    expect(taskHref("BIT-64", "/queue?new=1")).toBe("/queue?new=1&task=BIT-64");
+  });
+
   it("round-trips multi-user account, organisation, admin, and register routes", () => {
     expect(parseRoute("/register", "?invite=inv-1&next=%2Fapp")).toEqual({
       name: "register",

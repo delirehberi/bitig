@@ -2,6 +2,7 @@ import {
   Building2,
   ChartNoAxesColumn,
   FolderKanban,
+  ListOrdered,
   ListTodo,
   MessagesSquare,
   PanelLeftClose,
@@ -27,6 +28,7 @@ export type NavigationTab =
   | "task"
   | "conversations"
   | "project_conversations"
+  | "queue"
   | "webhooks"
   | "reports"
   | "settings"
@@ -38,7 +40,15 @@ export type NavigationTab =
   | "admin_users";
 
 interface NavItem {
-  readonly id: "overview" | "projects" | "tasks" | "conversations" | "webhooks" | "reports" | "settings";
+  readonly id:
+    | "overview"
+    | "projects"
+    | "tasks"
+    | "conversations"
+    | "queue"
+    | "webhooks"
+    | "reports"
+    | "settings";
   readonly label: string;
   readonly icon: LucideIcon;
 }
@@ -48,6 +58,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { id: "projects", label: "Projects", icon: FolderKanban },
   { id: "tasks", label: "Tasks", icon: ListTodo },
   { id: "conversations", label: "Conversations", icon: MessagesSquare },
+  { id: "queue", label: "Queue", icon: ListOrdered },
   { id: "webhooks", label: "Webhooks", icon: Webhook },
   { id: "reports", label: "Reports", icon: ChartNoAxesColumn },
   { id: "settings", label: "Settings", icon: Settings },

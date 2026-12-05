@@ -32,6 +32,8 @@ interface WorkQueuePromptProps {
   readonly projects: readonly Project[];
   /** Known T3 connection (tests); the prompt checks it itself otherwise. */
   readonly t3Connected?: boolean | undefined;
+  /** Puts the cursor in the prompt once it is shown, e.g. when arriving at `/queue?new=1`. */
+  readonly focusOnArrival?: boolean | undefined;
 }
 
 export const WORK_QUEUE_PLACEHOLDER = "Start BIT-92 to BIT-102, WOR-1 and KMZ-3";
@@ -62,7 +64,7 @@ function confirmedSummary(result: WorkQueueConfirmResult): string {
  * Dashboard prompt (#BIT-205): free text becomes a plan preview through the worker, and one confirm
  * queues the tasks. The typed text is never cleared by a failure, only by a successful queue.
  */
-export function WorkQueuePrompt({ enabled, projects, t3Connected }: WorkQueuePromptProps) {
+export function WorkQueuePrompt({ enabled, projects, t3Connected, focusOnArrival = false }: WorkQueuePromptProps) {
   const connection = useT3Connected(enabled, t3Connected);
   const { levels } = useRunProfiles();
   const [prompt, setPrompt] = useState("");
@@ -75,6 +77,7 @@ export function WorkQueuePrompt({ enabled, projects, t3Connected }: WorkQueuePro
   const [capabilities, setCapabilities] = useState<readonly T3ModelCapability[]>([]);
   const requestRef = useRef<AbortController | null>(null);
   const capabilitiesRequest = useRef<AbortController | null>(null);
+  const promptInput = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(
     () => () => {
@@ -83,6 +86,11 @@ export function WorkQueuePrompt({ enabled, projects, t3Connected }: WorkQueuePro
     },
     [],
   );
+
+  // The textarea only exists once the T3 connection is confirmed, so the focus waits for it.
+  useEffect(() => {
+    if (focusOnArrival && connection === "connected") promptInput.current?.focus();
+  }, [focusOnArrival, connection]);
 
   // Models are only needed once there is a plan to edit; a failure leaves the level selector alone.
   useEffect(() => {
@@ -203,7 +211,7 @@ export function WorkQueuePrompt({ enabled, projects, t3Connected }: WorkQueuePro
       <div className="flex items-center gap-2">
         <ListPlus size={18} className="text-ink-3" aria-hidden="true" />
         <h2 id="work-queue-heading" className="m-0 font-display text-lg font-semibold text-ink">
-          Start work
+          Plan work
         </h2>
       </div>
 
@@ -234,6 +242,7 @@ export function WorkQueuePrompt({ enabled, projects, t3Connected }: WorkQueuePro
             </label>
             <textarea
               id="work-queue-prompt"
+              ref={promptInput}
               value={prompt}
               rows={2}
               placeholder={WORK_QUEUE_PLACEHOLDER}

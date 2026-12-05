@@ -28,6 +28,7 @@ import { OrgMembersView } from "./components/orgs/OrgMembersView";
 import { OrgSettingsView } from "./components/orgs/OrgSettingsView";
 import { ConversationsPage } from "./components/conversations/ConversationsPage";
 import { Overview } from "./components/Overview";
+import { QueuePage } from "./components/queue/QueuePage";
 import { Reports } from "./components/Reports";
 import { ProjectsView } from "./components/projects/ProjectsView";
 import { Rail, type NavigationTab } from "./components/Rail";
@@ -417,6 +418,14 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                 isProjectsLoading={isProjectsLoading}
                 taskSource={{ tasks, updateTask, resyncTasks }}
                 onProjectsChanged={refreshProjects}
+              />
+            )}
+
+            {activeTab === "queue" && (
+              <QueuePage
+                mode={mode}
+                projects={projects.filter((project) => !project.archived)}
+                focusOnArrival={route.focusPrompt === true}
               />
             )}
 

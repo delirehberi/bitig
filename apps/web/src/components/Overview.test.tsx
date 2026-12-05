@@ -221,15 +221,13 @@ describe("Overview", () => {
     expect(within(stalled).queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("puts the work queue prompt at the top when T3 is connected, and hides it in local mode", () => {
-    const { unmount } = renderOverview({ t3Connected: true });
-    const prompt = screen.getByRole("region", { name: "Start work" });
-    expect(within(prompt).getByPlaceholderText("Start BIT-92 to BIT-102, WOR-1 and KMZ-3")).toBeInTheDocument();
-    expect(within(prompt).getByRole("button", { name: "Plan" })).toBeDisabled();
+  it("links Start work to the Queue page's prompt in Cloudflare mode, and hides it in local mode", () => {
+    const { unmount } = renderOverview();
+    expect(screen.getByRole("link", { name: "Start work" })).toHaveAttribute("href", "/queue?new=1");
     unmount();
 
     renderOverview({ mode: "local" });
-    expect(screen.queryByRole("region", { name: "Start work" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Start work" })).not.toBeInTheDocument();
   });
 
   it("invites creating a project when there are none", () => {
@@ -353,7 +351,6 @@ describe("Overview", () => {
 
     const { unmount } = renderOverview({ t3Connected: true, conversations: threads });
 
-    expect(screen.getByRole("region", { name: "Start work" })).toBeInTheDocument();
     const convSection = screen.getByRole("region", { name: "Conversations" });
     expect(within(convSection).getByRole("link", { name: "Start a conversation" })).toHaveAttribute(
       "href",
