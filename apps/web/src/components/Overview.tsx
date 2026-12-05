@@ -1,11 +1,20 @@
 import type { AgentRun, Project, StorageMode, T3ProjectActiveSession, Task } from "@bitig/core";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDashboardRunActions } from "../hooks/useDashboardRunActions";
 import { useT3Runs } from "../hooks/useT3Runs";
 import { Link } from "../routing/Link";
 import { hrefFor } from "../routing/router";
-import { buildAttentionItems, findStalledTasks, workingSessions } from "./dashboard/dashboard-model";
+import { fetchWorkQueues, type WorkQueueView } from "../services/work-queue";
+import {
+  buildAttentionItems,
+  countNeedsYou,
+  findStalledTasks,
+  workingSessions,
+} from "./dashboard/dashboard-model";
 import { NeedsYou } from "./dashboard/NeedsYou";
+import { QueueSummary } from "./dashboard/QueueSummary";
+import { StatusChips } from "./dashboard/StatusChips";
+import { useT3Connected } from "./dashboard/useT3Connected";
 import { WorkingNow } from "./dashboard/WorkingNow";
 import { resolveWorkspaceActiveSessions } from "./projects/activeSessions";
 import { WhereYouLeftOff } from "./WhereYouLeftOff";
@@ -29,6 +38,10 @@ interface OverviewProps {
   /** T3 runs and sessions supplied by the caller (tests); the dashboard loads them itself otherwise. */
   readonly agentRuns?: readonly AgentRun[];
   readonly activeSessions?: readonly T3ProjectActiveSession[];
+  /** Work queues supplied by the caller (tests); the dashboard loads them itself otherwise. */
+  readonly queues?: readonly WorkQueueView[];
+  /** T3 connection state supplied by the caller (tests); the dashboard checks it itself otherwise. */
+  readonly t3Connected?: boolean;
   /** The current time; tests pass a fixed one. */
   readonly now?: Date;
 }
@@ -51,6 +64,8 @@ export function Overview({
   onStopRun,
   agentRuns,
   activeSessions,
+  queues,
+  t3Connected,
   now = new Date(),
 }: OverviewProps) {
   const t3Available = mode === "cloudflare";
@@ -62,6 +77,27 @@ export function Overview({
   const runs = agentRuns ?? t3Runs.runs;
   const sessionsInput = activeSessions ?? t3Runs.activeSessions;
 
+  const connection = useT3Connected(t3Available, t3Connected);
+
+  const queuesSupplied = queues !== undefined;
+  const [loadedQueues, setLoadedQueues] = useState<readonly WorkQueueView[]>([]);
+  useEffect(() => {
+    if (!t3Available || queuesSupplied) return;
+    const controller = new AbortController();
+    fetchWorkQueues(controller.signal)
+      .then((loaded) => {
+        if (!controller.signal.aborted) setLoadedQueues(loaded);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        console.warn("Could not load the work queues", error);
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [t3Available, queuesSupplied]);
+  const workQueues = queues ?? loadedQueues;
+
   const sessions = useMemo(
     () => resolveWorkspaceActiveSessions(projects, tasks, runs, sessionsInput),
     [projects, tasks, runs, sessionsInput],
@@ -71,6 +107,7 @@ export function Overview({
   const working = useMemo(() => workingSessions(sessions), [sessions]);
   const nowTime = now.getTime();
   const stalled = useMemo(() => findStalledTasks(dashboardInput, new Date(nowTime)), [dashboardInput, nowTime]);
+  const needsYouCounts = useMemo(() => countNeedsYou(attention, stalled), [attention, stalled]);
 
   const { startT3Thread, dispatchQueuedRun, cancelQueuedRun, stopRun } = useDashboardRunActions({
     mode,
@@ -82,6 +119,21 @@ export function Overview({
 
   return (
     <div className="flex flex-col gap-8">
+      {t3Available && connection === "disconnected" && (
+        <section
+          aria-label="T3 connection"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule bg-accent-soft px-4 py-2 text-sm text-ink-2"
+        >
+          <p className="m-0">Connect a T3 host to let agents work on your tasks.</p>
+          <Link
+            href={hrefFor({ name: "settings" })}
+            className="font-semibold text-accent-ink hover:underline focus-visible:outline-focus"
+          >
+            Connect T3
+          </Link>
+        </section>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="m-0 font-display text-display font-bold tracking-tight text-ink leading-tight">Overview</h1>
         {t3Available && projects.length > 0 && (
@@ -112,32 +164,41 @@ export function Overview({
         </section>
       ) : (
         <>
-          <NeedsYou
-            items={attention}
-            stalled={stalled}
-            now={now}
-            onArchiveTask={onArchiveTask}
-            onApproveTask={onApproveTask}
-            onStartT3Thread={startT3Thread}
-          />
-          {t3Available && (
-            <WorkingNow
-              sessions={working}
-              projects={projects}
-              tasks={tasks}
-              now={now}
-              isLoading={!suppliedRuns && t3Runs.isLoading}
-              error={suppliedRuns ? null : t3Runs.error}
-              hostErrors={suppliedRuns ? [] : t3Runs.hostErrors}
-              onRetry={() => {
-                void t3Runs.refresh();
-              }}
-              onDispatchQueuedRun={dispatchQueuedRun}
-              onCancelQueuedRun={cancelQueuedRun}
-              onStopRun={stopRun}
-            />
-          )}
-          <WhereYouLeftOff projects={projects} tasks={tasks} now={now} />
+          <StatusChips needsYou={needsYouCounts} working={working.length} queues={workQueues} />
+          {/* DOM order is the mobile order: Needs you, Working, Queue summary, then Recent. */}
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
+            <div className="flex min-w-0 flex-col gap-8">
+              <NeedsYou
+                items={attention}
+                stalled={stalled}
+                now={now}
+                onArchiveTask={onArchiveTask}
+                onApproveTask={onApproveTask}
+                onStartT3Thread={startT3Thread}
+              />
+            </div>
+            {t3Available && (
+              <div className="flex min-w-0 flex-col gap-8">
+                <WorkingNow
+                  sessions={working}
+                  projects={projects}
+                  tasks={tasks}
+                  now={now}
+                  isLoading={!suppliedRuns && t3Runs.isLoading}
+                  error={suppliedRuns ? null : t3Runs.error}
+                  hostErrors={suppliedRuns ? [] : t3Runs.hostErrors}
+                  onRetry={() => {
+                    void t3Runs.refresh();
+                  }}
+                  onDispatchQueuedRun={dispatchQueuedRun}
+                  onCancelQueuedRun={cancelQueuedRun}
+                  onStopRun={stopRun}
+                />
+                <QueueSummary queues={workQueues} />
+              </div>
+            )}
+          </div>
+          <WhereYouLeftOff projects={projects} tasks={tasks} />
         </>
       )}
     </div>

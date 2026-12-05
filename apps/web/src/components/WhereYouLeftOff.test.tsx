@@ -59,57 +59,32 @@ describe("formatDayLabel", () => {
 });
 
 describe("WhereYouLeftOff", () => {
-  it("renders nothing without projects", () => {
-    const { container } = render(<WhereYouLeftOff projects={[]} tasks={[]} now={NOW} />);
+  it("renders nothing without tasks", () => {
+    const { container } = render(<WhereYouLeftOff projects={[ALPHA]} tasks={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows the last project and recent activity by day", () => {
+  it("lists the most recently touched tasks as links with their codes, newest first", () => {
     window.history.replaceState(null, "", "/app");
     const tasks = [
-      task(1, ALPHA, localIso(20, 10), { status: "done", startedAt: localIso(19, 10), completedAt: localIso(20, 10) }),
-      task(2, BETA, localIso(21, 16), {
-        status: "in_progress",
-        startedAt: localIso(21, 9),
-        checklist: [
-          { text: "Write schema", done: true },
-          { text: "Write migration", done: false },
-        ],
-        activity: [{ action: "updated", actor: "claude", timestamp: localIso(21, 16) }],
-      }),
-      task(3, BETA, localIso(22, 11), { status: "todo", createdAt: localIso(22, 11) }),
+      task(1, ALPHA, localIso(20, 10)),
+      task(2, BETA, localIso(21, 16)),
+      task(3, BETA, localIso(22, 11)),
     ];
-    render(<WhereYouLeftOff projects={[ALPHA, BETA]} tasks={tasks} now={NOW} />);
+    render(<WhereYouLeftOff projects={[ALPHA, BETA]} tasks={tasks} />);
 
-    const project = screen.getByTestId("left-off-project");
-    expect(within(project).getByRole("link", { name: "Beta" })).toHaveAttribute(
-      "href",
-      `/tasks?project=${BETA.id}`,
-    );
-    expect(project).toHaveTextContent("Active 4 hours ago · 1 in progress · 2 open");
-
-    const recent = screen.getByTestId("left-off-recent");
-    const days = within(recent).getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
-    expect(days).toEqual(["Today", "Yesterday", "Tue 20 Oct"]);
-    const recentItems = within(recent).getAllByRole("listitem");
-    expect(recentItems).toHaveLength(3);
-    expect(recentItems[0]).toHaveTextContent("To Do");
-    expect(recentItems[0]).toHaveTextContent("Created · 11:00 · Beta");
-    expect(recentItems[1]).toHaveTextContent("In Progress");
-    expect(recentItems[1]).toHaveTextContent("Updated by claude · 16:00 · Beta");
-    expect(recentItems[2]).toHaveTextContent("Done");
-    expect(recentItems[2]).toHaveTextContent("Completed · 10:00 · Alpha");
+    const recent = screen.getByRole("region", { name: "Recent" });
+    const links = within(recent).getAllByRole("link");
+    expect(links).toHaveLength(3);
+    expect(links[0]).toHaveAttribute("href", "/app?task=BET-3");
+    expect(links[0]).toHaveTextContent("BET-3");
+    expect(links[0]).toHaveTextContent("Task 3");
+    expect(links[1]).toHaveAttribute("href", "/app?task=BET-2");
+    expect(links[2]).toHaveAttribute("href", "/app?task=ALP-1");
   });
 
-  it("leaves in-progress tasks to the dashboard's working and stalled lists", () => {
-    render(
-      <WhereYouLeftOff
-        projects={[ALPHA]}
-        tasks={[task(1, ALPHA, localIso(22, 9), { status: "in_progress" })]}
-        now={NOW}
-      />,
-    );
-    expect(screen.queryByTestId("left-off-in-progress")).not.toBeInTheDocument();
+  it("includes in-progress tasks, which the Agents working now list also shows", () => {
+    render(<WhereYouLeftOff projects={[ALPHA]} tasks={[task(1, ALPHA, localIso(22, 9), { status: "in_progress" })]} />);
     expect(screen.getByTestId("left-off-recent")).toHaveTextContent("Task 1");
   });
 });
