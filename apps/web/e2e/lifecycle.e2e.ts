@@ -129,6 +129,13 @@ test("signs in and runs a project and task lifecycle against the Worker", async 
         { text: "Review", done: false },
       ],
     });
+    // The Overview offers Start work and lists the task just touched under Recent
+    await nav.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Start work" }).first()).toHaveAttribute("href", "/queue?new=1");
+    await expect(
+      page.getByTestId("left-off-recent").getByRole("link", { name: new RegExp(editedTitle) }),
+    ).toBeVisible();
   } finally {
     // Same-origin DELETE without a browser Origin passes CSRF as a non-browser client.
     const project = await findProject(request, projectName);

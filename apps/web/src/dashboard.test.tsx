@@ -983,7 +983,7 @@ describe("Dashboard routing", () => {
     expect(screen.getByText("Beta details")).toBeInTheDocument();
   });
 
-  it("opens and edits a task from Pick up where you left off while staying on Overview", async () => {
+  it("opens and edits a task from Recent while staying on Overview", async () => {
     const coded = { ...PROJECT_B, key: "BET" };
     stubApi({
       projects: [PROJECT_A, coded],

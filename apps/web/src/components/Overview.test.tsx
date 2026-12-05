@@ -72,6 +72,8 @@ function renderOverview(props: Partial<Parameters<typeof Overview>[0]> = {}) {
       tasks={TASKS}
       agentRuns={RUNS}
       activeSessions={[]}
+      queues={[]}
+      t3Connected
       now={NOW}
       {...props}
     />,
@@ -235,11 +237,46 @@ describe("Overview", () => {
 
   it("links Start work to the Queue page's prompt in Cloudflare mode, and hides it in local mode", () => {
     const { unmount } = renderOverview();
-    expect(screen.getByRole("link", { name: "Start work" })).toHaveAttribute("href", "/queue?new=1");
+    // The header button and the empty Queue summary both start work on the same prompt.
+    const startWorkLinks = screen.getAllByRole("link", { name: "Start work" });
+    expect(startWorkLinks.length).toBeGreaterThan(0);
+    for (const link of startWorkLinks) {
+      expect(link).toHaveAttribute("href", "/queue?new=1");
+    }
     unmount();
 
     renderOverview({ mode: "local" });
     expect(screen.queryByRole("link", { name: "Start work" })).not.toBeInTheDocument();
+  });
+
+  it("shows one Connect T3 banner when no T3 host is connected, and none when one is", () => {
+    const { unmount } = renderOverview({ t3Connected: false });
+    expect(screen.getAllByRole("link", { name: "Connect T3" })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Connect T3" })).toHaveAttribute("href", "/settings");
+    unmount();
+
+    renderOverview({ t3Connected: true });
+    expect(screen.queryByRole("link", { name: "Connect T3" })).not.toBeInTheDocument();
+  });
+
+  it("puts the status chips under the header, linking to the Needs you counts", () => {
+    renderOverview();
+    const status = screen.getByRole("navigation", { name: "Status" });
+    expect(within(status).getByRole("link", { name: /Needs you/ })).toHaveAttribute(
+      "href",
+      "#needs-you-waiting-heading",
+    );
+  });
+
+  it("stacks Needs you, Working, Queue summary and Recent in that order for a single column", () => {
+    renderOverview();
+    const needsYou = screen.getByRole("region", { name: /Needs you/ });
+    const working = screen.getByRole("region", { name: /Agents working now/ });
+    const queue = screen.getByRole("region", { name: "Queue" });
+    const recent = screen.getByRole("region", { name: "Recent" });
+    expect(needsYou.compareDocumentPosition(working) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(working.compareDocumentPosition(queue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(queue.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("invites creating a project when there are none", () => {
