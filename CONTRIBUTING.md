@@ -69,6 +69,22 @@ git push origin master vX.Y.Z  # run by hand: releases are never pushed automati
 
 A release needs a clean tracked tree (commit or stash first) and a tag that does not exist yet. Each release covers the commits since the previous `vX.Y.Z` tag. Rerunning a version replaces its own `CHANGELOG.md` section, so edit commit messages rather than the generated text.
 
+### Automatic Version Bumps on Deploy
+
+`make deploy` automatically increases the version in the root `package.json` on every deployment by comparing `HEAD` against the commit hash stored in `.deploy` (falling back to the nearest `vX.Y.Z` tag before the first tracked deploy):
+
+- Any breaking change (`!` after type/scope or a `BREAKING CHANGE:` / `BREAKING-CHANGE:` footer) bumps `major`.
+- Any `feat` commit bumps `minor`.
+- Fixes, internal changes, or redeploying with no new commits bump `patch`.
+
+Before building and deploying, `make deploy` commits `package.json` and `.deploy` locally as `chore(deploy): vX.Y.Z` (nothing is pushed), so the deployed Worker and web bundle carry the new version with a clean Git tree. If any deploy step fails, the local deploy commit and file changes are rolled back automatically.
+
+```sh
+make deploy DRY_RUN=1      # preview the detected version bump and change summary without deploying
+make deploy                # auto-bump version, update .deploy, build web, migrate D1 and deploy worker
+make deploy LEVEL=major    # override automatic detection for this deployment
+```
+
 ## Submitting Changes
 
 1. Create a focused branch from `master`.

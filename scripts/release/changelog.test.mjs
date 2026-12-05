@@ -69,8 +69,14 @@ describe("classifyCommit", () => {
     });
   });
 
-  it("skips release commits", () => {
+  it("marks a non-conventional commit with a BREAKING CHANGE footer as breaking", () => {
+    const entry = classifyCommit(commit("Drop legacy routes", "BREAKING CHANGE: removed /v1 endpoints"));
+    assert.equal(entry.section, "breaking");
+  });
+
+  it("skips release and deploy commits", () => {
     assert.equal(classifyCommit(commit("chore(release): v0.2.0")), null);
+    assert.equal(classifyCommit(commit("chore(deploy): v0.2.1")), null);
   });
 });
 
