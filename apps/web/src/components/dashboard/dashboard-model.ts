@@ -155,9 +155,18 @@ export function buildAttentionItems({ projects, tasks, runs, sessions }: Dashboa
     offer(taskItem(task, "agent_stopped", run.updatedAt, { detail: endedState, threadLink: cleanT3Link(run.link) }));
   }
 
+  // An agent can mark its task done and keep working; it is not ready for review until the run ends.
+  const activeTaskIds = new Set(
+    sessions.flatMap((session) =>
+      session.taskId !== undefined && isActiveAgentRunState(session.state) ? [session.taskId] : [],
+    ),
+  );
+
   for (const task of visibleTasks) {
     if (task.needsHuman !== undefined) offer(taskItem(task, "needs_human", task.updatedAt, { detail: task.needsHuman }));
-    if (task.status === "done") offer(taskItem(task, "review_done", task.completedAt ?? task.updatedAt));
+    if (task.status === "done" && !activeTaskIds.has(task.id)) {
+      offer(taskItem(task, "review_done", task.completedAt ?? task.updatedAt));
+    }
   }
 
   return [...byTask.values(), ...threadItems].sort(compareAttention);

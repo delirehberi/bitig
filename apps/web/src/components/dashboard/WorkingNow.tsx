@@ -14,6 +14,8 @@ const POSSIBLY_STUCK_LABEL = "possibly stuck";
 const POSSIBLY_STUCK_BADGE_CLASSES = "border-danger/40 bg-danger-soft text-danger";
 const STALE_LABEL = "stale";
 const STALE_BADGE_CLASSES = "border-rule bg-paper text-ink-3";
+const MARKED_DONE_LABEL = "marked done";
+const MARKED_DONE_BADGE_CLASSES = "border-ok/40 bg-ok-soft text-ok";
 
 interface WorkingNowProps {
   /** Active sessions (`queued`, `working`, or `waiting_subagent`), already ordered. */
@@ -162,6 +164,11 @@ export function WorkingNow({
                     {session.stale && (
                       <span className={`shrink-0 rounded-pill border px-2 py-0.5 text-2xs font-semibold ${STALE_BADGE_CLASSES}`}>
                         {STALE_LABEL}
+                      </span>
+                    )}
+                    {task?.status === "done" && (
+                      <span className={`shrink-0 rounded-pill border px-2 py-0.5 text-2xs font-semibold ${MARKED_DONE_BADGE_CLASSES}`}>
+                        {MARKED_DONE_LABEL}
                       </span>
                     )}
                     {sessionTaskId === undefined ? (

@@ -101,6 +101,19 @@ describe("buildAttentionItems", () => {
     expect(items.map((item) => item.reason)).toEqual(["review_done"]);
   });
 
+  it("keeps a done task out of review while its run is still active, and lists it once the run ends", () => {
+    const stillWorking = task({ status: "done", completedAt: "2026-03-08T00:00:00.000Z" });
+    const runEnded = task({ status: "done", completedAt: "2026-03-09T00:00:00.000Z" });
+    const noRun = task({ status: "done", completedAt: "2026-03-07T00:00:00.000Z" });
+    const items = buildAttentionItems(
+      input([stillWorking, runEnded, noRun], [run(stillWorking, "working"), run(runEnded, "finished")]),
+    );
+    expect(items).toEqual([
+      expect.objectContaining({ key: noRun.id, reason: "review_done", since: "2026-03-07T00:00:00.000Z" }),
+      expect.objectContaining({ key: runEnded.id, reason: "review_done", since: "2026-03-09T00:00:00.000Z" }),
+    ]);
+  });
+
   it("flags an open in-progress task with a finished run as agent_stopped, unless needsHuman is set", () => {
     const silentEnd = task({ title: "Ended without completing" });
     const asking = task({ title: "Ended after asking", needsHuman: "Which branch?" });
