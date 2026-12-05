@@ -291,6 +291,7 @@ const STATEMENTS = [
     \`provider_instance_id\` text,
     \`model_options\` text,
     \`workspace_strategy\` text NOT NULL,
+    \`mode\` text DEFAULT 'work' NOT NULL,
     \`started_by\` text,
     \`started_at\` integer NOT NULL,
     \`updated_at\` integer NOT NULL,
@@ -3529,6 +3530,98 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     const offline = await (await request(`/api/t3/projects/${project.id}/threads`)).json<ProjectT3ThreadsResponse>();
     expect(offline.threads.find((t) => t.threadId === "thread-proj-1")?.state).toBe("offline");
     expect(offline.threads.find((t) => t.threadId === "thread-proj-2")?.state).toBe("finished");
+  });
+
+  it("starts planning threads in root without a worktree, passes interactionMode plan, and preserves work mode defaults (BIT-270)", async () => {
+    await connectT3Host();
+    const project = await (
+      await request("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Bitig", key: "BIT" }),
+      })
+    ).json<Project>();
+    await request(`/api/t3/mappings/${project.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ t3ProjectId: "t3-proj-bitig", t3ProjectTitle: "Bitig Workspace" }),
+    });
+
+    const startThread = (body: Record<string, unknown>) =>
+      request(`/api/t3/projects/${project.id}/threads`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    // Rejects unknown mode
+    expect((await startThread({ prompt: "Hi", mode: "unknown" })).status).toBe(400);
+
+    // Planning mode forces workspaceStrategy: "root" even when "worktree" is passed,
+    // sends interactionMode: "plan" to T3, and prepends the planning-partner header
+    mockState.launchThreadId = "thread-plan-1";
+    const planRes = await startThread({
+      prompt: "What tasks are open and blocked?",
+      mode: "planning",
+      workspaceStrategy: "worktree",
+      modelSelection: { providerInstanceId: "prov-claude", model: "claude-opus-4-7" },
+    });
+    expect(planRes.status).toBe(201);
+    const planThread = await planRes.json<ProjectT3Thread>();
+    expect(planThread).toMatchObject({
+      projectId: project.id,
+      threadId: "thread-plan-1",
+      title: "What tasks are open and blocked?",
+      mode: "planning",
+      workspaceStrategy: "root",
+      state: "working",
+      model: "claude-opus-4-7",
+      providerInstanceId: "prov-claude",
+    });
+
+    const planLaunchCall = mockState.toolCalls.filter((c) => c.name === "t3_thread_launch").at(-1);
+    expect(planLaunchCall?.arguments).toMatchObject({
+      projectId: "t3-proj-bitig",
+      title: "What tasks are open and blocked?",
+      clientRequestId: planThread.id,
+      interactionMode: "plan",
+      modelSelection: { instanceId: "prov-claude", model: "claude-opus-4-7" },
+    });
+    expect(planLaunchCall?.arguments.workspaceStrategy).toBeUndefined();
+    const planPrompt = String(planLaunchCall?.arguments.message);
+    expect(planPrompt).toContain('Planning conversation for Bitig project "Bitig" (BIT).');
+    expect(planPrompt).toContain("never edit files or run destructive commands");
+    expect(planPrompt).toContain("add_task");
+    expect(planPrompt).toContain("What tasks are open and blocked?");
+
+    // Existing work threads still default to mode: "work", omit interactionMode, and honor worktree
+    mockState.launchThreadId = "thread-work-1";
+    const workRes = await startThread({
+      prompt: "Spike a quick branch check",
+      workspaceStrategy: "worktree",
+    });
+    expect(workRes.status).toBe(201);
+    const workThread = await workRes.json<ProjectT3Thread>();
+    expect(workThread).toMatchObject({
+      threadId: "thread-work-1",
+      mode: "work",
+      workspaceStrategy: "worktree",
+    });
+    const workLaunchCall = mockState.toolCalls.filter((c) => c.name === "t3_thread_launch").at(-1);
+    expect(workLaunchCall?.arguments.interactionMode).toBeUndefined();
+    expect(workLaunchCall?.arguments.workspaceStrategy).toEqual({ type: "worktree", baseRef: "HEAD" });
+    expect(String(workLaunchCall?.arguments.message)).toContain("There is no Bitig task");
+
+    // Listing returns stored mode for both threads
+    mockState.threadList = [
+      { threadId: "thread-plan-1", projectId: "t3-proj-bitig", status: "completed", settled: true },
+      { threadId: "thread-work-1", projectId: "t3-proj-bitig", status: "completed", settled: true },
+    ];
+    const listed = await (await request(`/api/t3/projects/${project.id}/threads`)).json<ProjectT3ThreadsResponse>();
+    expect(listed.threads.map((t) => [t.threadId, t.mode, t.workspaceStrategy])).toEqual([
+      ["thread-work-1", "work", "worktree"],
+      ["thread-plan-1", "planning", "root"],
+    ]);
   });
 
   it("reads project-level T3 thread messages with paging and project scoping (BIT-131)", async () => {

@@ -630,6 +630,7 @@ export const t3ApiRouter = new Hono<AppEnv>()
         const thread = await launchProjectThreadInT3(buildServiceDeps(c), {
           projectId: c.req.param("projectId"),
           prompt: input.prompt,
+          mode: input.mode,
           workspaceStrategy: input.workspaceStrategy,
           modelSelection: input.modelSelection,
           actor,

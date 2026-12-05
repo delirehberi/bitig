@@ -21,6 +21,7 @@ import {
   isPullRequestWatchBackgroundTaskId,
   normalizeT3McpUrl,
   type T3AllowedMcpTool,
+  type T3InteractionMode,
   type T3ModelCapability,
   type T3ModelOption,
   type T3ModelSelection,
@@ -1324,6 +1325,8 @@ export class T3McpClient {
     options?: readonly T3ModelSelectionOption[] | undefined;
     /** Permission/approval scope for the T3 thread (#BIT-166). */
     runtimeMode?: T3RuntimeMode | undefined;
+    /** Interaction mode for the T3 thread, e.g. `plan` for planning conversations (#BIT-270). */
+    interactionMode?: T3InteractionMode | undefined;
   }): Promise<{ threadId: string; link?: string | undefined; gitMetadata?: T3GitMetadata | undefined }> {
     return this.withSession(async (callTool) => {
       const args: Record<string, unknown> = {
@@ -1350,6 +1353,7 @@ export class T3McpClient {
         };
       }
       if (input.runtimeMode) args.runtimeMode = input.runtimeMode;
+      if (input.interactionMode) args.interactionMode = input.interactionMode;
 
       const payload = await callTool("t3_thread_launch", args);
       const threadObj =

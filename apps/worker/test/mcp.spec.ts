@@ -248,6 +248,7 @@ const DB_SETUP_STATEMENTS = [
     \`provider_instance_id\` text,
     \`model_options\` text,
     \`workspace_strategy\` text NOT NULL,
+    \`mode\` text DEFAULT 'work' NOT NULL,
     \`started_by\` text,
     \`started_at\` integer NOT NULL,
     \`updated_at\` integer NOT NULL,

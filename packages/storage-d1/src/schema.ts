@@ -11,6 +11,7 @@ import {
   DEFAULT_ORGANISATION_ID,
   DEFAULT_PLATFORM_ROLE,
   DEFAULT_PROJECT_KIND,
+  DEFAULT_PROJECT_T3_THREAD_MODE,
   DEFAULT_TASK_STATUS,
   DEFAULT_USER_STATUS,
   DEFAULT_WEBHOOK_ENABLED,
@@ -34,6 +35,7 @@ import {
   type PlatformRole,
   type ProjectKind,
   type ProjectResource,
+  type ProjectT3ThreadMode,
   type ProviderHealthStatus,
   type ProviderHealthUntilSource,
   type ProviderHistoryEntry,
@@ -529,6 +531,7 @@ export const projectT3Threads = sqliteTable(
     /** JSON array of `{ id, value }` model options, as in `agent_runs.model_options`. */
     modelOptions: text("model_options"),
     workspaceStrategy: text("workspace_strategy").$type<T3WorkspaceStrategy>().notNull(),
+    mode: text("mode").$type<ProjectT3ThreadMode>().notNull().default(DEFAULT_PROJECT_T3_THREAD_MODE),
     startedBy: text("started_by").$type<TaskActor>(),
     startedAt: integer("started_at").notNull(),
     updatedAt: integer("updated_at").notNull(),

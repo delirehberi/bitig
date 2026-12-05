@@ -78,6 +78,11 @@ export const T3_RUNTIME_MODES = [
 export type T3RuntimeMode = (typeof T3_RUNTIME_MODES)[number];
 export const T3RuntimeModeSchema = z.enum(T3_RUNTIME_MODES);
 
+/** Interaction modes accepted by T3's `t3_thread_launch` `interactionMode` (#BIT-270). */
+export const T3_INTERACTION_MODES = ["default", "plan"] as const;
+export type T3InteractionMode = (typeof T3_INTERACTION_MODES)[number];
+export const T3InteractionModeSchema = z.enum(T3_INTERACTION_MODES);
+
 /**
  * Only these project and thread orchestration tools may ever be called on a T3 host.
  *
@@ -789,6 +794,12 @@ export const PROJECT_T3_THREAD_TITLE_MAX = 120;
 /** Project threads are usually environment checks, so they run in the project root by default. */
 export const DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY: T3WorkspaceStrategy = "root";
 
+/** Mode of a project-level T3 thread: read-only planning partner vs coding/environment work (#BIT-270). */
+export const PROJECT_T3_THREAD_MODES = ["planning", "work"] as const;
+export type ProjectT3ThreadMode = (typeof PROJECT_T3_THREAD_MODES)[number];
+export const ProjectT3ThreadModeSchema = z.enum(PROJECT_T3_THREAD_MODES);
+export const DEFAULT_PROJECT_T3_THREAD_MODE: ProjectT3ThreadMode = "work";
+
 /** A T3 thread Bitig started for a project without a task (#BIT-127). */
 export const ProjectT3ThreadSchema = z.strictObject({
   id: IdSchema,
@@ -805,6 +816,7 @@ export const ProjectT3ThreadSchema = z.strictObject({
   providerInstanceId: z.string().trim().min(1).max(200).exactOptional(),
   modelOptions: T3ModelSelectionOptionsSchema.exactOptional(),
   workspaceStrategy: T3WorkspaceStrategySchema,
+  mode: ProjectT3ThreadModeSchema.exactOptional(),
   startedBy: TaskActorSchema.exactOptional(),
   startedAt: TimestampSchema,
   updatedAt: TimestampSchema,
@@ -816,9 +828,10 @@ export interface ProjectT3ThreadsResponse {
   readonly threads: ProjectT3Thread[];
 }
 
-/** Starts a project-level T3 thread with a person's prompt (#BIT-127). */
+/** Starts a project-level T3 thread with a person's prompt (#BIT-127, #BIT-270). */
 export const StartProjectT3ThreadInputSchema = z.strictObject({
   prompt: z.string().trim().min(1).max(PROJECT_T3_PROMPT_MAX),
+  mode: ProjectT3ThreadModeSchema.exactOptional(),
   workspaceStrategy: T3WorkspaceStrategySchema.exactOptional(),
   modelSelection: T3ModelSelectionSchema.exactOptional(),
 });
@@ -853,14 +866,30 @@ export function formatProjectT3Label(project: { readonly name: string; readonly 
   return project.key ? `"${project.name}" (${project.key})` : `"${project.name}"`;
 }
 
+const PROJECT_PLANNING_INSTRUCTIONS =
+  "Answer as a planning partner: read the code and docs freely, never edit files or run destructive commands, " +
+  "and use Bitig MCP to read tasks (`list_tasks`, `get_task`, `list_comments`) and to draft tasks with `add_task` " +
+  "(drafted tasks stay pending approval — do not start, complete, or delete tasks).";
+
 /**
- * The first prompt of a project-level thread. There is no Bitig task behind it, so the agent is told
- * not to create or change Bitig tasks unless the person asks for that.
+ * The first prompt of a project-level thread (#BIT-127, #BIT-270). Work threads warn the agent not
+ * to touch Bitig tasks unless asked; planning threads instruct the agent to act as a read-only
+ * planning partner that can read and draft Bitig tasks.
  */
 export function buildProjectT3LaunchPrompt(input: {
   readonly project: { readonly name: string; readonly key?: string | undefined };
   readonly prompt: string;
+  readonly mode?: ProjectT3ThreadMode | undefined;
 }): string {
+  const mode = input.mode ?? DEFAULT_PROJECT_T3_THREAD_MODE;
+  if (mode === "planning") {
+    return [
+      `Planning conversation for Bitig project ${formatProjectT3Label(input.project)}.`,
+      PROJECT_PLANNING_INSTRUCTIONS,
+      "",
+      input.prompt.trim(),
+    ].join("\n");
+  }
   return [
     `Project-level message from Bitig project ${formatProjectT3Label(input.project)}.`,
     "There is no Bitig task for this thread: do not create, update, or complete Bitig tasks unless asked to.",
@@ -877,16 +906,20 @@ export function buildProjectT3ModelSwitchNotice(to: string): string {
 const PROJECT_LAUNCH_PROMPT_HEADER_PATTERN =
   /^Project-level message from Bitig project [^\n]+\nThere is no Bitig task for this thread: do not create, update, or complete Bitig tasks unless asked to\.\n\n/;
 
+const PROJECT_PLANNING_LAUNCH_PROMPT_HEADER_PATTERN =
+  /^Planning conversation for Bitig project [^\n]+\nAnswer as a planning partner: read the code and docs freely, never edit files or run destructive commands, and use Bitig MCP to read tasks \(`list_tasks`, `get_task`, `list_comments`\) and to draft tasks with `add_task` \(drafted tasks stay pending approval — do not start, complete, or delete tasks\)\.\n\n/;
+
 const PROJECT_MODEL_SWITCH_NOTICE_PATTERN =
   /^The thread switched to [^\n]+\. Continue from the conversation so far\.\n\n/;
 
 /**
  * Strips the synthetic Bitig launch header or model-switch notice from a person's project-level
- * prompt so the conversation view shows only what the person wrote (#BIT-131).
+ * prompt so the conversation view shows only what the person wrote (#BIT-131, #BIT-270).
  */
 export function stripProjectT3PromptHeader(text: string): string {
   return text
     .replace(PROJECT_LAUNCH_PROMPT_HEADER_PATTERN, "")
+    .replace(PROJECT_PLANNING_LAUNCH_PROMPT_HEADER_PATTERN, "")
     .replace(PROJECT_MODEL_SWITCH_NOTICE_PATTERN, "");
 }
 

@@ -9,6 +9,7 @@ import {
   buildProjectT3LaunchPrompt,
   buildProjectT3ModelSwitchNotice,
   buildProjectT3ThreadTitle,
+  stripProjectT3PromptHeader,
   T3ModelCapabilitySchema,
   T3_ALLOWED_MCP_TOOLS,
   buildT3LaunchPrompt,
@@ -846,6 +847,41 @@ describe("project-level T3 threads (BIT-127)", () => {
     const notice = buildProjectT3ModelSwitchNotice("gpt-6 (codex)");
     expect(notice).toContain("gpt-6 (codex)");
     expect(notice).not.toContain("resume_from_checkpoint");
+  });
+
+  it("validates mode and builds/strips the planning prompt header (BIT-270)", () => {
+    expect(StartProjectT3ThreadInputSchema.parse({ prompt: "Plan Q4", mode: "planning" })).toEqual({
+      prompt: "Plan Q4",
+      mode: "planning",
+    });
+    expect(StartProjectT3ThreadInputSchema.parse({ prompt: "Check build", mode: "work" })).toEqual({
+      prompt: "Check build",
+      mode: "work",
+    });
+    expect(StartProjectT3ThreadInputSchema.safeParse({ prompt: "x", mode: "invalid" }).success).toBe(false);
+
+    const planningPrompt = buildProjectT3LaunchPrompt({
+      project: { name: "Bitig", key: "BIT" },
+      prompt: "  What should we build next?  ",
+      mode: "planning",
+    });
+    expect(planningPrompt).toContain('Planning conversation for Bitig project "Bitig" (BIT).');
+    expect(planningPrompt).toContain("planning partner");
+    expect(planningPrompt).toContain("read the code and docs freely");
+    expect(planningPrompt).toContain("never edit files or run destructive commands");
+    expect(planningPrompt).toContain("list_tasks");
+    expect(planningPrompt).toContain("add_task");
+    expect(planningPrompt).toContain("pending approval");
+    expect(planningPrompt.endsWith("What should we build next?")).toBe(true);
+    expect(stripProjectT3PromptHeader(planningPrompt)).toBe("What should we build next?");
+
+    const workPrompt = buildProjectT3LaunchPrompt({
+      project: { name: "Bitig", key: "BIT" },
+      prompt: "  npm test  ",
+      mode: "work",
+    });
+    expect(workPrompt).toContain("There is no Bitig task");
+    expect(stripProjectT3PromptHeader(workPrompt)).toBe("npm test");
   });
 });
 

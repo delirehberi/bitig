@@ -11,6 +11,7 @@ import hierarchyMigration from "../migrations/0029_task_parent_id.sql?raw";
 import usageMigration from "../migrations/0031_agent_run_usage.sql?raw";
 import runControlsMigration from "../migrations/0034_run_controls.sql?raw";
 import approvalGatesMigration from "../migrations/0035_approval_gates.sql?raw";
+import projectThreadModeMigration from "../migrations/0037_project_t3_thread_mode.sql?raw";
 import { DEFAULT_ORGANISATION_ID, defaultIdGenerator } from "@bitig/core";
 import { T3_REQUEST_LEASE_MS } from "./t3-request-store";
 import { T3D1Store, type SaveProjectT3ThreadInput } from "./t3-store";
@@ -66,6 +67,9 @@ describe("T3D1Store project threads (BIT-127)", () => {
     await env.DB
       .prepare("CREATE INDEX `project_t3_threads_thread_id_idx` ON `project_t3_threads` (`thread_id`)")
       .run();
+    for (const statement of projectThreadModeMigration.split("--> statement-breakpoint")) {
+      await env.DB.prepare(statement.trim()).run();
+    }
     await env.DB.prepare("INSERT INTO projects (id, name) VALUES (?, ?), (?, ?)")
       .bind(PROJECT_ID, "Bitig", OTHER_PROJECT_ID, "Other")
       .run();
@@ -93,10 +97,23 @@ describe("T3D1Store project threads (BIT-127)", () => {
       providerInstanceId: "claudeAgent",
       modelOptions: [{ id: "effort", value: "high" }],
       workspaceStrategy: "root",
+      mode: "work",
       startedBy: "you",
       startedAt: "2026-11-03T10:00:00.000Z",
     });
     expect(await store.getProjectThread(PROJECT_ID, "thread-1")).toEqual(saved);
+  });
+
+  it("persists planning mode and defaults omitted mode to work (BIT-270)", async () => {
+    const store = new T3D1Store(env.DB);
+    const planning = await store.saveProjectThread(
+      threadInput({ threadId: "thread-plan", title: "Plan Q4", mode: "planning" }),
+    );
+    const work = await store.saveProjectThread(threadInput({ threadId: "thread-work", title: "Run build" }));
+    expect(planning.mode).toBe("planning");
+    expect(work.mode).toBe("work");
+    expect((await store.getProjectThread(PROJECT_ID, "thread-plan"))?.mode).toBe("planning");
+    expect((await store.getProjectThread(PROJECT_ID, "thread-work"))?.mode).toBe("work");
   });
 
   it("requires a host for colliding IDs and only mutates that host's record", async () => {
@@ -309,7 +326,7 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -849,7 +866,7 @@ describe("T3D1Store multi-host persistence and migration (BIT-147)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -907,6 +924,7 @@ describe("T3D1Store multi-host persistence and migration (BIT-147)", () => {
       projectId: PROJECT_ID,
       hostId: "default",
       threadId: "legacy-proj-thread-1",
+      mode: "work",
     });
 
     const claimedReq = await store.requests.claim(PARENT_TASK_ID, "claim-1", STARTED_AT);
@@ -938,7 +956,7 @@ describe("T3D1Store multi-host persistence and migration (BIT-147)", () => {
     for (const statement of workspaceRootMigration.split("--> statement-breakpoint")) {
       await env.DB.prepare(statement.trim()).run();
     }
-    for (const statement of runOrchestrationMigration.split("--> statement-breakpoint")) {
+    for (const statement of [runOrchestrationMigration, projectThreadModeMigration].flatMap((m) => m.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -1079,7 +1097,7 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }

@@ -1,6 +1,7 @@
 import {
   DEFAULT_HIERARCHY_MODE,
   DEFAULT_MAX_PARALLEL_CHILDREN,
+  DEFAULT_PROJECT_T3_THREAD_MODE,
   DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY,
   ImportHierarchyInputSchema,
   T3_ACTIVE_THREAD_STATUSES,
@@ -68,6 +69,7 @@ import {
   type Project,
   type ProjectT3Thread,
   type ProjectT3ThreadMessagesResponse,
+  type ProjectT3ThreadMode,
   type ProjectT3ThreadsResponse,
   type RealtimeEvent,
   type RejectedHierarchyEdge,
@@ -4907,16 +4909,17 @@ export async function settleProjectT3Thread(
 export interface LaunchProjectThreadInT3Options {
   projectId: string;
   prompt: string;
+  mode?: ProjectT3ThreadMode | undefined;
   workspaceStrategy?: T3WorkspaceStrategy | undefined;
   modelSelection?: T3ModelSelection | undefined;
   actor?: string | undefined;
 }
 
 /**
- * Starts a T3 thread for a Bitig project without a task (#BIT-127), e.g. to check the environment.
- * Refused when the project is archived, is not mapped to a T3 project, or no valid T3 connection exists.
- * The thread runs in the project root unless `workspaceStrategy` says otherwise, and records the
- * originating `hostId` from the project mapping (#BIT-147).
+ * Starts a T3 thread for a Bitig project without a task (#BIT-127, #BIT-270), either in `work` mode
+ * (default) or in `planning` mode. Refused when the project is archived, is not mapped to a T3
+ * project, or no valid T3 connection exists. Planning threads always run in `root` (never creating a
+ * worktree), pass `interactionMode: "plan"`, and prepend the planning-partner prompt header.
  */
 export async function launchProjectThreadInT3(
   deps: T3ServiceDeps,
@@ -4946,18 +4949,21 @@ export async function launchProjectThreadInT3(
 
   // The record ID doubles as T3's idempotency key, so a retried request cannot start a second thread.
   const id = defaultIdGenerator();
-  const workspaceStrategy = options.workspaceStrategy ?? DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY;
+  const mode: ProjectT3ThreadMode = options.mode ?? DEFAULT_PROJECT_T3_THREAD_MODE;
+  const workspaceStrategy: T3WorkspaceStrategy =
+    mode === "planning" ? "root" : (options.workspaceStrategy ?? DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY);
   const title = buildProjectT3ThreadTitle(options.prompt);
   const selection = options.modelSelection;
   const launched = await mcpClient.launchThread({
     projectId: mapping.t3ProjectId,
     title,
-    prompt: buildProjectT3LaunchPrompt({ project, prompt: options.prompt }),
+    prompt: buildProjectT3LaunchPrompt({ project, prompt: options.prompt, mode }),
     clientRequestId: id,
     workspaceStrategy,
     providerInstanceId: selection?.providerInstanceId,
     model: selection?.model,
     options: selection?.options,
+    ...(mode === "planning" ? { interactionMode: "plan" } : {}),
   });
 
   const actor = (options.actor?.trim() ?? "") || "t3";
@@ -4972,6 +4978,7 @@ export async function launchProjectThreadInT3(
     state: "working",
     selection,
     workspaceStrategy,
+    mode,
     startedBy: actor,
     startedAt: now,
     updatedAt: now,

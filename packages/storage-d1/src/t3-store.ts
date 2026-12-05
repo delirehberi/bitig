@@ -11,6 +11,7 @@ import {
   AiRouterApiStyleSchema,
   DEFAULT_MAX_PARALLEL_CHILDREN,
   DEFAULT_ORGANISATION_ID,
+  DEFAULT_PROJECT_T3_THREAD_MODE,
   DEFAULT_RUN_LEVELS,
   NotFoundError,
   OrgAiRouterSettingsSchema,
@@ -51,6 +52,7 @@ import {
   type OrgAiRouterSettings,
   type ProjectRunSettings,
   type ProjectT3Thread,
+  type ProjectT3ThreadMode,
   type RunLevel,
   type RunLevelModelBinding,
   type RunProfileSource,
@@ -311,6 +313,7 @@ export interface SaveProjectT3ThreadInput {
   state: AgentRunState;
   selection?: T3ModelSelection | undefined;
   workspaceStrategy: T3WorkspaceStrategy;
+  mode?: ProjectT3ThreadMode | undefined;
   startedBy?: TaskActor | undefined;
   startedAt: number;
   updatedAt: number;
@@ -335,6 +338,7 @@ function toProjectT3Thread(row: ProjectT3ThreadRecord): ProjectT3Thread {
     ...(row.providerInstanceId !== null ? { providerInstanceId: row.providerInstanceId } : {}),
     ...(modelOptions ? { modelOptions } : {}),
     workspaceStrategy: row.workspaceStrategy,
+    mode: row.mode,
     ...(row.startedBy !== null ? { startedBy: row.startedBy } : {}),
     startedAt: toTimestamp(new Date(row.startedAt)),
     updatedAt: toTimestamp(new Date(row.updatedAt)),
@@ -1202,6 +1206,7 @@ export class T3D1Store {
       providerInstanceId: input.selection?.providerInstanceId ?? null,
       modelOptions: serializeModelOptions(input.selection?.options),
       workspaceStrategy: input.workspaceStrategy,
+      mode: input.mode ?? DEFAULT_PROJECT_T3_THREAD_MODE,
       startedBy: input.startedBy ?? null,
       startedAt: input.startedAt,
       updatedAt: input.updatedAt,
