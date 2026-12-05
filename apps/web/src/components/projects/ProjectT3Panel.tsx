@@ -15,6 +15,7 @@ import {
 import {
   DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY,
   canSwitchT3Model,
+  extractProjectT3PlanningContext,
   isActiveAgentRunState,
   stripProjectT3PromptHeader,
   type Project,
@@ -44,6 +45,7 @@ import {
 import { Markdown } from "../Markdown";
 import { T3ModelPicker } from "../tasks/T3ModelPicker";
 import { ProjectHostFolder } from "./ProjectHostFolder";
+import { ProjectT3ContextMessage } from "./ProjectT3ContextMessage";
 import { STATE_BADGE_CLASSES, STATE_LABELS } from "../tasks/t3-run-state";
 
 const ICON_SIZE = 12;
@@ -253,6 +255,10 @@ function ProjectT3ThreadItem({ projectId, thread, capabilities, onUpdated, onSet
   }
 
   const replyId = `project-t3-reply-${thread.id}`;
+  const firstUserMessage = messages.find((msg) => msg.role === "user");
+  const injectedContext = firstUserMessage
+    ? extractProjectT3PlanningContext(firstUserMessage.text)
+    : undefined;
 
   return (
     <li className="flex flex-col gap-2 rounded-md border border-rule bg-paper p-2.5">
@@ -266,7 +272,11 @@ function ProjectT3ThreadItem({ projectId, thread, capabilities, onUpdated, onSet
               {formatTimeAgo(thread.startedAt)}
             </time>
             {" · "}
-            {thread.workspaceStrategy === "worktree" ? "worktree" : "project root"}
+            {thread.mode === "planning"
+              ? "planning · project root"
+              : thread.workspaceStrategy === "worktree"
+                ? "worktree"
+                : "project root"}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -355,6 +365,7 @@ function ProjectT3ThreadItem({ projectId, thread, capabilities, onUpdated, onSet
             </p>
           ) : (
             <ol className="m-0 flex max-h-80 list-none flex-col gap-2 overflow-y-auto p-0">
+              {injectedContext && <ProjectT3ContextMessage context={injectedContext} />}
               {messages.map((msg) => {
                 const isUser = msg.role === "user";
                 const displayBody = isUser ? stripProjectT3PromptHeader(msg.text) : msg.text;

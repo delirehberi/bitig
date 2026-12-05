@@ -31,7 +31,15 @@ import {
 } from "@bitig/storage-d1";
 import { sha256Hex } from "../src/auth-crypto";
 import { reportTaskT3GitMetadata } from "../src/t3/service";
-import { DEFAULT_ORGANISATION_ID, defaultIdGenerator, InMemoryStorage, type OrganisationRole } from "@bitig/core";
+import {
+  DEFAULT_ORGANISATION_ID,
+  InMemoryStorage,
+  PROJECT_T3_CONTEXT_MAX_CHARS,
+  defaultIdGenerator,
+  extractProjectT3PlanningContext,
+  stripProjectT3PromptHeader,
+  type OrganisationRole,
+} from "@bitig/core";
 import { decryptT3Token, encryptT3Token } from "../src/t3/crypto";
 import {
   HttpRunProfileRouter,
@@ -3622,6 +3630,136 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       ["thread-work-1", "work", "worktree"],
       ["thread-plan-1", "planning", "root"],
     ]);
+  });
+
+  it("injects bounded project context into new planning conversations and omits it from work threads (BIT-271)", async () => {
+    await connectT3Host();
+    const project = await (
+      await request("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Bitig",
+          key: "BIT",
+          description: "Subscriptions-first AI planning & task system",
+          resources: [
+            { type: "repository", label: "GitHub", url: "https://github.com/workouse/bitig" },
+            { type: "other", label: "Production", url: "https://bitig.workouse.com" },
+            { type: "design", label: "Figma", url: "https://figma.com/file/bitig" },
+          ],
+        }),
+      })
+    ).json<Project>();
+
+    await request(`/api/t3/mappings/${project.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ t3ProjectId: "t3-proj-ctx", t3ProjectTitle: "Bitig Workspace" }),
+    });
+
+    const createTask = async (body: Record<string, unknown>): Promise<Task> =>
+      (
+        await request("/api/tasks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectId: project.id, ...body }),
+        })
+      ).json<Task>();
+
+    const inProgress = await createTask({
+      title: "Implement planning mode",
+      status: "in_progress",
+    });
+    await request(`/api/tasks/${inProgress.id}/checkpoints/1`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: "IN_PROGRESS",
+        stateSnapshot: {
+          summary: "Added mode column",
+          modifiedArtifacts: ["packages/core/src/domain/t3.ts"],
+          decisionsMade: ["Always run planning threads in root without a worktree."],
+          nextStepInstructions: "Wire routes",
+        },
+      }),
+    });
+
+    const readyTodo = await createTask({
+      title: "Add keyboard shortcuts",
+      status: "todo",
+    });
+    await request(`/api/tasks/${readyTodo.id}/comments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        author: "Emre",
+        authorType: "human",
+        body: "Match Cmd+Enter across composers.",
+      }),
+    });
+
+    await createTask({
+      title: "Build Conversations screen",
+      status: "todo",
+      dependsOn: [inProgress.id],
+    });
+    await createTask({
+      title: "Configure OAuth app",
+      status: "todo",
+      needsHuman: "Approve callback URL in Cloudflare Access",
+    });
+    await createTask({
+      title: "Draft: Distill conversation summary",
+      status: "todo",
+      pendingApproval: true,
+    });
+
+    mockState.launchThreadId = "thread-plan-ctx";
+    const planRes = await request(`/api/t3/projects/${project.id}/threads`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prompt: "What is open in this project and what is blocked?",
+        mode: "planning",
+      }),
+    });
+    expect(planRes.status).toBe(201);
+
+    const planLaunchCall = mockState.toolCalls.filter((c) => c.name === "t3_thread_launch").at(-1);
+    const launchedMessage = String(planLaunchCall?.arguments.message);
+    const injectedContext = extractProjectT3PlanningContext(launchedMessage);
+    if (injectedContext === undefined) {
+      throw new Error("Expected injected planning context");
+    }
+    expect(injectedContext.length).toBeLessThanOrEqual(PROJECT_T3_CONTEXT_MAX_CHARS);
+    expect(injectedContext).toContain('## Project context: "Bitig" (key: BIT)');
+    expect(injectedContext).toContain("Subscriptions-first AI planning & task system");
+    expect(injectedContext).toContain("- [repository] GitHub: https://github.com/workouse/bitig");
+    expect(injectedContext).toContain("- [other] Production: https://bitig.workouse.com");
+    expect(injectedContext).toContain("- [design] Figma: https://figma.com/file/bitig");
+    expect(injectedContext).toContain("### Open tasks (5 total — 1 in progress, 1 todo, 2 blocked, 1 pending approval)");
+    expect(injectedContext).toContain("BIT-1: Implement planning mode");
+    expect(injectedContext).toContain("BIT-2: Add keyboard shortcuts");
+    expect(injectedContext).toContain("BIT-3: Build Conversations screen (blocked by BIT-1)");
+    expect(injectedContext).toContain("BIT-4: Configure OAuth app (needs human: Approve callback URL in Cloudflare Access)");
+    expect(injectedContext).toContain("BIT-5: Draft: Distill conversation summary");
+    expect(injectedContext).toContain("BIT-1 (decision): Always run planning threads in root without a worktree.");
+    expect(injectedContext).toContain("BIT-2 (comment by Emre): Match Cmd+Enter across composers.");
+    expect(injectedContext).toContain("list_tasks");
+    expect(injectedContext).toContain("get_task");
+    expect(stripProjectT3PromptHeader(launchedMessage)).toBe("What is open in this project and what is blocked?");
+
+    // Work threads do not inject <bitig-project-context>
+    mockState.launchThreadId = "thread-work-no-ctx";
+    const workRes = await request(`/api/t3/projects/${project.id}/threads`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: "Run typecheck", mode: "work" }),
+    });
+    expect(workRes.status).toBe(201);
+    const workLaunchCall = mockState.toolCalls.filter((c) => c.name === "t3_thread_launch").at(-1);
+    expect(String(workLaunchCall?.arguments.message)).not.toContain("<bitig-project-context>");
+    expect(extractProjectT3PlanningContext(String(workLaunchCall?.arguments.message))).toBeUndefined();
   });
 
   it("reads project-level T3 thread messages with paging and project scoping (BIT-131)", async () => {

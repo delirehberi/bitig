@@ -145,6 +145,12 @@ import {
   type RunProfileSuggestion,
   type RunProfileSuggestionFailure,
 } from "./router";
+import {
+  loadProjectPlanningContext,
+  noopProjectKnowledgeProvider,
+  type ProjectKnowledgeProvider,
+  type ProjectKnowledgeQueryResult,
+} from "./planning-context";
 
 /** How long the model list from `orchestrator_capabilities` is reused before T3 is asked again. */
 export const T3_CAPABILITIES_CACHE_TTL_SECONDS = 5 * 60;
@@ -152,7 +158,14 @@ export const T3_CAPABILITIES_CACHE_TTL_SECONDS = 5 * 60;
 /** Synthetic origin for Cache API keys; it is never fetched. */
 const T3_CAPABILITIES_CACHE_ORIGIN = "https://t3-capabilities.bitig.internal";
 
-export { FailoverConflictError, T3ModelSwitchConflictError };
+export {
+  FailoverConflictError,
+  T3ModelSwitchConflictError,
+  loadProjectPlanningContext,
+  noopProjectKnowledgeProvider,
+  type ProjectKnowledgeProvider,
+  type ProjectKnowledgeQueryResult,
+};
 
 export interface T3ServiceDeps {
   store: T3D1Store;
@@ -161,6 +174,8 @@ export interface T3ServiceDeps {
   hierarchyMode?: HierarchyMode | undefined;
   fetchFn?: typeof fetch | undefined;
   runProfileRouter?: RunProfileRouter | undefined;
+  /** Optional project knowledge base provider hook (#BIT-271, #BIT-276). */
+  knowledgeProvider?: ProjectKnowledgeProvider | undefined;
   publishRealtime?: ((event: RealtimeEvent) => Promise<void>) | undefined;
   now?: (() => number) | undefined;
   /** D1 and organisation of the work queues (#BIT-203); resolved from the Workers binding when omitted. */
@@ -4954,10 +4969,25 @@ export async function launchProjectThreadInT3(
     mode === "planning" ? "root" : (options.workspaceStrategy ?? DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY);
   const title = buildProjectT3ThreadTitle(options.prompt);
   const selection = options.modelSelection;
+  const planningContext =
+    mode === "planning"
+      ? await loadProjectPlanningContext(
+          {
+            storage: deps.storage,
+            ...(deps.knowledgeProvider !== undefined ? { knowledgeProvider: deps.knowledgeProvider } : {}),
+          },
+          { project, prompt: options.prompt },
+        )
+      : undefined;
   const launched = await mcpClient.launchThread({
     projectId: mapping.t3ProjectId,
     title,
-    prompt: buildProjectT3LaunchPrompt({ project, prompt: options.prompt, mode }),
+    prompt: buildProjectT3LaunchPrompt({
+      project,
+      prompt: options.prompt,
+      mode,
+      ...(planningContext !== undefined ? { context: planningContext } : {}),
+    }),
     clientRequestId: id,
     workspaceStrategy,
     providerInstanceId: selection?.providerInstanceId,

@@ -1,5 +1,6 @@
 import {
   buildProjectT3LaunchPrompt,
+  buildProjectT3PlanningContext,
   type Project,
   type ProjectT3Thread,
   type T3ConnectionStatus,
@@ -553,5 +554,116 @@ describe("ProjectT3Panel (BIT-127)", () => {
 
     expect(await screen.findByLabelText("Folder on T3 host")).toHaveValue("~/www/bitig");
     expect(screen.getByRole("button", { name: "Register" })).toBeInTheDocument();
+  });
+
+  it("renders injected planning context as a collapsed Context message at the top of the conversation and strips it from the user prompt (BIT-271)", async () => {
+    const planningThread = makeThread({
+      threadId: "thread-plan",
+      title: "What is open in this project and what is blocked?",
+      mode: "planning",
+      workspaceStrategy: "root",
+    });
+    mockReady([planningThread]);
+
+    const context = buildProjectT3PlanningContext({
+      project: {
+        ...PROJECT,
+        description: "Subscriptions-first planning workspace",
+        resources: [{ type: "repository", label: "Repo", url: "https://github.com/workouse/bitig" }],
+      },
+      tasks: [
+        {
+          id: "01940000-0000-7000-8000-000000000010",
+          projectId: PROJECT.id,
+          number: 10,
+          title: "Add planning mode",
+          description: "",
+          status: "in_progress",
+          isPublic: false,
+          createdAt: TIMESTAMP,
+          updatedAt: TIMESTAMP,
+        },
+        {
+          id: "01940000-0000-7000-8000-000000000011",
+          projectId: PROJECT.id,
+          number: 11,
+          title: "Build Conversations screen",
+          description: "",
+          status: "todo",
+          dependsOn: ["01940000-0000-7000-8000-000000000010"],
+          isPublic: false,
+          createdAt: TIMESTAMP,
+          updatedAt: TIMESTAMP,
+        },
+      ],
+    });
+
+    vi.mocked(fetchProjectT3ThreadMessages).mockResolvedValueOnce({
+      thread: planningThread,
+      messages: [
+        {
+          position: 0,
+          role: "user",
+          text: buildProjectT3LaunchPrompt({
+            project: PROJECT,
+            prompt: "What is open in this project and what is blocked?",
+            mode: "planning",
+            context,
+          }),
+          truncated: false,
+          updatedAt: TIMESTAMP,
+        },
+        {
+          position: 1,
+          role: "assistant",
+          text: "**BIT-10** is in progress and **BIT-11** is blocked by BIT-10.",
+          truncated: false,
+          updatedAt: TIMESTAMP,
+        },
+      ],
+      nextPosition: 1,
+      hasMore: false,
+    });
+
+    const user = userEvent.setup();
+    render(<ProjectT3Panel project={PROJECT} />);
+
+    expect(await screen.findByText(/planning · project root/i)).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: 'Show conversation for "What is open in this project and what is blocked?"',
+      }),
+    );
+
+    const conv = await screen.findByLabelText(
+      "Conversation for What is open in this project and what is blocked?",
+    );
+    const items = within(conv).getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    const [contextItem, userItem] = items;
+    if (!contextItem || !userItem) {
+      throw new Error("Expected context item and user item");
+    }
+    expect(contextItem).toHaveAttribute("data-testid", "project-t3-context-message");
+
+    // Collapsed by default: context body is hidden, user prompt has context stripped
+    const contextToggle = within(contextItem).getByRole("button", { name: /context/i });
+    expect(contextToggle).toHaveAttribute("aria-expanded", "false");
+    expect(within(conv).queryByTestId("project-t3-context-content")).not.toBeInTheDocument();
+    expect(within(userItem).getByText("What is open in this project and what is blocked?")).toBeInTheDocument();
+    expect(within(userItem).queryByText(/Subscriptions-first planning workspace/i)).not.toBeInTheDocument();
+
+    // Expanding shows the injected context Markdown
+    await user.click(contextToggle);
+    expect(contextToggle).toHaveAttribute("aria-expanded", "true");
+    const contextContent = within(contextItem).getByTestId("project-t3-context-content");
+    expect(within(contextContent).getByText(/Subscriptions-first planning workspace/i)).toBeInTheDocument();
+    expect(within(contextContent).getByText(/BIT-11: Build Conversations screen \(blocked by BIT-10\)/i)).toBeInTheDocument();
+
+    // Collapsing hides it again
+    await user.click(contextToggle);
+    expect(contextToggle).toHaveAttribute("aria-expanded", "false");
+    expect(within(conv).queryByTestId("project-t3-context-content")).not.toBeInTheDocument();
   });
 });
