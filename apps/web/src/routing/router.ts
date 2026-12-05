@@ -27,6 +27,18 @@ export type Route =
       readonly taskRef?: string;
     }
   | { readonly name: "webhooks"; readonly projectId?: string; readonly taskRef?: string }
+  /** Conversations across all projects at `/conversations` (#BIT-272). */
+  | { readonly name: "conversations"; readonly taskRef?: string }
+  /**
+   * Conversations of one project at `/projects/:key/conversations/:threadId?`; the thread is the
+   * Bitig thread ID, and the project is matched by its key (or its ID when it has no key).
+   */
+  | {
+      readonly name: "project_conversations";
+      readonly projectKey: string;
+      readonly threadId?: string;
+      readonly taskRef?: string;
+    }
   | { readonly name: "settings"; readonly taskRef?: string }
   | { readonly name: "reports"; readonly taskRef?: string }
   | { readonly name: "profile"; readonly taskRef?: string }
@@ -61,6 +73,21 @@ export const REGISTER_PATH = "/register";
 export const APP_PATH = "/app";
 /** Time spent and completion reports, moved off the dashboard (#BIT-140). */
 const REPORTS_PATH = "/reports";
+const CONVERSATIONS_PATH = "/conversations";
+/** `/projects/:key/conversations/:threadId?`, with the project key or ID and the thread ID as segments. */
+const PROJECT_CONVERSATIONS_PATTERN = /^\/projects\/([^/]+)\/conversations(?:\/([^/]+))?$/;
+
+/** The route variants that render the Conversations screen (#BIT-272). */
+export type ConversationsRoute = Extract<Route, { readonly name: "conversations" | "project_conversations" }>;
+
+/** Decodes one path segment, mapping malformed escapes to `""` so the route falls back to not-found. */
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment).trim();
+  } catch {
+    return "";
+  }
+}
 
 function trimTrailingSlash(pathname: string): string {
   return pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
@@ -91,6 +118,20 @@ export function parseRoute(pathname: string, search: string): Route {
     }
     if (ref) {
       return { name: "task", ref, ...task };
+    }
+  }
+
+  const projectConversationsMatch = PROJECT_CONVERSATIONS_PATTERN.exec(trimmed);
+  if (projectConversationsMatch) {
+    const projectKey = decodeSegment(projectConversationsMatch[1] ?? "");
+    const threadId = decodeSegment(projectConversationsMatch[2] ?? "");
+    if (projectKey) {
+      return {
+        name: "project_conversations",
+        projectKey,
+        ...(threadId ? { threadId } : {}),
+        ...task,
+      };
     }
   }
 
@@ -136,6 +177,8 @@ export function parseRoute(pathname: string, search: string): Route {
         ...task,
       };
     }
+    case CONVERSATIONS_PATH:
+      return { name: "conversations", ...task };
     case "/settings":
       return { name: "settings", ...task };
     case "/profile":
@@ -252,6 +295,18 @@ export function hrefFor(route: Route): string {
       const params = new URLSearchParams();
       if (route.taskRef) params.set(TASK_PARAM, route.taskRef);
       return withQuery(REPORTS_PATH, params);
+    }
+    case "conversations": {
+      const params = new URLSearchParams();
+      if (route.taskRef) params.set(TASK_PARAM, route.taskRef);
+      return withQuery(CONVERSATIONS_PATH, params);
+    }
+    case "project_conversations": {
+      const params = new URLSearchParams();
+      if (route.taskRef) params.set(TASK_PARAM, route.taskRef);
+      const base = `/projects/${encodeURIComponent(route.projectKey)}/conversations`;
+      const path = route.threadId ? `${base}/${encodeURIComponent(route.threadId)}` : base;
+      return withQuery(path, params);
     }
     case "login": {
       const params = new URLSearchParams();

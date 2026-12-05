@@ -26,6 +26,7 @@ import { AdminUsersView } from "./components/admin/AdminUsersView";
 import { Header } from "./components/Header";
 import { OrgMembersView } from "./components/orgs/OrgMembersView";
 import { OrgSettingsView } from "./components/orgs/OrgSettingsView";
+import { ConversationsPage } from "./components/conversations/ConversationsPage";
 import { Overview } from "./components/Overview";
 import { Reports } from "./components/Reports";
 import { ProjectsView } from "./components/projects/ProjectsView";
@@ -124,6 +125,8 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
   const awaitingApprovalOnly = route.name === "tasks" && route.awaitingApproval === true;
   const blockedOnly = route.name === "tasks" && route.blocked === true;
   const archivedProjectsOnly = route.name === "projects" && route.archived === true;
+  // The conversation screen fills the viewport: its list, thread and composer scroll inside it (#BIT-272).
+  const isConversationsRoute = route.name === "conversations" || route.name === "project_conversations";
 
   const { realtimeSync, feedbackForms } = useFeatureFlags();
   useRealtime(realtimeSync && health.kind === "online");
@@ -345,7 +348,7 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
       <div
         className={`flex min-w-0 flex-col ${
           activeTab === "task" ? "md:h-dvh md:overflow-hidden" : ""
-        }`}
+        } ${isConversationsRoute ? "h-dvh overflow-hidden" : ""}`}
       >
         <Header
           mode={mode}
@@ -367,7 +370,9 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
             className={
               activeTab === "task"
                 ? "flex min-h-0 flex-1 flex-col px-4 pt-3 pb-4 md:overflow-hidden md:px-6 md:pt-4 md:pb-4"
-                : "px-5 pt-8 pb-16 md:px-10 md:pt-10"
+                : isConversationsRoute
+                  ? "flex min-h-0 flex-1 flex-col overflow-hidden"
+                  : "px-5 pt-8 pb-16 md:px-10 md:pt-10"
             }
           >
             {viewTaskMissing && (
@@ -400,6 +405,14 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                 onArchiveTask={(t) => {
                   void updateTask(t.id, { status: "archived" });
                 }}
+              />
+            )}
+
+            {(route.name === "conversations" || route.name === "project_conversations") && (
+              <ConversationsPage
+                route={route}
+                projects={projects.filter((project) => !project.archived)}
+                isProjectsLoading={isProjectsLoading}
               />
             )}
 

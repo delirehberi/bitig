@@ -1,23 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  FolderOpen,
-  GitBranch,
-  MessageSquare,
-  RefreshCw,
-  Send,
-  Server,
-  Terminal,
-} from "lucide-react";
+import { AlertTriangle, ExternalLink, FolderOpen, GitBranch, RefreshCw, Send, Server, Terminal } from "lucide-react";
 import {
   DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY,
-  canSwitchT3Model,
-  extractProjectT3PlanningContext,
   isActiveAgentRunState,
-  stripProjectT3PromptHeader,
   type Project,
   type ProjectT3Thread,
   type T3ConnectionStatus,
@@ -25,7 +10,6 @@ import {
   type T3ModelCapability,
   type T3ModelSelection,
   type T3ProjectMapping,
-  type T3ThreadMessage,
   type T3WorkspaceStrategy,
 } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
@@ -33,27 +17,23 @@ import { Link } from "../../routing/Link";
 import { hrefFor } from "../../routing/router";
 import * as t3Service from "../../services/t3";
 import {
-  fetchProjectT3ThreadMessages,
   fetchProjectT3Threads,
   fetchT3Capabilities,
   fetchT3Connection,
   fetchT3ProjectMappings,
-  sendProjectT3Message,
   settleProjectT3Thread,
   startProjectT3Thread,
 } from "../../services/t3";
-import { Markdown } from "../Markdown";
+import {
+  errorMessage,
+  projectRouteKey,
+  safeHttpUrl,
+} from "../conversations/conversation-model";
 import { T3ModelPicker } from "../tasks/T3ModelPicker";
 import { ProjectHostFolder } from "./ProjectHostFolder";
-import { ProjectT3ContextMessage } from "./ProjectT3ContextMessage";
 import { STATE_BADGE_CLASSES, STATE_LABELS } from "../tasks/t3-run-state";
 
 const ICON_SIZE = 12;
-const HTTP_URL_PATTERN = /^https?:\/\//i;
-/** Polling interval (ms) while an expanded thread is working (#BIT-131). */
-export const PROJECT_T3_POLL_INTERVAL_MS = 4_000;
-/** Max forward pages read in a single load to prevent unbounded loops (#BIT-131). */
-const MAX_CONVERSATION_PAGES = 5;
 
 interface ProjectT3PanelProps {
   readonly project: Project;
@@ -67,61 +47,35 @@ interface ProjectT3PanelProps {
   readonly onMappingChange?: ((mapping: T3ProjectMapping | undefined) => void) | undefined;
 }
 
-/** T3 links come from the host; only http(s) URLs are rendered as links. */
-function safeHttpUrl(raw: string | undefined): string | undefined {
-  const trimmed = raw?.trim().replace(/^<|>$/g, "").trim();
-  return trimmed && HTTP_URL_PATTERN.test(trimmed) ? trimmed : undefined;
-}
-
-function errorMessage(err: unknown, fallback: string): string {
-  return err instanceof Error && err.message.trim().length > 0 ? err.message : fallback;
-}
-
 /** Ctrl/Cmd+Enter sends, matching the comment box. */
 function isSendShortcut(e: React.KeyboardEvent): boolean {
   return e.key === "Enter" && (e.ctrlKey || e.metaKey);
 }
 
-function mergeThreadMessages(
-  existing: readonly T3ThreadMessage[],
-  incoming: readonly T3ThreadMessage[],
-): T3ThreadMessage[] {
-  if (incoming.length === 0) return [...existing];
-  const byPosition = new Map<number, T3ThreadMessage>();
-  for (const msg of existing) {
-    byPosition.set(msg.position, msg);
-  }
-  for (const msg of incoming) {
-    byPosition.set(msg.position, msg);
-  }
-  return [...byPosition.values()].sort((a, b) => a.position - b.position);
-}
-
 interface ThreadItemProps {
-  readonly projectId: string;
+  readonly project: Project;
   readonly thread: ProjectT3Thread;
-  readonly capabilities: readonly T3ModelCapability[];
-  readonly onUpdated: (thread: ProjectT3Thread) => void;
   readonly onSettled: (threadId: string) => void;
 }
 
-function ProjectT3ThreadItem({ projectId, thread, capabilities, onUpdated, onSettled }: ThreadItemProps) {
+/** A project thread row: its state, a link that opens it as a conversation, and settling (#BIT-272). */
+function ProjectT3ThreadItem({ project, thread, onSettled }: ThreadItemProps) {
   const [isSettling, setIsSettling] = useState(false);
   const [settleError, setSettleError] = useState<string | null>(null);
   const settleController = useRef<AbortController | null>(null);
   useEffect(() => () => settleController.current?.abort(), []);
 
   async function handleSettle(): Promise<void> {
-    if (settleController.current || isSending) return;
+    if (settleController.current) return;
     const controller = new AbortController();
     settleController.current = controller;
     setIsSettling(true);
     setSettleError(null);
     try {
       if (thread.hostId) {
-        await settleProjectT3Thread(projectId, thread.threadId, controller.signal, thread.hostId);
+        await settleProjectT3Thread(project.id, thread.threadId, controller.signal, thread.hostId);
       } else {
-        await settleProjectT3Thread(projectId, thread.threadId, controller.signal);
+        await settleProjectT3Thread(project.id, thread.threadId, controller.signal);
       }
       if (!controller.signal.aborted) onSettled(thread.id);
     } catch (err) {
@@ -131,134 +85,13 @@ function ProjectT3ThreadItem({ projectId, thread, capabilities, onUpdated, onSet
       if (!controller.signal.aborted) setIsSettling(false);
     }
   }
-  const [isReplying, setIsReplying] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [selection, setSelection] = useState<T3ModelSelection | null>(null);
-  const [isSending, setIsSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [messages, setMessages] = useState<T3ThreadMessage[]>([]);
-  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
-  const [messagesError, setMessagesError] = useState<string | null>(null);
-  const lastPositionRef = useRef<number | undefined>(undefined);
-  const hasLoadedInitialRef = useRef(false);
 
   const link = safeHttpUrl(thread.link);
-  const isOffline = thread.state === "offline";
-  const showPicker = !isOffline && capabilities.length > 0;
-  const canSwitch = canSwitchT3Model(thread.state);
-  const switchSelection = showPicker && canSwitch ? selection : null;
-
-  const loadMessages = useCallback(
-    async (options: { readonly initial: boolean; readonly signal?: AbortSignal | undefined }) => {
-      if (options.initial) {
-        setIsLoadingMessages(true);
-      }
-      setMessagesError(null);
-      try {
-        let cursor = options.initial ? undefined : lastPositionRef.current;
-        let latestThread: ProjectT3Thread | undefined;
-        const collected: T3ThreadMessage[] = [];
-
-        for (let page = 0; page < MAX_CONVERSATION_PAGES; page++) {
-          const res = await fetchProjectT3ThreadMessages(projectId, thread.threadId, {
-            ...(thread.hostId ? { hostId: thread.hostId } : {}),
-            afterPosition: cursor,
-            signal: options.signal,
-          });
-          if (options.signal?.aborted) return;
-          const nextStopReason = res.stopReason ?? res.thread.stopReason;
-          latestThread = nextStopReason ? { ...res.thread, stopReason: nextStopReason } : res.thread;
-          collected.push(...res.messages);
-
-          const nextCursor =
-            res.nextPosition ?? res.messages.at(-1)?.position ?? cursor;
-          const advanced = nextCursor !== undefined && nextCursor !== cursor;
-          cursor = nextCursor ?? undefined;
-
-          if (!res.hasMore || !advanced) {
-            break;
-          }
-        }
-
-        if (options.signal?.aborted) return;
-        if (cursor !== undefined) {
-          lastPositionRef.current = cursor;
-        }
-        if (collected.length > 0 || options.initial) {
-          setMessages((prev) => (options.initial ? mergeThreadMessages([], collected) : mergeThreadMessages(prev, collected)));
-        }
-        hasLoadedInitialRef.current = true;
-        if (latestThread) {
-          onUpdated(latestThread);
-        }
-      } catch (err: unknown) {
-        if (options.signal?.aborted) return;
-        setMessagesError(errorMessage(err, "Could not load T3 thread messages."));
-      } finally {
-        if (options.initial && !options.signal?.aborted) {
-          setIsLoadingMessages(false);
-        }
-      }
-    },
-    [onUpdated, projectId, thread.threadId, thread.hostId],
-  );
-
-  useEffect(() => {
-    if (!isExpanded) return;
-    const controller = new AbortController();
-    const initial = !hasLoadedInitialRef.current;
-    void loadMessages({ initial, signal: controller.signal });
-    return () => {
-      controller.abort();
-    };
-  }, [isExpanded, loadMessages]);
-
-  useEffect(() => {
-    if (!isExpanded || thread.state !== "working") return;
-    const controller = new AbortController();
-    const timer = setInterval(() => {
-      void loadMessages({ initial: false, signal: controller.signal });
-    }, PROJECT_T3_POLL_INTERVAL_MS);
-    return () => {
-      clearInterval(timer);
-      controller.abort();
-    };
-  }, [isExpanded, loadMessages, thread.state]);
-
-  async function send() {
-    const body = draft.trim();
-    if (body === "" || isSending || isSettling) return;
-    setIsSending(true);
-    setError(null);
-    try {
-      const payload = {
-        body,
-        ...(switchSelection ? { modelSelection: switchSelection } : {}),
-      };
-      const updated = thread.hostId
-        ? await sendProjectT3Message(projectId, thread.threadId, payload, undefined, thread.hostId)
-        : await sendProjectT3Message(projectId, thread.threadId, payload);
-      onUpdated(updated);
-      setDraft("");
-      setSelection(null);
-      setIsReplying(false);
-      if (isExpanded) {
-        void loadMessages({ initial: false });
-      }
-    } catch (err: unknown) {
-      setError(errorMessage(err, "Could not send message to T3 thread."));
-    } finally {
-      setIsSending(false);
-    }
-  }
-
-  const replyId = `project-t3-reply-${thread.id}`;
-  const firstUserMessage = messages.find((msg) => msg.role === "user");
-  const injectedContext = firstUserMessage
-    ? extractProjectT3PlanningContext(firstUserMessage.text)
-    : undefined;
+  const conversationHref = hrefFor({
+    name: "project_conversations",
+    projectKey: projectRouteKey(project),
+    threadId: thread.id,
+  });
 
   return (
     <li className="flex flex-col gap-2 rounded-md border border-rule bg-paper p-2.5">
@@ -287,6 +120,13 @@ function ProjectT3ThreadItem({ projectId, thread, capabilities, onUpdated, onSet
             {STATE_LABELS[thread.state]}
             {thread.model ? ` · ${thread.model}` : ""}
           </span>
+          <Link
+            href={conversationHref}
+            aria-label={`Open "${thread.title}" as a conversation`}
+            className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-0.5 text-2xs font-medium text-accent-ink hover:bg-paper-3"
+          >
+            Open conversation
+          </Link>
           {link && (
             <a
               href={link}
@@ -301,33 +141,7 @@ function ProjectT3ThreadItem({ projectId, thread, capabilities, onUpdated, onSet
           )}
           <button
             type="button"
-            aria-expanded={isExpanded}
-            aria-label={`${isExpanded ? "Hide" : "Show"} conversation for "${thread.title}"`}
-            onClick={() => {
-              setIsExpanded((prev) => !prev);
-            }}
-            className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-0.5 text-2xs text-ink-2 hover:bg-paper-3"
-          >
-            {isExpanded ? <ChevronUp size={11} aria-hidden="true" /> : <ChevronDown size={11} aria-hidden="true" />}
-            {isExpanded ? "Hide conversation" : "Show conversation"}
-          </button>
-          {!isOffline && !isReplying && (
-            <button
-              type="button"
-              onClick={() => {
-                setIsReplying(true);
-              }}
-              aria-label={`Follow up on "${thread.title}"`}
-              disabled={isSettling}
-              className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-0.5 text-2xs text-ink-2 hover:bg-paper-3"
-            >
-              <MessageSquare size={11} aria-hidden="true" />
-              Follow up
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={isSettling || isSending}
+            disabled={isSettling}
             onClick={() => { void handleSettle(); }}
             className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-0.5 text-2xs text-ink-2 hover:bg-paper-3 disabled:opacity-50"
           >
@@ -345,139 +159,6 @@ function ProjectT3ThreadItem({ projectId, thread, capabilities, onUpdated, onSet
         >
           <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
           <span>{thread.stopReason}</span>
-        </div>
-      )}
-
-      {isExpanded && (
-        <div
-          aria-label={`Conversation for ${thread.title}`}
-          className="flex flex-col gap-2 rounded-md border border-rule bg-paper-2 p-2.5"
-        >
-          {isLoadingMessages && messages.length === 0 ? (
-            <p className="m-0 text-xs text-ink-3">Loading conversation…</p>
-          ) : messagesError ? (
-            <p role="alert" className="m-0 text-xs text-danger">
-              {messagesError}
-            </p>
-          ) : messages.length === 0 ? (
-            <p className="m-0 text-xs text-ink-3">
-              {thread.state === "working" ? "Waiting for agent reply…" : "No messages in this thread yet."}
-            </p>
-          ) : (
-            <ol className="m-0 flex max-h-80 list-none flex-col gap-2 overflow-y-auto p-0">
-              {injectedContext && <ProjectT3ContextMessage context={injectedContext} />}
-              {messages.map((msg) => {
-                const isUser = msg.role === "user";
-                const displayBody = isUser ? stripProjectT3PromptHeader(msg.text) : msg.text;
-                return (
-                  <li
-                    key={msg.position}
-                    className={`flex flex-col gap-1 rounded-md border px-2.5 py-2 ${
-                      isUser ? "border-rule bg-paper text-ink" : "border-accent/25 bg-accent-soft/40 text-ink"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 text-2xs text-ink-3">
-                      <span className="font-semibold text-ink-2">{isUser ? "You" : "Agent"}</span>
-                      {msg.updatedAt && (
-                        <time dateTime={msg.updatedAt} title={formatFullTimestamp(msg.updatedAt)}>
-                          {formatTimeAgo(msg.updatedAt)}
-                        </time>
-                      )}
-                    </div>
-                    {isUser ? (
-                      <p className="m-0 whitespace-pre-wrap text-xs text-ink">{displayBody}</p>
-                    ) : (
-                      <Markdown content={displayBody} className="text-xs text-ink" />
-                    )}
-                    {msg.truncated && (
-                      <p className="m-0 text-2xs italic text-ink-3">
-                        Message cut short.{" "}
-                        {link ? (
-                          <a href={link} target="_blank" rel="noreferrer" className="text-accent-ink underline">
-                            Open in T3 for the full text
-                          </a>
-                        ) : (
-                          "Open in T3 for the full text."
-                        )}
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </div>
-      )}
-
-      {isReplying && (
-        <div className="flex flex-col gap-2">
-          <label htmlFor={replyId} className="sr-only">
-            Follow-up message for {thread.title}
-          </label>
-          <textarea
-            id={replyId}
-            value={draft}
-            autoFocus
-            rows={2}
-            disabled={isSending}
-            onChange={(e) => {
-              setDraft(e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (isSendShortcut(e)) {
-                e.preventDefault();
-                void send();
-              }
-            }}
-            placeholder="Send the agent a follow-up…"
-            className="w-full rounded-md border border-rule bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus-visible:outline-focus"
-          />
-          {showPicker && (
-            <div className="flex flex-col gap-1">
-              <T3ModelPicker
-                idSuffix={`project-reply-${thread.id}`}
-                keepLabel={`Keep current model (${thread.model ?? "default model"})`}
-                capabilities={capabilities}
-                value={switchSelection}
-                onChange={setSelection}
-                disabled={isSending || !canSwitch}
-              />
-              {!canSwitch && (
-                <p className="m-0 text-2xs text-ink-3">
-                  The model can change once the T3 thread waits for you or its turn ends.
-                </p>
-              )}
-            </div>
-          )}
-          {error && (
-            <p role="alert" className="m-0 text-xs text-danger">
-              {error}
-            </p>
-          )}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={isSending || isSettling || draft.trim() === ""}
-              onClick={() => {
-                void send();
-              }}
-              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1 text-xs font-semibold text-paper transition-colors hover:bg-accent-ink disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Send size={12} aria-hidden="true" />
-              {isSending ? "Sending…" : "Send"}
-            </button>
-            <button
-              type="button"
-              disabled={isSending}
-              onClick={() => {
-                setIsReplying(false);
-                setError(null);
-              }}
-              className="rounded-md px-2 py-1 text-xs text-ink-2 hover:bg-paper-3 disabled:opacity-50"
-            >
-              Cancel
-            </button>
-          </div>
         </div>
       )}
     </li>
@@ -591,10 +272,6 @@ export function ProjectT3Panel({
       setIsRefreshing(false);
     }
   }, [project.id]);
-
-  const handleThreadUpdated = useCallback((updated: ProjectT3Thread) => {
-    setThreads((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
-  }, []);
 
   async function startThread() {
     const prompt = draft.trim();
@@ -803,10 +480,8 @@ export function ProjectT3Panel({
               {threads.map((thread) => (
                 <ProjectT3ThreadItem
                   key={thread.id}
-                  projectId={project.id}
+                  project={project}
                   thread={thread}
-                  capabilities={capabilities}
-                  onUpdated={handleThreadUpdated}
                   onSettled={(threadId) => {
                     settledThreadIds.current.add(threadId);
                     setThreads((prev) => prev.filter((item) => item.id !== threadId));

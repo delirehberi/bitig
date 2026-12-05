@@ -385,6 +385,10 @@ const HEADING_PATTERN = /^(#{1,6})\s+(.*)$/;
 const UNORDERED_ITEM_PATTERN = /^\s*[-*]\s+(.*)$/;
 const ORDERED_ITEM_PATTERN = /^\s*\d+\.\s+(.*)$/;
 const BLOCKQUOTE_PATTERN = /^>\s?(.*)$/;
+/** GFM delimiter row under a table header, e.g. `| --- | :-: |`. */
+const TABLE_DELIMITER_PATTERN = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+/** A pipe that is not escaped with a backslash, so `\|` stays inside its cell. */
+const UNESCAPED_PIPE_PATTERN = /(?<!\\)\|/;
 
 const HEADING_CLASSES: Record<number, string> = {
   1: "m-0 font-display text-base font-bold text-ink",
@@ -394,6 +398,18 @@ const HEADING_CLASSES: Record<number, string> = {
   5: "m-0 font-display text-xs font-semibold text-ink-2",
   6: "m-0 font-display text-xs font-medium text-ink-2",
 };
+
+/** Splits one GFM table row into trimmed cells, dropping the optional outer pipes. */
+function splitTableRow(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return trimmed.split(UNESCAPED_PIPE_PATTERN).map((cell) => cell.trim().replaceAll("\\|", "|"));
+}
+
+/** A table starts with a pipe row whose next line is a delimiter row with the same number of columns. */
+function isTableStart(line: string, delimiter: string | undefined): boolean {
+  if (!line.includes("|") || delimiter === undefined || !TABLE_DELIMITER_PATTERN.test(delimiter)) return false;
+  return splitTableRow(line).length === splitTableRow(delimiter).length;
+}
 
 /**
  * Safe, zero-dependency Markdown renderer. Emits React elements directly and
@@ -515,6 +531,48 @@ export function Markdown({ content, className = "text-sm text-ink-2", storage }:
       continue;
     }
 
+    // Table: a header row, a delimiter row, then body rows until a blank line
+    if (isTableStart(line, lines[i + 1])) {
+      const headers = splitTableRow(line);
+      const key = `table-${String(blockKey++)}`;
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length && (lines[i] ?? "").trim() !== "" && (lines[i] ?? "").includes("|")) {
+        rows.push(splitTableRow(lines[i] ?? ""));
+        i++;
+      }
+      blocks.push(
+        <div key={key} className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr>
+                {headers.map((header, col) => (
+                  <th key={`${key}-h-${String(col)}`} scope="col" className="border border-rule bg-paper-2 px-2 py-1 font-semibold text-ink">
+                    {renderInline(header, `${key}-h-${String(col)}`, locationHref, resolve)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, rowIndex) => (
+                <tr key={`${key}-r-${String(rowIndex)}`}>
+                  {headers.map((_, col) => {
+                    const cellKey = `${key}-r-${String(rowIndex)}-${String(col)}`;
+                    return (
+                      <td key={cellKey} className="border border-rule px-2 py-1 align-top text-ink">
+                        {renderInline(row[col] ?? "", cellKey, locationHref, resolve)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+      continue;
+    }
+
     // Paragraph: collect consecutive regular lines
     const paraLines: string[] = [];
     while (i < lines.length) {
@@ -525,7 +583,8 @@ export function Markdown({ content, className = "text-sm text-ink-2", storage }:
         HEADING_PATTERN.test(current) ||
         BLOCKQUOTE_PATTERN.test(current) ||
         UNORDERED_ITEM_PATTERN.test(current) ||
-        ORDERED_ITEM_PATTERN.test(current)
+        ORDERED_ITEM_PATTERN.test(current) ||
+        isTableStart(current, lines[i + 1])
       ) {
         break;
       }

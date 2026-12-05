@@ -1,6 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { hrefFor, parseRoute, taskHref, taskPageHref } from "./router";
 
+describe("conversation links (BIT-272)", () => {
+  it("parses /conversations and the project-scoped conversation route", () => {
+    expect(parseRoute("/conversations", "")).toEqual({ name: "conversations" });
+    expect(parseRoute("/projects/BIT/conversations", "")).toEqual({
+      name: "project_conversations",
+      projectKey: "BIT",
+    });
+    expect(parseRoute("/projects/BIT/conversations/thread-1", "")).toEqual({
+      name: "project_conversations",
+      projectKey: "BIT",
+      threadId: "thread-1",
+    });
+  });
+
+  it("does not treat other project paths as conversations", () => {
+    expect(parseRoute("/projects/BIT/conversations/a/b", "")).toEqual({ name: "not_found" });
+    expect(parseRoute("/projects/BIT", "")).toEqual({ name: "not_found" });
+  });
+
+  it("encodes the key and thread ID when building hrefs, and round-trips them", () => {
+    const href = hrefFor({ name: "project_conversations", projectKey: "BIT", threadId: "a/b c" });
+    expect(href).toBe("/projects/BIT/conversations/a%2Fb%20c");
+    expect(parseRoute(href, "")).toEqual({ name: "project_conversations", projectKey: "BIT", threadId: "a/b c" });
+    expect(hrefFor({ name: "conversations" })).toBe("/conversations");
+  });
+});
+
 describe("task links", () => {
   it("reads the open task from ?task= on any workspace route alongside existing query parameters", () => {
     expect(parseRoute("/app", "?task=BIT-64")).toEqual({ name: "overview", taskRef: "BIT-64" });

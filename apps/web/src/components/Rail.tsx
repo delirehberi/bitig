@@ -3,6 +3,7 @@ import {
   ChartNoAxesColumn,
   FolderKanban,
   ListTodo,
+  MessagesSquare,
   PanelLeftClose,
   Settings,
   Shield,
@@ -24,6 +25,8 @@ export type NavigationTab =
   | "projects"
   | "tasks"
   | "task"
+  | "conversations"
+  | "project_conversations"
   | "webhooks"
   | "reports"
   | "settings"
@@ -35,7 +38,7 @@ export type NavigationTab =
   | "admin_users";
 
 interface NavItem {
-  readonly id: "overview" | "projects" | "tasks" | "webhooks" | "reports" | "settings";
+  readonly id: "overview" | "projects" | "tasks" | "conversations" | "webhooks" | "reports" | "settings";
   readonly label: string;
   readonly icon: LucideIcon;
 }
@@ -44,6 +47,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { id: "overview", label: "Overview", icon: Sprout },
   { id: "projects", label: "Projects", icon: FolderKanban },
   { id: "tasks", label: "Tasks", icon: ListTodo },
+  { id: "conversations", label: "Conversations", icon: MessagesSquare },
   { id: "webhooks", label: "Webhooks", icon: Webhook },
   { id: "reports", label: "Reports", icon: ChartNoAxesColumn },
   { id: "settings", label: "Settings", icon: Settings },
@@ -70,7 +74,8 @@ interface RailProps {
 export function Rail({ activeTab, onCollapse }: RailProps) {
   const { currentOrg, isAdmin, profile } = useAuth();
   const buildInfo = useBuildInfo();
-  const primaryActiveTab = activeTab === "task" ? "tasks" : activeTab;
+  const primaryActiveTab =
+    activeTab === "task" ? "tasks" : activeTab === "project_conversations" ? "conversations" : activeTab;
 
   return (
     <aside className="flex flex-col gap-6 border-rule bg-paper-2 px-4 py-5 md:sticky md:top-0 md:h-dvh md:border-r md:py-6">

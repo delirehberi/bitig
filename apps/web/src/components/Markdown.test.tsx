@@ -1,7 +1,31 @@
 import { InMemoryStorage } from "@bitig/core";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Markdown } from "./Markdown";
+
+describe("Markdown tables (BIT-272)", () => {
+  it("renders a GFM table with a header row and body rows", () => {
+    const sample = ["| Task | Status |", "| --- | :---: |", "| BIT-1 | `done` |", "| BIT-2 | todo |"].join("\n");
+
+    render(<Markdown content={sample} />);
+
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Task", "Status"]);
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[1] ?? table).getByText("done", { selector: "code" })).toBeInTheDocument();
+    expect(within(rows[2] ?? table).getByText("todo")).toBeInTheDocument();
+  });
+
+  it("keeps escaped pipes inside a cell and does not treat a lone pipe line as a table", () => {
+    render(<Markdown content={["| a \\| b | c |", "| --- | --- |", "| 1 | 2 |"].join("\n")} />);
+
+    expect(screen.getByRole("columnheader", { name: "a | b" })).toBeInTheDocument();
+
+    render(<Markdown content="a | b without a delimiter row" />);
+    expect(screen.queryAllByRole("table")).toHaveLength(1);
+  });
+});
 
 describe("Markdown", () => {
   it("renders headings, lists, blockquotes, code blocks, and inline formatting", () => {

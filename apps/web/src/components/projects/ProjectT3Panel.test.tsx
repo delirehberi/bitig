@@ -1,6 +1,4 @@
 import {
-  buildProjectT3LaunchPrompt,
-  buildProjectT3PlanningContext,
   type Project,
   type ProjectT3Thread,
   type T3ConnectionStatus,
@@ -11,29 +9,25 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   T3ApiError,
-  fetchProjectT3ThreadMessages,
   fetchProjectT3Threads,
   fetchT3Capabilities,
   fetchT3Connection,
   fetchT3Hosts,
   fetchT3ProjectMappings,
-  sendProjectT3Message,
   settleProjectT3Thread,
   startProjectT3Thread,
 } from "../../services/t3";
-import { PROJECT_T3_POLL_INTERVAL_MS, ProjectT3Panel } from "./ProjectT3Panel";
+import { ProjectT3Panel } from "./ProjectT3Panel";
 
 vi.mock("../../services/t3", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     T3ApiError: actual.T3ApiError,
-    fetchProjectT3ThreadMessages: vi.fn(),
     fetchProjectT3Threads: vi.fn(),
     fetchT3Capabilities: vi.fn(),
     fetchT3Connection: vi.fn(),
     fetchT3Hosts: vi.fn(),
     fetchT3ProjectMappings: vi.fn(),
-    sendProjectT3Message: vi.fn(),
     settleProjectT3Thread: vi.fn(),
     startProjectT3Thread: vi.fn(),
   };
@@ -240,204 +234,6 @@ describe("ProjectT3Panel (BIT-127)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("T3 host unreachable");
   });
 
-  it("follows up on a thread and switches its model", async () => {
-    const thread = makeThread();
-    mockReady([thread]);
-    vi.mocked(sendProjectT3Message).mockResolvedValue({
-      ...thread,
-      state: "working",
-      model: "gpt-6-sol",
-      providerInstanceId: "codex",
-    });
-    const user = userEvent.setup();
-    render(<ProjectT3Panel project={PROJECT} />);
-
-    expect(await screen.findByTestId("project-t3-thread-state")).toHaveTextContent("finished · claude-opus-5-5");
-    expect(screen.getByRole("link", { name: 'Open "Check the environment" in T3' })).toHaveAttribute(
-      "href",
-      "https://t3.example/threads/thread-1",
-    );
-
-    await user.click(screen.getByRole("button", { name: 'Follow up on "Check the environment"' }));
-    expect(screen.getByRole("option", { name: "Keep current model (claude-opus-5-5)" })).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Reply with model"), "codex::gpt-6-sol");
-    await user.type(screen.getByLabelText("Follow-up message for Check the environment"), "Now check pnpm");
-    await user.click(screen.getByRole("button", { name: "Send" }));
-
-    expect(sendProjectT3Message).toHaveBeenCalledWith(PROJECT.id, "thread-1", {
-      body: "Now check pnpm",
-      modelSelection: { providerInstanceId: "codex", model: "gpt-6-sol" },
-    });
-    expect(await screen.findByTestId("project-t3-thread-state")).toHaveTextContent("working · gpt-6-sol");
-  });
-
-  it("shows the conflict message when the thread is mid-turn", async () => {
-    const thread = makeThread();
-    mockReady([thread]);
-    vi.mocked(sendProjectT3Message).mockRejectedValue(
-      new T3ApiError(409, "The T3 thread is working. Switch models only while it waits for you or after its turn ends."),
-    );
-    const user = userEvent.setup();
-    render(<ProjectT3Panel project={PROJECT} />);
-
-    await user.click(await screen.findByRole("button", { name: 'Follow up on "Check the environment"' }));
-    await user.selectOptions(screen.getByLabelText("Reply with model"), "codex::gpt-6-sol");
-    await user.type(screen.getByLabelText("Follow-up message for Check the environment"), "Switch");
-    await user.click(screen.getByRole("button", { name: "Send" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("The T3 thread is working.");
-    expect(screen.getByLabelText("Follow-up message for Check the environment")).toHaveValue("Switch");
-  });
-
-  it("keeps the model while a thread is working and hides follow-ups when offline", async () => {
-    mockReady([
-      makeThread({ threadId: "busy", title: "Busy", state: "working" }),
-      makeThread({ id: "second", threadId: "gone", title: "Gone", state: "offline", link: "javascript:alert(1)" }),
-    ]);
-    const user = userEvent.setup();
-    render(<ProjectT3Panel project={PROJECT} />);
-
-    await user.click(await screen.findByRole("button", { name: 'Follow up on "Busy"' }));
-    expect(screen.getByLabelText("Reply with model")).toBeDisabled();
-    expect(screen.getByText(/the model can change once the t3 thread waits/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: 'Follow up on "Gone"' })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: 'Open "Gone" in T3' })).not.toBeInTheDocument();
-  });
-
-  it("shows conversation, strips the Bitig launch header, and links truncated replies (BIT-131)", async () => {
-    const thread = makeThread();
-    mockReady([thread]);
-    vi.mocked(fetchProjectT3ThreadMessages)
-      .mockResolvedValueOnce({
-        thread,
-        messages: [
-          {
-            position: 0,
-            role: "user",
-            text: buildProjectT3LaunchPrompt({
-              project: PROJECT,
-              prompt: "Check node and wrangler versions",
-            }),
-            truncated: false,
-            updatedAt: TIMESTAMP,
-          },
-        ],
-        nextPosition: 0,
-        hasMore: true,
-      })
-      .mockResolvedValueOnce({
-        thread,
-        messages: [
-          {
-            position: 3,
-            role: "assistant",
-            text: "Node is **v22.11.0** and Wrangler is ready.",
-            truncated: true,
-            updatedAt: TIMESTAMP,
-          },
-        ],
-        nextPosition: 3,
-        hasMore: false,
-      });
-
-    const user = userEvent.setup();
-    render(<ProjectT3Panel project={PROJECT} />);
-
-    const showBtn = await screen.findByRole("button", {
-      name: 'Show conversation for "Check the environment"',
-    });
-    await user.click(showBtn);
-
-    const conv = await screen.findByLabelText("Conversation for Check the environment");
-    expect(within(conv).getByText("Check node and wrangler versions")).toBeInTheDocument();
-    expect(within(conv).queryByText(/There is no Bitig task for this thread/i)).not.toBeInTheDocument();
-    expect(within(conv).getByText("v22.11.0", { selector: "strong" })).toBeInTheDocument();
-    expect(within(conv).getByRole("link", { name: "Open in T3 for the full text" })).toHaveAttribute(
-      "href",
-      "https://t3.example/threads/thread-1",
-    );
-    expect(fetchProjectT3ThreadMessages).toHaveBeenCalledTimes(2);
-    expect(fetchProjectT3ThreadMessages).toHaveBeenNthCalledWith(
-      1,
-      PROJECT.id,
-      "thread-1",
-      expect.objectContaining({ afterPosition: undefined }),
-    );
-    expect(fetchProjectT3ThreadMessages).toHaveBeenNthCalledWith(
-      2,
-      PROJECT.id,
-      "thread-1",
-      expect.objectContaining({ afterPosition: 0 }),
-    );
-  });
-
-  it("polls for new messages while an expanded thread is working and stops once finished (BIT-131)", async () => {
-    const workingThread = makeThread({ state: "working" });
-    const finishedThread = makeThread({ state: "finished" });
-    mockReady([workingThread]);
-    vi.mocked(fetchProjectT3ThreadMessages)
-      .mockResolvedValueOnce({
-        thread: workingThread,
-        messages: [
-          {
-            position: 0,
-            role: "user",
-            text: "Check node",
-            truncated: false,
-            updatedAt: TIMESTAMP,
-          },
-        ],
-        nextPosition: 0,
-        hasMore: false,
-      })
-      .mockResolvedValueOnce({
-        thread: finishedThread,
-        messages: [
-          {
-            position: 2,
-            role: "assistant",
-            text: "All checks passed.",
-            truncated: false,
-            updatedAt: TIMESTAMP,
-          },
-        ],
-        nextPosition: 2,
-        hasMore: false,
-      });
-
-    const user = userEvent.setup();
-    render(<ProjectT3Panel project={PROJECT} />);
-
-    const showBtn = await screen.findByRole("button", {
-      name: 'Show conversation for "Check the environment"',
-    });
-
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    await user.click(showBtn);
-
-    const conv = await screen.findByLabelText("Conversation for Check the environment");
-    expect(within(conv).getByText("Check node")).toBeInTheDocument();
-    expect(screen.getByTestId("project-t3-thread-state")).toHaveTextContent("working · claude-opus-5-5");
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(PROJECT_T3_POLL_INTERVAL_MS);
-    });
-
-    expect(await within(conv).findByText("All checks passed.")).toBeInTheDocument();
-    expect(screen.getByTestId("project-t3-thread-state")).toHaveTextContent("finished · claude-opus-5-5");
-    expect(fetchProjectT3ThreadMessages).toHaveBeenCalledTimes(2);
-    expect(fetchProjectT3ThreadMessages).toHaveBeenLastCalledWith(
-      PROJECT.id,
-      "thread-1",
-      expect.objectContaining({ afterPosition: 0 }),
-    );
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(PROJECT_T3_POLL_INTERVAL_MS * 2);
-    });
-    expect(fetchProjectT3ThreadMessages).toHaveBeenCalledTimes(2);
-  });
-
   it("displays stopReason when a project thread is failed or stopped (BIT-132)", async () => {
     mockReady([
       makeThread({
@@ -453,39 +249,14 @@ describe("ProjectT3Panel (BIT-127)", () => {
     );
   });
 
-  it("scopes follow-up and settlement to the thread's recorded host when two hosts share a threadId (BIT-149)", async () => {
-    const hostAThread = makeThread({
-      id: "01940000-0000-7000-8000-0000000000a1",
-      hostId: "host-a",
-      threadId: "same-thread",
-      title: "Host A thread",
-    });
-    const hostBThread = makeThread({
-      id: "01940000-0000-7000-8000-0000000000b2",
-      hostId: "host-b",
-      threadId: "same-thread",
-      title: "Host B thread",
-    });
-    mockReady([hostAThread, hostBThread]);
-    vi.mocked(settleProjectT3Thread).mockResolvedValue(undefined);
-    const user = userEvent.setup();
+  it("opens each thread as a conversation in the Conversations screen (BIT-272)", async () => {
+    mockReady([makeThread()]);
+
     render(<ProjectT3Panel project={PROJECT} />);
 
-    await screen.findByText("Host A thread");
-    expect(screen.getByText("Host B thread")).toBeInTheDocument();
-
-    const firstSettle = screen.getAllByRole("button", { name: "Settle" })[0];
-    if (!firstSettle) throw new Error("Missing Settle button");
-    await user.click(firstSettle);
-
-    expect(settleProjectT3Thread).toHaveBeenCalledWith(
-      PROJECT.id,
-      "same-thread",
-      expect.any(AbortSignal),
-      "host-a",
-    );
-    expect(screen.queryByText("Host A thread")).not.toBeInTheDocument();
-    expect(screen.getByText("Host B thread")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: 'Open "Check the environment" as a conversation' }),
+    ).toHaveAttribute("href", "/projects/BIT/conversations/01940000-0000-7000-8000-0000000000aa");
   });
 
   it("shows read-only bound host info for non-owner members and hides host management controls (BIT-152)", async () => {
@@ -556,114 +327,4 @@ describe("ProjectT3Panel (BIT-127)", () => {
     expect(screen.getByRole("button", { name: "Register" })).toBeInTheDocument();
   });
 
-  it("renders injected planning context as a collapsed Context message at the top of the conversation and strips it from the user prompt (BIT-271)", async () => {
-    const planningThread = makeThread({
-      threadId: "thread-plan",
-      title: "What is open in this project and what is blocked?",
-      mode: "planning",
-      workspaceStrategy: "root",
-    });
-    mockReady([planningThread]);
-
-    const context = buildProjectT3PlanningContext({
-      project: {
-        ...PROJECT,
-        description: "Subscriptions-first planning workspace",
-        resources: [{ type: "repository", label: "Repo", url: "https://github.com/workouse/bitig" }],
-      },
-      tasks: [
-        {
-          id: "01940000-0000-7000-8000-000000000010",
-          projectId: PROJECT.id,
-          number: 10,
-          title: "Add planning mode",
-          description: "",
-          status: "in_progress",
-          isPublic: false,
-          createdAt: TIMESTAMP,
-          updatedAt: TIMESTAMP,
-        },
-        {
-          id: "01940000-0000-7000-8000-000000000011",
-          projectId: PROJECT.id,
-          number: 11,
-          title: "Build Conversations screen",
-          description: "",
-          status: "todo",
-          dependsOn: ["01940000-0000-7000-8000-000000000010"],
-          isPublic: false,
-          createdAt: TIMESTAMP,
-          updatedAt: TIMESTAMP,
-        },
-      ],
-    });
-
-    vi.mocked(fetchProjectT3ThreadMessages).mockResolvedValueOnce({
-      thread: planningThread,
-      messages: [
-        {
-          position: 0,
-          role: "user",
-          text: buildProjectT3LaunchPrompt({
-            project: PROJECT,
-            prompt: "What is open in this project and what is blocked?",
-            mode: "planning",
-            context,
-          }),
-          truncated: false,
-          updatedAt: TIMESTAMP,
-        },
-        {
-          position: 1,
-          role: "assistant",
-          text: "**BIT-10** is in progress and **BIT-11** is blocked by BIT-10.",
-          truncated: false,
-          updatedAt: TIMESTAMP,
-        },
-      ],
-      nextPosition: 1,
-      hasMore: false,
-    });
-
-    const user = userEvent.setup();
-    render(<ProjectT3Panel project={PROJECT} />);
-
-    expect(await screen.findByText(/planning · project root/i)).toBeInTheDocument();
-
-    await user.click(
-      screen.getByRole("button", {
-        name: 'Show conversation for "What is open in this project and what is blocked?"',
-      }),
-    );
-
-    const conv = await screen.findByLabelText(
-      "Conversation for What is open in this project and what is blocked?",
-    );
-    const items = within(conv).getAllByRole("listitem");
-    expect(items).toHaveLength(3);
-    const [contextItem, userItem] = items;
-    if (!contextItem || !userItem) {
-      throw new Error("Expected context item and user item");
-    }
-    expect(contextItem).toHaveAttribute("data-testid", "project-t3-context-message");
-
-    // Collapsed by default: context body is hidden, user prompt has context stripped
-    const contextToggle = within(contextItem).getByRole("button", { name: /context/i });
-    expect(contextToggle).toHaveAttribute("aria-expanded", "false");
-    expect(within(conv).queryByTestId("project-t3-context-content")).not.toBeInTheDocument();
-    expect(within(userItem).getByText("What is open in this project and what is blocked?")).toBeInTheDocument();
-    expect(within(userItem).queryByText(/Subscriptions-first planning workspace/i)).not.toBeInTheDocument();
-
-    // Expanding shows the injected context Markdown
-    await user.click(contextToggle);
-    expect(contextToggle).toHaveAttribute("aria-expanded", "true");
-    const contextContent = within(contextItem).getByTestId("project-t3-context-content");
-    expect(within(contextContent).getByText(/Subscriptions-first planning workspace/i)).toBeInTheDocument();
-    expect(within(contextContent).getByText(/BIT-11: Build Conversations screen \(blocked by BIT-10\)/i)).toBeInTheDocument();
-
-    // Collapsing hides it again
-    await user.click(contextToggle);
-    expect(contextToggle).toHaveAttribute("aria-expanded", "false");
-    expect(within(conv).queryByTestId("project-t3-context-content")).not.toBeInTheDocument();
-  });
 });
