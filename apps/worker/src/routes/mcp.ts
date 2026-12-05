@@ -17,6 +17,7 @@ import {
   assertHierarchyMutationAllowed,
   getLegacyHierarchyInventory,
   launchTaskInT3,
+  reconcileUmbrellaAfterChildNeedsHumanResolved,
   reportChildMerge,
   reportTaskT3GitMetadata,
   resolveEffectiveHierarchyMode,
@@ -200,6 +201,17 @@ export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
     // Resumes an umbrella task's T3 session waiting on the finished task (#BIT-141, #BIT-189).
     onTaskFinished: (task) => handBackFinishedTaskInBackground(c, task.id),
     onTaskNeedsHuman: (task) => handBackNeedsHumanTaskInBackground(c, task.id),
+    onTaskNeedsHumanResolved: (task) =>
+      reconcileUmbrellaAfterChildNeedsHumanResolved(t3Deps, task.id, {
+        actor: lastInitializedClientName ?? "mcp",
+      })
+        .then(() => undefined)
+        .catch((error: unknown) => {
+          console.error("reconciling umbrella after MCP needsHuman resolved failed", {
+            taskId: task.id,
+            error,
+          });
+        }),
     hierarchyMode: t3Deps.hierarchyMode,
     isLegacyHierarchyParent: async (parentTaskId) => {
       const run = await t3Deps.store.getAgentRunByTaskId(parentTaskId).catch(() => null);

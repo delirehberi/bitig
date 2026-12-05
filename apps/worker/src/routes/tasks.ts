@@ -26,6 +26,7 @@ import {
   handBackCompletedChildTask,
   handBackNeedsHumanChildTask,
   importExplicitHierarchy,
+  reconcileUmbrellaAfterChildNeedsHumanResolved,
   resolveEffectiveHierarchyMode,
   settleTaskT3Run,
   suggestTaskRunProfile,
@@ -250,7 +251,9 @@ export const tasksRouter = new Hono<AppEnv>()
       const approving = patch.pendingApproval === null;
       const reparenting = patch.parentId !== undefined;
       const settingNeedsHuman = typeof patch.needsHuman === "string" && patch.needsHuman.trim().length > 0;
-      const previous = finishing || approving || reparenting ? await storage.getTask(id) : null;
+      const clearingNeedsHuman = patch.needsHuman === null;
+      const previous =
+        finishing || approving || reparenting || clearingNeedsHuman ? await storage.getTask(id) : null;
       if (reparenting && previous) {
         const nextParentId = patch.parentId === null ? undefined : patch.parentId;
         if (nextParentId !== previous.parentId) {
@@ -264,6 +267,21 @@ export const tasksRouter = new Hono<AppEnv>()
       }
       if (patch.status === "archived" && previous?.status !== "archived") {
         await settleArchivedTaskInBackground(c, updated.id);
+      }
+      const resolvedChildNeedsHuman =
+        (clearingNeedsHuman && previous?.needsHuman !== undefined && updated.needsHuman === undefined) ||
+        (finishing && previous?.status !== patch.status && previous?.needsHuman !== undefined);
+      if (resolvedChildNeedsHuman) {
+        const actor =
+          c.req.header("X-Bitig-Actor") ?? c.req.header("X-Bitig-Agent") ?? c.get("user")?.displayName ?? "you";
+        await reconcileUmbrellaAfterChildNeedsHumanResolved(buildServiceDeps(c), updated.id, { actor }).catch(
+          (error: unknown) => {
+            console.error("reconciling umbrella after child needsHuman resolved failed", {
+              taskId: updated.id,
+              error,
+            });
+          },
+        );
       }
       if (finishing && previous?.status !== patch.status) {
         await handBackFinishedTaskInBackground(c, updated.id);
@@ -285,6 +303,18 @@ export const tasksRouter = new Hono<AppEnv>()
     const storage = c.get("storage");
     const id = c.req.param("id");
     const completed = await storage.completeTask(id, await statusChangeOptions(c, id, "done", "completeTask"));
+    if (completed.needsHuman !== undefined) {
+      const actor =
+        c.req.header("X-Bitig-Actor") ?? c.req.header("X-Bitig-Agent") ?? c.get("user")?.displayName ?? "you";
+      await reconcileUmbrellaAfterChildNeedsHumanResolved(buildServiceDeps(c), completed.id, { actor }).catch(
+        (error: unknown) => {
+          console.error("reconciling umbrella after completing needsHuman child failed", {
+            taskId: completed.id,
+            error,
+          });
+        },
+      );
+    }
     await handBackFinishedTaskInBackground(c, completed.id);
     return c.json(completed);
   })

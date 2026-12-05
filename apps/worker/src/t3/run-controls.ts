@@ -11,7 +11,13 @@ import {
   type RunMilestoneDetail,
   type T3TaskRunLiveResponse,
 } from "@bitig/core";
-import { createActiveT3McpClient, stopTaskT3Run, type T3ServiceDeps } from "./service";
+import { ignoreMissingT3Table } from "./provider-availability";
+import {
+  createActiveT3McpClient,
+  reconcileUmbrellaAfterChildNeedsHumanResolved,
+  stopTaskT3Run,
+  type T3ServiceDeps,
+} from "./service";
 
 const ACTIVE_STATES = new Set<AgentRun["state"]>(["working", "waiting_for_approval", "waiting_subagent"]);
 const PAUSED_STATES = new Set<AgentRun["state"]>(["finished", "stopped"]);
@@ -138,7 +144,13 @@ async function dispatchApproval(
   const now = deps.now?.() ?? Date.now();
   await deps.store.controls.setAwaitingApproval(run.id, null, now);
   if (run.state === "finished") await deps.store.updateAgentRunState(run.taskId, { state: "working", now });
-  return (await deps.store.getAgentRunByTaskId(run.taskId)) ?? run;
+  const updated = (await deps.store.getAgentRunByTaskId(run.taskId)) ?? run;
+  try {
+    await reconcileUmbrellaAfterChildNeedsHumanResolved(deps, run.taskId, { actor: options.actor, now });
+  } catch (error) {
+    console.error("reconciling umbrella after child approval failed", { taskId: run.taskId, error });
+  }
+  return updated;
 }
 
 async function dispatchControl(
@@ -170,6 +182,14 @@ async function dispatchControl(
     const now = deps.now?.() ?? Date.now();
     await deps.store.controls.setPauseRequested(run.id, false, now);
     await deps.store.updateAgentRunState(run.taskId, { state: "working", now });
+    try {
+      const parentRows = await ignoreMissingT3Table(deps.store.listAgentRunParentsForChild(run.taskId), []);
+      if (parentRows.some((row) => row.state === "needs_human")) {
+        await reconcileUmbrellaAfterChildNeedsHumanResolved(deps, run.taskId, { actor: options.actor, now });
+      }
+    } catch (error) {
+      console.error("reconciling umbrella after child resume failed", { taskId: run.taskId, error });
+    }
   }
   return (await deps.store.getAgentRunByTaskId(run.taskId)) ?? run;
 }
