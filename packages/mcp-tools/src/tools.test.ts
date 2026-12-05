@@ -1296,7 +1296,14 @@ describe("umbrella task child sessions (#BIT-141)", () => {
     const onTaskNeedsHuman = vi.fn<(task: { id: string; needsHuman?: string }) => Promise<void>>().mockResolvedValue(
       undefined,
     );
-    const { client, server } = await connect(storage, { startReadyChildren, onTaskNeedsHuman });
+    const onTaskNeedsHumanResolved = vi
+      .fn<(task: { id: string; needsHuman?: string }) => Promise<void>>()
+      .mockResolvedValue(undefined);
+    const { client, server } = await connect(storage, {
+      startReadyChildren,
+      onTaskNeedsHuman,
+      onTaskNeedsHumanResolved,
+    });
 
     try {
       const batchRes = await client.callTool({
@@ -1320,12 +1327,24 @@ describe("umbrella task child sessions (#BIT-141)", () => {
       expect(onTaskNeedsHuman).toHaveBeenCalledWith(
         expect.objectContaining({ id: child.id, needsHuman: "Need API key" }),
       );
+      expect(onTaskNeedsHumanResolved).not.toHaveBeenCalled();
 
       await client.callTool({
         name: "update_task",
         arguments: { id: "BIT-2", needsHuman: null },
       });
       expect(onTaskNeedsHuman).toHaveBeenCalledTimes(1);
+      expect(onTaskNeedsHumanResolved).toHaveBeenCalledTimes(1);
+      expect(onTaskNeedsHumanResolved).toHaveBeenCalledWith(
+        expect.objectContaining({ id: child.id }),
+      );
+
+      // A no-op clear on a task without needsHuman must not fire onTaskNeedsHumanResolved.
+      await client.callTool({
+        name: "update_task",
+        arguments: { id: "BIT-2", needsHuman: null },
+      });
+      expect(onTaskNeedsHumanResolved).toHaveBeenCalledTimes(1);
     } finally {
       await client.close();
       await server.close();

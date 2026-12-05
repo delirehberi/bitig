@@ -2933,6 +2933,311 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     expect((await store.getAgentRunByTaskId(umbrella.id))?.state).toBe("waiting_subagent");
   });
 
+  it("clears umbrella needsHuman and restores finished umbrella run when child pending question is answered, while protecting umbrella's own waiting_for_approval (#BIT-337)", async () => {
+    await connectT3Host();
+    const project = await createMappedBitigProject();
+    const store = new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID);
+    const now = Date.now();
+
+    const umbrella = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          title: "Umbrella waiting on child question",
+          status: "in_progress",
+          needsHuman: "Child A needs an answer",
+        }),
+      })
+    ).json<Task>();
+    const child = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          title: "Child A",
+          parentId: umbrella.id,
+          status: "in_progress",
+          needsHuman: "API: Use v2 endpoint?",
+        }),
+      })
+    ).json<Task>();
+
+    const [connection] = await store.listConnections();
+    if (!connection) throw new Error("Expected connected T3 host");
+
+    await store.saveAgentRun({
+      id: defaultIdGenerator(),
+      taskId: umbrella.id,
+      hostId: connection.id,
+      t3ProjectId: "t3-proj-bitig",
+      threadId: "thread-umb-337",
+      state: "finished",
+      startedAt: now,
+      updatedAt: now,
+    });
+    await store.saveAgentRun({
+      id: defaultIdGenerator(),
+      taskId: child.id,
+      hostId: connection.id,
+      t3ProjectId: "t3-proj-bitig",
+      threadId: "thread-child-337",
+      parentTaskId: umbrella.id,
+      state: "waiting_for_approval",
+      startedAt: now,
+      updatedAt: now,
+    });
+    await store.addAgentRunChild({
+      parentTaskId: umbrella.id,
+      childTaskId: child.id,
+      state: "needs_human",
+      startedAt: now,
+    });
+
+    mockState.pendingRequestIds = ["req-child-337"];
+    mockState.pendingQuestions = [{ id: "q-337", header: "API", question: "Use v2 endpoint?" }];
+
+    const respondRes = await request(`/api/tasks/${child.id}/t3-run/respond`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: "req-child-337", answers: { "q-337": "Yes" } }),
+    });
+    expect(respondRes.status).toBe(200);
+
+    const umbrellaAfterAnswer = await (await request(`/api/tasks/${umbrella.id}`)).json<Task>();
+    expect(umbrellaAfterAnswer.needsHuman).toBeUndefined();
+    expect((await store.getAgentRunChild(umbrella.id, child.id))?.state).toBe("running");
+    const umbrellaRunAfterAnswer = await store.getAgentRunByTaskId(umbrella.id);
+    expect(umbrellaRunAfterAnswer?.state).toBe("waiting_subagent");
+    expect(umbrellaRunAfterAnswer?.waitingForTaskId).toBe(child.id);
+
+    // If the umbrella itself is waiting_for_approval (its own T3 interactive question),
+    // clearing a child's needsHuman must NOT clear the umbrella's needsHuman.
+    await request(`/api/tasks/${child.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ needsHuman: "Child follow-up" }),
+    });
+    await request(`/api/tasks/${umbrella.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ needsHuman: "Umbrella own T3 question" }),
+    });
+    await store.updateAgentRunState(umbrella.id, { state: "waiting_for_approval", now: Date.now() });
+    await request(`/api/tasks/${child.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ needsHuman: null }),
+    });
+    const umbrellaStillWaiting = await (await request(`/api/tasks/${umbrella.id}`)).json<Task>();
+    expect(umbrellaStillWaiting.needsHuman).toBe("Umbrella own T3 question");
+  });
+
+  it("reconciles nested umbrella needsHuman when child needsHuman is cleared via REST or MCP and ignores no-op clears (#BIT-337)", async () => {
+    const project = await createMappedBitigProject();
+
+    const grandparent = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          title: "Grandparent umbrella",
+          status: "in_progress",
+          needsHuman: "Waiting on nested subtree",
+        }),
+      })
+    ).json<Task>();
+    const parent = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          parentId: grandparent.id,
+          title: "Parent umbrella",
+          status: "in_progress",
+          needsHuman: "Waiting on child tasks",
+        }),
+      })
+    ).json<Task>();
+    const unrelatedChild = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          parentId: parent.id,
+          title: "Unblocked child",
+          status: "in_progress",
+        }),
+      })
+    ).json<Task>();
+
+    // Editing a child that does NOT have needsHuman (sending needsHuman: null as the task form does)
+    // must NOT clear parent or grandparent needsHuman.
+    const noopPatch = await request(`/api/tasks/${unrelatedChild.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Unblocked child edited", needsHuman: null }),
+    });
+    expect(noopPatch.status).toBe(200);
+    expect((await (await request(`/api/tasks/${parent.id}`)).json<Task>()).needsHuman).toBe("Waiting on child tasks");
+    expect((await (await request(`/api/tasks/${grandparent.id}`)).json<Task>()).needsHuman).toBe("Waiting on nested subtree");
+
+    // Add two blocked children under parent.
+    const childA = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          parentId: parent.id,
+          title: "Blocked child A",
+          status: "in_progress",
+          needsHuman: "Need answer A",
+        }),
+      })
+    ).json<Task>();
+    const childB = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          parentId: parent.id,
+          title: "Blocked child B",
+          status: "in_progress",
+          needsHuman: "Need answer B",
+        }),
+      })
+    ).json<Task>();
+
+    // Clearing childA via REST keeps parent and grandparent blocked because childB still needs human.
+    expect(
+      (
+        await request(`/api/tasks/${childA.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ needsHuman: null }),
+        })
+      ).status,
+    ).toBe(200);
+    expect((await (await request(`/api/tasks/${childA.id}`)).json<Task>()).needsHuman).toBeUndefined();
+    expect((await (await request(`/api/tasks/${parent.id}`)).json<Task>()).needsHuman).toBe("Waiting on child tasks");
+    expect((await (await request(`/api/tasks/${grandparent.id}`)).json<Task>()).needsHuman).toBe("Waiting on nested subtree");
+
+    // Clearing the last blocked child (childB) via MCP update_task clears both parent and grandparent.
+    const mcpApp = new Hono<AppEnv>();
+    const config = parseConfig(env);
+    mcpApp.use("*", async (c, next) => {
+      c.set("config", config);
+      c.set("orgId", DEFAULT_ORGANISATION_ID);
+      c.set("orgRole", "owner");
+      c.set("storage", new D1Storage({ db: env.DB, orgId: DEFAULT_ORGANISATION_ID }));
+      c.set("t3Fetch", createMockT3Fetch(mockState));
+      await next();
+    });
+    mcpApp.route("/mcp", mcpRouter);
+
+    const mcpRes = await mcpApp.request(
+      `${BASE_URL}/mcp`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "update_task", arguments: { id: childB.id, needsHuman: null } },
+        }),
+      },
+      env,
+    );
+    expect(mcpRes.status).toBe(200);
+    expect((await (await request(`/api/tasks/${childB.id}`)).json<Task>()).needsHuman).toBeUndefined();
+    expect((await (await request(`/api/tasks/${parent.id}`)).json<Task>()).needsHuman).toBeUndefined();
+    expect((await (await request(`/api/tasks/${grandparent.id}`)).json<Task>()).needsHuman).toBeUndefined();
+  });
+
+  it("clears umbrella needsHuman, transitions needs_human child row to done, and resumes umbrella when a needs_human child completes (#BIT-337)", async () => {
+    await connectT3Host();
+    const project = await createMappedBitigProject();
+    const store = new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID);
+    const now = Date.now();
+
+    const umbrella = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          title: "Umbrella blocked on child",
+          status: "in_progress",
+          needsHuman: "Waiting on child completion",
+        }),
+      })
+    ).json<Task>();
+    const child = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          parentId: umbrella.id,
+          title: "Child blocked then completed",
+          status: "in_progress",
+          needsHuman: "Please clarify spec",
+        }),
+      })
+    ).json<Task>();
+
+    const [connection] = await store.listConnections();
+    if (!connection) throw new Error("Expected connected T3 host");
+
+    await store.saveAgentRun({
+      id: defaultIdGenerator(),
+      taskId: umbrella.id,
+      hostId: connection.id,
+      t3ProjectId: "t3-proj-bitig",
+      threadId: "thread-umb-complete-337",
+      state: "finished",
+      startedAt: now,
+      updatedAt: now,
+    });
+    await store.saveAgentRun({
+      id: defaultIdGenerator(),
+      taskId: child.id,
+      hostId: connection.id,
+      t3ProjectId: "t3-proj-bitig",
+      threadId: "thread-child-complete-337",
+      parentTaskId: umbrella.id,
+      state: "finished",
+      startedAt: now,
+      updatedAt: now,
+    });
+    await store.addAgentRunChild({
+      parentTaskId: umbrella.id,
+      childTaskId: child.id,
+      state: "needs_human",
+      startedAt: now,
+    });
+
+    const sendsBefore = mockState.toolCalls.filter((call) => call.name === "t3_thread_send").length;
+    const completeRes = await request(`/api/tasks/${child.id}/complete`, { method: "POST" });
+    expect(completeRes.status).toBe(200);
+
+    expect((await (await request(`/api/tasks/${umbrella.id}`)).json<Task>()).needsHuman).toBeUndefined();
+    expect((await store.getAgentRunChild(umbrella.id, child.id))?.state).toBe("done");
+    expect((await store.getAgentRunByTaskId(umbrella.id))?.state).toBe("working");
+    expect(mockState.toolCalls.filter((call) => call.name === "t3_thread_send").length).toBe(sendsBefore + 1);
+  });
+
   it("keeps a failed host's sessions as stale and reports the host error (BIT-218)", async () => {
     await connectT3Host();
     const project = await createMappedBitigProject();

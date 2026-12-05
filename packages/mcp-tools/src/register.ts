@@ -329,6 +329,12 @@ export interface RegisterBitigToolsOptions {
    */
   readonly onTaskNeedsHuman?: ((task: Task) => Promise<void>) | undefined;
   /**
+   * Optional callback run after `update_task` clears `needsHuman` (`needsHuman: null`) on a task
+   * that previously had `needsHuman` set (#BIT-337), so an umbrella parent can clear its own
+   * `needsHuman` and restore waiting state once no other open child needs a person.
+   */
+  readonly onTaskNeedsHumanResolved?: ((task: Task) => Promise<void>) | undefined;
+  /**
    * Optional lookup returning the umbrella parent task ID recorded on `taskId`'s T3 run (#BIT-141),
    * only when legacy parent-dependency exemption applies (#BIT-195).
    */
@@ -1114,7 +1120,8 @@ export function registerBitigTools(
         const patch =
           projectRef === undefined ? fields : { ...fields, projectId: await resolveProjectRef(storage, projectRef, opts) };
         const hasTaskPatch = Object.values(patch).some((value) => value !== undefined);
-        const planBefore = patch.checklist === undefined ? undefined : await storage.getTask(id, opts);
+        const taskBefore =
+          patch.checklist !== undefined || rest.needsHuman === null ? await storage.getTask(id, opts) : undefined;
         let task: Task;
         if (hasTaskPatch || runProfile === undefined) {
           task = await storage.updateTask(id, patch, opts);
@@ -1132,9 +1139,11 @@ export function registerBitigTools(
         if (rest.status !== undefined && FINISHED_STATUSES.has(rest.status)) await options?.onTaskFinished?.(task);
         if (typeof rest.needsHuman === "string" && rest.needsHuman.trim().length > 0) {
           await options?.onTaskNeedsHuman?.(task);
+        } else if (rest.needsHuman === null && taskBefore?.needsHuman !== undefined && task.needsHuman === undefined) {
+          await options?.onTaskNeedsHumanResolved?.(task);
         }
         await options?.recordRunMilestones?.(task.id, [
-          ...(planBefore ? planMilestones(planBefore.checklist, task.checklist) : []),
+          ...(patch.checklist !== undefined && taskBefore ? planMilestones(taskBefore.checklist, task.checklist) : []),
           ...(rest.needsHuman ? [{ kind: "blocked" as const, reason: rest.needsHuman }] : []),
         ]);
         const coded = await withCode(task, opts);

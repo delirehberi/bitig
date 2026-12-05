@@ -105,9 +105,16 @@ describe("approval gates (BIT-288)", () => {
   beforeEach(async () => {
     await applyD1Migrations(env.DB);
     await env.DB.batch(
-      ["run_milestones", "agent_runs", "t3_project_mappings", "t3_connections", "provider_health", "project_approval_gates", "task_approval_gates"].map(
-        (table) => env.DB.prepare(`DELETE FROM ${table}`),
-      ),
+      [
+        "agent_run_children",
+        "run_milestones",
+        "agent_runs",
+        "t3_project_mappings",
+        "t3_connections",
+        "provider_health",
+        "project_approval_gates",
+        "task_approval_gates",
+      ].map((table) => env.DB.prepare(`DELETE FROM ${table}`)),
     );
   });
 
@@ -185,5 +192,105 @@ describe("approval gates (BIT-288)", () => {
     expect((await fixture.answer({ action: "approve", approvalId: defaultIdGenerator() })).status).toBe(409);
     const idle = await fixture.storage.saveTask({ projectId: fixture.project.id, title: "No run" });
     expect(await fixture.tool("request_approval", { task: idle.id, action: "Delete x", reason: "y" })).toContain("no T3 run in progress");
+  });
+
+  it("clears umbrella needsHuman and restores waiting_subagent when a child approval gate is approved (#BIT-337)", async () => {
+    const fixture = await setup();
+    const now = Date.now();
+    const umbrella = await fixture.storage.saveTask({
+      projectId: fixture.project.id,
+      title: "Umbrella task",
+      status: "in_progress",
+      needsHuman: "Waiting on child approval",
+    });
+    await fixture.storage.updateTask(fixture.task.id, { parentId: umbrella.id });
+    await fixture.store.saveAgentRun({
+      id: defaultIdGenerator(),
+      taskId: umbrella.id,
+      hostId: fixture.run.hostId,
+      t3ProjectId: fixture.run.t3ProjectId,
+      threadId: "thread-umbrella-approve",
+      state: "finished",
+      startedAt: now,
+      updatedAt: now,
+    });
+    await fixture.store.addAgentRunChild({
+      parentTaskId: umbrella.id,
+      childTaskId: fixture.task.id,
+      state: "needs_human",
+      startedAt: now,
+    });
+
+    const approvalId = await fixture.requestApproval();
+    await fixture.store.updateAgentRunState(fixture.task.id, { state: "finished", now: Date.now() });
+
+    const approved = await fixture.answer({ action: "approve", approvalId });
+    expect(approved.status).toBe(200);
+
+    expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toBeUndefined();
+    expect((await fixture.storage.getTask(umbrella.id))?.needsHuman).toBeUndefined();
+    expect((await fixture.store.getAgentRunChild(umbrella.id, fixture.task.id))?.state).toBe("running");
+    const umbrellaRun = await fixture.store.getAgentRunByTaskId(umbrella.id);
+    expect(umbrellaRun?.state).toBe("waiting_subagent");
+    expect(umbrellaRun?.waitingForTaskId).toBe(fixture.task.id);
+  });
+
+  it("keeps umbrella needsHuman when a sibling child still needs human or the umbrella has its own approval gate (#BIT-337)", async () => {
+    const fixture = await setup();
+    const now = Date.now();
+    const umbrella = await fixture.storage.saveTask({
+      projectId: fixture.project.id,
+      title: "Umbrella with two children",
+      status: "in_progress",
+      needsHuman: "Waiting on children",
+    });
+    const sibling = await fixture.storage.saveTask({
+      projectId: fixture.project.id,
+      parentId: umbrella.id,
+      title: "Sibling still blocked",
+      status: "in_progress",
+      needsHuman: "Need sibling decision",
+    });
+    await fixture.storage.updateTask(fixture.task.id, { parentId: umbrella.id });
+    const umbrellaRunId = defaultIdGenerator();
+    await fixture.store.saveAgentRun({
+      id: umbrellaRunId,
+      taskId: umbrella.id,
+      hostId: fixture.run.hostId,
+      t3ProjectId: fixture.run.t3ProjectId,
+      threadId: "thread-umbrella-guards",
+      state: "finished",
+      startedAt: now,
+      updatedAt: now,
+    });
+    await fixture.store.addAgentRunChild({
+      parentTaskId: umbrella.id,
+      childTaskId: fixture.task.id,
+      state: "needs_human",
+      startedAt: now,
+    });
+
+    // Rejecting child's gate resumes the child, but umbrella keeps needsHuman while sibling is blocked.
+    const approvalId = await fixture.requestApproval();
+    await fixture.store.updateAgentRunState(fixture.task.id, { state: "finished", now: Date.now() });
+    const rejected = await fixture.answer({ action: "reject", approvalId, note: "Take another approach" });
+    expect(rejected.status).toBe(200);
+    expect((await fixture.storage.getTask(umbrella.id))?.needsHuman).toBe("Waiting on children");
+    expect((await fixture.store.getAgentRunChild(umbrella.id, fixture.task.id))?.state).toBe("running");
+    expect((await fixture.store.getAgentRunByTaskId(umbrella.id))?.state).toBe("waiting_subagent");
+
+    // If the umbrella also has its own pending approval gate, clearing the sibling must NOT clear umbrella needsHuman.
+    await fixture.store.controls.setAwaitingApproval(
+      umbrellaRunId,
+      { id: defaultIdGenerator(), gate: "delete_files", action: "Delete legacy dir", reason: "Umbrella own gate" },
+      Date.now(),
+    );
+    const clearSibling = await fixture.request(`/api/tasks/${sibling.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ needsHuman: null }),
+    });
+    expect(clearSibling.status).toBe(200);
+    expect((await fixture.storage.getTask(sibling.id))?.needsHuman).toBeUndefined();
+    expect((await fixture.storage.getTask(umbrella.id))?.needsHuman).toBe("Waiting on children");
   });
 });
