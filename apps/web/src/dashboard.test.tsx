@@ -916,7 +916,7 @@ describe("Dashboard routing", () => {
     expect(new URLSearchParams(window.location.search).get("awaiting")).toBeNull();
   });
 
-  it("keeps Backlog tasks out of the overview inbox", async () => {
+  it("lists Backlog tasks under Awaiting approval in the overview inbox, and approves one there", async () => {
     stubApi({
       projects: [PROJECT_A],
       tasks: [
@@ -924,11 +924,21 @@ describe("Dashboard routing", () => {
         { ...TASK_A, id: "01940000-0000-7000-8000-0000000000a3", title: "Agent idea", pendingApproval: true, needsHuman: "Worth it?" },
       ],
     });
+    const user = userEvent.setup();
     render(<App />);
 
     const inbox = await screen.findByRole("region", { name: /Needs you/ });
     expect(await within(inbox).findByText("Alpha task")).toBeInTheDocument();
-    expect(within(inbox).queryByText("Agent idea")).not.toBeInTheDocument();
+    const approvals = within(inbox).getByRole("region", { name: "Awaiting approval" });
+    expect(within(approvals).getByText("Agent idea")).toBeInTheDocument();
+    expect(within(inbox).queryByText("Worth it?")).not.toBeInTheDocument();
+
+    await user.click(within(approvals).getByRole("button", { name: /^Approve/ }));
+    await waitFor(() => {
+      const patchCall = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "PATCH");
+      expect(patchCall?.[0]).toContain("/api/tasks/01940000-0000-7000-8000-0000000000a3");
+      expect(JSON.parse(patchCall?.[1]?.body as string)).toEqual({ pendingApproval: null, status: "todo" });
+    });
   });
 
   it("opens a project's tasks from the Projects page", async () => {

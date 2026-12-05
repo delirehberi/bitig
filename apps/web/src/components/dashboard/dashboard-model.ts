@@ -16,6 +16,7 @@ export const ATTENTION_REASONS = [
   "needs_human",
   "agent_stopped",
   "review_done",
+  "awaiting_approval",
 ] as const;
 export type AttentionReason = (typeof ATTENTION_REASONS)[number];
 
@@ -65,15 +66,18 @@ export interface DashboardInput {
   readonly sessions: readonly ResolvedProjectActiveSession[];
 }
 
+/** Tasks in a shown project that are not archived, whether or not they wait for approval. */
+function shownTasks(projects: readonly Project[], tasks: readonly Task[]): Task[] {
+  const projectIds = new Set(projects.map((project) => project.id));
+  return tasks.filter((task) => projectIds.has(task.projectId) && task.status !== "archived");
+}
+
 /**
- * Tasks the dashboard considers: in a shown project, not archived, and not in Backlog
- * (`pendingApproval`). Backlog tasks wait for approval on the Tasks page, not here.
+ * Tasks the dashboard works on: shown and not in Backlog (`pendingApproval`). Backlog tasks only
+ * surface as `awaiting_approval` items until a person approves them.
  */
 function tasksInProjects(projects: readonly Project[], tasks: readonly Task[]): Task[] {
-  const projectIds = new Set(projects.map((project) => project.id));
-  return tasks.filter(
-    (task) => projectIds.has(task.projectId) && task.status !== "archived" && task.pendingApproval !== true,
-  );
+  return shownTasks(projects, tasks).filter((task) => task.pendingApproval !== true);
 }
 
 function compareAttention(a: AttentionItem, b: AttentionItem): number {
@@ -82,7 +86,8 @@ function compareAttention(a: AttentionItem, b: AttentionItem): number {
 
 /**
  * Everything waiting on a person, one row per task (its most urgent reason) plus one row per
- * project-level thread waiting for input. Sorted by reason, then longest waiting first.
+ * project-level thread waiting for input. Backlog tasks get a single `awaiting_approval` row.
+ * Sorted by reason, then longest waiting first.
  */
 export function buildAttentionItems({ projects, tasks, runs, sessions }: DashboardInput): AttentionItem[] {
   const projectsById = new Map(projects.map((project) => [project.id, project]));
@@ -169,7 +174,26 @@ export function buildAttentionItems({ projects, tasks, runs, sessions }: Dashboa
     }
   }
 
+  for (const task of shownTasks(projects, tasks)) {
+    if (task.pendingApproval === true) offer(taskItem(task, "awaiting_approval", task.updatedAt));
+  }
+
   return [...byTask.values(), ...threadItems].sort(compareAttention);
+}
+
+/** Count chips for the Needs you groups. Stalled tasks are not attention items, so they are counted apart. */
+export interface NeedsYouCounts {
+  readonly waitingOnYou: number;
+  readonly awaitingApproval: number;
+  readonly stalled: number;
+}
+
+export function countNeedsYou(items: readonly AttentionItem[], stalled: readonly StalledTask[]): NeedsYouCounts {
+  let awaitingApproval = 0;
+  for (const item of items) {
+    if (item.reason === "awaiting_approval") awaitingApproval += 1;
+  }
+  return { waitingOnYou: items.length - awaitingApproval, awaitingApproval, stalled: stalled.length };
 }
 
 /** Threads an agent is working on right now (including queued runs and umbrella sessions waiting on a child task), longest running first. */

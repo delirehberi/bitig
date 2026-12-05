@@ -23,7 +23,7 @@ const UNKNOWN_START_FAILURE = "Could not start T3 thread";
 const BUTTON_CLASS =
   "inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-1 text-2xs font-semibold text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink disabled:opacity-50 focus-visible:outline-focus";
 
-/** In-progress tasks nobody is working on. Renders nothing when there are none. */
+/** The Stalled group of Needs you: in-progress tasks nobody is working on. Renders nothing when there are none. */
 export function Stalled({ stalled, now, onStartT3Thread }: StalledProps) {
   const locationHref = useLocationHref();
   const [startStates, setStartStates] = useState<ReadonlyMap<string, StartState>>(new Map());
@@ -53,15 +53,12 @@ export function Stalled({ stalled, now, onStartT3Thread }: StalledProps) {
   }
 
   return (
-    <section
-      aria-labelledby="stalled-heading"
-      className="flex flex-col gap-4 rounded-lg border border-rule bg-paper p-6 shadow-xs"
-    >
-      <div className="flex items-center gap-2">
-        <TimerOff size={18} className="text-ink-3" aria-hidden="true" />
-        <h2 id="stalled-heading" className="m-0 font-display text-lg font-semibold text-ink">
+    <section aria-labelledby="stalled-heading" className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <TimerOff size={16} className="text-ink-3" aria-hidden="true" />
+        <h3 id="stalled-heading" className="m-0 font-display text-base font-semibold text-ink">
           Stalled
-        </h2>
+        </h3>
         <span className="rounded-pill bg-paper-3 px-2 py-0.5 font-mono text-xs font-semibold text-ink-2">
           {stalled.length}
         </span>

@@ -83,21 +83,33 @@ describe("Overview", () => {
     window.history.replaceState(null, "", "/app");
   });
 
-  it("lists what needs the person, most urgent first, with direct actions", async () => {
+  it("groups what needs the person, most urgent first, with direct actions", async () => {
     const user = userEvent.setup();
     const onArchiveTask = vi.fn();
-    renderOverview({ onArchiveTask });
+    const onApproveTask = vi.fn();
+    renderOverview({ onArchiveTask, onApproveTask });
 
     const inbox = screen.getByRole("region", { name: /Needs you/ });
-    const rows = within(inbox).getAllByRole("listitem");
+    expect(within(inbox).getByText("5")).toBeInTheDocument();
+
+    const waiting = within(inbox).getByRole("region", { name: "Waiting on you" });
+    const rows = within(waiting).getAllByRole("listitem");
     expect(rows.map((row) => row.getAttribute("data-reason"))).toEqual([
       "thread_waiting",
       "needs_human",
       "review_done",
     ]);
-    expect(within(inbox).getByText("3")).toBeInTheDocument();
-    // Backlog tasks wait for approval on the Tasks page, not in the inbox.
-    expect(within(inbox).queryByText("Proposed refactor")).not.toBeInTheDocument();
+    expect(within(waiting).getByText("3")).toBeInTheDocument();
+    expect(within(waiting).queryByText("Proposed refactor")).not.toBeInTheDocument();
+
+    const approvals = within(inbox).getByRole("region", { name: "Awaiting approval" });
+    expect(within(approvals).getByText("Proposed refactor")).toBeInTheDocument();
+    expect(within(approvals).getByRole("link", { name: "Open: ALP-3 Proposed refactor" })).toHaveAttribute(
+      "href",
+      "/app?task=ALP-3",
+    );
+    await user.click(within(approvals).getByRole("button", { name: "Approve ALP-3 Proposed refactor" }));
+    expect(onApproveTask).toHaveBeenCalledWith(expect.objectContaining({ id: BACKLOG.id }));
 
     expect(within(inbox).getByRole("link", { name: "Open ALP-1 Configure billing in T3" })).toHaveAttribute(
       "href",
