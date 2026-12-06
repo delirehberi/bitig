@@ -81,6 +81,60 @@ function extractFirstCleanTitleLine(raw: string): string {
   return "";
 }
 
+const DEFAULT_SHORT_TITLE = "Project message";
+const MIN_CLAUSE_WORDS = 3;
+
+function countWords(text: string): number {
+  return text.split(/\s+/).length;
+}
+
+/** The person's opening prompt, or the assistant's reply when the prompt is empty or just a greeting. */
+function pickTitleCandidate(promptOrTitle: string, assistantReply: string | undefined): string {
+  const fromPrompt = extractFirstCleanTitleLine(promptOrTitle);
+  const normalizedPrompt = fromPrompt.toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
+  const fromAssistant = assistantReply ? extractFirstCleanTitleLine(assistantReply) : "";
+  const isGenericPrompt = !fromPrompt || GENERIC_CONVERSATION_OPENERS.has(normalizedPrompt);
+  return isGenericPrompt && fromAssistant ? fromAssistant : fromPrompt || fromAssistant;
+}
+
+function stripTitleLeadIns(candidate: string): string {
+  let stripped = candidate;
+  for (const pattern of CONVERSATION_TITLE_LEAD_IN_PATTERNS) {
+    const next = stripped.replace(pattern, "").trim();
+    if (next && countWords(next) >= 2) {
+      stripped = next;
+    }
+  }
+  return stripped;
+}
+
+function keepFirstTitleClause(candidate: string): string {
+  const firstClause = candidate.split(/(?:[.!?;]\s+|\s+[—–-]\s+)/)[0]?.trim() ?? "";
+  return firstClause && countWords(firstClause) >= MIN_CLAUSE_WORDS ? firstClause : candidate;
+}
+
+function trimTrailingPunctuation(text: string): string {
+  return text.replace(/[,:;?.!-]+$/g, "");
+}
+
+function isTrailingStopWord(word: string | undefined): boolean {
+  const tail = (word ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return !tail || TRAILING_TITLE_STOP_WORDS.has(tail);
+}
+
+/** Cuts a title to `PROJECT_T3_SHORT_TITLE_MAX_WORDS` words, without ending on a stop word. */
+function limitTitleWords(candidate: string): string {
+  const words = candidate.split(/\s+/).filter((word) => word.length > 0);
+  if (words.length <= PROJECT_T3_SHORT_TITLE_MAX_WORDS) {
+    return words.join(" ").replace(/[,:;-]+$/g, "").trim();
+  }
+  const kept = words.slice(0, PROJECT_T3_SHORT_TITLE_MAX_WORDS);
+  while (kept.length > MIN_CLAUSE_WORDS && isTrailingStopWord(kept.at(-1))) {
+    kept.pop();
+  }
+  return trimTrailingPunctuation(kept.join(" ")).trim();
+}
+
 /**
  * Derives a readable 3–6 word title after the first assistant reply arrives (#BIT-273).
  * Uses the person's opening prompt (falling back to the assistant's reply when the prompt is just
@@ -90,56 +144,14 @@ export function deriveProjectT3ShortTitle(input: {
   readonly promptOrTitle: string;
   readonly assistantReply?: string | undefined;
 }): string {
-  const fromPrompt = extractFirstCleanTitleLine(input.promptOrTitle);
-  const normalizedPrompt = fromPrompt.toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
-  const fromAssistant = input.assistantReply ? extractFirstCleanTitleLine(input.assistantReply) : "";
-  let candidate =
-    (!fromPrompt || GENERIC_CONVERSATION_OPENERS.has(normalizedPrompt)) && fromAssistant
-      ? fromAssistant
-      : fromPrompt || fromAssistant;
-  if (!candidate) {
-    return "Project message";
-  }
-
-  let strippedPrefix = false;
-  for (const pattern of CONVERSATION_TITLE_LEAD_IN_PATTERNS) {
-    const next = candidate.replace(pattern, "").trim();
-    if (next && next !== candidate && next.split(/\s+/).length >= 2) {
-      candidate = next;
-      strippedPrefix = true;
-    }
-  }
-
-  const firstClause = candidate.split(/(?:[.!?;]\s+|\s+[\u2014\u2013-]\s+)/)[0]?.trim() ?? "";
-  if (firstClause && firstClause.split(/\s+/).length >= 3) {
-    candidate = firstClause;
-  }
-
-  const words = candidate.split(/\s+/).filter((word) => word.length > 0);
-  let result: string;
-  if (words.length > PROJECT_T3_SHORT_TITLE_MAX_WORDS) {
-    const kept = words.slice(0, PROJECT_T3_SHORT_TITLE_MAX_WORDS);
-    kept[kept.length - 1] = (kept[kept.length - 1] ?? "").replace(/[,:;?.!-]+$/g, "");
-    while (kept.length > 3) {
-      const tail = (kept[kept.length - 1] ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-      if (!tail || TRAILING_TITLE_STOP_WORDS.has(tail)) {
-        kept.pop();
-      } else {
-        kept[kept.length - 1] = (kept[kept.length - 1] ?? "").replace(/[,:;?.!-]+$/g, "");
-        break;
-      }
-    }
-    result = kept.join(" ").replace(/[,:;?.!-]+$/g, "").trim();
-  } else {
-    result = words.join(" ").replace(/[,:;-]+$/g, "").trim();
-  }
-
-  if (strippedPrefix && result.length > 0) {
+  const candidate = pickTitleCandidate(input.promptOrTitle, input.assistantReply);
+  const stripped = stripTitleLeadIns(candidate);
+  let result = limitTitleWords(keepFirstTitleClause(stripped));
+  if (stripped !== candidate) {
     result = `${result.charAt(0).toUpperCase()}${result.slice(1)}`;
   }
-
   if (!result) {
-    return "Project message";
+    return DEFAULT_SHORT_TITLE;
   }
   return result.length <= PROJECT_T3_SHORT_TITLE_MAX_CHARS
     ? result

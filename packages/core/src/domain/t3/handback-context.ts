@@ -49,6 +49,43 @@ function formatChildGitHandbackLines(git: T3GitMetadata | undefined): string[] {
   return lines;
 }
 
+function formatPathList(paths: readonly string[]): string {
+  return paths.map((path) => `\`${path}\``).join(", ");
+}
+
+function formatOutOfBoundsLines(input: T3SubagentHandbackInput): string[] {
+  const { declaredTouches = [], outOfBoundsPaths = [] } = input;
+  if (outOfBoundsPaths.length === 0) return [];
+  const declaredInfo = declaredTouches.length > 0 ? ` (declared touches: ${formatPathList(declaredTouches)})` : "";
+  return [`- Warning — left declared paths${declaredInfo}: ${formatPathList(outOfBoundsPaths)} — merge with care`];
+}
+
+function formatChecklistLines(checklist: NonNullable<Task["checklist"]>): string[] {
+  if (checklist.length === 0) return [];
+  const done = checklist.filter((item) => item.done).length;
+  const hidden = checklist.length - T3_HANDBACK_CHECKLIST_MAX;
+  return [
+    `- Checklist: ${String(done)}/${String(checklist.length)} done`,
+    ...checklist.slice(0, T3_HANDBACK_CHECKLIST_MAX).map((item) => `  - [${item.done ? "x" : " "}] ${item.text}`),
+    ...(hidden > 0 ? [`  - …and ${String(hidden)} more`] : []),
+  ];
+}
+
+function formatCheckpointLines(checkpoint: Checkpoint | undefined): string[] {
+  if (!checkpoint) return [];
+  const { summary, modifiedArtifacts, decisionsMade } = checkpoint.stateSnapshot;
+  const lines = [
+    `- Latest checkpoint (step ${String(checkpoint.stepIndex)}): ${truncateText(summary, T3_HANDBACK_TEXT_MAX)}`,
+  ];
+  if (modifiedArtifacts.length > 0) {
+    lines.push(`  - Modified: ${truncateText(modifiedArtifacts.join(", "), T3_HANDBACK_TEXT_MAX)}`);
+  }
+  if (decisionsMade.length > 0) {
+    lines.push(`  - Decisions: ${truncateText(decisionsMade.join("; "), T3_HANDBACK_TEXT_MAX)}`);
+  }
+  return lines;
+}
+
 /** The child task's completion context: status, git state, out-of-bounds warning, checklist, latest checkpoint, and final agent comment. */
 export function buildT3SubagentContext(
   input: T3SubagentHandbackInput,
@@ -60,41 +97,10 @@ export function buildT3SubagentContext(
     `- Status: ${child.status}`,
     ...extraLines,
     ...formatChildGitHandbackLines(input.gitMetadata),
+    ...formatOutOfBoundsLines(input),
+    ...formatChecklistLines(child.checklist ?? []),
+    ...formatCheckpointLines(input.checkpoint),
   ];
-
-  if (input.outOfBoundsPaths && input.outOfBoundsPaths.length > 0) {
-    const declaredInfo =
-      input.declaredTouches && input.declaredTouches.length > 0
-        ? ` (declared touches: ${input.declaredTouches.map((p) => `\`${p}\``).join(", ")})`
-        : "";
-    lines.push(
-      `- Warning — left declared paths${declaredInfo}: ${input.outOfBoundsPaths.map((p) => `\`${p}\``).join(", ")} — merge with care`,
-    );
-  }
-
-  const checklist = child.checklist ?? [];
-  if (checklist.length > 0) {
-    const done = checklist.filter((item) => item.done).length;
-    lines.push(`- Checklist: ${String(done)}/${String(checklist.length)} done`);
-    for (const item of checklist.slice(0, T3_HANDBACK_CHECKLIST_MAX)) {
-      lines.push(`  - [${item.done ? "x" : " "}] ${item.text}`);
-    }
-    const hidden = checklist.length - T3_HANDBACK_CHECKLIST_MAX;
-    if (hidden > 0) {
-      lines.push(`  - \u2026and ${String(hidden)} more`);
-    }
-  }
-
-  const snapshot = input.checkpoint?.stateSnapshot;
-  if (snapshot) {
-    lines.push(`- Latest checkpoint (step ${String(input.checkpoint.stepIndex)}): ${truncateText(snapshot.summary, T3_HANDBACK_TEXT_MAX)}`);
-    if (snapshot.modifiedArtifacts.length > 0) {
-      lines.push(`  - Modified: ${truncateText(snapshot.modifiedArtifacts.join(", "), T3_HANDBACK_TEXT_MAX)}`);
-    }
-    if (snapshot.decisionsMade.length > 0) {
-      lines.push(`  - Decisions: ${truncateText(snapshot.decisionsMade.join("; "), T3_HANDBACK_TEXT_MAX)}`);
-    }
-  }
 
   const sections = [lines.join("\n")];
   if (input.finalComment) {

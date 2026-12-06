@@ -6,11 +6,26 @@ import {
 } from "./live";
 import type { AgentRunState } from "./run-states";
 
-/**
- * Maps a T3 thread's live read state, pending requests, and pending background work onto Bitig's
- * display-only `AgentRunState`. Never mutates the Bitig task's status.
- */
-export function deriveLiveAgentRunState(input: {
+/** T3 statuses of a run or thread that did not complete. */
+const ENDED_STATUS_STATES: ReadonlyMap<string, AgentRunState> = new Map([
+  ["failed", "failed"],
+  ["rolled_back", "failed"],
+  ["interrupted", "stopped"],
+  ["cancelled", "stopped"],
+]);
+
+/** Thread statuses that decide the Bitig state on their own. */
+const THREAD_STATUS_STATES: ReadonlyMap<string, AgentRunState> = new Map([
+  ...ENDED_STATUS_STATES,
+  ["running", "working"],
+  ["starting", "working"],
+  ["preparing", "working"],
+  ["queued", "working"],
+  ["pending", "working"],
+  ["waiting", "working"],
+]);
+
+interface LiveAgentRunStateInput {
   readonly threadStatus?: string | null | undefined;
   readonly activeRunId?: string | null | undefined;
   readonly pendingRequestCount?: number | undefined;
@@ -21,61 +36,68 @@ export function deriveLiveAgentRunState(input: {
   readonly thread?: T3ThreadSummary | undefined;
   readonly recentRuns?: readonly T3RunSummary[] | undefined;
   readonly pendingRequestIds?: readonly string[] | undefined;
-}): AgentRunState {
-  const threadStatus = input.threadStatus ?? input.thread?.status ?? undefined;
-  const activeRunId = input.activeRunId ?? input.thread?.activeRunId ?? undefined;
-  const pendingRequestCount = input.pendingRequestCount ?? input.thread?.pendingRequestCount;
-  const latestRun = input.recentRuns?.[0];
-  const latestRunStatus = input.latestRunStatus ?? latestRun?.status ?? latestRun?.state ?? undefined;
-  const pendingIds = input.pendingQuestionIds ?? input.pendingRequestIds;
-  const pendingBackgroundTasks = input.pendingBackgroundTasks ?? input.thread?.pendingBackgroundTasks;
-  const hasPendingBackgroundWork =
-    pendingBackgroundTasks?.some((task) => {
-      const id = task.taskId.trim();
-      return id.length > 0 && !isPullRequestWatchBackgroundTaskId(id);
-    }) ?? false;
+}
 
-  if (
-    (pendingIds && pendingIds.length > 0) ||
-    (pendingRequestCount !== undefined && pendingRequestCount > 0)
-  ) {
-    return "waiting_for_approval";
-  }
+function hasPendingRequests(input: LiveAgentRunStateInput): boolean {
+  const pendingIds = input.pendingQuestionIds ?? input.pendingRequestIds ?? [];
+  const pendingRequestCount = input.pendingRequestCount ?? input.thread?.pendingRequestCount ?? 0;
+  return pendingIds.length > 0 || pendingRequestCount > 0;
+}
 
-  const status = threadStatus ?? latestRunStatus ?? undefined;
-  switch (status) {
-    case "running":
-    case "starting":
-    case "preparing":
-    case "queued":
-    case "pending":
-    case "waiting":
-      return "working";
-    case "failed":
-    case "rolled_back":
-      return "failed";
-    case "interrupted":
-    case "cancelled":
-      return "stopped";
-    case "completed":
-      return hasPendingBackgroundWork ? "working" : "finished";
-    case "idle":
-      if (latestRunStatus === "failed" || latestRunStatus === "rolled_back") {
-        return "failed";
-      }
-      if (latestRunStatus === "interrupted" || latestRunStatus === "cancelled") {
-        return "stopped";
-      }
-      if (hasPendingBackgroundWork) {
-        return "working";
-      }
-      if (latestRunStatus === "completed" || input.settled === true) {
-        return "finished";
-      }
-      return activeRunId ? "working" : "finished";
-    default:
-      if (activeRunId || hasPendingBackgroundWork) return "working";
-      if (input.settled === true) return "finished";
-      return "working";
-  }
+/** Background work the agent waits on; a pull request watch does not keep the run working. */
+function hasPendingBackgroundWork(input: LiveAgentRunStateInput): boolean {
+  const tasks = input.pendingBackgroundTasks ?? input.thread?.pendingBackgroundTasks ?? [];
+  return tasks.some((task) => {
+    const id = task.taskId.trim();
+    return id.length > 0 && !isPullRequestWatchBackgroundTaskId(id);
+  });
+}
+
+interface ResolvedThreadStatus {
+  readonly status: string;
+  readonly latestRunStatus: string;
+  readonly hasActiveRun: boolean;
+}
+
+function resolveLatestRunStatus({ latestRunStatus, recentRuns }: LiveAgentRunStateInput): string {
+  const latestRun = recentRuns?.[0];
+  return latestRunStatus ?? latestRun?.status ?? latestRun?.state ?? "";
+}
+
+function resolveThreadStatus(input: LiveAgentRunStateInput): ResolvedThreadStatus {
+  const latestRunStatus = resolveLatestRunStatus(input);
+  return {
+    status: input.threadStatus ?? input.thread?.status ?? latestRunStatus,
+    latestRunStatus,
+    hasActiveRun: Boolean(input.activeRunId ?? input.thread?.activeRunId),
+  };
+}
+
+function deriveIdleThreadState(
+  { latestRunStatus, hasActiveRun }: ResolvedThreadStatus,
+  backgroundWork: boolean,
+  settled: boolean,
+): AgentRunState {
+  const ended = ENDED_STATUS_STATES.get(latestRunStatus);
+  if (ended) return ended;
+  if (backgroundWork) return "working";
+  if (latestRunStatus === "completed" || settled) return "finished";
+  return hasActiveRun ? "working" : "finished";
+}
+
+/**
+ * Maps a T3 thread's live read state, pending requests, and pending background work onto Bitig's
+ * display-only `AgentRunState`. Never mutates the Bitig task's status.
+ */
+export function deriveLiveAgentRunState(input: LiveAgentRunStateInput): AgentRunState {
+  if (hasPendingRequests(input)) return "waiting_for_approval";
+
+  const resolved = resolveThreadStatus(input);
+  const backgroundWork = hasPendingBackgroundWork(input);
+  const settled = input.settled === true;
+  const known = THREAD_STATUS_STATES.get(resolved.status);
+  if (known) return known;
+  if (resolved.status === "completed") return backgroundWork ? "working" : "finished";
+  if (resolved.status === "idle") return deriveIdleThreadState(resolved, backgroundWork, settled);
+  return settled && !resolved.hasActiveRun && !backgroundWork ? "finished" : "working";
 }

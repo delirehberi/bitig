@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TaskActorSchema } from "../schemas";
+import type { TaskActorSchema } from "../schemas";
 import type { Task } from "../types";
 import type { ProviderHealthEntry, T3ContinueModelOption } from "../provider-failover";
 import { BitigError, ERROR_CODES } from "../errors";

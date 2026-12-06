@@ -16,50 +16,68 @@ function throwUrlValidationError(rawUrl: string, message: string): never {
   ]);
 }
 
+interface McpUrlParts {
+  readonly scheme: string;
+  readonly userInfo: string;
+  readonly hostname: string;
+  readonly port: string;
+  readonly pathname: string;
+  readonly query: string;
+  readonly hash: string;
+}
+
+const DEFAULT_PORTS: ReadonlyMap<string, string> = new Map([
+  ["https", "443"],
+  ["http", "80"],
+]);
+
+function splitMcpUrl(rawUrl: string): McpUrlParts | undefined {
+  const match = HTTP_URL_PATTERN.exec(rawUrl.trim());
+  if (!match) return undefined;
+  const group = (index: number): string => match[index] ?? "";
+  return {
+    scheme: group(1).toLowerCase(),
+    userInfo: group(2),
+    hostname: group(3).toLowerCase(),
+    port: group(4),
+    pathname: group(5),
+    query: group(6),
+    hash: group(7),
+  };
+}
+
+function isAllowedMcpScheme({ scheme, hostname }: McpUrlParts): boolean {
+  return scheme === "https" || (scheme === "http" && LOOPBACK_HOSTS.has(hostname));
+}
+
+function mcpUrlOrigin({ scheme, hostname, port }: McpUrlParts): string {
+  const isDefaultPort = port === "" || port === DEFAULT_PORTS.get(scheme);
+  return `${scheme}://${isDefaultPort ? hostname : `${hostname}:${port}`}`;
+}
+
 /**
  * Validates and normalizes a T3 Connect `/mcp` URL.
  * Requires HTTPS (or HTTP on localhost / 127.0.0.1 / [::1] for local testing) and `/mcp` path.
  */
 export function normalizeT3McpUrl(rawUrl: string): { mcpUrl: string; origin: string } {
-  const trimmed = rawUrl.trim();
-  const match = HTTP_URL_PATTERN.exec(trimmed);
-  if (!match) {
+  const parts = splitMcpUrl(rawUrl);
+  if (!parts) {
     throwUrlValidationError(rawUrl, "T3 MCP URL must be a valid URL (e.g. https://<host>/mcp)");
   }
-
-  const scheme = (match[1] ?? "").toLowerCase();
-  const userInfo = (match[2] ?? "");
-  const hostname = (match[3] ?? "").toLowerCase();
-  const port = (match[4] ?? "");
-  const pathname = (match[5] ?? "");
-  const query = (match[6] ?? "");
-  const hash = (match[7] ?? "");
-
-  if (userInfo !== "") {
+  if (parts.userInfo !== "") {
     throwUrlValidationError(rawUrl, "T3 MCP URL must not contain credentials");
   }
-
-  const isHttps = scheme === "https";
-  const isLoopbackHttp = scheme === "http" && LOOPBACK_HOSTS.has(hostname);
-  if (!isHttps && !isLoopbackHttp) {
+  if (!isAllowedMcpScheme(parts)) {
     throwUrlValidationError(rawUrl, "T3 MCP URL must use https:// (or http:// on localhost)");
   }
-
-  if (query !== "" || hash !== "") {
+  if (parts.query !== "" || parts.hash !== "") {
     throwUrlValidationError(rawUrl, "T3 MCP URL must not contain query parameters or fragments");
   }
 
-  const defaultPort = (scheme === "https" && port === "443") || (scheme === "http" && port === "80");
-  const hostAuthority = port !== "" && !defaultPort ? `${hostname}:${port}` : hostname;
-  const origin = `${scheme}://${hostAuthority}`;
-
-  const cleanPath = pathname.replace(/\/+$/u, "");
-  if (cleanPath === "" || cleanPath === "/mcp") {
-    return {
-      origin,
-      mcpUrl: `${origin}/mcp`,
-    };
+  const cleanPath = parts.pathname.replace(/\/+$/u, "");
+  if (cleanPath !== "" && cleanPath !== "/mcp") {
+    throwUrlValidationError(rawUrl, "T3 MCP URL path must be /mcp");
   }
-
-  throwUrlValidationError(rawUrl, "T3 MCP URL path must be /mcp");
+  const origin = mcpUrlOrigin(parts);
+  return { origin, mcpUrl: `${origin}/mcp` };
 }

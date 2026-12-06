@@ -1,8 +1,5 @@
-import {
-  PROJECT_T3_CONTEXT_CLOSE_TAG,
-  PROJECT_T3_CONTEXT_OPEN_TAG,
-  sanitizePlanningContextText,
-} from "./project-context";
+import { sanitizePlanningContextText } from "./planning-text";
+import { PROJECT_T3_CONTEXT_CLOSE_TAG, PROJECT_T3_CONTEXT_OPEN_TAG } from "./project-context";
 import { DEFAULT_PROJECT_T3_THREAD_MODE, type ProjectT3ThreadMode } from "./project-thread";
 
 /** A label for the project in prompts, e.g. `"Bitig" (BIT)`. */
