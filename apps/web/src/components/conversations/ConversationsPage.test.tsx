@@ -9,6 +9,7 @@ import {
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TaskMentionsContext } from "../../domain/task-mentions";
 import type { ConversationsRoute } from "../../routing/router";
 import {
   fetchProjectT3ThreadMessages,
@@ -22,7 +23,7 @@ import {
   updateProjectT3Thread,
 } from "../../services/t3";
 import { MemoryStorage } from "../../test/notification-fixtures";
-import { CONVERSATION_SEEN_STORAGE_KEY } from "./conversation-model";
+import { CONVERSATION_SEEN_STORAGE_KEY, saveConversationTaskSeed } from "./conversation-model";
 import { ConversationsPage } from "./ConversationsPage";
 import { CONVERSATION_POLL_INTERVAL_MS } from "./useConversationMessages";
 
@@ -707,5 +708,116 @@ describe("ConversationsPage (BIT-272)", () => {
 
     await user.click(screen.getByRole("button", { name: "Reset" }));
     expect(visibleTitles()).toHaveLength(3);
+  });
+
+  it("opens the new conversation composer directly when ?new=1 is in the URL (BIT-274)", async () => {
+    mockReady([], [PROJECT, GARDEN]);
+    window.history.replaceState(null, "", "/projects/GAR/conversations?new=1");
+
+    renderPage({ name: "project_conversations", projectKey: "GAR" }, [PROJECT, GARDEN]);
+
+    expect(await screen.findByRole("heading", { name: "New planning conversation" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Project")).toHaveValue(GARDEN.id);
+    expect(screen.getByLabelText("First message of the new conversation")).toHaveValue("");
+  });
+
+  it("seeds task code and description into the first prompt and links the task in the right rail (BIT-274)", async () => {
+    mockReady();
+    saveConversationTaskSeed({
+      code: "BIT-168",
+      title: "Add a full-page task detail view",
+      description: "The task detail modal has outgrown a dialog.",
+      status: "in_progress",
+    });
+    window.history.replaceState(null, "", "/projects/BIT/conversations?new=1&discuss=BIT-168");
+
+    const created = makeThread({
+      id: "01940000-0000-7000-8000-0000000000f9",
+      threadId: "thread-discuss-168",
+      title: "#BIT-168: Add a full-page task detail view",
+      mode: "planning",
+    });
+    vi.mocked(startProjectT3Thread).mockResolvedValue(created);
+    vi.mocked(fetchProjectT3ThreadMessages).mockResolvedValue({
+      thread: created,
+      messages: [
+        message(
+          0,
+          "user",
+          "#BIT-168: Add a full-page task detail view\n\nThe task detail modal has outgrown a dialog.\n\nBreak this into steps.",
+        ),
+        message(1, "assistant", "Here is a step-by-step breakdown."),
+      ],
+      nextPosition: 1,
+      hasMore: false,
+    });
+
+    const resolveMention = (code: string) =>
+      code === "BIT-168"
+        ? { code: "BIT-168", title: "Add a full-page task detail view", status: "in_progress" as const }
+        : undefined;
+
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <TaskMentionsContext.Provider value={resolveMention}>
+        <ConversationsPage
+          route={{ name: "project_conversations", projectKey: "BIT" }}
+          projects={[PROJECT]}
+          isProjectsLoading={false}
+        />
+      </TaskMentionsContext.Provider>,
+    );
+
+    const promptBox = await screen.findByLabelText("First message of the new conversation");
+    expect(promptBox).toHaveValue(
+      "#BIT-168: Add a full-page task detail view\n\nThe task detail modal has outgrown a dialog.\n\n",
+    );
+
+    // Linked in the right rail immediately while composing
+    const composingRail = screen.getByRole("complementary", { name: "Conversation details" });
+    const composingLinked = within(composingRail).getByRole("list", { name: "Linked tasks" });
+    const composingTaskLink = within(composingLinked).getByRole("link", {
+      name: /BIT-168.*Add a full-page task detail view/,
+    });
+    expect(composingTaskLink).toHaveAttribute("href", "/tasks/BIT-168");
+
+    await user.type(promptBox, "Break this into steps.");
+    await user.click(screen.getByRole("button", { name: "Start conversation" }));
+
+    expect(startProjectT3Thread).toHaveBeenCalledWith(PROJECT.id, {
+      prompt:
+        "#BIT-168: Add a full-page task detail view\n\nThe task detail modal has outgrown a dialog.\n\nBreak this into steps.",
+      mode: "planning",
+      workspaceStrategy: "root",
+    });
+    expect(window.location.pathname).toBe(`/projects/BIT/conversations/${created.id}`);
+    expect(window.location.search).toBe("");
+
+    rerender(
+      <TaskMentionsContext.Provider value={resolveMention}>
+        <ConversationsPage
+          route={{ name: "project_conversations", projectKey: "BIT", threadId: created.id }}
+          projects={[PROJECT]}
+          isProjectsLoading={false}
+        />
+      </TaskMentionsContext.Provider>,
+    );
+
+    expect(await screen.findByText("Here is a step-by-step breakdown.")).toBeInTheDocument();
+
+    // Still linked in the right rail after opening and even after renaming the thread title
+    const renamed: ProjectT3Thread = { ...created, title: "Task detail layout plan", titleSource: "manual" };
+    vi.mocked(updateProjectT3Thread).mockResolvedValueOnce(renamed);
+    await user.click(screen.getByRole("button", { name: "Rename conversation" }));
+    const titleInput = screen.getByLabelText("Conversation title");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Task detail layout plan{Enter}");
+    expect(await screen.findByRole("heading", { name: "Task detail layout plan" })).toBeInTheDocument();
+
+    const activeRail = screen.getByRole("complementary", { name: "Conversation details" });
+    const activeLinked = within(activeRail).getByRole("list", { name: "Linked tasks" });
+    expect(
+      within(activeLinked).getByRole("link", { name: /BIT-168.*Add a full-page task detail view/ }),
+    ).toHaveAttribute("href", "/tasks/BIT-168");
   });
 });

@@ -7,6 +7,7 @@ import {
   FolderKanban,
   ListTodo,
   MessageSquare,
+  MessagesSquare,
   Play,
   Server,
   Square,
@@ -18,6 +19,7 @@ import { dispatchRealtimeEvent } from "../../hooks/useRealtime";
 import { Link } from "../../routing/Link";
 import { taskHref, useLocationHref } from "../../routing/router";
 import { dispatchTaskT3Run, stopTaskT3Run } from "../../services/t3";
+import { newConversationHref } from "../conversations/conversation-model";
 import { T3GitBadges } from "../tasks/T3GitBadges";
 import type { ResolvedProjectActiveSession } from "./activeSessions";
 import { ResourceLinks } from "./Resources";
@@ -452,16 +454,25 @@ export function ProjectCard({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            onSelect(project.id);
-          }}
-          className="flex items-center gap-1 text-xs font-semibold text-accent-ink hover:underline focus-visible:outline-focus"
-        >
-          <FolderKanban size={ICON_SIZE} />
-          View tasks
-        </button>
+        <div className="flex items-center gap-3">
+          <Link
+            href={newConversationHref(project)}
+            className="flex items-center gap-1 text-xs font-semibold text-accent-ink hover:underline focus-visible:outline-focus"
+          >
+            <MessagesSquare size={ICON_SIZE} aria-hidden="true" />
+            Discuss
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              onSelect(project.id);
+            }}
+            className="flex items-center gap-1 text-xs font-semibold text-accent-ink hover:underline focus-visible:outline-focus"
+          >
+            <FolderKanban size={ICON_SIZE} />
+            View tasks
+          </button>
+        </div>
       </div>
     </article>
   );

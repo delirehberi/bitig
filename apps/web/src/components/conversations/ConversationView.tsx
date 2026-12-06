@@ -20,6 +20,7 @@ import {
   type ProjectT3Thread,
   type T3ModelCapability,
   type T3ModelSelection,
+  type T3ThreadMessage,
   type UpdateProjectT3ThreadInput,
 } from "@bitig/core";
 import { formatTimeAgo } from "../../domain/time-ago";
@@ -41,6 +42,7 @@ export interface ConversationViewProps {
   readonly capabilities: readonly T3ModelCapability[];
   readonly onThreadUpdated: (thread: ProjectT3Thread) => void;
   readonly onUpdateThread: (patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>;
+  readonly onMessagesChange?: ((threadId: string, messages: readonly T3ThreadMessage[]) => void) | undefined;
   /** Returns to the conversation list on phones, where the list and the conversation are separate screens. */
   readonly onBack: () => void;
   readonly isRailOpen: boolean;
@@ -58,6 +60,7 @@ export function ConversationView({
   capabilities,
   onThreadUpdated,
   onUpdateThread,
+  onMessagesChange,
   onBack,
   isRailOpen,
   onToggleRail,
@@ -83,6 +86,10 @@ export function ConversationView({
   const hasStopReason = (thread.state === "failed" || thread.state === "stopped") && Boolean(thread.stopReason);
   const isPinned = Boolean(thread.pinnedAt);
   const isArchived = Boolean(thread.archivedAt);
+
+  useEffect(() => {
+    onMessagesChange?.(thread.id, messages);
+  }, [thread.id, messages, onMessagesChange]);
 
   // Keep the newest message in view, like a chat: the message area is the only part that scrolls.
   useEffect(() => {

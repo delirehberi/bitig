@@ -1,10 +1,11 @@
-import type { AgentRun, Project, StorageMode, T3ProjectActiveSession, Task } from "@bitig/core";
+import type { AgentRun, Project, ProjectT3Thread, StorageMode, T3ProjectActiveSession, Task } from "@bitig/core";
 import { useMemo } from "react";
 import { dispatchRealtimeEvent } from "../hooks/useRealtime";
 import { useT3Runs } from "../hooks/useT3Runs";
 import { Link } from "../routing/Link";
 import { hrefFor } from "../routing/router";
 import { dispatchTaskT3Run, startTaskT3Run, stopTaskT3Run } from "../services/t3";
+import { DashboardConversations } from "./dashboard/DashboardConversations";
 import { buildAttentionItems, findStalledTasks, workingSessions } from "./dashboard/dashboard-model";
 import { NeedsYou } from "./dashboard/NeedsYou";
 import { Stalled } from "./dashboard/Stalled";
@@ -31,6 +32,8 @@ interface OverviewProps {
   /** T3 runs and sessions supplied by the caller (tests); the dashboard loads them itself otherwise. */
   readonly agentRuns?: readonly AgentRun[];
   readonly activeSessions?: readonly T3ProjectActiveSession[];
+  /** Conversations supplied by the caller (tests); DashboardConversations loads them otherwise (#BIT-274). */
+  readonly conversations?: readonly ProjectT3Thread[];
   /** The current time; tests pass a fixed one. */
   readonly now?: Date;
   /** Known T3 connection for the work queue prompt (tests); the prompt checks it itself otherwise. */
@@ -83,6 +86,7 @@ export function Overview({
   onStopRun,
   agentRuns,
   activeSessions,
+  conversations,
   now = new Date(),
   t3Connected,
 }: OverviewProps) {
@@ -132,7 +136,18 @@ export function Overview({
         </section>
       ) : (
         <>
-          <WorkQueuePrompt enabled={t3Available} projects={projects} t3Connected={t3Connected} />
+          {t3Available && (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+              <WorkQueuePrompt enabled={t3Available} projects={projects} t3Connected={t3Connected} />
+              <DashboardConversations
+                enabled={t3Available}
+                projects={projects}
+                t3Connected={t3Connected}
+                threads={conversations}
+                now={now}
+              />
+            </div>
+          )}
           <WorkQueuePanel enabled={t3Available} />
           <NeedsYou items={attention} now={now} onArchiveTask={onArchiveTask} />
           {t3Available && (

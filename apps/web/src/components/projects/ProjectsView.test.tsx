@@ -403,4 +403,47 @@ describe("ProjectsView filtering and detail modal", () => {
       "https://t3.example.test/threads/thread-alpha-child",
     );
   });
+
+  it("links Discuss on active project cards to a new planning conversation for that project (#BIT-274)", async () => {
+    const user = userEvent.setup();
+    const archivedProject: Project = { ...PROJECT_PERSONAL, archived: true };
+    window.history.replaceState(null, "", "/projects");
+
+    render(
+      <ProjectsView
+        projects={[PROJECT_PAID, PROJECT_OSS, archivedProject]}
+        tasks={TASKS}
+        isLoading={false}
+        error={null}
+        onCreateProject={vi.fn()}
+        onUpdateProject={vi.fn()}
+        onDeleteProject={vi.fn()}
+        onSelectProject={vi.fn()}
+        searchQuery=""
+        agentRuns={[]}
+      />,
+    );
+
+    const cards = screen.getAllByRole("article");
+    expect(cards).toHaveLength(2);
+    const [alphaCard, betaCard] = cards;
+    if (!alphaCard || !betaCard) {
+      throw new Error("expected two active project cards");
+    }
+    expect(within(alphaCard).getByRole("link", { name: "Discuss" })).toHaveAttribute(
+      "href",
+      "/projects/ALP/conversations?new=1",
+    );
+    expect(within(betaCard).getByRole("link", { name: "Discuss" })).toHaveAttribute(
+      "href",
+      "/projects/BET/conversations?new=1",
+    );
+
+    await user.click(within(alphaCard).getByRole("link", { name: "Discuss" }));
+    expect(`${window.location.pathname}${window.location.search}`).toBe("/projects/ALP/conversations?new=1");
+
+    await user.click(screen.getByRole("button", { name: /archived \(1\)/i }));
+    const archivedCard = screen.getByRole("article");
+    expect(within(archivedCard).queryByRole("link", { name: "Discuss" })).not.toBeInTheDocument();
+  });
 });

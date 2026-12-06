@@ -193,5 +193,41 @@ describe("ProjectDetailModal", () => {
     await user.selectOptions(select, "milestones");
     expect(onNotificationLevelChange).toHaveBeenCalledWith(PROJECT, "milestones");
   });
+
+  it("opens a new planning conversation for the project from Discuss and omits it when archived (#BIT-274)", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    window.history.replaceState(null, "", "/projects");
+
+    const { rerender } = render(
+      <ProjectDetailModal
+        project={PROJECT}
+        tasks={TASKS}
+        onClose={onClose}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onSelectTasks={vi.fn()}
+      />,
+    );
+
+    const discussLink = screen.getByRole("link", { name: "Discuss" });
+    expect(discussLink).toHaveAttribute("href", "/projects/BIT/conversations?new=1");
+
+    await user.click(discussLink);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(`${window.location.pathname}${window.location.search}`).toBe("/projects/BIT/conversations?new=1");
+
+    rerender(
+      <ProjectDetailModal
+        project={{ ...PROJECT, archived: true }}
+        tasks={TASKS}
+        onClose={onClose}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onSelectTasks={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: "Discuss" })).not.toBeInTheDocument();
+  });
 });
 

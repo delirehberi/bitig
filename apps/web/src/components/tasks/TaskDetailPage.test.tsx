@@ -12,6 +12,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FeatureFlagsProvider } from "../../domain/feature-context";
 import { TaskMentionsProvider } from "../../domain/task-mentions-context";
 import * as t3Service from "../../services/t3";
+import { MemoryStorage } from "../../test/notification-fixtures";
+import { readConversationTaskSeed } from "../conversations/conversation-model";
 import { TaskDetailPage } from "./TaskDetailPage";
 
 const CAPABILITIES: T3ModelCapability[] = [
@@ -498,6 +500,31 @@ describe("TaskDetailPage", () => {
 
       await user.selectOptions(screen.getByRole("combobox", { name: "Run notifications" }), "silent");
       expect(onNotificationLevelChange).toHaveBeenCalledWith(updatedTask, "silent");
+    });
+
+    it("opens a planning conversation seeded with the task code and description from Discuss this task (#BIT-274)", async () => {
+      MemoryStorage.install();
+      try {
+        const user = userEvent.setup();
+        renderPage();
+
+        const actionRow = screen.getByTestId("task-action-row");
+        const discussLink = within(actionRow).getByRole("link", { name: "Discuss this task" });
+        expect(discussLink).toHaveAttribute("href", "/projects/BIT/conversations?new=1&discuss=BIT-1");
+
+        await user.click(discussLink);
+        expect(`${window.location.pathname}${window.location.search}`).toBe(
+          "/projects/BIT/conversations?new=1&discuss=BIT-1",
+        );
+        expect(readConversationTaskSeed("BIT-1")).toEqual({
+          code: "BIT-1",
+          title: "Add a full-page task detail view",
+          description: "The task detail modal has outgrown a dialog.",
+          status: "in_progress",
+        });
+      } finally {
+        vi.unstubAllGlobals();
+      }
     });
   });
 });

@@ -1,4 +1,4 @@
-import type { AgentRun, Project, Task } from "@bitig/core";
+import type { AgentRun, Project, ProjectT3Thread, Task } from "@bitig/core";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -326,5 +326,58 @@ describe("Overview", () => {
     expect(within(row).getByText("working")).toBeInTheDocument();
     expect(within(row).queryByText("possibly stuck")).not.toBeInTheDocument();
     expect(within(row).queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+  });
+
+  it("shows Start a conversation next to Start work and lists the 3 most recent non-archived conversations (#BIT-274)", () => {
+    const mkThread = (index: number, overrides: Partial<ProjectT3Thread> = {}): ProjectT3Thread => ({
+      id: `01940000-0000-7000-8000-${String(500 + index).padStart(12, "0")}`,
+      projectId: PROJECT_ALPHA.id,
+      t3ProjectId: "t3",
+      threadId: `conv-${String(index)}`,
+      title: `Conversation ${String(index)}`,
+      state: "finished",
+      mode: "planning",
+      workspaceStrategy: "root",
+      startedAt: "2026-03-10T08:00:00.000Z",
+      updatedAt: `2026-03-10T11:0${String(index)}:00.000Z`,
+      ...overrides,
+    });
+
+    const threads: ProjectT3Thread[] = [
+      mkThread(1, { title: "Oldest fourth conversation" }),
+      mkThread(4, { title: "Newest roadmap discussion", state: "working" }),
+      mkThread(5, { title: "Archived brainstorm", archivedAt: "2026-03-10T11:30:00.000Z" }),
+      mkThread(2, { title: "Third recent conversation" }),
+      mkThread(3, { title: "Second recent conversation" }),
+    ];
+
+    const { unmount } = renderOverview({ t3Connected: true, conversations: threads });
+
+    expect(screen.getByRole("region", { name: "Start work" })).toBeInTheDocument();
+    const convSection = screen.getByRole("region", { name: "Conversations" });
+    expect(within(convSection).getByRole("link", { name: "Start a conversation" })).toHaveAttribute(
+      "href",
+      "/conversations?new=1",
+    );
+
+    const recentList = within(convSection).getByRole("list", { name: "Recent conversations" });
+    const items = within(recentList).getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent("Newest roadmap discussion");
+    expect(items[1]).toHaveTextContent("Second recent conversation");
+    expect(items[2]).toHaveTextContent("Third recent conversation");
+    expect(within(recentList).queryByText("Oldest fourth conversation")).not.toBeInTheDocument();
+    expect(within(recentList).queryByText("Archived brainstorm")).not.toBeInTheDocument();
+    expect(
+      within(recentList).getByRole("link", { name: /Newest roadmap discussion/ }),
+    ).toHaveAttribute("href", `/projects/ALP/conversations/${threads[1]?.id ?? ""}`);
+    expect(within(convSection).getByRole("link", { name: "All conversations" })).toHaveAttribute(
+      "href",
+      "/conversations",
+    );
+
+    unmount();
+    renderOverview({ mode: "local", conversations: threads });
+    expect(screen.queryByRole("region", { name: "Conversations" })).not.toBeInTheDocument();
   });
 });

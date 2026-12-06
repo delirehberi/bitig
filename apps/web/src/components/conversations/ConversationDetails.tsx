@@ -1,13 +1,17 @@
 import { ExternalLink } from "lucide-react";
 import type { Project, ProjectT3Thread } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
+import { Link } from "../../routing/Link";
+import { taskPageHref } from "../../routing/router";
+import type { ConversationLinkedTask } from "./conversation-model";
 
 const SECTION_HEADING_CLASSES = "m-0 text-2xs font-semibold uppercase tracking-wider text-ink-3";
 
 export interface ConversationDetailsProps {
   readonly project: Project;
-  readonly thread: ProjectT3Thread;
+  readonly thread?: ProjectT3Thread | undefined;
   readonly link: string | undefined;
+  readonly linkedTasks?: readonly ConversationLinkedTask[] | undefined;
 }
 
 function workspaceLabel(thread: ProjectT3Thread): string {
@@ -15,10 +19,10 @@ function workspaceLabel(thread: ProjectT3Thread): string {
 }
 
 /**
- * Details of the open conversation: the project, the thread's setup, and a link to the thread in T3.
- * It sits in the desktop side rail and in the phone's details sheet (#BIT-272).
+ * Details of the open conversation: the project, the thread's setup, linked tasks, and a link to T3.
+ * It sits in the desktop side rail and in the phone's details sheet (#BIT-272, #BIT-274).
  */
-export function ConversationDetails({ project, thread, link }: ConversationDetailsProps) {
+export function ConversationDetails({ project, thread, link, linkedTasks = [] }: ConversationDetailsProps) {
   return (
     <div className="flex flex-col gap-5 text-sm text-ink-2">
       <section aria-labelledby="conversation-details-project" className="flex flex-col gap-1.5">
@@ -30,31 +34,54 @@ export function ConversationDetails({ project, thread, link }: ConversationDetai
         {project.description && <p className="m-0 text-xs text-ink-3">{project.description}</p>}
       </section>
 
-      <section aria-labelledby="conversation-details-thread" className="flex flex-col gap-1.5">
-        <h3 id="conversation-details-thread" className={SECTION_HEADING_CLASSES}>
-          Conversation
-        </h3>
-        <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-          <dt className="text-ink-3">Mode</dt>
-          <dd className="m-0 text-ink">{thread.mode === "planning" ? "Planning" : "Work"}</dd>
-          <dt className="text-ink-3">Model</dt>
-          <dd className="m-0 break-all text-ink">{thread.model ?? "Default model"}</dd>
-          <dt className="text-ink-3">Workspace</dt>
-          <dd className="m-0 text-ink">{workspaceLabel(thread)}</dd>
-          <dt className="text-ink-3">Started</dt>
-          <dd className="m-0 text-ink">
-            <time dateTime={thread.startedAt} title={formatFullTimestamp(thread.startedAt)}>
-              {formatTimeAgo(thread.startedAt)}
-            </time>
-          </dd>
-        </dl>
-      </section>
+      {thread && (
+        <section aria-labelledby="conversation-details-thread" className="flex flex-col gap-1.5">
+          <h3 id="conversation-details-thread" className={SECTION_HEADING_CLASSES}>
+            Conversation
+          </h3>
+          <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+            <dt className="text-ink-3">Mode</dt>
+            <dd className="m-0 text-ink">{thread.mode === "planning" ? "Planning" : "Work"}</dd>
+            <dt className="text-ink-3">Model</dt>
+            <dd className="m-0 break-all text-ink">{thread.model ?? "Default model"}</dd>
+            <dt className="text-ink-3">Workspace</dt>
+            <dd className="m-0 text-ink">{workspaceLabel(thread)}</dd>
+            <dt className="text-ink-3">Started</dt>
+            <dd className="m-0 text-ink">
+              <time dateTime={thread.startedAt} title={formatFullTimestamp(thread.startedAt)}>
+                {formatTimeAgo(thread.startedAt)}
+              </time>
+            </dd>
+          </dl>
+        </section>
+      )}
 
       <section aria-labelledby="conversation-details-tasks" className="flex flex-col gap-1.5">
         <h3 id="conversation-details-tasks" className={SECTION_HEADING_CLASSES}>
           Linked tasks
         </h3>
-        <p className="m-0 text-xs text-ink-3">No tasks are linked to this conversation yet.</p>
+        {linkedTasks.length === 0 ? (
+          <p className="m-0 text-xs text-ink-3">No tasks are linked to this conversation yet.</p>
+        ) : (
+          <ul aria-label="Linked tasks" className="m-0 flex list-none flex-col gap-1.5 p-0 text-xs">
+            {linkedTasks.map((item) => {
+              const closed = item.status === "done" || item.status === "archived";
+              return (
+                <li key={item.code}>
+                  <Link
+                    href={taskPageHref(item.code)}
+                    className={`inline-flex max-w-full items-baseline gap-1.5 text-ink hover:text-accent-ink hover:underline focus-visible:outline-focus ${
+                      closed ? "line-through text-ink-3" : ""
+                    }`}
+                  >
+                    <span className="shrink-0 font-mono font-semibold text-accent-ink">{item.code}</span>
+                    {item.title && <span className="min-w-0 truncate">{item.title}</span>}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       {link && (

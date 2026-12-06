@@ -1,8 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { X } from "lucide-react";
-import type { Project, ProjectT3Thread, UpdateProjectT3ThreadInput } from "@bitig/core";
+import {
+  extractTaskMentions,
+  type Project,
+  type ProjectT3Thread,
+  type T3ThreadMessage,
+  type UpdateProjectT3ThreadInput,
+} from "@bitig/core";
+import { TaskMentionsContext, type MentionResolver } from "../../domain/task-mentions";
 import { Link } from "../../routing/Link";
-import { hrefFor, navigate, type ConversationsRoute } from "../../routing/router";
+import { hrefFor, navigate, useLocationHref, type ConversationsRoute } from "../../routing/router";
 import { updateProjectT3Thread } from "../../services/t3";
 import { ConversationDetails } from "./ConversationDetails";
 import { ConversationList } from "./ConversationList";
@@ -10,14 +17,21 @@ import { ConversationView } from "./ConversationView";
 import { NewConversationPanel } from "./NewConversationPanel";
 import {
   DEFAULT_CONVERSATION_FILTERS,
+  buildTaskDiscussionPrompt,
   filterConversationRows,
   findProjectByRouteKey,
   markConversationSeen,
+  newConversationHref,
+  parseConversationLaunchParams,
   projectRouteKey,
   readConversationSeen,
+  readConversationTaskSeed,
+  recordConversationLinkedTasks,
+  resolveConversationLinkedTasks,
   safeHttpUrl,
   sortConversations,
   type ConversationFilters,
+  type ConversationLinkedTask,
   type ConversationRow,
   type ConversationSeenMap,
 } from "./conversation-model";
@@ -40,12 +54,30 @@ function listHrefFor(route: ConversationsRoute): string {
     : hrefFor({ name: "conversations" });
 }
 
+function initialDraftFor(discussRef: string | undefined, resolveMention: MentionResolver | undefined): string {
+  if (!discussRef) return "";
+  const seed = readConversationTaskSeed(discussRef);
+  if (seed) return buildTaskDiscussionPrompt(seed);
+  const mention = resolveMention?.(discussRef);
+  return buildTaskDiscussionPrompt({
+    code: discussRef,
+    title: mention?.title ?? "",
+    description: "",
+    ...(mention?.status ? { status: mention.status } : {}),
+  });
+}
+
 /**
- * The full-page Conversations screen (#BIT-272, #BIT-273): a filterable conversation list with pinned
- * threads on top, the open conversation as the only scrolling main column, and a collapsible details
- * rail. On phones the list and the conversation are separate screens, and the details rail becomes a sheet.
+ * The full-page Conversations screen (#BIT-272, #BIT-273, #BIT-274): a filterable conversation list
+ * with pinned threads on top, the open conversation as the only scrolling main column, and a
+ * collapsible details rail. On phones the list and the conversation are separate screens, and the
+ * details rail becomes a sheet.
  */
 export function ConversationsPage({ route, projects, isProjectsLoading }: ConversationsPageProps) {
+  const locationHref = useLocationHref();
+  const launch = parseConversationLaunchParams(locationHref);
+  const resolveMention = useContext(TaskMentionsContext);
+
   const scopedProject =
     route.name === "project_conversations" ? findProjectByRouteKey(projects, route.projectKey) : undefined;
   const threadId = route.name === "project_conversations" ? route.threadId : undefined;
@@ -54,6 +86,14 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
   const [isRailOpen, setIsRailOpen] = useState(true);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [filters, setFilters] = useState<ConversationFilters>(DEFAULT_CONVERSATION_FILTERS);
+  const [activeMessages, setActiveMessages] = useState<{
+    readonly threadId: string;
+    readonly messages: readonly T3ThreadMessage[];
+  } | null>(null);
+  const [composingProjectState, setComposingProjectState] = useState<{
+    readonly panelKey: string;
+    readonly project: Project | undefined;
+  } | null>(null);
 
   const effectiveFilters: ConversationFilters =
     route.name === "project_conversations" && filters.projectId !== "all"
@@ -71,15 +111,70 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
   const capabilities = useT3Capabilities(activeThread?.projectId);
   const activeLink = safeHttpUrl(activeThread?.link);
 
+  const handleMessagesChange = useCallback(
+    (loadedThreadId: string, messages: readonly T3ThreadMessage[]) => {
+      setActiveMessages({ threadId: loadedThreadId, messages });
+    },
+    [],
+  );
+  const currentMessages =
+    activeThread && activeMessages?.threadId === activeThread.id ? activeMessages.messages : undefined;
+
   // Opening a conversation marks it read; the dot returns only when the agent updates it again.
   useEffect(() => {
     if (activeThread) markConversationSeen(activeThread);
   }, [activeThread]);
   const seen: ConversationSeenMap = readConversationSeen();
 
-  const showNew = isComposing && threadId === undefined;
+  const showNew = (isComposing || launch.isNew) && threadId === undefined;
   const showMain = showNew || threadId !== undefined;
   const listHref = listHrefFor(route);
+
+  const panelKey = `${scopedProject?.id ?? "all"}:${launch.discussRef ?? ""}`;
+  const composingProject =
+    (composingProjectState?.panelKey === panelKey ? composingProjectState.project : undefined) ??
+    scopedProject ??
+    projects[0];
+
+  const initialDraft = initialDraftFor(launch.discussRef, resolveMention);
+
+  const composingLinkedTasks: readonly ConversationLinkedTask[] =
+    showNew && launch.discussRef
+      ? resolveConversationLinkedTasks({
+          pendingRef: launch.discussRef,
+          resolveMention,
+        })
+      : [];
+
+  const activeLinkedTasks: readonly ConversationLinkedTask[] = activeRow
+    ? resolveConversationLinkedTasks({
+        thread: activeRow.thread,
+        messages: currentMessages,
+        resolveMention,
+      })
+    : [];
+
+  const railDetails:
+    | {
+        readonly project: Project;
+        readonly thread?: ProjectT3Thread | undefined;
+        readonly link: string | undefined;
+        readonly linkedTasks: readonly ConversationLinkedTask[];
+      }
+    | undefined = activeRow
+    ? {
+        project: activeRow.project,
+        thread: activeRow.thread,
+        link: activeLink,
+        linkedTasks: activeLinkedTasks,
+      }
+    : showNew && composingProject && composingLinkedTasks.length > 0
+      ? {
+          project: composingProject,
+          link: undefined,
+          linkedTasks: composingLinkedTasks,
+        }
+      : undefined;
 
   function goToList() {
     setIsComposing(false);
@@ -87,7 +182,10 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
     navigate(listHref);
   }
 
-  function handleCreated(thread: ProjectT3Thread) {
+  function handleCreated(thread: ProjectT3Thread, prompt: string) {
+    const mentionedCodes = extractTaskMentions(prompt).map((item) => item.code);
+    const linkedRefs = launch.discussRef ? [launch.discussRef, ...mentionedCodes] : mentionedCodes;
+    recordConversationLinkedTasks(thread.id, linkedRefs);
     const project = projectsById.get(thread.projectId);
     threads.upsertThread(thread);
     setIsComposing(false);
@@ -156,11 +254,24 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
     if (showNew) {
       return (
         <NewConversationPanel
+          key={panelKey}
           projects={projects}
           defaultProjectId={scopedProject?.id}
+          initialDraft={initialDraft}
           readyProjectIds={threads.readyProjectIds}
           onCreated={handleCreated}
           onBack={goToList}
+          onProjectChange={(nextProject) => {
+            setComposingProjectState({ panelKey, project: nextProject });
+          }}
+          hasDetails={composingLinkedTasks.length > 0}
+          isRailOpen={isRailOpen}
+          onToggleRail={() => {
+            setIsRailOpen((open) => !open);
+          }}
+          onOpenDetails={() => {
+            setIsSheetOpen(true);
+          }}
         />
       );
     }
@@ -183,6 +294,7 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
           capabilities={capabilities}
           onThreadUpdated={threads.upsertThread}
           onUpdateThread={(patch) => handleUpdateThread(activeRow, patch)}
+          onMessagesChange={handleMessagesChange}
           onBack={goToList}
           isRailOpen={isRailOpen}
           onToggleRail={() => {
@@ -226,6 +338,9 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
             isNewActive={showNew}
             onNew={() => {
               setIsComposing(true);
+              if (threadId !== undefined || launch.discussRef !== undefined) {
+                navigate(newConversationHref(scopedProject));
+              }
             }}
             onSelect={() => {
               setIsComposing(false);
@@ -243,16 +358,21 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
         {renderMain()}
       </section>
 
-      {activeRow && isRailOpen && (
+      {railDetails && isRailOpen && (
         <aside
           aria-label="Conversation details"
           className="hidden min-h-0 w-72 shrink-0 flex-col overflow-y-auto border-l border-rule bg-paper-2 p-4 md:flex"
         >
-          <ConversationDetails project={activeRow.project} thread={activeRow.thread} link={activeLink} />
+          <ConversationDetails
+            project={railDetails.project}
+            thread={railDetails.thread}
+            link={railDetails.link}
+            linkedTasks={railDetails.linkedTasks}
+          />
         </aside>
       )}
 
-      {activeRow && isSheetOpen && (
+      {railDetails && isSheetOpen && (
         <aside
           aria-label="Conversation details"
           className="fixed inset-x-0 bottom-0 z-40 flex max-h-[75dvh] flex-col overflow-y-auto rounded-t-lg border-t border-rule bg-paper p-4 shadow-lg md:hidden"
@@ -270,7 +390,12 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
               <X size={ICON_SIZE} aria-hidden="true" />
             </button>
           </div>
-          <ConversationDetails project={activeRow.project} thread={activeRow.thread} link={activeLink} />
+          <ConversationDetails
+            project={railDetails.project}
+            thread={railDetails.thread}
+            link={railDetails.link}
+            linkedTasks={railDetails.linkedTasks}
+          />
         </aside>
       )}
     </div>

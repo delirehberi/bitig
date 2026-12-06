@@ -10,6 +10,7 @@ import {
   Clock,
   Edit2,
   Link2,
+  MessagesSquare,
   MoreHorizontal,
   ShieldCheck,
   ShieldQuestionMark,
@@ -45,6 +46,7 @@ import { useComments } from "../../hooks/useComments";
 import { useRunMilestones } from "../../hooks/useRunMilestones";
 import { Link } from "../../routing/Link";
 import { hrefFor, taskHref, taskPageHref, useLocationHref } from "../../routing/router";
+import { newConversationHref, saveConversationTaskSeed } from "../conversations/conversation-model";
 import { Markdown } from "../Markdown";
 import { ChecklistView } from "./Checklist";
 import { RunNotificationLevelToggle } from "./RunNotificationLevelToggle";
@@ -438,6 +440,8 @@ export function TaskDetailPage({
               actionRow={
                 <ActionRow
                   task={task}
+                  project={project}
+                  code={code}
                   isDone={isDone}
                   moreMenuOpen={moreMenuOpen}
                   setMoreMenuOpen={setMoreMenuOpen}
@@ -508,6 +512,8 @@ export function TaskDetailPage({
               >
                 <ActionRow
                   task={task}
+                  project={project}
+                  code={code}
                   isDone={isDone}
                   moreMenuOpen={moreMenuOpen}
                   setMoreMenuOpen={setMoreMenuOpen}
@@ -1103,6 +1109,8 @@ function ThreadWithStorage({
 
 function ActionRow({
   task,
+  project,
+  code,
   isDone,
   moreMenuOpen,
   setMoreMenuOpen,
@@ -1116,6 +1124,8 @@ function ActionRow({
   onApprove,
 }: {
   readonly task: Task;
+  readonly project: Project | undefined;
+  readonly code: string;
   readonly isDone: boolean;
   readonly moreMenuOpen: boolean;
   readonly setMoreMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -1185,6 +1195,24 @@ function ActionRow({
           <CheckCircle2 size={14} aria-hidden="true" />
           Complete
         </button>
+      )}
+
+      {project && !project.archived && (
+        <Link
+          href={newConversationHref(project, code)}
+          onClick={() => {
+            saveConversationTaskSeed({
+              code,
+              title: task.title,
+              description: task.description,
+              status: task.status,
+            });
+          }}
+          className="inline-flex items-center gap-1.5 rounded-md border border-rule px-3 py-1.5 text-xs font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink focus-visible:outline-focus"
+        >
+          <MessagesSquare size={14} aria-hidden="true" />
+          Discuss this task
+        </Link>
       )}
 
       <button

@@ -67,7 +67,7 @@ export interface ConversationThreadsState {
 }
 
 /** Threads of the given projects with their T3 access, loaded once per project set. */
-export function useConversationThreads(projects: readonly Project[]): ConversationThreadsState {
+export function useConversationThreads(projects: readonly Project[], enabled = true): ConversationThreadsState {
   const [loaded, setLoaded] = useState<LoadedConversations | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const projectsRef = useRef(projects);
@@ -77,6 +77,7 @@ export function useConversationThreads(projects: readonly Project[]): Conversati
   const projectSetKey = projects.map((project) => project.id).join(",");
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     loadConversations(projectsRef.current, controller.signal).then(
       (result) => {
@@ -92,7 +93,7 @@ export function useConversationThreads(projects: readonly Project[]): Conversati
     return () => {
       controller.abort();
     };
-  }, [projectSetKey]);
+  }, [enabled, projectSetKey]);
 
   const upsertThread = useCallback((thread: ProjectT3Thread) => {
     setLoaded((prev) => {
@@ -103,8 +104,8 @@ export function useConversationThreads(projects: readonly Project[]): Conversati
   }, []);
 
   return {
-    isLoading: loaded === null && loadError === null,
-    loadError,
+    isLoading: enabled && loaded === null && loadError === null,
+    loadError: enabled ? loadError : null,
     isConnected: loaded?.isConnected ?? false,
     readyProjectIds: loaded?.readyProjectIds ?? NO_READY_PROJECTS,
     threads: loaded?.threads ?? NO_THREADS,

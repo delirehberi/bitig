@@ -8,6 +8,7 @@ import {
   Hand,
   KeyRound,
   ListTodo,
+  MessagesSquare,
   Trash2,
   X,
   type LucideIcon,
@@ -24,6 +25,8 @@ import {
 } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { Link } from "../../routing/Link";
+import { newConversationHref } from "../conversations/conversation-model";
 import { Markdown } from "../Markdown";
 import type { ResolvedProjectActiveSession } from "./activeSessions";
 import { ProjectActiveSessionsList } from "./ProjectCard";
@@ -369,6 +372,16 @@ export function ProjectDetailModal({
                 Archive
               </button>
             )
+          )}
+          {!project.archived && (
+            <Link
+              href={newConversationHref(project)}
+              onClick={onClose}
+              className="inline-flex items-center gap-1.5 rounded-md border border-rule px-3 py-2 text-xs font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink"
+            >
+              <MessagesSquare size={14} aria-hidden="true" />
+              Discuss
+            </Link>
           )}
           <button
             type="button"
