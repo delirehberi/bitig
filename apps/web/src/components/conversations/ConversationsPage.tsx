@@ -1,5 +1,4 @@
 import { useCallback, useContext, useEffect, useState } from "react";
-import { X } from "lucide-react";
 import {
   extractTaskMentions,
   type Project,
@@ -11,7 +10,8 @@ import { TaskMentionsContext, type MentionResolver } from "../../domain/task-men
 import { Link } from "../../routing/Link";
 import { hrefFor, navigate, useLocationHref, type ConversationsRoute } from "../../routing/router";
 import { updateProjectT3Thread } from "../../services/t3";
-import { ConversationDetails } from "./ConversationDetails";
+import type { ConversationDetailsProps } from "./ConversationDetails";
+import { ConversationDetailsPanels } from "./ConversationDetailsPanels";
 import { ConversationList } from "./ConversationList";
 import { ConversationView } from "./ConversationView";
 import { NewConversationPanel } from "./NewConversationPanel";
@@ -37,8 +37,6 @@ import {
 } from "./conversation-model";
 import { useConversationThreads } from "./useConversationThreads";
 import { useT3Capabilities } from "./useT3Capabilities";
-
-const ICON_SIZE = 14;
 
 export interface ConversationsPageProps {
   readonly route: ConversationsRoute;
@@ -154,14 +152,7 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
       })
     : [];
 
-  const railDetails:
-    | {
-        readonly project: Project;
-        readonly thread?: ProjectT3Thread | undefined;
-        readonly link: string | undefined;
-        readonly linkedTasks: readonly ConversationLinkedTask[];
-      }
-    | undefined = activeRow
+  const railDetails: ConversationDetailsProps | undefined = activeRow
     ? {
         project: activeRow.project,
         thread: activeRow.thread,
@@ -358,45 +349,15 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
         {renderMain()}
       </section>
 
-      {railDetails && isRailOpen && (
-        <aside
-          aria-label="Conversation details"
-          className="hidden min-h-0 w-72 shrink-0 flex-col overflow-y-auto border-l border-rule bg-paper-2 p-4 md:flex"
-        >
-          <ConversationDetails
-            project={railDetails.project}
-            thread={railDetails.thread}
-            link={railDetails.link}
-            linkedTasks={railDetails.linkedTasks}
-          />
-        </aside>
-      )}
-
-      {railDetails && isSheetOpen && (
-        <aside
-          aria-label="Conversation details"
-          className="fixed inset-x-0 bottom-0 z-40 flex max-h-[75dvh] flex-col overflow-y-auto rounded-t-lg border-t border-rule bg-paper p-4 shadow-lg md:hidden"
-        >
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-ink-3">Details</span>
-            <button
-              type="button"
-              onClick={() => {
-                setIsSheetOpen(false);
-              }}
-              aria-label="Close conversation details"
-              className="rounded-md p-1 text-ink-3 hover:text-ink"
-            >
-              <X size={ICON_SIZE} aria-hidden="true" />
-            </button>
-          </div>
-          <ConversationDetails
-            project={railDetails.project}
-            thread={railDetails.thread}
-            link={railDetails.link}
-            linkedTasks={railDetails.linkedTasks}
-          />
-        </aside>
+      {railDetails && (
+        <ConversationDetailsPanels
+          details={railDetails}
+          isRailOpen={isRailOpen}
+          isSheetOpen={isSheetOpen}
+          onCloseSheet={() => {
+            setIsSheetOpen(false);
+          }}
+        />
       )}
     </div>
   );
