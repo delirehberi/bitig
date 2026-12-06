@@ -1849,7 +1849,7 @@ async function persistLiveRunUsage(
     (key) => readout[key] !== run[key],
   );
   if (!changed) return run;
-  const updated = (await deps.store.updateAgentRunUsage(run.taskId, run.id, run.threadId, readout, now)) ?? run;
+  const updated = (await deps.store.updateAgentRunUsage(run, readout, now)) ?? run;
   await recordRunSummary(deps, updated);
   return updated;
 }
