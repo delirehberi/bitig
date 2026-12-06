@@ -1,4 +1,11 @@
-import { IdSchema, NotFoundError, hasMinimumOrgRole, type OrganisationRole, type Project } from "@bitig/core";
+import {
+  IdSchema,
+  NotFoundError,
+  hasMinimumOrgRole,
+  type EntityKind,
+  type OrganisationRole,
+  type Project,
+} from "@bitig/core";
 import { D1FeedbackStore } from "@bitig/storage-d1";
 import type { Context } from "hono";
 import { ForbiddenRoleError } from "../../auth";
@@ -39,7 +46,7 @@ export async function requireProject(c: Context<AppEnv>, projectId: string): Pro
 }
 
 /** Throws `NotFoundError(resource, id)` when `id` is not a valid identifier. */
-export function assertValidId(resource: string, id: string): void {
+export function assertValidId(resource: EntityKind, id: string): void {
   if (!IdSchema.safeParse(id).success) {
     throw new NotFoundError(resource, id);
   }

@@ -50,20 +50,20 @@ interface FormFieldsHtml {
 function renderFormFields(
   form: FeedbackForm,
   embed: boolean,
-  options: RenderPublicFeedbackPageOptions | undefined,
+  options: RenderPublicFeedbackPageOptions = {},
 ): FormFieldsHtml {
-  const values = options?.values;
+  const values = options.values ?? {};
   return {
     hidden: renderHiddenFields({
       embed,
-      pageUrl: options?.pageUrl,
-      timestampMs: options?.timestampMs,
-      timestampSig: options?.timestampSig,
+      pageUrl: options.pageUrl,
+      timestampMs: options.timestampMs,
+      timestampSig: options.timestampSig,
     }),
-    category: renderCategoryField(form, values?.category ?? ""),
-    name: renderNameField(form, values?.submitterName ?? ""),
-    email: renderEmailField(form, values?.submitterEmail ?? ""),
-    turnstile: renderTurnstileField(form, options?.turnstileSiteKey),
+    category: renderCategoryField(form, values.category ?? ""),
+    name: renderNameField(form, values.submitterName ?? ""),
+    email: renderEmailField(form, values.submitterEmail ?? ""),
+    turnstile: renderTurnstileField(form, options.turnstileSiteKey),
   };
 }
 

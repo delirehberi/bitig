@@ -1243,20 +1243,6 @@
       "count": 1
     }
   },
-  "apps/worker/src/routes/feedback.ts": {
-    "complexity": {
-      "count": 8
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 6
-    }
-  },
   "apps/worker/src/routes/mcp.ts": {
     "complexity": {
       "count": 1
@@ -1385,14 +1371,6 @@
     }
   },
   "apps/worker/test/failover.spec.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "apps/worker/test/feedback.spec.ts": {
     "complexity": {
       "count": 1
     },
@@ -1552,20 +1530,6 @@
   "packages/core/src/domain/feedback.test.ts": {
     "max-lines": {
       "count": 1
-    }
-  },
-  "packages/core/src/domain/feedback.ts": {
-    "complexity": {
-      "count": 7
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 4
     }
   },
   "packages/core/src/domain/host-folder.ts": {
@@ -1768,20 +1732,6 @@
   },
   "packages/storage-d1/src/feedback-store.test.ts": {
     "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/storage-d1/src/feedback-store.ts": {
-    "complexity": {
-      "count": 8
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 4
-    },
-    "max-params": {
       "count": 1
     }
   },
