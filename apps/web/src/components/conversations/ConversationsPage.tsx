@@ -1,19 +1,23 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import type { Project, ProjectT3Thread } from "@bitig/core";
+import type { Project, ProjectT3Thread, UpdateProjectT3ThreadInput } from "@bitig/core";
 import { Link } from "../../routing/Link";
 import { hrefFor, navigate, type ConversationsRoute } from "../../routing/router";
+import { updateProjectT3Thread } from "../../services/t3";
 import { ConversationDetails } from "./ConversationDetails";
 import { ConversationList } from "./ConversationList";
 import { ConversationView } from "./ConversationView";
 import { NewConversationPanel } from "./NewConversationPanel";
 import {
+  DEFAULT_CONVERSATION_FILTERS,
+  filterConversationRows,
   findProjectByRouteKey,
   markConversationSeen,
   projectRouteKey,
   readConversationSeen,
   safeHttpUrl,
   sortConversations,
+  type ConversationFilters,
   type ConversationRow,
   type ConversationSeenMap,
 } from "./conversation-model";
@@ -37,9 +41,9 @@ function listHrefFor(route: ConversationsRoute): string {
 }
 
 /**
- * The full-page Conversations screen (#BIT-272): a conversation list, the open conversation as the
- * only scrolling main column, and a collapsible details rail. On phones the list and the conversation
- * are separate screens, and the details rail becomes a sheet.
+ * The full-page Conversations screen (#BIT-272, #BIT-273): a filterable conversation list with pinned
+ * threads on top, the open conversation as the only scrolling main column, and a collapsible details
+ * rail. On phones the list and the conversation are separate screens, and the details rail becomes a sheet.
  */
 export function ConversationsPage({ route, projects, isProjectsLoading }: ConversationsPageProps) {
   const scopedProject =
@@ -49,13 +53,20 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
   const [isComposing, setIsComposing] = useState(false);
   const [isRailOpen, setIsRailOpen] = useState(true);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [filters, setFilters] = useState<ConversationFilters>(DEFAULT_CONVERSATION_FILTERS);
+
+  const effectiveFilters: ConversationFilters =
+    route.name === "project_conversations" && filters.projectId !== "all"
+      ? { ...filters, projectId: "all" }
+      : filters;
 
   const projectsById = new Map(projects.map((project) => [project.id, project]));
-  const rows: ConversationRow[] = sortConversations(threads.threads).flatMap((thread) => {
+  const allRows: ConversationRow[] = sortConversations(threads.threads).flatMap((thread) => {
     const project = projectsById.get(thread.projectId);
     return project ? [{ thread, project }] : [];
   });
-  const activeRow = threadId ? rows.find((row) => row.thread.id === threadId) : undefined;
+  const rows = filterConversationRows(allRows, effectiveFilters);
+  const activeRow = threadId ? allRows.find((row) => row.thread.id === threadId) : undefined;
   const activeThread = activeRow?.thread;
   const capabilities = useT3Capabilities(activeThread?.projectId);
   const activeLink = safeHttpUrl(activeThread?.link);
@@ -82,6 +93,24 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
     setIsComposing(false);
     if (!project) return;
     navigate(hrefFor({ name: "project_conversations", projectKey: projectRouteKey(project), threadId: thread.id }));
+  }
+
+  async function handleUpdateThread(
+    row: ConversationRow,
+    patch: UpdateProjectT3ThreadInput,
+  ): Promise<ProjectT3Thread> {
+    const updated = await updateProjectT3Thread(
+      row.project.id,
+      row.thread.threadId,
+      patch,
+      undefined,
+      row.thread.hostId,
+    );
+    threads.upsertThread(updated);
+    if (patch.archived === true && !effectiveFilters.showArchived && activeThread?.id === updated.id) {
+      goToList();
+    }
+    return updated;
   }
 
   const isProjectMissing = route.name === "project_conversations" && !isProjectsLoading && !scopedProject;
@@ -153,6 +182,7 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
           project={activeRow.project}
           capabilities={capabilities}
           onThreadUpdated={threads.upsertThread}
+          onUpdateThread={(patch) => handleUpdateThread(activeRow, patch)}
           onBack={goToList}
           isRailOpen={isRailOpen}
           onToggleRail={() => {
@@ -186,6 +216,10 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
         ) : (
           <ConversationList
             rows={rows}
+            totalCount={allRows.length}
+            projects={projects}
+            filters={effectiveFilters}
+            onFiltersChange={setFilters}
             activeThreadId={activeThread?.id}
             seen={seen}
             showProjectChip={route.name === "conversations"}
@@ -196,6 +230,7 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
             onSelect={() => {
               setIsComposing(false);
             }}
+            onUpdateThread={handleUpdateThread}
             emptyMessage={emptyMessage}
           />
         )}

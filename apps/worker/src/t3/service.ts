@@ -36,6 +36,7 @@ import {
   computeT3HostConnectionStatus,
   defaultIdGenerator,
   deriveLiveAgentRunState,
+  deriveProjectT3ShortTitle,
   extractCommentAttachmentReferences,
   findOutOfBoundsPaths,
   formatT3CommentAttachmentContext,
@@ -71,6 +72,7 @@ import {
   type ProjectT3ThreadMessagesResponse,
   type ProjectT3ThreadMode,
   type ProjectT3ThreadsResponse,
+  type UpdateProjectT3ThreadInput,
   type RealtimeEvent,
   type RejectedHierarchyEdge,
   type ResolvedRunSelection,
@@ -4882,6 +4884,46 @@ async function requireProject(storage: StorageProvider, projectId: string): Prom
   return project;
 }
 
+async function settleProjectThreadOnHost(
+  deps: T3ServiceDeps,
+  projectId: string,
+  existing: ProjectT3Thread,
+  now: number,
+): Promise<{ readonly targetHostId: string | undefined; readonly state: AgentRunState }> {
+  const targetHostId = await resolveOriginatingProjectThreadHostId(deps, projectId, existing);
+  const mcpClient = await createActiveT3McpClient({
+    store: deps.store,
+    encryptionKey: deps.encryptionKey,
+    hostId: targetHostId,
+    fetchFn: deps.fetchFn,
+    now,
+  });
+  const live = await mcpClient.readThreadLiveStatus(existing.threadId);
+  const liveState = deriveLiveAgentRunState({
+    thread: live.thread,
+    recentRuns: live.recentRuns,
+    pendingRequestIds: live.pendingRequestIds,
+  });
+  let interrupted = false;
+  if (liveState === "working" || liveState === "waiting_for_approval") {
+    try {
+      await mcpClient.interruptThread(existing.threadId);
+      interrupted = true;
+    } catch (err) {
+      // The turn may finish between reading its state and interrupting it.
+      const alreadyStopped =
+        err instanceof T3McpError &&
+        err.code === "tool_error" &&
+        /^(?:thread is not running|no active run)(?:[.!]|$)/i.test(err.message.trim());
+      if (!alreadyStopped) throw err;
+    }
+  }
+  await mcpClient.settleThread(existing.threadId);
+  const state: AgentRunState =
+    interrupted || isActiveAgentRunState(liveState) ? "stopped" : liveState;
+  return { targetHostId, state };
+}
+
 /** Settle on the originating host before removing the project record, so failures remain retryable. */
 export async function settleProjectT3Thread(
   deps: T3ServiceDeps,
@@ -4893,32 +4935,61 @@ export async function settleProjectT3Thread(
   const existing = await deps.store.getProjectThread(projectId, threadId, hostId);
   if (!existing) throw new NotFoundError("t3_thread", threadId);
 
-  const targetHostId = await resolveOriginatingProjectThreadHostId(deps, projectId, existing);
-  const mcpClient = await createActiveT3McpClient({
-    store: deps.store,
-    encryptionKey: deps.encryptionKey,
-    hostId: targetHostId,
-    fetchFn: deps.fetchFn,
-    now: deps.now ? deps.now() : Date.now(),
-  });
-  const live = await mcpClient.readThreadLiveStatus(existing.threadId);
-  const state = deriveLiveAgentRunState({
-    thread: live.thread,
-    recentRuns: live.recentRuns,
-    pendingRequestIds: live.pendingRequestIds,
-  });
-  if (state === "working" || state === "waiting_for_approval") {
-    try {
-      await mcpClient.interruptThread(existing.threadId);
-    } catch (err) {
-      // The turn may finish between reading its state and interrupting it.
-      const alreadyStopped = err instanceof T3McpError && err.code === "tool_error" &&
-        /^(?:thread is not running|no active run)(?:[.!]|$)/i.test(err.message.trim());
-      if (!alreadyStopped) throw err;
-    }
-  }
-  await mcpClient.settleThread(existing.threadId);
+  const now = deps.now ? deps.now() : Date.now();
+  const { targetHostId } = await settleProjectThreadOnHost(deps, projectId, existing, now);
   await deps.store.deleteProjectThread(projectId, existing.threadId, targetHostId);
+}
+
+/**
+ * Renames, pins/unpins, or archives/unarchives a project conversation (#BIT-273).
+ * Archiving settles the T3 thread on its originating host using the #BIT-142 settle flow before
+ * setting `archivedAt`, so retryable host failures keep the conversation visible in the list.
+ */
+export async function updateProjectT3Thread(
+  deps: T3ServiceDeps,
+  projectId: string,
+  threadId: string,
+  input: UpdateProjectT3ThreadInput,
+  hostId?: string,
+): Promise<ProjectT3Thread> {
+  await requireProject(deps.storage, projectId);
+  const existing = await deps.store.getProjectThread(projectId, threadId, hostId);
+  if (!existing) {
+    throw new NotFoundError("t3_thread", threadId);
+  }
+
+  const now = deps.now ? deps.now() : Date.now();
+  let settledHostId: string | undefined;
+  let settledState: AgentRunState | undefined;
+  if (input.archived === true && existing.archivedAt === undefined) {
+    const settled = await settleProjectThreadOnHost(deps, projectId, existing, now);
+    settledHostId = settled.targetHostId;
+    settledState = settled.state;
+  }
+
+  const trimmedTitle = input.title?.trim();
+  let pinnedAtPatch: number | null | undefined;
+  if (input.pinned !== undefined) {
+    pinnedAtPatch = input.pinned ? now : null;
+  } else if (input.archived === true && existing.pinnedAt !== undefined) {
+    pinnedAtPatch = null;
+  }
+
+  let archivedAtPatch: number | null | undefined;
+  if (input.archived === true && existing.archivedAt === undefined) {
+    archivedAtPatch = now;
+  } else if (input.archived === false && existing.archivedAt !== undefined) {
+    archivedAtPatch = null;
+  }
+
+  const updated = await deps.store.updateProjectThread(projectId, existing.threadId, {
+    hostId: settledHostId ?? existing.hostId ?? hostId,
+    ...(trimmedTitle !== undefined ? { title: trimmedTitle, titleSource: "manual" } : {}),
+    ...(pinnedAtPatch !== undefined ? { pinnedAt: pinnedAtPatch } : {}),
+    ...(archivedAtPatch !== undefined ? { archivedAt: archivedAtPatch } : {}),
+    ...(settledState !== undefined ? { state: settledState } : {}),
+  });
+  return updated ?? existing;
 }
 
 export interface LaunchProjectThreadInT3Options {
@@ -5063,20 +5134,35 @@ export async function sendProjectT3Message(
   const prompt = switchedTo ? `${buildProjectT3ModelSwitchNotice(switchedTo)}\n\n${body}` : body;
   await mcpClient.sendThreadMessage({ threadId: existing.threadId, prompt });
 
-  return (await deps.store.updateProjectThreadState(projectId, threadId, { state: "working", now, hostId: targetHostId })) ?? thread;
+  return (
+    (await deps.store.updateProjectThreadState(projectId, threadId, {
+      state: "working",
+      ...(existing.archivedAt !== undefined ? { archivedAt: null } : {}),
+      now,
+      hostId: targetHostId,
+    })) ?? thread
+  );
+}
+
+export interface ListProjectT3ThreadsOptions {
+  readonly includeArchived?: boolean | undefined;
 }
 
 /**
- * Lists a project's Bitig-started threads (#BIT-127), newest first, reconciling each thread's state
- * with its originating host's `t3_thread_list` (#BIT-147). When a thread's host cannot be reached,
- * active threads on that host are shown (and stored) as `offline`.
+ * Lists a project's Bitig-started threads (#BIT-127), pinned first then newest first (#BIT-273),
+ * reconciling each active thread's state with its originating host's `t3_thread_list` (#BIT-147).
+ * Archived threads are omitted by default unless `includeArchived: true` is passed.
  */
 export async function listProjectT3ThreadsLive(
   deps: T3ServiceDeps,
   projectId: string,
+  options?: ListProjectT3ThreadsOptions,
 ): Promise<ProjectT3ThreadsResponse> {
   await requireProject(deps.storage, projectId);
-  const stored = await deps.store.listProjectThreads(projectId);
+  const stored = await deps.store.listProjectThreads(
+    projectId,
+    options?.includeArchived ? { includeArchived: true } : undefined,
+  );
   if (stored.length === 0) {
     return { threads: [] };
   }
@@ -5119,6 +5205,11 @@ export async function listProjectT3ThreadsLive(
 
   const threads: ProjectT3Thread[] = [];
   for (const thread of stored) {
+    if (thread.archivedAt !== undefined) {
+      threads.push(thread);
+      continue;
+    }
+
     const targetHostId = thread.hostId;
     const { mcpClient, listedById } = await getHostState(targetHostId);
     const listedThread = listedById?.get(thread.threadId);
@@ -5211,6 +5302,29 @@ export async function readProjectT3ThreadMessages(
           state: nextState,
           now,
         })) ?? existing;
+    }
+  }
+
+  if (
+    (thread.titleSource ?? "auto") === "auto" &&
+    thread.state !== "working" &&
+    thread.state !== "queued"
+  ) {
+    const firstAssistant = readout.messages.find(
+      (message) => message.role === "assistant" && message.text.trim().length > 0,
+    );
+    if (firstAssistant) {
+      const nextTitle = deriveProjectT3ShortTitle({
+        promptOrTitle: thread.title,
+        assistantReply: firstAssistant.text,
+      });
+      if (nextTitle !== thread.title) {
+        thread =
+          (await deps.store.updateProjectThread(projectId, existing.threadId, {
+            hostId: targetHostId,
+            title: nextTitle,
+          })) ?? thread;
+      }
     }
   }
 

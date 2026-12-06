@@ -28,6 +28,7 @@ import type {
   T3WorkspaceStrategy,
   Task,
   UmbrellaChildrenStatusResponse,
+  UpdateProjectT3ThreadInput,
   UpdateT3HostInput,
 } from "@bitig/core";
 
@@ -531,9 +532,14 @@ function projectThreadsPath(projectId: string): string {
   return `/api/t3/projects/${encodeURIComponent(projectId)}/threads`;
 }
 
-/** Lists the project's Bitig-started T3 threads (#BIT-127), newest first, with live state. */
-export async function fetchProjectT3Threads(projectId: string, signal?: AbortSignal): Promise<ProjectT3Thread[]> {
-  const response = await fetch(projectThreadsPath(projectId), {
+/** Lists the project's Bitig-started T3 threads (#BIT-127, #BIT-273), with optional archived conversations. */
+export async function fetchProjectT3Threads(
+  projectId: string,
+  signal?: AbortSignal,
+  options?: { readonly includeArchived?: boolean | undefined },
+): Promise<ProjectT3Thread[]> {
+  const query = options?.includeArchived ? "?includeArchived=true" : "";
+  const response = await fetch(`${projectThreadsPath(projectId)}${query}`, {
     headers: baseHeaders(),
     credentials: "same-origin",
     ...(signal ? { signal } : {}),
@@ -560,6 +566,28 @@ export async function startProjectT3Thread(
   });
   if (!response.ok) {
     throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not start T3 thread"));
+  }
+  return (await response.json()) as ProjectT3Thread;
+}
+
+/** Renames, pins/unpins, or archives/unarchives a project conversation (#BIT-273). */
+export async function updateProjectT3Thread(
+  projectId: string,
+  threadId: string,
+  input: UpdateProjectT3ThreadInput,
+  signal?: AbortSignal,
+  hostId?: string,
+): Promise<ProjectT3Thread> {
+  const hostQuery = hostId ? `?hostId=${encodeURIComponent(hostId)}` : "";
+  const response = await fetch(`${projectThreadsPath(projectId)}/${encodeURIComponent(threadId)}${hostQuery}`, {
+    method: "PATCH",
+    headers: { ...baseHeaders(), "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify(input),
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not update conversation"));
   }
   return (await response.json()) as ProjectT3Thread;
 }

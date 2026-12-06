@@ -240,6 +240,7 @@ const STATEMENTS = [
     \`t3_project_id\` text NOT NULL,
     \`thread_id\` text NOT NULL,
     \`title\` text NOT NULL,
+    \`title_source\` text DEFAULT 'auto' NOT NULL,
     \`link\` text,
     \`state\` text NOT NULL,
     \`model\` text,
@@ -248,6 +249,8 @@ const STATEMENTS = [
     \`workspace_strategy\` text NOT NULL,
     \`mode\` text DEFAULT 'work' NOT NULL,
     \`started_by\` text,
+    \`pinned_at\` integer,
+    \`archived_at\` integer,
     \`started_at\` integer NOT NULL,
     \`updated_at\` integer NOT NULL,
     FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`) ON UPDATE no action ON DELETE cascade

@@ -12,6 +12,7 @@ import usageMigration from "../migrations/0031_agent_run_usage.sql?raw";
 import runControlsMigration from "../migrations/0034_run_controls.sql?raw";
 import approvalGatesMigration from "../migrations/0035_approval_gates.sql?raw";
 import projectThreadModeMigration from "../migrations/0037_project_t3_thread_mode.sql?raw";
+import projectThreadManagementMigration from "../migrations/0038_project_t3_thread_management.sql?raw";
 import { DEFAULT_ORGANISATION_ID, defaultIdGenerator } from "@bitig/core";
 import { T3_REQUEST_LEASE_MS } from "./t3-request-store";
 import { T3D1Store, type SaveProjectT3ThreadInput } from "./t3-store";
@@ -68,6 +69,9 @@ describe("T3D1Store project threads (BIT-127)", () => {
       .prepare("CREATE INDEX `project_t3_threads_thread_id_idx` ON `project_t3_threads` (`thread_id`)")
       .run();
     for (const statement of projectThreadModeMigration.split("--> statement-breakpoint")) {
+      await env.DB.prepare(statement.trim()).run();
+    }
+    for (const statement of projectThreadManagementMigration.split("--> statement-breakpoint")) {
       await env.DB.prepare(statement.trim()).run();
     }
     await env.DB.prepare("INSERT INTO projects (id, name) VALUES (?, ?), (?, ?)")
@@ -210,6 +214,56 @@ describe("T3D1Store project threads (BIT-127)", () => {
       }),
     ).toBeUndefined();
   });
+
+  it("persists title_source, pinned_at, and archived_at, orders pinned first, and hides archived threads by default (BIT-273)", async () => {
+    const store = new T3D1Store(env.DB);
+    const createdOlder = await store.saveProjectThread(
+      threadInput({ threadId: "older-pinned", title: "Older thread", startedAt: STARTED_AT, updatedAt: STARTED_AT }),
+    );
+    expect(createdOlder.titleSource).toBe("auto");
+    expect(createdOlder.pinnedAt).toBeUndefined();
+    expect(createdOlder.archivedAt).toBeUndefined();
+
+    await store.saveProjectThread(
+      threadInput({ threadId: "newer", title: "Newer thread", startedAt: LATER, updatedAt: LATER }),
+    );
+    await store.saveProjectThread(
+      threadInput({ threadId: "archived-one", title: "Archived thread", startedAt: LATER + 1_000, updatedAt: LATER + 1_000 }),
+    );
+
+    const pinned = await store.updateProjectThread(PROJECT_ID, "older-pinned", {
+      title: "Pinned roadmap",
+      titleSource: "manual",
+      pinnedAt: LATER + 2_000,
+    });
+    expect(pinned).toMatchObject({
+      threadId: "older-pinned",
+      title: "Pinned roadmap",
+      titleSource: "manual",
+      pinnedAt: new Date(LATER + 2_000).toISOString(),
+      updatedAt: new Date(STARTED_AT).toISOString(),
+    });
+
+    const archived = await store.updateProjectThread(PROJECT_ID, "archived-one", {
+      archivedAt: LATER + 3_000,
+    });
+    expect(archived?.archivedAt).toBe(new Date(LATER + 3_000).toISOString());
+
+    const defaultList = await store.listProjectThreads(PROJECT_ID);
+    expect(defaultList.map((t) => t.threadId)).toEqual(["older-pinned", "newer"]);
+
+    const withArchived = await store.listProjectThreads(PROJECT_ID, { includeArchived: true });
+    expect(withArchived.map((t) => t.threadId)).toEqual(["older-pinned", "archived-one", "newer"]);
+
+    const unpinnedAndRestored = await store.updateProjectThread(PROJECT_ID, "archived-one", {
+      archivedAt: null,
+    });
+    expect(unpinnedAndRestored?.archivedAt).toBeUndefined();
+    await store.updateProjectThread(PROJECT_ID, "older-pinned", { pinnedAt: null });
+
+    const afterUnpin = await store.listProjectThreads(PROJECT_ID);
+    expect(afterUnpin.map((t) => t.threadId)).toEqual(["archived-one", "newer", "older-pinned"]);
+  });
 });
 
 const PARENT_TASK_ID = "01a14ecf-281e-7436-8c52-a524c5fabd01";
@@ -326,7 +380,7 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -866,7 +920,7 @@ describe("T3D1Store multi-host persistence and migration (BIT-147)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -956,7 +1010,7 @@ describe("T3D1Store multi-host persistence and migration (BIT-147)", () => {
     for (const statement of workspaceRootMigration.split("--> statement-breakpoint")) {
       await env.DB.prepare(statement.trim()).run();
     }
-    for (const statement of [runOrchestrationMigration, projectThreadModeMigration].flatMap((m) => m.split("--> statement-breakpoint"))) {
+    for (const statement of [runOrchestrationMigration, projectThreadModeMigration, projectThreadManagementMigration].flatMap((m) => m.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -1097,7 +1151,7 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }

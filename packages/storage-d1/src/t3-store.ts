@@ -12,6 +12,7 @@ import {
   DEFAULT_MAX_PARALLEL_CHILDREN,
   DEFAULT_ORGANISATION_ID,
   DEFAULT_PROJECT_T3_THREAD_MODE,
+  DEFAULT_PROJECT_T3_THREAD_TITLE_SOURCE,
   DEFAULT_RUN_LEVELS,
   NotFoundError,
   OrgAiRouterSettingsSchema,
@@ -53,6 +54,7 @@ import {
   type ProjectRunSettings,
   type ProjectT3Thread,
   type ProjectT3ThreadMode,
+  type ProjectT3ThreadTitleSource,
   type RunLevel,
   type RunLevelModelBinding,
   type RunProfileSource,
@@ -309,14 +311,28 @@ export interface SaveProjectT3ThreadInput {
   t3ProjectId: string;
   threadId: string;
   title: string;
+  titleSource?: ProjectT3ThreadTitleSource | undefined;
   link?: string | undefined;
   state: AgentRunState;
   selection?: T3ModelSelection | undefined;
   workspaceStrategy: T3WorkspaceStrategy;
   mode?: ProjectT3ThreadMode | undefined;
   startedBy?: TaskActor | undefined;
+  pinnedAt?: number | null | undefined;
+  archivedAt?: number | null | undefined;
   startedAt: number;
   updatedAt: number;
+}
+
+export interface UpdateProjectT3ThreadPatch {
+  readonly hostId?: string | undefined;
+  readonly title?: string | undefined;
+  readonly titleSource?: ProjectT3ThreadTitleSource | undefined;
+  readonly pinnedAt?: number | null | undefined;
+  readonly archivedAt?: number | null | undefined;
+  readonly state?: AgentRunState | undefined;
+  readonly link?: string | undefined;
+  readonly updatedAt?: number | undefined;
 }
 
 function serializeModelOptions(options: readonly T3ModelSelectionOption[] | undefined): string | null {
@@ -328,18 +344,21 @@ function toProjectT3Thread(row: ProjectT3ThreadRecord): ProjectT3Thread {
   return ProjectT3ThreadSchema.parse({
     id: row.id,
     projectId: row.projectId,
-    ...(row.hostId !== null ? { hostId: row.hostId } : {}),
+    ...(row.hostId != null ? { hostId: row.hostId } : {}),
     t3ProjectId: row.t3ProjectId,
     threadId: row.threadId,
     title: row.title,
-    ...(row.link !== null ? { link: row.link } : {}),
+    titleSource: row.titleSource,
+    ...(row.link != null ? { link: row.link } : {}),
     state: row.state,
-    ...(row.model !== null ? { model: row.model } : {}),
-    ...(row.providerInstanceId !== null ? { providerInstanceId: row.providerInstanceId } : {}),
+    ...(row.model != null ? { model: row.model } : {}),
+    ...(row.providerInstanceId != null ? { providerInstanceId: row.providerInstanceId } : {}),
     ...(modelOptions ? { modelOptions } : {}),
     workspaceStrategy: row.workspaceStrategy,
     mode: row.mode,
-    ...(row.startedBy !== null ? { startedBy: row.startedBy } : {}),
+    ...(row.startedBy != null ? { startedBy: row.startedBy } : {}),
+    ...(row.pinnedAt != null ? { pinnedAt: toTimestamp(new Date(row.pinnedAt)) } : {}),
+    ...(row.archivedAt != null ? { archivedAt: toTimestamp(new Date(row.archivedAt)) } : {}),
     startedAt: toTimestamp(new Date(row.startedAt)),
     updatedAt: toTimestamp(new Date(row.updatedAt)),
   });
@@ -1133,22 +1152,35 @@ export class T3D1Store {
     return row ? toAgentRun(row) : undefined;
   }
 
-  /** Project-level threads (#BIT-127), newest first. Pass a project ID to list one project's threads. */
-  async listProjectThreads(projectId?: string): Promise<ProjectT3Thread[]> {
+  /**
+   * Project-level threads (#BIT-127, #BIT-273), pinned first then newest first. Archived threads are
+   * omitted by default and included when `options.includeArchived` is `true`.
+   */
+  async listProjectThreads(
+    projectId?: string,
+    options?: { readonly includeArchived?: boolean | undefined },
+  ): Promise<ProjectT3Thread[]> {
     if (projectId && !(await this.canAccessProject(projectId))) return [];
+    const archivedFilter = options?.includeArchived ? undefined : isNull(projectT3Threads.archivedAt);
+    const order = [
+      desc(projectT3Threads.pinnedAt),
+      desc(projectT3Threads.startedAt),
+      desc(projectT3Threads.id),
+    ] as const;
     if (projectId !== undefined) {
       const rows = await this.db
         .select()
         .from(projectT3Threads)
-        .where(eq(projectT3Threads.projectId, projectId))
-        .orderBy(desc(projectT3Threads.startedAt), desc(projectT3Threads.id));
+        .where(and(eq(projectT3Threads.projectId, projectId), archivedFilter))
+        .orderBy(...order);
       return rows.map(toProjectT3Thread);
     }
     if (!this.explicitOrgScope) {
       const rows = await this.db
         .select()
         .from(projectT3Threads)
-        .orderBy(desc(projectT3Threads.startedAt), desc(projectT3Threads.id));
+        .where(archivedFilter)
+        .orderBy(...order);
       return rows.map(toProjectT3Thread);
     }
     const orgProjectIds = this.db
@@ -1158,8 +1190,8 @@ export class T3D1Store {
     const rows = await this.db
       .select()
       .from(projectT3Threads)
-      .where(inArray(projectT3Threads.projectId, orgProjectIds))
-      .orderBy(desc(projectT3Threads.startedAt), desc(projectT3Threads.id));
+      .where(and(inArray(projectT3Threads.projectId, orgProjectIds), archivedFilter))
+      .orderBy(...order);
     return rows.map(toProjectT3Thread);
   }
 
@@ -1200,6 +1232,7 @@ export class T3D1Store {
       t3ProjectId: input.t3ProjectId,
       threadId: input.threadId,
       title: input.title,
+      titleSource: input.titleSource ?? DEFAULT_PROJECT_T3_THREAD_TITLE_SOURCE,
       link: input.link ?? null,
       state: input.state,
       model: input.selection?.model ?? null,
@@ -1208,6 +1241,8 @@ export class T3D1Store {
       workspaceStrategy: input.workspaceStrategy,
       mode: input.mode ?? DEFAULT_PROJECT_T3_THREAD_MODE,
       startedBy: input.startedBy ?? null,
+      pinnedAt: input.pinnedAt ?? null,
+      archivedAt: input.archivedAt ?? null,
       startedAt: input.startedAt,
       updatedAt: input.updatedAt,
     };
@@ -1215,27 +1250,54 @@ export class T3D1Store {
     return toProjectT3Thread(record);
   }
 
-  async updateProjectThreadState(
+  async updateProjectThread(
     projectId: string,
     threadId: string,
-    patch: { state: AgentRunState; link?: string | undefined; now?: number; hostId?: string | undefined },
+    patch: UpdateProjectT3ThreadPatch,
   ): Promise<ProjectT3Thread | undefined> {
     const existing = await this.getProjectThread(projectId, threadId, patch.hostId);
     if (!existing) {
       return undefined;
     }
-    const updatedAt = patch.now ?? Date.now();
-    const nextLink = patch.link ?? existing.link ?? null;
-    await this.db
-      .update(projectT3Threads)
-      .set({ state: patch.state, link: nextLink, updatedAt })
-      .where(eq(projectT3Threads.id, existing.id));
-    return {
-      ...existing,
-      ...(nextLink ? { link: nextLink } : {}),
-      state: patch.state,
-      updatedAt: toTimestamp(new Date(updatedAt)),
+    const updates: Partial<ProjectT3ThreadRecord> = {
+      ...(patch.title !== undefined ? { title: patch.title } : {}),
+      ...(patch.titleSource !== undefined ? { titleSource: patch.titleSource } : {}),
+      ...(patch.pinnedAt !== undefined ? { pinnedAt: patch.pinnedAt } : {}),
+      ...(patch.archivedAt !== undefined ? { archivedAt: patch.archivedAt } : {}),
+      ...(patch.state !== undefined ? { state: patch.state } : {}),
+      ...(patch.link !== undefined ? { link: patch.link } : {}),
+      ...(patch.updatedAt !== undefined ? { updatedAt: patch.updatedAt } : {}),
     };
+    if (Object.keys(updates).length === 0) {
+      return existing;
+    }
+    const rows = await this.db
+      .update(projectT3Threads)
+      .set(updates)
+      .where(eq(projectT3Threads.id, existing.id))
+      .returning();
+    const row = rows[0];
+    return row ? toProjectT3Thread(row) : undefined;
+  }
+
+  async updateProjectThreadState(
+    projectId: string,
+    threadId: string,
+    patch: {
+      state: AgentRunState;
+      link?: string | undefined;
+      archivedAt?: number | null | undefined;
+      now?: number;
+      hostId?: string | undefined;
+    },
+  ): Promise<ProjectT3Thread | undefined> {
+    return this.updateProjectThread(projectId, threadId, {
+      hostId: patch.hostId,
+      state: patch.state,
+      ...(patch.link !== undefined ? { link: patch.link } : {}),
+      ...(patch.archivedAt !== undefined ? { archivedAt: patch.archivedAt } : {}),
+      updatedAt: patch.now ?? Date.now(),
+    });
   }
 
   async updateProjectThreadModel(

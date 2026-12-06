@@ -46,7 +46,9 @@ async function loadConversations(projects: readonly Project[], signal: AbortSign
     return { isConnected, readyProjectIds: NO_READY_PROJECTS, threads: NO_THREADS };
   }
 
-  const threadLists = await Promise.all(readyProjects.map((project) => fetchProjectT3Threads(project.id, signal)));
+  const threadLists = await Promise.all(
+    readyProjects.map((project) => fetchProjectT3Threads(project.id, signal, { includeArchived: true })),
+  );
   return {
     isConnected,
     readyProjectIds: new Set(readyProjects.map((project) => project.id)),

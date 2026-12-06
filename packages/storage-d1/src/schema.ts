@@ -12,6 +12,7 @@ import {
   DEFAULT_PLATFORM_ROLE,
   DEFAULT_PROJECT_KIND,
   DEFAULT_PROJECT_T3_THREAD_MODE,
+  DEFAULT_PROJECT_T3_THREAD_TITLE_SOURCE,
   DEFAULT_TASK_STATUS,
   DEFAULT_USER_STATUS,
   DEFAULT_WEBHOOK_ENABLED,
@@ -36,6 +37,7 @@ import {
   type ProjectKind,
   type ProjectResource,
   type ProjectT3ThreadMode,
+  type ProjectT3ThreadTitleSource,
   type ProviderHealthStatus,
   type ProviderHealthUntilSource,
   type ProviderHistoryEntry,
@@ -524,6 +526,10 @@ export const projectT3Threads = sqliteTable(
     t3ProjectId: text("t3_project_id").notNull(),
     threadId: text("thread_id").notNull(),
     title: text("title").notNull(),
+    titleSource: text("title_source")
+      .$type<ProjectT3ThreadTitleSource>()
+      .notNull()
+      .default(DEFAULT_PROJECT_T3_THREAD_TITLE_SOURCE),
     link: text("link"),
     state: text("state").$type<AgentRunState>().notNull(),
     model: text("model"),
@@ -533,6 +539,8 @@ export const projectT3Threads = sqliteTable(
     workspaceStrategy: text("workspace_strategy").$type<T3WorkspaceStrategy>().notNull(),
     mode: text("mode").$type<ProjectT3ThreadMode>().notNull().default(DEFAULT_PROJECT_T3_THREAD_MODE),
     startedBy: text("started_by").$type<TaskActor>(),
+    pinnedAt: integer("pinned_at"),
+    archivedAt: integer("archived_at"),
     startedAt: integer("started_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },

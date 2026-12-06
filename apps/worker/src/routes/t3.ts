@@ -21,6 +21,7 @@ import {
   T3ModelSelectionSchema,
   T3StartOAuthInputSchema,
   T3WorkspaceBusyError,
+  UpdateProjectT3ThreadInputSchema,
   UpdateT3HostInputSchema,
   UpsertT3ProjectMappingInputSchema,
   ValidationError,
@@ -71,6 +72,7 @@ import {
   stopAllUmbrellaChildren,
   suggestTaskRunProfile,
   T3ModelSwitchConflictError,
+  updateProjectT3Thread,
   type T3ServiceDeps,
 } from "../t3/service";
 
@@ -608,8 +610,14 @@ export const t3ApiRouter = new Hono<AppEnv>()
   // Project-level threads without a task (#BIT-127). `:projectId` is the Bitig project ID; the
   // sibling `GET /projects` lists the remote T3 projects instead.
   .get("/projects/:projectId/threads", async (c) => {
+    const rawIncludeArchived = c.req.query("includeArchived")?.trim().toLowerCase();
+    const includeArchived = rawIncludeArchived === "true" || rawIncludeArchived === "1";
     try {
-      const result = await listProjectT3ThreadsLive(buildServiceDeps(c), c.req.param("projectId"));
+      const result = await listProjectT3ThreadsLive(
+        buildServiceDeps(c),
+        c.req.param("projectId"),
+        includeArchived ? { includeArchived: true } : undefined,
+      );
       return c.json(result);
     } catch (err) {
       return handleT3RouteError(err, c);
@@ -636,6 +644,30 @@ export const t3ApiRouter = new Hono<AppEnv>()
           actor,
         });
         return c.json(thread, HTTP_CREATED);
+      } catch (err) {
+        return handleT3RouteError(err, c);
+      }
+    },
+  )
+  .patch(
+    "/projects/:projectId/threads/:threadId",
+    zValidator("json", UpdateProjectT3ThreadInputSchema, (result, c) => {
+      if (!result.success) {
+        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
+      }
+      return undefined;
+    }),
+    async (c) => {
+      const input = c.req.valid("json");
+      try {
+        const thread = await updateProjectT3Thread(
+          buildServiceDeps(c),
+          c.req.param("projectId"),
+          c.req.param("threadId"),
+          input,
+          readHostIdQuery(c.req.query("hostId")),
+        );
+        return c.json(thread);
       } catch (err) {
         return handleT3RouteError(err, c);
       }

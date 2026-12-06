@@ -1,11 +1,26 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, ExternalLink, Info, PanelRightClose, PanelRightOpen } from "lucide-react";
 import {
+  AlertTriangle,
+  Archive,
+  ArchiveRestore,
+  ArrowLeft,
+  Check,
+  ExternalLink,
+  Info,
+  PanelRightClose,
+  PanelRightOpen,
+  Pencil,
+  Pin,
+  X,
+} from "lucide-react";
+import {
+  PROJECT_T3_THREAD_TITLE_MAX,
   canSwitchT3Model,
   type Project,
   type ProjectT3Thread,
   type T3ModelCapability,
   type T3ModelSelection,
+  type UpdateProjectT3ThreadInput,
 } from "@bitig/core";
 import { formatTimeAgo } from "../../domain/time-ago";
 import { sendProjectT3Message } from "../../services/t3";
@@ -25,6 +40,7 @@ export interface ConversationViewProps {
   readonly project: Project;
   readonly capabilities: readonly T3ModelCapability[];
   readonly onThreadUpdated: (thread: ProjectT3Thread) => void;
+  readonly onUpdateThread: (patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>;
   /** Returns to the conversation list on phones, where the list and the conversation are separate screens. */
   readonly onBack: () => void;
   readonly isRailOpen: boolean;
@@ -41,6 +57,7 @@ export function ConversationView({
   project,
   capabilities,
   onThreadUpdated,
+  onUpdateThread,
   onBack,
   isRailOpen,
   onToggleRail,
@@ -51,6 +68,10 @@ export function ConversationView({
   const [selection, setSelection] = useState<T3ModelSelection | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(thread.title);
+  const [isUpdatingThread, setIsUpdatingThread] = useState(false);
+  const [manageError, setManageError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const link = safeHttpUrl(thread.link);
@@ -60,12 +81,68 @@ export function ConversationView({
   const showPicker = !isOffline && capabilities.length > 0;
   const switchSelection = showPicker && canSwitch ? selection : null;
   const hasStopReason = (thread.state === "failed" || thread.state === "stopped") && Boolean(thread.stopReason);
+  const isPinned = Boolean(thread.pinnedAt);
+  const isArchived = Boolean(thread.archivedAt);
 
   // Keep the newest message in view, like a chat: the message area is the only part that scrolls.
   useEffect(() => {
     const element = scrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [messages.length, thread.state]);
+
+  function startTitleEdit() {
+    setManageError(null);
+    setTitleDraft(thread.title);
+    setIsEditingTitle(true);
+  }
+
+  function cancelTitleEdit() {
+    setIsEditingTitle(false);
+    setTitleDraft(thread.title);
+  }
+
+  async function submitTitleEdit() {
+    const nextTitle = titleDraft.trim();
+    if (!nextTitle) return;
+    if (nextTitle === thread.title) {
+      setIsEditingTitle(false);
+      return;
+    }
+    setIsUpdatingThread(true);
+    setManageError(null);
+    try {
+      await onUpdateThread({ title: nextTitle });
+      setIsEditingTitle(false);
+    } catch (err: unknown) {
+      setManageError(errorMessage(err, "Could not rename conversation."));
+    } finally {
+      setIsUpdatingThread(false);
+    }
+  }
+
+  async function togglePin() {
+    setIsUpdatingThread(true);
+    setManageError(null);
+    try {
+      await onUpdateThread({ pinned: !isPinned });
+    } catch (err: unknown) {
+      setManageError(errorMessage(err, "Could not update conversation pin."));
+    } finally {
+      setIsUpdatingThread(false);
+    }
+  }
+
+  async function toggleArchive() {
+    setIsUpdatingThread(true);
+    setManageError(null);
+    try {
+      await onUpdateThread({ archived: !isArchived });
+    } catch (err: unknown) {
+      setManageError(errorMessage(err, "Could not archive conversation."));
+    } finally {
+      setIsUpdatingThread(false);
+    }
+  }
 
   async function send() {
     const body = draft.trim();
@@ -113,13 +190,79 @@ export function ConversationView({
             <ArrowLeft size={16} aria-hidden="true" />
           </button>
           <div className="flex min-w-0 flex-col">
-            <h2 className="m-0 truncate font-display text-sm font-bold text-ink" title={thread.title}>
-              {thread.title}
-            </h2>
+            {isEditingTitle ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void submitTitleEdit();
+                }}
+                className="flex items-center gap-1"
+              >
+                <input
+                  type="text"
+                  aria-label="Conversation title"
+                  value={titleDraft}
+                  maxLength={PROJECT_T3_THREAD_TITLE_MAX}
+                  disabled={isUpdatingThread}
+                  autoFocus
+                  onChange={(event) => {
+                    setTitleDraft(event.target.value);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      cancelTitleEdit();
+                    }
+                  }}
+                  className="min-w-0 rounded-sm border border-rule bg-paper px-2 py-0.5 font-display text-sm font-bold text-ink"
+                />
+                <button
+                  type="submit"
+                  aria-label="Save conversation title"
+                  disabled={isUpdatingThread || titleDraft.trim() === ""}
+                  className="inline-flex items-center justify-center rounded-sm border border-rule bg-paper p-1 text-ink-2 hover:bg-paper-3 disabled:opacity-50"
+                >
+                  <Check size={ICON_SIZE} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Cancel conversation rename"
+                  disabled={isUpdatingThread}
+                  onClick={cancelTitleEdit}
+                  className="inline-flex items-center justify-center rounded-sm border border-rule bg-paper p-1 text-ink-3 hover:text-ink"
+                >
+                  <X size={ICON_SIZE} aria-hidden="true" />
+                </button>
+              </form>
+            ) : (
+              <div className="flex min-w-0 items-center gap-1">
+                <h2
+                  onClick={startTitleEdit}
+                  className="m-0 cursor-pointer truncate font-display text-sm font-bold text-ink hover:underline"
+                  title={thread.title}
+                >
+                  {thread.title}
+                </h2>
+                <button
+                  type="button"
+                  onClick={startTitleEdit}
+                  aria-label="Rename conversation"
+                  disabled={isUpdatingThread}
+                  className="inline-flex shrink-0 items-center justify-center rounded-sm p-1 text-ink-3 hover:bg-paper-3 hover:text-ink"
+                >
+                  <Pencil size={ICON_SIZE} aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-1.5 text-2xs text-ink-3">
               <span className="rounded-xs border border-rule bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2">
                 {project.key ?? project.name}
               </span>
+              {isArchived && (
+                <span className="rounded-xs border border-rule bg-paper-2 px-1.5 py-0.5 text-ink-3">
+                  Archived
+                </span>
+              )}
               <span>
                 started <time dateTime={thread.startedAt}>{formatTimeAgo(thread.startedAt)}</time>
               </span>
@@ -132,8 +275,48 @@ export function ConversationView({
             className={`inline-flex items-center rounded-pill border px-2 py-0.5 text-2xs font-semibold ${STATE_BADGE_CLASSES[thread.state]}`}
           >
             {STATE_LABELS[thread.state]}
-            {thread.model ? ` · ${thread.model}` : ""}
+            {thread.model ? ` \u00b7 ${thread.model}` : ""}
           </span>
+          {!isArchived && (
+            <button
+              type="button"
+              onClick={() => {
+                void togglePin();
+              }}
+              aria-pressed={isPinned}
+              aria-label={isPinned ? "Unpin conversation" : "Pin conversation"}
+              disabled={isUpdatingThread}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-2xs transition-colors disabled:opacity-50 ${
+                isPinned
+                  ? "border-accent bg-accent-soft text-accent-ink"
+                  : "border-rule bg-paper text-ink-2 hover:bg-paper-3"
+              }`}
+            >
+              <Pin size={ICON_SIZE} aria-hidden="true" />
+              {isPinned ? "Pinned" : "Pin"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              void toggleArchive();
+            }}
+            aria-label={isArchived ? "Unarchive conversation" : "Archive conversation"}
+            disabled={isUpdatingThread}
+            className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-1 text-2xs text-ink-2 hover:bg-paper-3 disabled:opacity-50"
+          >
+            {isArchived ? (
+              <>
+                <ArchiveRestore size={ICON_SIZE} aria-hidden="true" />
+                Unarchive
+              </>
+            ) : (
+              <>
+                <Archive size={ICON_SIZE} aria-hidden="true" />
+                Archive
+              </>
+            )}
+          </button>
           {link && (
             <a
               href={link}
@@ -166,6 +349,16 @@ export function ConversationView({
           </button>
         </div>
       </header>
+
+      {manageError && (
+        <div
+          role="alert"
+          className="flex shrink-0 items-start gap-2 border-b border-danger/30 bg-danger-soft px-4 py-2 text-xs text-danger md:px-6"
+        >
+          <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
+          <span>{manageError}</span>
+        </div>
+      )}
 
       {hasStopReason && (
         <div

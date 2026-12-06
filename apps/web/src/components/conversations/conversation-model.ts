@@ -64,9 +64,101 @@ export function isConversationUnread(thread: ProjectT3Thread, seen: Conversation
   return Date.parse(thread.updatedAt) > Date.parse(lastSeen);
 }
 
-/** Newest activity first. */
+/** Pinned conversations on top, then newest activity first (#BIT-273). */
 export function sortConversations(threads: readonly ProjectT3Thread[]): ProjectT3Thread[] {
-  return [...threads].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  return [...threads].sort((a, b) => {
+    const aPinned = Boolean(a.pinnedAt);
+    const bPinned = Boolean(b.pinnedAt);
+    if (aPinned !== bPinned) {
+      return aPinned ? -1 : 1;
+    }
+    const updatedDiff = Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+    if (updatedDiff !== 0) {
+      return updatedDiff;
+    }
+    if (a.pinnedAt && b.pinnedAt) {
+      const pinnedDiff = Date.parse(b.pinnedAt) - Date.parse(a.pinnedAt);
+      if (pinnedDiff !== 0) return pinnedDiff;
+    }
+    return b.id.localeCompare(a.id);
+  });
+}
+
+export type ConversationModeFilter = "all" | "planning" | "work";
+export type ConversationStateFilter = "all" | "working" | "waiting" | "idle";
+
+export interface ConversationFilters {
+  readonly query: string;
+  readonly projectId: string;
+  readonly mode: ConversationModeFilter;
+  readonly state: ConversationStateFilter;
+  readonly showArchived: boolean;
+}
+
+export const DEFAULT_CONVERSATION_FILTERS: ConversationFilters = {
+  query: "",
+  projectId: "all",
+  mode: "all",
+  state: "all",
+  showArchived: false,
+};
+
+/** Maps a thread's detailed live state to the three filter buckets (#BIT-273). */
+export function conversationStateBucket(
+  state: ProjectT3Thread["state"],
+): Exclude<ConversationStateFilter, "all"> {
+  switch (state) {
+    case "queued":
+    case "working":
+    case "waiting_subagent":
+      return "working";
+    case "waiting_for_approval":
+      return "waiting";
+    case "finished":
+    case "stopped":
+    case "failed":
+    case "limited":
+    case "offline":
+      return "idle";
+  }
+}
+
+export function hasNonDefaultConversationFilters(filters: ConversationFilters): boolean {
+  return (
+    filters.query.trim() !== "" ||
+    filters.projectId !== "all" ||
+    filters.mode !== "all" ||
+    filters.state !== "all" ||
+    filters.showArchived
+  );
+}
+
+/** Filters conversation rows by archive status, project, mode, state bucket, and title search (#BIT-273). */
+export function filterConversationRows(
+  rows: readonly ConversationRow[],
+  filters: ConversationFilters,
+): ConversationRow[] {
+  const needle = filters.query.trim().toLowerCase();
+  return rows.filter(({ thread, project }) => {
+    const isArchived = Boolean(thread.archivedAt);
+    if (filters.showArchived ? !isArchived : isArchived) {
+      return false;
+    }
+    if (filters.projectId !== "all" && project.id !== filters.projectId) {
+      return false;
+    }
+    const mode = thread.mode ?? "work";
+    if (filters.mode !== "all" && mode !== filters.mode) {
+      return false;
+    }
+    if (filters.state !== "all" && conversationStateBucket(thread.state) !== filters.state) {
+      return false;
+    }
+    if (needle !== "" && !thread.title.toLowerCase().includes(needle)) {
+      return false;
+    }
+    return true;
+  });
 }
 
 /** The project's URL segment: its key, or its ID for projects created before keys existed. */
