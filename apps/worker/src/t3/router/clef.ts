@@ -1,10 +1,5 @@
 import { type ClefModelSelector, isPlainRecord } from "../router-payload";
-import {
-  RunProfileConfidenceSchema,
-  RunProfileEffortSchema,
-  RunProfileReasonSchema,
-  sortRunLevels,
-} from "@bitig/core";
+import { RunProfileConfidenceSchema, RunProfileReasonSchema, sortRunLevels } from "@bitig/core";
 import { buildRouterRequest, sanitizeRouterState } from "./request";
 import {
   DEFAULT_ROUTER_MIN_CONFIDENCE,
@@ -13,6 +8,8 @@ import {
   type RunProfileRouterTaskInput,
   type RunProfileSuggestionOutcome,
 } from "./types";
+import { omitUndefined } from "../records";
+import { invalidField, readEffort, readLevelKey } from "./suggestion";
 
 /** Question ids sent to Clef; answers come back under the same ids. */
 const CLEF_LEVEL_QUESTION_ID = "level";
@@ -93,6 +90,43 @@ export function buildClefRequest(
   };
 }
 
+function isChoiceAnswer(answer: unknown): answer is Record<string, unknown> {
+  return isPlainRecord(answer) && answer.type === "choice";
+}
+
+/** The answers of a Clef response, with or without the Cloudflare REST envelope. */
+function clefAnswers(raw: unknown): Record<string, unknown> | undefined {
+  if (!isPlainRecord(raw) || raw.success === false) return undefined;
+  const payload = isPlainRecord(raw.result) && "answers" in raw.result ? raw.result : raw;
+  return isPlainRecord(payload.answers) ? payload.answers : undefined;
+}
+
+/** The probability Clef gave the chosen level, under the answer's own spelling or the level key. */
+function choiceProbability(answer: Record<string, unknown>, levelKey: string): number | undefined {
+  const probabilities = isPlainRecord(answer.probabilities) ? answer.probabilities : {};
+  const probability = probabilities[String(answer.choice)] ?? probabilities[levelKey];
+  return typeof probability === "number" && Number.isFinite(probability) ? probability : undefined;
+}
+
+function clefSuggestion(choice: {
+  readonly level: string;
+  readonly effort: string | undefined;
+  readonly confidence: number;
+  readonly probability: number;
+}): RunProfileSuggestionOutcome {
+  const { level, effort, confidence } = choice;
+  const percent = String(Math.round(choice.probability * PERCENT));
+  const effortNote = effort !== undefined ? `, effort ${effort}` : "";
+  const reason = RunProfileReasonSchema.safeParse(
+    `Router chose "${level}" (${percent}% probability)${effortNote}`,
+  ).data;
+  if (reason === undefined) return invalidField("reason");
+  return {
+    ok: true,
+    suggestion: { level, ...omitUndefined({ effort }), touches: [], parallelSafe: false, reason, confidence },
+  };
+}
+
 /**
  * Turns a Clef response (`{ answers: { level: { choice, probabilities, confidence }, effort? } }`,
  * optionally wrapped in the Cloudflare REST envelope `{ success, result }`) into a suggestion.
@@ -104,72 +138,29 @@ export function validateClefResponse(
   built: BuiltClefRequest,
   minConfidence = DEFAULT_ROUTER_MIN_CONFIDENCE,
 ): RunProfileSuggestionOutcome {
-  if (!isPlainRecord(raw) || raw.success === false) {
+  const answers = clefAnswers(raw);
+  const levelAnswer = answers?.[CLEF_LEVEL_QUESTION_ID];
+  if (!answers || !isChoiceAnswer(levelAnswer)) {
     return failed({ reason: "bad_response_shape" });
   }
-  const payload = isPlainRecord(raw.result) && "answers" in raw.result ? raw.result : raw;
-  const answers = payload.answers;
-  if (!isPlainRecord(answers)) {
-    return failed({ reason: "bad_response_shape" });
-  }
+  const level = readLevelKey(levelAnswer.choice, built.allowedLevels);
+  if (level === undefined) return invalidField("level");
 
-  const levelAnswer = answers[CLEF_LEVEL_QUESTION_ID];
-  if (!isPlainRecord(levelAnswer) || levelAnswer.type !== "choice") {
-    return failed({ reason: "bad_response_shape" });
-  }
-  if (typeof levelAnswer.choice !== "string") {
-    return failed({ reason: "validation_failed", field: "level" });
-  }
-  const levelKey = levelAnswer.choice.trim().toLowerCase();
-  if (!built.allowedLevels.has(levelKey)) {
-    return failed({ reason: "validation_failed", field: "level" });
-  }
-
-  const parsedConfidence = RunProfileConfidenceSchema.safeParse(levelAnswer.confidence);
-  if (!parsedConfidence.success) {
-    return failed({ reason: "validation_failed", field: "confidence" });
-  }
-  if (parsedConfidence.data < minConfidence) {
-    return failed({ reason: "low_confidence", confidence: parsedConfidence.data });
+  const confidence = RunProfileConfidenceSchema.safeParse(levelAnswer.confidence).data;
+  if (confidence === undefined) return invalidField("confidence");
+  if (confidence < minConfidence) {
+    return failed({ reason: "low_confidence", confidence });
   }
 
   // An effort the chosen level does not offer is dropped; the level suggestion is still useful.
-  let effort: string | undefined;
   const effortAnswer = answers[CLEF_EFFORT_QUESTION_ID];
-  if (
-    isPlainRecord(effortAnswer) &&
-    effortAnswer.type === "choice" &&
-    typeof effortAnswer.choice === "string"
-  ) {
-    const parsedEffort = RunProfileEffortSchema.safeParse(effortAnswer.choice);
-    if (parsedEffort.success && built.allowedEffortsByLevel.get(levelKey)?.has(parsedEffort.data)) {
-      effort = parsedEffort.data;
-    }
-  }
-
-  const probabilities = isPlainRecord(levelAnswer.probabilities) ? levelAnswer.probabilities : {};
-  const levelProbability = probabilities[levelAnswer.choice] ?? probabilities[levelKey];
-  const probability =
-    typeof levelProbability === "number" && Number.isFinite(levelProbability)
-      ? levelProbability
-      : parsedConfidence.data;
-  const reasonText = `Router chose "${levelKey}" (${String(Math.round(probability * PERCENT))}% probability)${
-    effort !== undefined ? `, effort ${effort}` : ""
-  }`;
-  const parsedReason = RunProfileReasonSchema.safeParse(reasonText);
-  if (!parsedReason.success) {
-    return failed({ reason: "validation_failed", field: "reason" });
-  }
-
-  return {
-    ok: true,
-    suggestion: {
-      level: levelKey,
-      ...(effort !== undefined ? { effort } : {}),
-      touches: [],
-      parallelSafe: false,
-      reason: parsedReason.data,
-      confidence: parsedConfidence.data,
-    },
-  };
+  const effort = isChoiceAnswer(effortAnswer)
+    ? readEffort(effortAnswer.choice, built.allowedEffortsByLevel.get(level))
+    : undefined;
+  return clefSuggestion({
+    level,
+    effort,
+    confidence,
+    probability: choiceProbability(levelAnswer, level) ?? confidence,
+  });
 }

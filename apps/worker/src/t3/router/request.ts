@@ -1,9 +1,6 @@
-import { sortRunLevels } from "@bitig/core";
-import {
-  DEFAULT_ROUTER_EFFORT_VALUES,
-  type RunProfileRouterContext,
-  type RunProfileRouterTaskInput,
-} from "./types";
+import { type RunLevel, sortRunLevels } from "@bitig/core";
+import type { RunProfileRouterContext, RunProfileRouterTaskInput } from "./types";
+import { configuredEffort, withDefaultEfforts } from "./efforts";
 
 export const DEFAULT_REPO_MAP = [
   "apps/cli",
@@ -48,65 +45,27 @@ export function sanitizeRouterState(task: RunProfileRouterTaskInput, context: Ru
   };
 }
 
-/**
- * Generates the router messages and JSON schema from the organisation's ordered run levels
- * and the task's non-sensitive fields (`title`, `description`, `checklist`, `labels`,
- * project `serialPaths`, and top-level `repoMap`).
- *
- * Never includes comments, attachments, secrets, or model names.
- */
-export function buildRouterRequest(
-  task: RunProfileRouterTaskInput,
-  context: RunProfileRouterContext,
-): BuiltRouterRequest | null {
-  const sortedLevels = sortRunLevels(context.levels);
-  if (sortedLevels.length === 0) {
-    return null;
+/** The efforts a level accepts: the ones the caller lists, or the defaults plus the configured effort. */
+function allowedEfforts(level: RunLevel, context: RunProfileRouterContext): string[] {
+  const explicitEfforts = context.effortValuesByLevel?.[level.key];
+  if (explicitEfforts !== undefined) {
+    return explicitEfforts.map((effort) => effort.trim()).filter(Boolean);
   }
+  return withDefaultEfforts(configuredEffort(level.selection)?.trim()).filter(Boolean);
+}
 
-  const levelKeys = sortedLevels.map((l) => l.key);
-  const allowedLevels = new Set<string>(levelKeys);
-  const allowedEffortsByLevel = new Map<string, ReadonlySet<string>>();
-  const allEffortValues: string[] = [];
-
-  for (const level of sortedLevels) {
-    const explicitEfforts = context.effortValuesByLevel?.[level.key];
-    let levelEfforts: readonly string[];
-    if (explicitEfforts !== undefined) {
-      levelEfforts = explicitEfforts.map((v) => v.trim()).filter(Boolean);
-    } else {
-      const configuredOpt = level.selection?.options?.find(
-        (opt) =>
-          (opt.id === "effort" || opt.id === "reasoningEffort" || opt.id === "thinkingEffort") &&
-          typeof opt.value === "string",
-      );
-      const list: string[] = [...DEFAULT_ROUTER_EFFORT_VALUES];
-      if (
-        configuredOpt &&
-        typeof configuredOpt.value === "string" &&
-        configuredOpt.value.trim() &&
-        !list.includes(configuredOpt.value.trim())
-      ) {
-        list.push(configuredOpt.value.trim());
-      }
-      levelEfforts = list;
-    }
-    allowedEffortsByLevel.set(level.key, new Set(levelEfforts));
-    for (const val of levelEfforts) {
-      if (!allEffortValues.includes(val)) {
-        allEffortValues.push(val);
-      }
-    }
-  }
-
-  const rubricLines = sortedLevels.map((level, index) => {
-    const efforts = [...(allowedEffortsByLevel.get(level.key) ?? [])];
+function buildSystemPrompt(
+  levels: readonly RunLevel[],
+  effortsByLevel: ReadonlyMap<string, ReadonlySet<string>>,
+): string {
+  const rubricLines = levels.map((level, index) => {
+    const efforts = [...(effortsByLevel.get(level.key) ?? [])];
     const effortNote =
       efforts.length > 0 ? ` (supported effort values: ${efforts.join(", ")})` : "";
     return `${String(index + 1)}. "${level.key}" — ${level.label}: ${level.description}${effortNote}`;
   });
 
-  const systemPrompt = [
+  return [
     "You are a task run-profile router. Given a software engineering task, the project's serial paths, and the repository's top-level packages, suggest:",
     "- `level`: which organisation run level key best fits the task.",
     "- `effort`: optional effort value supported by that level.",
@@ -120,20 +79,23 @@ export function buildRouterRequest(
     "",
     "Respond strictly with JSON matching the provided JSON schema.",
   ].join("\n");
+}
 
-  const sanitizedInput = sanitizeRouterState(task, context);
-
-  const properties: Record<string, unknown> = {
+function buildSuggestionProperties(
+  levelKeys: readonly string[],
+  efforts: readonly string[],
+): Record<string, unknown> {
+  return {
     level: {
       type: "string",
       enum: levelKeys,
       description: "The chosen organisation run level key.",
     },
-    ...(allEffortValues.length > 0
+    ...(efforts.length > 0
       ? {
           effort: {
             type: "string",
-            enum: allEffortValues,
+            enum: efforts,
             description: "Effort level offered by the chosen level.",
           },
         }
@@ -158,21 +120,42 @@ export function buildRouterRequest(
       description: "Confidence in [0, 1].",
     },
   };
+}
 
-  const jsonSchema = {
-    type: "object" as const,
-    properties,
-    required: ["level", "touches", "parallelSafe", "reason", "confidence"] as const,
-    additionalProperties: false as const,
-  };
+/**
+ * Generates the router messages and JSON schema from the organisation's ordered run levels
+ * and the task's non-sensitive fields (`title`, `description`, `checklist`, `labels`,
+ * project `serialPaths`, and top-level `repoMap`).
+ *
+ * Never includes comments, attachments, secrets, or model names.
+ */
+export function buildRouterRequest(
+  task: RunProfileRouterTaskInput,
+  context: RunProfileRouterContext,
+): BuiltRouterRequest | null {
+  const sortedLevels = sortRunLevels(context.levels);
+  if (sortedLevels.length === 0) {
+    return null;
+  }
+
+  const levelKeys = sortedLevels.map((level) => level.key);
+  const allowedEffortsByLevel = new Map<string, ReadonlySet<string>>(
+    sortedLevels.map((level) => [level.key, new Set(allowedEfforts(level, context))]),
+  );
+  const allEfforts = new Set([...allowedEffortsByLevel.values()].flatMap((efforts) => [...efforts]));
 
   return {
     messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: JSON.stringify(sanitizedInput) },
+      { role: "system", content: buildSystemPrompt(sortedLevels, allowedEffortsByLevel) },
+      { role: "user", content: JSON.stringify(sanitizeRouterState(task, context)) },
     ],
-    jsonSchema,
-    allowedLevels,
+    jsonSchema: {
+      type: "object",
+      properties: buildSuggestionProperties(levelKeys, [...allEfforts]),
+      required: ["level", "touches", "parallelSafe", "reason", "confidence"],
+      additionalProperties: false,
+    },
+    allowedLevels: new Set(levelKeys),
     allowedEffortsByLevel,
   };
 }
