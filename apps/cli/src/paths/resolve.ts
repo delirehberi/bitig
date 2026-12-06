@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { expandHome, parseConfigFile, type BitigConfig } from "../config";
 import { resolveXdgPaths } from "./xdg";
 
-export type PathSource = "flag" | "env" | "config" | "default";
+type PathSource = "flag" | "env" | "config" | "default";
 
 export interface ResolvePathsInput {
   readonly flags?: {
