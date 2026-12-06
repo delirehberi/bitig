@@ -1310,17 +1310,6 @@
       "count": 3
     }
   },
-  "apps/worker/src/routes/t3.ts": {
-    "complexity": {
-      "count": 5
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "apps/worker/src/routes/tasks.ts": {
     "complexity": {
       "count": 3
@@ -1340,115 +1329,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/t3/activity-host.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/t3/activity-poller.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "apps/worker/src/t3/activity-read.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/t3/client.ts": {
-    "complexity": {
-      "count": 17
-    },
-    "max-depth": {
-      "count": 4
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 10
-    }
-  },
-  "apps/worker/src/t3/host-folders.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
-  "apps/worker/src/t3/model-level-router.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/t3/planning-context.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/t3/provider-availability.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/t3/router-payload.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/t3/router.ts": {
-    "complexity": {
-      "count": 8
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 7
-    }
-  },
-  "apps/worker/src/t3/run-controls.ts": {
-    "complexity": {
-      "count": 5
-    }
-  },
-  "apps/worker/src/t3/service.ts": {
-    "complexity": {
-      "count": 37
-    },
-    "max-depth": {
-      "count": 42
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 26
-    },
-    "max-params": {
-      "count": 7
-    }
-  },
-  "apps/worker/src/t3/stuck-detector.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "apps/worker/src/t3/stuck-events.ts": {
-    "complexity": {
       "count": 1
     }
   },
@@ -1762,20 +1642,6 @@
       "count": 1
     }
   },
-  "packages/core/src/domain/t3.ts": {
-    "complexity": {
-      "count": 8
-    },
-    "max-depth": {
-      "count": 16
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 6
-    }
-  },
   "packages/core/src/domain/time-tracking.ts": {
     "complexity": {
       "count": 3
@@ -1953,23 +1819,6 @@
     },
     "max-lines": {
       "count": 1
-    }
-  },
-  "packages/storage-d1/src/t3-store.ts": {
-    "complexity": {
-      "count": 17
-    },
-    "max-depth": {
-      "count": 6
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 14
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "packages/storage-d1/src/user-store.ts": {

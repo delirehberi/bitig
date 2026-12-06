@@ -29,21 +29,39 @@ export function streamItems(items: unknown): StreamItem[] {
   });
 }
 
+const EVENT_KINDS: ReadonlyMap<string, StuckEvent["kind"]> = new Map([
+  ["command_execution", "command"], ["file_change", "edit"], ["file_edit", "edit"],
+]);
+
+/** The first line of the item's text, unless T3 cut the text off within it. */
+function readFirstLine({ text = "", textTruncated }: StreamItem): string | undefined {
+  const isCutOff = textTruncated === true && !text.includes("\n");
+  return isCutOff ? undefined : text.split("\n", 1)[0];
+}
+
+/** The whole command line or file name, or `undefined` when the item does not hold it. */
+function readIdentity(item: StreamItem, kind: StuckEvent["kind"]): string | undefined {
+  const title = kind === "edit" ? item.title : undefined;
+  const identity = title ?? readFirstLine(item);
+  if (!identity || identity.length > MAX_IDENTITY_LENGTH) return undefined;
+  return kind === "edit" || identity.startsWith("$ ") ? identity : undefined;
+}
+
+function isFromOtherRun(item: StreamItem, activeRunId: string | undefined): boolean {
+  return Boolean(activeRunId && item.runId) && item.runId !== activeRunId;
+}
+
+async function toStuckEvent(item: StreamItem): Promise<StuckEvent | undefined> {
+  if (item.status !== "completed" && item.status !== "failed") return undefined;
+  const kind = EVENT_KINDS.get(item.type);
+  if (!kind) return undefined;
+  const identity = readIdentity(item, kind);
+  if (kind === "edit" && !identity) return undefined;
+  return { id: item.itemId, at: item.createdAt ?? item.updatedAt, kind,
+    identity: await fingerprint(identity ?? item.itemId), failed: item.status === "failed" };
+}
+
 export async function stuckEvents(items: readonly StreamItem[], activeRunId?: string): Promise<StuckEvent[]> {
-  const events = await Promise.all(items.map(async (item): Promise<StuckEvent | undefined> => {
-    if (activeRunId && item.runId && item.runId !== activeRunId) return undefined;
-    if (item.status !== "completed" && item.status !== "failed") return undefined;
-    const command = item.type === "command_execution";
-    const edit = item.type === "file_change" || item.type === "file_edit";
-    if (!command && !edit) return undefined;
-    const firstLine = item.text?.split("\n", 1)[0];
-    const candidate = command ? firstLine : item.title ?? firstLine;
-    const complete = candidate && candidate.length <= MAX_IDENTITY_LENGTH
-      && !(item.textTruncated && !item.text?.includes("\n") && (command || !item.title));
-    const identity = complete && (!command || candidate.startsWith("$ ")) ? candidate : undefined;
-    if (!command && !identity) return undefined;
-    return { id: item.itemId, at: item.createdAt ?? item.updatedAt, kind: command ? "command" : "edit",
-      identity: await fingerprint(identity ?? item.itemId), failed: item.status === "failed" };
-  }));
-  return events.filter((event): event is StuckEvent => event !== undefined);
+  const events = await Promise.all(items.filter((item) => !isFromOtherRun(item, activeRunId)).map(toStuckEvent));
+  return events.filter((event) => event !== undefined);
 }

@@ -1,8 +1,14 @@
-import { deriveLiveAgentRunState, type AgentRunState, type ChecklistItem, type RunActivity } from "@bitig/core";
+import {
+  type AgentRunState,
+  type ChecklistItem,
+  deriveLiveAgentRunState,
+  type RunActivity,
+} from "@bitig/core";
 import { z } from "zod";
 import { parsePendingBackgroundTasks, type T3McpClient } from "./client";
-import { streamItems, stuckEvents, type StuckEvent } from "./stuck-events";
+import { streamItems, type StuckEvent, stuckEvents } from "./stuck-events";
 import { DEFAULT_STUCK_THRESHOLDS, type StuckThresholds } from "./stuck-detector";
+import { parseItems } from "./records";
 
 const ACTIVITY_TAIL_SIZE = 30;
 const ACTIVITY_TEXT_LIMIT = 16_000;
@@ -41,28 +47,56 @@ export interface ActivityReadout {
   };
 }
 
+type ActivityItem = z.output<typeof ItemSchema>;
+type BackgroundTask = NonNullable<ReturnType<typeof parsePendingBackgroundTasks>>[number];
+
+function findLatestItem(items: unknown): ActivityItem | undefined {
+  return parseItems(items, (item) => ItemSchema.safeParse(item).data)
+    .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
+}
+
+function findBackgroundCommand(tasks: readonly BackgroundTask[] = []): BackgroundTask | undefined {
+  return tasks.find((task) => task.kind === "command" || task.kind === undefined);
+}
+
+function latestTimestamp(...timestamps: readonly (string | undefined)[]): string | undefined {
+  return timestamps.filter((value) => value !== undefined)
+    .sort((left, right) => Date.parse(right) - Date.parse(left))[0];
+}
+
+/** What the agent is doing. `key` changes when it moves on to something else. */
+function describeAction(
+  state: AgentRunState,
+  background: BackgroundTask | undefined,
+  latest: ActivityItem | undefined,
+): Pick<RunActivity, "kind" | "label"> & { readonly key: string } {
+  if (state === "waiting_for_approval") return { key: state, kind: "waiting", label: "waiting for approval" };
+  const key = background?.taskId ?? latest?.itemId ?? state;
+  if (background) return { key, kind: "command", label: "running background command" };
+  const kind = ACTION_KINDS[latest?.type ?? ""] ?? "thinking";
+  return { key, kind, label: ACTION_LABELS[kind] };
+}
+
 export function parseActivityReadout(payload: Record<string, unknown>, now: number): ActivityReadout {
   const thread = ThreadSchema.parse(payload.thread);
   const pendingBackgroundTasks = parsePendingBackgroundTasks(thread.pendingBackgroundTasks ?? payload.pendingBackgroundTasks);
   const recentRuns = z.array(z.object({ status: z.string().optional(), state: z.string().optional() }))
     .catch([]).parse(payload.recentRuns);
   const state = deriveLiveAgentRunState({ thread: { ...thread, pendingBackgroundTasks }, recentRuns });
-  const items: unknown[] = Array.isArray(payload.items) ? payload.items : [];
-  const latest = items.map((item) => ItemSchema.safeParse(item)).filter((item) => item.success)
-    .map((item) => item.data).sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
-  const background = pendingBackgroundTasks?.find((task) => task.kind === "command" || task.kind === undefined);
-  const waiting = state === "waiting_for_approval";
-  const kind = waiting ? "waiting" : background ? "command" : ACTION_KINDS[latest?.type ?? ""] ?? "thinking";
-  const timestamp = [thread.updatedAt, latest?.updatedAt].filter((value) => value !== undefined)
-    .sort((left, right) => Date.parse(right) - Date.parse(left))[0] ?? new Date(now).toISOString();
+  const latest = findLatestItem(payload.items);
+  const background = findBackgroundCommand(pendingBackgroundTasks);
+  const { key, kind, label } = describeAction(state, background, latest);
+  const nowIso = new Date(now).toISOString();
+  const timestamp = latestTimestamp(thread.updatedAt, latest?.updatedAt) ?? nowIso;
+  const { createdAt, updatedAt = timestamp }: Partial<ActivityItem> = latest ?? {};
   return {
     state,
-    key: waiting ? state : background?.taskId ?? latest?.itemId ?? state,
+    key,
     activity: {
       kind,
-      label: waiting ? "waiting for approval" : background ? "running background command" : ACTION_LABELS[kind],
-      startedAt: background ? new Date(now).toISOString() : latest?.createdAt ?? latest?.updatedAt ?? timestamp,
-      lastEventAt: pendingBackgroundTasks?.length ? new Date(now).toISOString() : timestamp,
+      label,
+      startedAt: background ? nowIso : createdAt ?? updatedAt,
+      lastEventAt: pendingBackgroundTasks?.length ? nowIso : timestamp,
     },
   };
 }

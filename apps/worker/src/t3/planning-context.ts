@@ -4,12 +4,13 @@ import {
   compareComments,
   compareTasks,
   isPendingFeedbackTask,
-  toTimestamp,
-  withTaskCodes,
   type Project,
   type ProjectPlanningKnowledgeEntry,
   type ProjectPlanningRecentNote,
   type StorageProvider,
+  type TaskWithCode,
+  toTimestamp,
+  withTaskCodes,
 } from "@bitig/core";
 import type { T3D1Store } from "@bitig/storage-d1";
 
@@ -71,6 +72,44 @@ export interface LoadProjectPlanningContextOptions {
   readonly prompt?: string | undefined;
 }
 
+/** Newest comments of one task that are quoted as recent notes. */
+const RECENT_COMMENTS_PER_TASK = 3;
+
+/** The decisions of the task's latest checkpoint and its newest comments, without blank ones. */
+async function loadTaskNotes(storage: StorageProvider, task: TaskWithCode): Promise<ProjectPlanningRecentNote[]> {
+  const [comments, checkpoints] = await Promise.all([
+    storage.getComments(task.id),
+    storage.getCheckpoints(task.id),
+  ]);
+  const source = { taskCode: task.code ?? task.id, taskTitle: task.title };
+  const decisions = checkpoints
+    .toSorted(compareCheckpoints)
+    .slice(-1)
+    .flatMap(({ stateSnapshot, createdAt }) =>
+      stateSnapshot.decisionsMade.map(
+        (decision): ProjectPlanningRecentNote => ({
+          ...source,
+          kind: "decision",
+          text: decision.trim(),
+          timestamp: createdAt,
+        }),
+      ),
+    );
+  const recentComments = comments
+    .toSorted((left, right) => compareComments(right, left))
+    .slice(0, RECENT_COMMENTS_PER_TASK)
+    .map(
+      (comment): ProjectPlanningRecentNote => ({
+        ...source,
+        kind: "comment",
+        author: comment.author ?? comment.authorType,
+        text: comment.body.trim(),
+        timestamp: comment.createdAt,
+      }),
+    );
+  return [...decisions, ...recentComments].filter((note) => note.text.length > 0);
+}
+
 /**
  * Loads a project's tasks, recent decisions/comments, and top knowledge-base entries (when a
  * provider is configured) and formats a bounded planning context block (#BIT-271).
@@ -109,51 +148,7 @@ export async function loadProjectPlanningContext(
     .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt) || compareTasks(left, right))
     .slice(0, PLANNING_RECENT_TASKS_SCAN_LIMIT);
 
-  const perTaskNotes = await Promise.all(
-    recentProjectTasks.map(async (task): Promise<ProjectPlanningRecentNote[]> => {
-      const code = task.code ?? task.id;
-      const [comments, checkpoints] = await Promise.all([
-        deps.storage.getComments(task.id),
-        deps.storage.getCheckpoints(task.id),
-      ]);
-      const collected: ProjectPlanningRecentNote[] = [];
-
-      const latestCheckpoint = [...checkpoints].sort(compareCheckpoints).at(-1);
-      if (latestCheckpoint) {
-        for (const decision of latestCheckpoint.stateSnapshot.decisionsMade) {
-          const trimmed = decision.trim();
-          if (trimmed.length > 0) {
-            collected.push({
-              kind: "decision",
-              taskCode: code,
-              taskTitle: task.title,
-              text: trimmed,
-              timestamp: latestCheckpoint.createdAt,
-            });
-          }
-        }
-      }
-
-      const recentComments = [...comments]
-        .sort((left, right) => compareComments(right, left))
-        .slice(0, 3);
-      for (const comment of recentComments) {
-        const trimmed = comment.body.trim();
-        if (trimmed.length > 0) {
-          collected.push({
-            kind: "comment",
-            taskCode: code,
-            taskTitle: task.title,
-            author: comment.author ?? comment.authorType,
-            text: trimmed,
-            timestamp: comment.createdAt,
-          });
-        }
-      }
-      return collected;
-    }),
-  );
-
+  const perTaskNotes = await Promise.all(recentProjectTasks.map((task) => loadTaskNotes(deps.storage, task)));
   const recentNotes = perTaskNotes
     .flat()
     .sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp));

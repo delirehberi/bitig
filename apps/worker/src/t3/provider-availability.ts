@@ -1,17 +1,19 @@
 import {
-  ValidationError,
   classifyRunStop,
+  type HostProviderInstance,
   inferProviderFamily,
   levelForSelection,
+  type ModelLevelCandidate,
   pickAvailableModel,
   readEffortOption,
-  type HostProviderInstance,
-  type ModelLevelCandidate,
   type ResolvedRunSelection,
   type RuntimeModel,
+  type T3ModelSelection,
+  ValidationError,
 } from "@bitig/core";
 import type { D1ProviderFailoverStore, T3D1Store } from "@bitig/storage-d1";
 import { UNKNOWN_RESET_MS } from "../failover/continue";
+import { omitFalsy, omitUndefined } from "./records";
 
 /** The parts of the T3 store the pre-launch check reads. */
 export type ProviderAvailabilityStore = Pick<T3D1Store, "listRunLevels" | "getProjectRunSettings"> & {
@@ -95,6 +97,102 @@ async function loadCatalogOrSkip(
   }
 }
 
+type HostAvailabilityInput = ProviderAvailabilityInput & { readonly hostId: string };
+
+/** Picks a confirmed model at the level, or one level up, on the host's available providers. */
+async function pickHostModel(
+  store: ProviderAvailabilityStore,
+  hostId: string,
+  request: Omit<Parameters<typeof pickAvailableModel>[0], "providerOrder">,
+): Promise<ReturnType<typeof pickAvailableModel>> {
+  const providers = hostProviders(request.modelLevels, request.catalog);
+  const providerOrder = await ignoreMissingT3Table(
+    store.providerFailover.getHostProviderOrder(hostId, providers),
+    [],
+  );
+  return pickAvailableModel({ ...request, providerOrder });
+}
+
+/** Picks a model for a level that is mapped only in `model_levels`. */
+async function resolveUnmappedLevel(
+  store: ProviderAvailabilityStore,
+  { hostId, resolved, now, loadCatalog }: HostAvailabilityInput,
+): Promise<ResolvedRunSelection> {
+  const unmapped = resolved.skipped.find((rule) => rule.reason === "unmapped_level");
+  if (!unmapped) return resolved;
+  const failover = store.providerFailover;
+  const modelLevels = await ignoreMissingT3Table(failover.listModelLevels(hostId), []);
+  if (!modelLevels.some((entry) => entry.status === "confirmed")) return resolved;
+  const [unavailable, levels, catalog] = await Promise.all([
+    ignoreMissingT3Table(failover.listActiveProviderHealth(hostId, now), []),
+    store.listRunLevels({ hostId, now }),
+    loadCatalogOrSkip(loadCatalog),
+  ]);
+  const { levelKey } = unmapped;
+  const picked = await pickHostModel(store, hostId, { levels, levelKey, modelLevels, unavailable, catalog });
+  if (picked.available) {
+    const skipped = resolved.skipped.filter((rule) => rule !== unmapped);
+    return {
+      selection: picked.selection,
+      source: unmapped.rule,
+      levelKey: picked.levelKey,
+      skipped,
+      ...omitFalsy({ profileSource: resolved.profileSource }),
+      ...omitUndefined({ skippedReason: skipped[0]?.message }),
+    };
+  }
+  if (!picked.until) return resolved;
+  throw new ProvidersUnavailableError(
+    `No provider has a confirmed model available at level "${levelKey}" or one level up until ${picked.until}.`,
+    levelKey,
+    picked.until,
+  );
+}
+
+/** Keeps the selected model, or swaps in an equivalent one while its provider is limited or degraded. */
+async function replaceUnavailableModel(
+  store: ProviderAvailabilityStore,
+  input: HostAvailabilityInput,
+  selection: T3ModelSelection,
+): Promise<ResolvedRunSelection> {
+  const { hostId, projectId, resolved, now } = input;
+  const failover = store.providerFailover;
+  const unavailable = await ignoreMissingT3Table(failover.listActiveProviderHealth(hostId, now), []);
+  const blocking = unavailable.find((entry) => entry.providerInstanceId === selection.providerInstanceId);
+  if (!blocking) return resolved;
+
+  const [modelLevels, levels, projectSettings, catalog] = await Promise.all([
+    ignoreMissingT3Table(failover.listModelLevels(hostId), []),
+    store.listRunLevels({ hostId, now }),
+    store.getProjectRunSettings(projectId),
+    loadCatalogOrSkip(input.loadCatalog),
+  ]);
+  const levelKey = resolved.levelKey ?? levelForSelection(selection, modelLevels, projectSettings?.defaultRunLevel);
+  const blockedBy = `${selection.providerInstanceId} is ${blocking.status} until ${blocking.until}`;
+  if (!levelKey) {
+    throw new ProvidersUnavailableError(
+      `${blockedBy}, and model ${selection.model} has no run level to pick an equivalent from.`,
+      undefined,
+      blocking.until,
+    );
+  }
+
+  const effort = readEffortOption(selection.options);
+  const request = { levels, levelKey, modelLevels, unavailable, preferred: selection, effort, catalog };
+  const picked = await pickHostModel(store, hostId, request);
+  if (!picked.available) {
+    const until = picked.until ? ` until ${picked.until}` : "";
+    throw new ProvidersUnavailableError(
+      `No provider has a confirmed model available at level "${levelKey}" or one level up${until} (${blockedBy}).`,
+      levelKey,
+      picked.until,
+    );
+  }
+  const note = `${blockedBy}; using ${picked.selection.model} (${picked.selection.providerInstanceId}) at level "${picked.levelKey}"`;
+  const skippedReason = [resolved.skippedReason, note].filter(Boolean).join("; ");
+  return { ...resolved, selection: picked.selection, levelKey: picked.levelKey, skippedReason };
+}
+
 /**
  * Pre-launch provider check (#BIT-295). Keeps `resolved` when its provider has no active
  * `provider_health` row on the host; otherwise swaps in the first available confirmed model at the
@@ -106,104 +204,11 @@ export async function applyProviderAvailability(
   store: ProviderAvailabilityStore,
   input: ProviderAvailabilityInput,
 ): Promise<ResolvedRunSelection> {
-  if (!input.hostId) return input.resolved;
-  const failover = store.providerFailover;
-  const selection = input.resolved.selection;
-  if (!selection) {
-    const unmapped = input.resolved.skipped.find((rule) => rule.reason === "unmapped_level");
-    if (!unmapped) return input.resolved;
-    const modelLevels = await ignoreMissingT3Table(failover.listModelLevels(input.hostId), []);
-    if (!modelLevels.some((entry) => entry.status === "confirmed")) return input.resolved;
-    const [health, levels, catalog] = await Promise.all([
-      ignoreMissingT3Table(failover.listActiveProviderHealth(input.hostId, input.now), []),
-      store.listRunLevels({ hostId: input.hostId, now: input.now }),
-      loadCatalogOrSkip(input.loadCatalog),
-    ]);
-    const providerOrder = await ignoreMissingT3Table(
-      failover.getHostProviderOrder(input.hostId, hostProviders(modelLevels, catalog)),
-      [],
-    );
-    const picked = pickAvailableModel({
-      levels,
-      levelKey: unmapped.levelKey,
-      providerOrder,
-      modelLevels,
-      unavailable: health,
-      catalog,
-    });
-    if (picked.available) {
-      const remainingSkipped = input.resolved.skipped.filter((rule) => rule !== unmapped);
-      const firstRemaining = remainingSkipped[0];
-      return {
-        selection: picked.selection,
-        source: unmapped.rule,
-        levelKey: picked.levelKey,
-        ...(input.resolved.profileSource ? { profileSource: input.resolved.profileSource } : {}),
-        skipped: remainingSkipped,
-        ...(firstRemaining ? { skippedReason: firstRemaining.message } : {}),
-      };
-    }
-    if (picked.until) {
-      throw new ProvidersUnavailableError(
-        `No provider has a confirmed model available at level "${unmapped.levelKey}" or one level up until ${picked.until}.`,
-        unmapped.levelKey,
-        picked.until,
-      );
-    }
-    return input.resolved;
-  }
-
-  const health = await ignoreMissingT3Table(failover.listActiveProviderHealth(input.hostId, input.now), []);
-  const blocking = health.find((entry) => entry.providerInstanceId === selection.providerInstanceId);
-  if (!blocking) return input.resolved;
-
-  const [modelLevels, levels, projectSettings, catalog] = await Promise.all([
-    ignoreMissingT3Table(failover.listModelLevels(input.hostId), []),
-    store.listRunLevels({ hostId: input.hostId, now: input.now }),
-    store.getProjectRunSettings(input.projectId),
-    loadCatalogOrSkip(input.loadCatalog),
-  ]);
-  const levelKey =
-    input.resolved.levelKey ?? levelForSelection(selection, modelLevels, projectSettings?.defaultRunLevel);
-  const blockedBy = `${selection.providerInstanceId} is ${blocking.status} until ${blocking.until}`;
-  if (!levelKey) {
-    throw new ProvidersUnavailableError(
-      `${blockedBy}, and model ${selection.model} has no run level to pick an equivalent from.`,
-      undefined,
-      blocking.until,
-    );
-  }
-
-  const providerOrder = await ignoreMissingT3Table(
-    failover.getHostProviderOrder(input.hostId, hostProviders(modelLevels, catalog)),
-    [],
-  );
-  const picked = pickAvailableModel({
-    levels,
-    levelKey,
-    providerOrder,
-    modelLevels,
-    unavailable: health,
-    preferred: selection,
-    effort: readEffortOption(selection.options),
-    catalog,
-  });
-  if (!picked.available) {
-    throw new ProvidersUnavailableError(
-      `No provider has a confirmed model available at level "${levelKey}" or one level up` +
-        (picked.until ? ` until ${picked.until}` : "") +
-        ` (${blockedBy}).`,
-      levelKey,
-      picked.until,
-    );
-  }
-  const note = `${blockedBy}; using ${picked.selection.model} (${picked.selection.providerInstanceId}) at level "${picked.levelKey}"`;
-  return {
-    ...input.resolved,
-    selection: picked.selection,
-    levelKey: picked.levelKey,
-    skippedReason: input.resolved.skippedReason ? `${input.resolved.skippedReason}; ${note}` : note,
-  };
+  const { hostId, resolved } = input;
+  if (!hostId) return resolved;
+  return resolved.selection
+    ? replaceUnavailableModel(store, { ...input, hostId }, resolved.selection)
+    : resolveUnmappedLevel(store, { ...input, hostId });
 }
 
 /**

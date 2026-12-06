@@ -5,6 +5,12 @@ import { createT3Fetch } from "./client";
 import { createActiveT3McpClient } from "./service";
 import { readThreadActivity } from "./activity-read";
 
+/** Sends the Cloudflare Access service token when one is configured. */
+function activityFetch(config: ReturnType<typeof parseConfig>): typeof fetch {
+  const { T3_CF_ACCESS_CLIENT_ID: clientId, T3_CF_ACCESS_CLIENT_SECRET: clientSecret } = config;
+  return clientId && clientSecret ? createT3Fetch(fetch, { clientId, clientSecret }) : fetch;
+}
+
 export async function readRunActivity(input: {
   readonly env: Env;
   readonly orgId: string;
@@ -16,13 +22,10 @@ export async function readRunActivity(input: {
   const storage = new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId });
   const task = await storage.getTask(run.taskId, { signal });
   if (!task) throw new Error("T3 activity task is not accessible in this organisation");
-  const fetchFn = config.T3_CF_ACCESS_CLIENT_ID && config.T3_CF_ACCESS_CLIENT_SECRET
-    ? createT3Fetch(fetch, { clientId: config.T3_CF_ACCESS_CLIENT_ID, clientSecret: config.T3_CF_ACCESS_CLIENT_SECRET })
-    : fetch;
   const store = new T3D1Store(env.DB, orgId);
   const client = await createActiveT3McpClient({
     store, encryptionKey: config.T3_ENCRYPTION_KEY,
-    hostId: run.hostId, fetchFn,
+    hostId: run.hostId, fetchFn: activityFetch(config),
   });
   const readout = await readThreadActivity(client, run.threadId, signal);
   const previous = (await store.milestones.listStuck(run.taskId, run.id)).at(-1)?.detail;

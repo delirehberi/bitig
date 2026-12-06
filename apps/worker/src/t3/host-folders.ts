@@ -1,19 +1,19 @@
 import {
-  NotFoundError,
-  ProjectBusyError,
-  isActiveAgentRunState,
-  normalizeHostFolderPath,
   type CreateProjectInput,
   type HostFolderCheckResult,
+  isActiveAgentRunState,
+  normalizeHostFolderPath,
+  NotFoundError,
   type Project,
+  ProjectBusyError,
   type StorageProvider,
   type T3ProjectMapping,
   type T3RemoteProject,
 } from "@bitig/core";
 import type { T3ConnectionRecord, T3D1Store } from "@bitig/storage-d1";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { T3McpError, T3_PROJECT_OPERATION_TIMEOUT_MS, type T3CallOptions, type T3McpClient } from "./client";
+import { T3_PROJECT_OPERATION_TIMEOUT_MS, type T3CallOptions, type T3McpClient } from "./client";
 import { resolveActiveT3ConnectionAndClient } from "./service";
+import { HostFolderError, toHostFolderError } from "./host-folder-error";
 
 /**
  * Host project operations (#BIT-148, #BIT-147, #BIT-151): check a folder on the selected T3 host,
@@ -25,35 +25,8 @@ import { resolveActiveT3ConnectionAndClient } from "./service";
 
 const HTTP_UNPROCESSABLE = 422;
 const HTTP_CONFLICT = 409;
-const HTTP_BAD_GATEWAY = 502;
-const HTTP_SERVICE_UNAVAILABLE = 503;
-const HTTP_GATEWAY_TIMEOUT = 504;
-/** T3's failure code when the caller may not change projects (seen in #BIT-148's probe). */
-const T3_CAPABILITY_DENIED = "capability_denied";
 
-export type HostFolderErrorCode =
-  | "project_already_mapped"
-  | "folder_mapped_to_other_project"
-  | "folder_already_registered"
-  | "t3_project_shared"
-  | "project_busy"
-  | "t3_access_denied"
-  | "t3_rejected"
-  | "host_offline"
-  | "host_timeout"
-  | "aborted";
-
-export class HostFolderError extends Error {
-  override readonly name = "HostFolderError";
-  readonly code: HostFolderErrorCode;
-  readonly status: ContentfulStatusCode;
-
-  constructor(code: HostFolderErrorCode, status: ContentfulStatusCode, message: string) {
-    super(message);
-    this.code = code;
-    this.status = status;
-  }
-}
+export { HostFolderError, type HostFolderErrorCode } from "./host-folder-error";
 
 export interface HostFolderDeps {
   readonly store: T3D1Store;
@@ -93,44 +66,6 @@ function callOptions(deps: HostFolderDeps): T3CallOptions {
 function sameHostId(a: string | null | undefined, b: string | null | undefined): boolean {
   if (!a || !b) return true;
   return a === b;
-}
-
-/**
- * Turns a T3 failure into an error the owner can act on. Anything that is not a T3 error (no
- * connection, expired token, …) is rethrown unchanged; those already carry actionable messages.
- */
-function toHostFolderError(err: unknown, action: string): unknown {
-  if (!(err instanceof T3McpError)) return err;
-  switch (err.code) {
-    case "connection_error":
-      return new HostFolderError(
-        "host_offline",
-        HTTP_SERVICE_UNAVAILABLE,
-        `Could not reach the T3 host to ${action}. Check that T3 is running and reachable, then retry.`,
-      );
-    case "timeout":
-      return new HostFolderError(
-        "host_timeout",
-        HTTP_GATEWAY_TIMEOUT,
-        `The T3 host did not answer in time while trying to ${action}. Retry; a retry never registers the folder twice.`,
-      );
-    case "aborted":
-      return new HostFolderError("aborted", HTTP_SERVICE_UNAVAILABLE, `Cancelled before T3 could ${action}.`);
-    default:
-      break;
-  }
-  if (err.t3Code === T3_CAPABILITY_DENIED) {
-    return new HostFolderError(
-      "t3_access_denied",
-      HTTP_BAD_GATEWAY,
-      `T3 refused to ${action}: Bitig's connection may not change projects. Reconnect the T3 host with full access in Settings, then retry.`,
-    );
-  }
-  return new HostFolderError(
-    "t3_rejected",
-    HTTP_UNPROCESSABLE,
-    `T3 could not ${action}: ${err.t3Message ?? err.message}`,
-  );
 }
 
 function findProjectAtPath(projects: readonly T3RemoteProject[], workspaceRoot: string): T3RemoteProject | undefined {
@@ -204,6 +139,70 @@ export async function checkHostFolder(
   };
 }
 
+interface FolderLink {
+  readonly projectId: string;
+  readonly hostId: string;
+  readonly workspaceRoot: string;
+}
+
+/** Confirms the project's link to the folder. Refused when the project is linked to another T3 project. */
+async function confirmLink(
+  store: T3D1Store,
+  existing: T3ProjectMapping,
+  link: FolderLink,
+  atPath: T3RemoteProject | undefined,
+): Promise<T3ProjectMapping> {
+  const { t3ProjectId, t3ProjectTitle } = existing;
+  if (!sameHostId(existing.hostId, link.hostId) || atPath?.id !== t3ProjectId) {
+    throw new HostFolderError(
+      "project_already_mapped",
+      HTTP_CONFLICT,
+      `This project is already linked to the T3 project "${t3ProjectTitle}". Unregister or unlink it first.`,
+    );
+  }
+  const isUnchanged = existing.hostId === link.hostId && existing.workspaceRoot === link.workspaceRoot;
+  return isUnchanged ? existing : store.upsertProjectMapping({ ...link, t3ProjectId, t3ProjectTitle });
+}
+
+async function assertNotLinkedElsewhere(
+  deps: HostFolderDeps,
+  mappings: readonly T3ProjectMapping[],
+  { hostId, workspaceRoot }: FolderLink,
+  t3ProjectId: string,
+): Promise<void> {
+  const other = mappings.find(
+    (mapping) => sameHostId(mapping.hostId, hostId) && mapping.t3ProjectId === t3ProjectId,
+  );
+  if (!other) return;
+  throw new HostFolderError(
+    "folder_mapped_to_other_project",
+    HTTP_CONFLICT,
+    `${workspaceRoot} is already registered in T3 and linked to ${await describeProject(deps.storage, other.projectId)}. Choose another folder, or unlink that project first.`,
+  );
+}
+
+async function registerInT3(
+  client: T3McpClient,
+  title: string,
+  workspaceRoot: string,
+  options: T3CallOptions,
+): Promise<T3RemoteProject> {
+  try {
+    return await client.registerProject({ title, workspaceRoot }, options);
+  } catch (err) {
+    const mapped = toHostFolderError(err, `register ${workspaceRoot}`);
+    if (!(mapped instanceof HostFolderError) || mapped.code !== "t3_rejected") throw mapped;
+    // The folder was not registered when we listed projects, so T3 rejected it for another
+    // reason: most often a missing folder, or a `~/` spelling of a folder that T3 lists by
+    // its absolute path.
+    throw new HostFolderError(
+      "t3_rejected",
+      HTTP_UNPROCESSABLE,
+      `${mapped.message.replace(/\.$/u, "")}. Check that the folder exists on the host (Bitig never creates it). If it is already registered in T3 under its absolute path, enter that path instead.`,
+    );
+  }
+}
+
 /**
  * Registers `workspaceRoot` as a T3 project on the selected host and links it to the Bitig project.
  * Retries are idempotent: when the folder is already registered in T3 on that host and not linked
@@ -219,6 +218,7 @@ export async function registerHostFolder(
   const project = await requireProject(deps.storage, projectId);
   const { connection, client } = await connect(deps, hostId);
   const options = callOptions(deps);
+  const link: FolderLink = { projectId, hostId: connection.id, workspaceRoot };
 
   let projects: T3RemoteProject[];
   try {
@@ -231,75 +231,16 @@ export async function registerHostFolder(
     deps.store.getProjectMapping(projectId),
     deps.store.listProjectMappings(),
   ]);
+  if (existing) return { mapping: await confirmLink(deps.store, existing, link, atPath), created: false };
+  if (atPath) await assertNotLinkedElsewhere(deps, mappings, link, atPath.id);
 
-  if (existing) {
-    if (sameHostId(existing.hostId, connection.id) && atPath?.id === existing.t3ProjectId) {
-      if (existing.hostId === connection.id && existing.workspaceRoot === workspaceRoot) {
-        return { mapping: existing, created: false };
-      }
-      const updated = await deps.store.upsertProjectMapping({
-        projectId,
-        hostId: connection.id,
-        t3ProjectId: existing.t3ProjectId,
-        t3ProjectTitle: existing.t3ProjectTitle,
-        workspaceRoot,
-      });
-      return { mapping: updated, created: false };
-    }
-    throw new HostFolderError(
-      "project_already_mapped",
-      HTTP_CONFLICT,
-      `This project is already linked to the T3 project "${existing.t3ProjectTitle}". Unregister or unlink it first.`,
-    );
-  }
-
-  if (atPath) {
-    const other = mappings.find(
-      (mapping) => sameHostId(mapping.hostId, connection.id) && mapping.t3ProjectId === atPath.id,
-    );
-    if (other) {
-      throw new HostFolderError(
-        "folder_mapped_to_other_project",
-        HTTP_CONFLICT,
-        `${workspaceRoot} is already registered in T3 and linked to ${await describeProject(deps.storage, other.projectId)}. Choose another folder, or unlink that project first.`,
-      );
-    }
-    const mapping = await deps.store.upsertProjectMapping({
-      projectId,
-      hostId: connection.id,
-      t3ProjectId: atPath.id,
-      t3ProjectTitle: atPath.title,
-      workspaceRoot,
-    });
-    return { mapping, created: false };
-  }
-
-  let registered: T3RemoteProject;
-  try {
-    registered = await client.registerProject({ title: project.name, workspaceRoot }, options);
-  } catch (err) {
-    const mapped = toHostFolderError(err, `register ${workspaceRoot}`);
-    if (mapped instanceof HostFolderError && mapped.code === "t3_rejected") {
-      // The folder was not registered when we listed projects, so T3 rejected it for another
-      // reason: most often a missing folder, or a `~/` spelling of a folder that T3 lists by
-      // its absolute path.
-      throw new HostFolderError(
-        "t3_rejected",
-        HTTP_UNPROCESSABLE,
-        `${mapped.message.replace(/\.$/u, "")}. Check that the folder exists on the host (Bitig never creates it). If it is already registered in T3 under its absolute path, enter that path instead.`,
-      );
-    }
-    throw mapped;
-  }
-
+  const t3Project = atPath ?? (await registerInT3(client, project.name, workspaceRoot, options));
   const mapping = await deps.store.upsertProjectMapping({
-    projectId,
-    hostId: connection.id,
-    t3ProjectId: registered.id,
-    t3ProjectTitle: registered.title,
-    workspaceRoot,
+    ...link,
+    t3ProjectId: t3Project.id,
+    t3ProjectTitle: t3Project.title,
   });
-  return { mapping, created: true };
+  return { mapping, created: !atPath };
 }
 
 /**
@@ -328,6 +269,43 @@ export async function createProjectFromHostFolder(
   }
 }
 
+/** Refused when another Bitig project is linked to the same T3 project on the host. */
+async function assertNotShared(deps: HostFolderDeps, mapping: T3ProjectMapping): Promise<void> {
+  const { projectId } = mapping;
+  const mappings = await deps.store.listProjectMappings();
+  const shared = mappings.find(
+    (other) =>
+      other.projectId !== projectId &&
+      sameHostId(other.hostId, mapping.hostId) &&
+      other.t3ProjectId === mapping.t3ProjectId,
+  );
+  if (shared) {
+    throw new HostFolderError(
+      "t3_project_shared",
+      HTTP_CONFLICT,
+      `The T3 project "${mapping.t3ProjectTitle}" is also linked to ${await describeProject(deps.storage, shared.projectId)}. Unlink this project instead of unregistering the folder.`,
+    );
+  }
+}
+
+async function assertNoActiveSessions(store: T3D1Store, mapping: T3ProjectMapping): Promise<void> {
+  const [runs, threads] = await Promise.all([store.listAgentRuns(), store.listProjectThreads(mapping.projectId)]);
+  const activeSessions =
+    runs.filter(
+      (run) =>
+        sameHostId(run.hostId, mapping.hostId) &&
+        run.t3ProjectId === mapping.t3ProjectId &&
+        isActiveAgentRunState(run.state),
+    ).length + threads.filter((thread) => isActiveAgentRunState(thread.state)).length;
+  if (activeSessions > 0) {
+    throw new HostFolderError(
+      "project_busy",
+      HTTP_CONFLICT,
+      `This project has ${String(activeSessions)} active T3 session(s). Stop them before unregistering the folder.`,
+    );
+  }
+}
+
 /**
  * Unregisters the Bitig project's T3 project on its mapped host and removes the link. T3 keeps the
  * folder on disk, and Bitig never touches host files. Refused while the project has active T3
@@ -352,38 +330,8 @@ export async function unregisterHostFolder(
     throw err;
   }
 
-  const [mappings, runs, threads] = await Promise.all([
-    deps.store.listProjectMappings(),
-    deps.store.listAgentRuns(),
-    deps.store.listProjectThreads(projectId),
-  ]);
-  const shared = mappings.find(
-    (other) =>
-      other.projectId !== projectId &&
-      sameHostId(other.hostId, mapping.hostId) &&
-      other.t3ProjectId === mapping.t3ProjectId,
-  );
-  if (shared) {
-    throw new HostFolderError(
-      "t3_project_shared",
-      HTTP_CONFLICT,
-      `The T3 project "${mapping.t3ProjectTitle}" is also linked to ${await describeProject(deps.storage, shared.projectId)}. Unlink this project instead of unregistering the folder.`,
-    );
-  }
-  const activeSessions =
-    runs.filter(
-      (run) =>
-        sameHostId(run.hostId, mapping.hostId) &&
-        run.t3ProjectId === mapping.t3ProjectId &&
-        isActiveAgentRunState(run.state),
-    ).length + threads.filter((thread) => isActiveAgentRunState(thread.state)).length;
-  if (activeSessions > 0) {
-    throw new HostFolderError(
-      "project_busy",
-      HTTP_CONFLICT,
-      `This project has ${String(activeSessions)} active T3 session(s). Stop them before unregistering the folder.`,
-    );
-  }
+  await assertNotShared(deps, mapping);
+  await assertNoActiveSessions(deps.store, mapping);
 
   const { client } = await connect(deps, mapping.hostId);
   const options = callOptions(deps);
