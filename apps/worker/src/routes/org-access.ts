@@ -22,10 +22,10 @@ export async function resolveOrgForMember(db: D1Database, idOrSlug: string, user
 }
 
 /**
- * The organisation named in the path when the signed-in user owns it. A token or `X-Bitig-Org` scoped
- * to another organisation gets 404, and the token's own role applies when it is scoped to this one.
+ * The organisation named in the path and the role that applies to it: a token or `X-Bitig-Org`
+ * scoped to another organisation gets 404, and the token's own role applies when it is scoped to this one.
  */
-export async function resolveOwnedOrg(c: Context<AppEnv>, idParam: string, userId: string) {
+export async function resolveScopedOrg(c: Context<AppEnv>, idParam: string, userId: string) {
   const { org, membership } = await resolveOrgForMember(c.env.DB, idParam, userId);
   const isBearerOrHeaderScoped =
     Boolean(c.req.header("Authorization")?.startsWith("Bearer ")) ||
@@ -33,11 +33,17 @@ export async function resolveOwnedOrg(c: Context<AppEnv>, idParam: string, userI
   if (isBearerOrHeaderScoped && c.get("orgId") && c.get("orgId") !== org.id) {
     throw new NotFoundError("organisation", idParam);
   }
-  const effectiveRole =
+  const role =
     isBearerOrHeaderScoped && c.get("orgId") === org.id && c.get("orgRole")
       ? (c.get("orgRole") ?? membership.role)
       : membership.role;
-  if (!hasMinimumOrgRole(effectiveRole, "owner")) {
+  return { org, role };
+}
+
+/** The organisation named in the path when the signed-in user owns it. */
+export async function resolveOwnedOrg(c: Context<AppEnv>, idParam: string, userId: string) {
+  const { org, role } = await resolveScopedOrg(c, idParam, userId);
+  if (!hasMinimumOrgRole(role, "owner")) {
     throw new ForbiddenRoleError("owner role required");
   }
   return org;
