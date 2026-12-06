@@ -2,7 +2,9 @@
   "files": [],
   "references": [
     { "path": "./packages/core" },
+    { "path": "./packages/core/tsconfig.vitest.json" },
     { "path": "./packages/storage-markdown" },
+    { "path": "./packages/storage-markdown/tsconfig.vitest.json" },
     { "path": "./packages/storage-markdown/tsconfig.node.json" },
     { "path": "./packages/storage-d1" },
     { "path": "./packages/mcp-tools" },
