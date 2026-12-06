@@ -33,4 +33,16 @@ jobs:
       # static assets directory declared in wrangler.jsonc.
       - run: make build
       - run: make test
+      # Lint suppressions may only shrink: compare against the PR's base branch.
+      # Runs without Make because it needs only the Node provided above and the base ref.
+      - name: Fetch base branch for suppression check
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_BRANCH: ${{ github.base_ref }}
+        run: git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}"
+      - name: Fail when lint suppressions grow
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_BRANCH: ${{ github.base_ref }}
+        run: node scripts/check-suppressions.mjs "origin/${BASE_BRANCH}"
 
