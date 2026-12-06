@@ -56,6 +56,26 @@ export async function createMultiHostContext(): Promise<MultiHostContext> {
   return { hostAState, hostBState, multiApp, testClientIp: getTestClientIp() };
 }
 
+function extractSseData(raw: string): string {
+  const line = raw.split("\n").find((l) => l.startsWith("data: "));
+  return line ? line.slice("data: ".length) : raw;
+}
+
+function parseMcpSsePayload(raw: string): { isError?: boolean; text: string } {
+  const parsed = JSON.parse(extractSseData(raw)) as {
+    result?: { isError?: boolean; content?: { type: string; text: string }[] };
+    error?: { message?: string };
+  };
+  if (parsed.error) {
+    return { isError: true, text: parsed.error.message ?? JSON.stringify(parsed.error) };
+  }
+  const result = parsed.result;
+  if (!result) return { text: "" };
+  const firstItem = result.content?.[0];
+  const text = firstItem ? firstItem.text : "";
+  return result.isError !== undefined ? { isError: result.isError, text } : { text };
+}
+
 /** Request helpers bound to the current app and client IP of the running test. */
 export function createMultiHostRequests(
   getApp: () => ReturnType<typeof createApp>,
@@ -115,23 +135,7 @@ export function createMultiHostRequests(
       }),
     });
     expect(res.status).toBe(200);
-    const raw = await res.text();
-    const jsonLine =
-      raw
-        .split("\n")
-        .find((l) => l.startsWith("data: "))
-        ?.slice("data: ".length) ?? raw;
-    const parsed = JSON.parse(jsonLine) as {
-      result?: { isError?: boolean; content?: { type: string; text: string }[] };
-      error?: { message?: string };
-    };
-    if (parsed.error) {
-      return { isError: true, text: parsed.error.message ?? JSON.stringify(parsed.error) };
-    }
-    return {
-      ...(parsed.result?.isError !== undefined ? { isError: parsed.result.isError } : {}),
-      text: parsed.result?.content?.[0]?.text ?? "",
-    };
+    return parseMcpSsePayload(await res.text());
   }
 
   return { multiRequest, authorizeHost, multiMcpCall };

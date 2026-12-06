@@ -166,19 +166,26 @@ describe("T3 Code integration: umbrella child sessions", () => {
       },
     ];
 
+    const getLastSendArgs = (): Record<string, unknown> => {
+      const found = mockState.toolCalls.findLast((c) => c.name === "t3_thread_send");
+      if (!found) throw new Error("expected t3_thread_send call");
+      return found.arguments;
+    };
+
     const umbrellaLiveDuringWait = await (
       await request(`/api/tasks/${umbrella.id}/t3-run`)
     ).json<T3TaskRunLiveResponse>();
-    expect(umbrellaLiveDuringWait.run?.state).toBe("waiting_subagent");
-    expect(umbrellaLiveDuringWait.run?.waitingForTaskId).toBe(childOne.id);
+    expect(umbrellaLiveDuringWait.run).toMatchObject({ state: "waiting_subagent", waitingForTaskId: childOne.id });
 
     const liveRunsDuringWait = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
-    const reconciledUmbrella = liveRunsDuringWait.runs.find((r) => r.taskId === umbrella.id);
-    expect(reconciledUmbrella?.state).toBe("waiting_subagent");
-    expect(reconciledUmbrella?.waitingForTaskId).toBe(childOne.id);
-    const umbrellaSession = liveRunsDuringWait.activeSessions?.find((s) => s.taskId === umbrella.id);
-    expect(umbrellaSession?.state).toBe("waiting_subagent");
-    expect(umbrellaSession?.waitingForTaskId).toBe(childOne.id);
+    expect(liveRunsDuringWait.runs.find((r) => r.taskId === umbrella.id)).toMatchObject({
+      state: "waiting_subagent",
+      waitingForTaskId: childOne.id,
+    });
+    expect(liveRunsDuringWait.activeSessions?.find((s) => s.taskId === umbrella.id)).toMatchObject({
+      state: "waiting_subagent",
+      waitingForTaskId: childOne.id,
+    });
 
     // 4. Child agent saves a checkpoint, posts a final comment, and completes BIT-2 via MCP complete_task.
     await callMcpTool("save_checkpoint", {
@@ -203,16 +210,11 @@ describe("T3 Code integration: umbrella child sessions", () => {
 
     // Handback sent continuation prompt to BIT-1's thread, posted summary comment on BIT-1,
     // and moved BIT-1's run back to working with waitingForTaskId cleared.
-    const sendCallOne = mockState.toolCalls.findLast((c) => c.name === "t3_thread_send");
-    expect(sendCallOne?.arguments).toMatchObject({
-      threadId: "thread-umbrella",
-      mode: "auto",
-    });
-    expect(String(sendCallOne?.arguments.message)).toContain(
-      "Child task BIT-2 that you started from BIT-1 is done.",
-    );
-    expect(String(sendCallOne?.arguments.message)).toContain("Implemented child step one handler and tests.");
-    expect(String(sendCallOne?.arguments.message)).toContain("Child step one verified and ready.");
+    const sendArgsOne = getLastSendArgs();
+    expect(sendArgsOne).toMatchObject({ threadId: "thread-umbrella", mode: "auto" });
+    expect(String(sendArgsOne.message)).toContain("Child task BIT-2 that you started from BIT-1 is done.");
+    expect(String(sendArgsOne.message)).toContain("Implemented child step one handler and tests.");
+    expect(String(sendArgsOne.message)).toContain("Child step one verified and ready.");
 
     const umbrellaCommentsAfterOne = await (
       await request(`/api/tasks/${umbrella.id}/comments`)
@@ -262,15 +264,14 @@ describe("T3 Code integration: umbrella child sessions", () => {
       },
     ];
     const runsAfterChildFailure = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
-    const childTwoRun = runsAfterChildFailure.runs.find((r) => r.taskId === childTwo.id);
+    expect(runsAfterChildFailure.runs.find((r) => r.taskId === childTwo.id)).toMatchObject({ state: "failed" });
     const umbrellaAfterChildFailure = runsAfterChildFailure.runs.find((r) => r.taskId === umbrella.id);
-    expect(childTwoRun?.state).toBe("failed");
-    expect(umbrellaAfterChildFailure?.state).toBe("working");
+    expect(umbrellaAfterChildFailure).toMatchObject({ state: "working" });
     expect(umbrellaAfterChildFailure?.waitingForTaskId).toBeUndefined();
 
-    const sendCallFailure = mockState.toolCalls.findLast((c) => c.name === "t3_thread_send");
-    expect(sendCallFailure?.arguments).toMatchObject({ threadId: "thread-umbrella" });
-    expect(String(sendCallFailure?.arguments.message)).toContain(
+    const sendArgsFailure = getLastSendArgs();
+    expect(sendArgsFailure).toMatchObject({ threadId: "thread-umbrella" });
+    expect(String(sendArgsFailure.message)).toContain(
       "The T3 session of child task #BIT-3 failed before the task was done.",
     );
   });

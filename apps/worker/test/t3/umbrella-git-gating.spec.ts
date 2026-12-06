@@ -137,6 +137,11 @@ describe("T3 Code integration: umbrella git gating of child launches", () => {
       }),
     });
 
+    const getToolArgs = (call: { arguments: Record<string, unknown> } | undefined): Record<string, unknown> => {
+      if (!call) throw new Error("expected mock tool call");
+      return call.arguments;
+    };
+
     // 1. Start umbrella BIT-1
     mockState.launchThreadIds = ["thread-umbrella"];
     const startUmbrellaRes = await request(`/api/tasks/${umbrella.id}/t3-run`, {
@@ -146,13 +151,10 @@ describe("T3 Code integration: umbrella git gating of child launches", () => {
     });
     expect(startUmbrellaRes.status).toBe(201);
     const umbrellaLaunchBody = await startUmbrellaRes.json<{ run: AgentRun }>();
-    const umbrellaLaunchCall = mockState.toolCalls.findLast((c) => c.name === "t3_thread_launch");
-    expect(umbrellaLaunchCall?.arguments.workspaceStrategy).toEqual({
-      type: "worktree",
-      baseRef: "HEAD",
-    });
-    expect(String(umbrellaLaunchCall?.arguments.message)).toContain("integration branch `bitig/BIT-1`");
-    expect(String(umbrellaLaunchCall?.arguments.message)).toContain("report_child_merge");
+    const umbrellaLaunchArgs = getToolArgs(mockState.toolCalls.findLast((c) => c.name === "t3_thread_launch"));
+    expect(umbrellaLaunchArgs.workspaceStrategy).toEqual({ type: "worktree", baseRef: "HEAD" });
+    expect(String(umbrellaLaunchArgs.message)).toContain("integration branch `bitig/BIT-1`");
+    expect(String(umbrellaLaunchArgs.message)).toContain("report_child_merge");
 
     // 2. Child launch is refused until umbrella reports branch, headSha, and worktreePath
     const refusedBeforeMeta = await callMcpTool("start_t3_thread", {
@@ -213,8 +215,10 @@ describe("T3 Code integration: umbrella git gating of child launches", () => {
 
     const childLaunchCalls = mockState.toolCalls.filter((c) => c.name === "t3_thread_launch");
     expect(childLaunchCalls).toHaveLength(2);
+    const firstChildArgs = getToolArgs(childLaunchCalls[0]);
+    const secondChildArgs = getToolArgs(childLaunchCalls[1]);
     // Because BIT-3 has order 10 and BIT-2 has order 20, BIT-3 is launched first
-    expect(childLaunchCalls[0]?.arguments).toMatchObject({
+    expect(firstChildArgs).toMatchObject({
       title: "BIT-3 Child Three (order 10, stays inside declared paths)",
       workspaceStrategy: {
         type: "worktree",
@@ -223,11 +227,11 @@ describe("T3 Code integration: umbrella git gating of child launches", () => {
         startFromOrigin: false,
       },
     });
-    expect(String(childLaunchCalls[0]?.arguments.message)).toContain("on your own branch (`bitig/BIT-3`");
-    expect(String(childLaunchCalls[0]?.arguments.message)).toContain("Stay inside your declared paths (`apps/web/src/**`)");
-    expect(String(childLaunchCalls[0]?.arguments.message)).toContain("Do not merge and do not open a pull request");
+    expect(String(firstChildArgs.message)).toContain("on your own branch (`bitig/BIT-3`");
+    expect(String(firstChildArgs.message)).toContain("Stay inside your declared paths (`apps/web/src/**`)");
+    expect(String(firstChildArgs.message)).toContain("Do not merge and do not open a pull request");
 
-    expect(childLaunchCalls[1]?.arguments).toMatchObject({
+    expect(secondChildArgs).toMatchObject({
       title: "BIT-2 Child Two (order 20, leaves declared paths)",
       workspaceStrategy: {
         type: "worktree",
@@ -236,8 +240,8 @@ describe("T3 Code integration: umbrella git gating of child launches", () => {
         startFromOrigin: false,
       },
     });
-    expect(String(childLaunchCalls[1]?.arguments.message)).toContain("on your own branch (`bitig/BIT-2`");
-    expect(String(childLaunchCalls[1]?.arguments.message)).toContain("Stay inside your declared paths (`packages/core/src/**`)");
+    expect(String(secondChildArgs.message)).toContain("on your own branch (`bitig/BIT-2`");
+    expect(String(secondChildArgs.message)).toContain("Stay inside your declared paths (`packages/core/src/**`)");
 
     // 6. Complete BIT-2 first (which touched an out-of-bounds path in apps/worker/src/index.ts), then BIT-3 (in-bounds)
     const store = new T3D1Store(env.DB);
@@ -272,8 +276,7 @@ describe("T3 Code integration: umbrella git gating of child launches", () => {
 
     // 7. Verify the resume message lists children in task order (BIT-3 order 10 first, then BIT-2 order 20)
     //    and flags BIT-2 for leaving its declared paths
-    const resumeSendCall = mockState.toolCalls.findLast((c) => c.name === "t3_thread_send");
-    const resumeMessage = String(resumeSendCall?.arguments.message);
+    const resumeMessage = String(getToolArgs(mockState.toolCalls.findLast((c) => c.name === "t3_thread_send")).message);
     expect(resumeMessage).toContain(
       "All 2 child tasks in the batch you started from BIT-1 have ended: BIT-3 (done), BIT-2 (done).",
     );

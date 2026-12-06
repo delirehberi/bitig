@@ -80,16 +80,22 @@ describe("T3 Code integration: project-level threads", () => {
       providerInstanceId: "prov-claude",
       modelOptions: [{ id: "effort", value: "high" }],
     });
-    const launchCall = mockState.toolCalls.find((c) => c.name === "t3_thread_launch");
-    expect(launchCall?.arguments).toMatchObject({
+    const lastToolArgs = (name: string): Record<string, unknown> => {
+      const found = mockState.toolCalls.filter((c) => c.name === name).at(-1);
+      if (!found) throw new Error(`expected tool call ${name}`);
+      return found.arguments;
+    };
+
+    const launchArgs = lastToolArgs("t3_thread_launch");
+    expect(launchArgs).toMatchObject({
       projectId: "t3-proj-bitig",
       title: "Check the node version",
       clientRequestId: thread.id,
       modelSelection: { instanceId: "prov-claude", model: "claude-opus-4-7", options: [{ id: "effort", value: "high" }] },
     });
-    expect(launchCall?.arguments.workspaceStrategy).toBeUndefined();
-    expect(String(launchCall?.arguments.message)).toContain("There is no Bitig task");
-    expect(String(launchCall?.arguments.message)).toContain("Check the node version\nand pnpm too");
+    expect(launchArgs.workspaceStrategy).toBeUndefined();
+    expect(String(launchArgs.message)).toContain("There is no Bitig task");
+    expect(String(launchArgs.message)).toContain("Check the node version\nand pnpm too");
 
     // Worktree is still selectable
     mockState.launchThreadId = "thread-proj-2";
@@ -129,8 +135,7 @@ describe("T3 Code integration: project-level threads", () => {
     const followRes = await sendMessage(project.id, "thread-proj-1", { body: "  Now check wrangler  " });
     expect(followRes.status).toBe(201);
     expect((await followRes.json<ProjectT3Thread>()).state).toBe("working");
-    const sendCall = mockState.toolCalls.filter((c) => c.name === "t3_thread_send").at(-1);
-    expect(sendCall?.arguments).toMatchObject({ threadId: "thread-proj-1", message: "Now check wrangler" });
+    expect(lastToolArgs("t3_thread_send")).toMatchObject({ threadId: "thread-proj-1", message: "Now check wrangler" });
 
     // A model switch is refused mid-turn and nothing is sent
     const codexSelection = { providerInstanceId: "prov-codex", model: "gpt-6-sol" };
@@ -159,14 +164,13 @@ describe("T3 Code integration: project-level threads", () => {
       providerInstanceId: "prov-codex",
       state: "working",
     });
-    const configureCall = mockState.toolCalls.filter((c) => c.name === "t3_thread_configure").at(-1);
-    expect(configureCall?.arguments).toMatchObject({
+    expect(lastToolArgs("t3_thread_configure")).toMatchObject({
       threadId: "thread-proj-1",
       modelSelection: { instanceId: "prov-codex", model: "gpt-6-sol" },
     });
-    const switchSend = mockState.toolCalls.filter((c) => c.name === "t3_thread_send").at(-1);
-    expect(String(switchSend?.arguments.message)).toMatch(/^The thread switched to gpt-6-sol \(prov-codex\)\./);
-    expect(String(switchSend?.arguments.message)).not.toContain("resume_from_checkpoint");
+    const switchSendArgs = lastToolArgs("t3_thread_send");
+    expect(String(switchSendArgs.message)).toMatch(/^The thread switched to gpt-6-sol \(prov-codex\)\./);
+    expect(String(switchSendArgs.message)).not.toContain("resume_from_checkpoint");
 
     // Archived projects cannot start new threads
     await request(`/api/projects/${project.id}`, {
