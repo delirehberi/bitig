@@ -272,6 +272,9 @@ function recordToTask(row: TaskRecord): Task {
   if (row.sourceThreadId !== null) {
     task.sourceThreadId = row.sourceThreadId;
   }
+  if (row.roleId !== null) {
+    task.roleId = row.roleId;
+  }
   if (row.createdBy !== null) {
     task.createdBy = row.createdBy;
   }
@@ -746,6 +749,7 @@ export class D1Storage implements StorageProvider {
             startedAt: task.startedAt !== undefined ? Date.parse(task.startedAt) : null,
             completedAt: task.completedAt !== undefined ? Date.parse(task.completedAt) : null,
             sourceThreadId: task.sourceThreadId ?? null,
+            roleId: task.roleId ?? null,
             createdBy: task.createdBy ?? null,
             startedBy: task.startedBy ?? null,
             completedBy: task.completedBy ?? null,
@@ -761,7 +765,7 @@ export class D1Storage implements StorageProvider {
               due_date, priority, labels, "order", checklist, needs_human,
               pending_approval, depends_on, run_notification_level, number, started_at, completed_at,
               created_by, started_by, completed_by, updated_by, activity,
-              source_thread_id,
+              source_thread_id, role_id,
               created_at, updated_at
             )
             SELECT
@@ -790,6 +794,7 @@ export class D1Storage implements StorageProvider {
               ${task.updatedBy ?? null},
               ${task.activity ? JSON.stringify(task.activity.map((entry) => ({ ...entry }))) : null},
               ${task.sourceThreadId ?? null},
+              ${task.roleId ?? null},
               ${Date.parse(task.createdAt)},
               ${Date.parse(task.updatedAt)}
             WHERE EXISTS (
@@ -924,6 +929,7 @@ export class D1Storage implements StorageProvider {
             pendingApproval: next.pendingApproval ?? null,
             dependsOn: next.dependsOn ? [...next.dependsOn] : null,
             runNotificationLevel: next.runNotificationLevel ?? null,
+            roleId: next.roleId ?? null,
             number: next.number ?? null,
             startedAt: next.startedAt !== undefined ? Date.parse(next.startedAt) : null,
             completedAt: next.completedAt !== undefined ? Date.parse(next.completedAt) : null,
@@ -1527,6 +1533,7 @@ export class D1Storage implements StorageProvider {
         startedAt: task.startedAt !== undefined ? Date.parse(task.startedAt) : null,
         completedAt: task.completedAt !== undefined ? Date.parse(task.completedAt) : null,
         sourceThreadId: task.sourceThreadId ?? null,
+        roleId: task.roleId ?? null,
         createdBy: task.createdBy ?? null,
         startedBy: task.startedBy ?? null,
         completedBy: task.completedBy ?? null,

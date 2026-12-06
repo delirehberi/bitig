@@ -38,6 +38,8 @@ interface TaskBoardProps {
   readonly hierarchyMode?: HierarchyMode | undefined;
   readonly onView: (task: Task) => void;
   readonly onEdit: (task: Task) => void;
+  /** Assigns or unassigns the task's role (#BIT-231). */
+  readonly onRoleChange?: ((task: Task, roleId: string | null) => unknown) | undefined;
   readonly onDelete: (task: Task) => void;
   readonly onComplete: (task: Task) => void;
   readonly onStatusChange: (task: Task, status: TaskStatus) => void;
@@ -82,6 +84,7 @@ export function TaskBoard({
   hierarchyMode,
   onView,
   onEdit,
+  onRoleChange,
   onDelete,
   onComplete,
   onStatusChange,
@@ -275,6 +278,7 @@ export function TaskBoard({
                   showProject={showProject}
                   onView={onView}
                   onEdit={onEdit}
+                  onRoleChange={onRoleChange}
                   onDelete={onDelete}
                   onComplete={onComplete}
                   onStatusChange={onStatusChange}
@@ -437,6 +441,7 @@ export function TaskBoard({
                           showProject={showProject}
                           onView={onView}
                           onEdit={onEdit}
+                          onRoleChange={onRoleChange}
                           onDelete={onDelete}
                           onComplete={onComplete}
                           onStatusChange={onStatusChange}
@@ -518,6 +523,7 @@ export function TaskBoard({
                     showProject={showProject}
                     onView={onView}
                     onEdit={onEdit}
+                    onRoleChange={onRoleChange}
                     onDelete={onDelete}
                     onComplete={onComplete}
                     onStatusChange={onStatusChange}

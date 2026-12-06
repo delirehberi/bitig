@@ -58,6 +58,8 @@ import {
 } from "../src/t3/client";
 import { TEST_AUTH_HEADER, TEST_MCP_AUTH_HEADER, TEST_T3_ENCRYPTION_KEY } from "./constants";
 
+import roleTablesMigration from "../../../packages/storage-d1/migrations/0042_futuristic_darkhawk.sql?raw";
+
 const BASE_URL = "https://bitig.test";
 /** The largest `limit` T3's `t3_thread_list` accepts (#BIT-215). */
 const T3_THREAD_LIST_MAX_LIMIT = 100;
@@ -128,6 +130,7 @@ const STATEMENTS = [
     \`depends_on\` text,
     \`run_notification_level\` text,
     \`source_thread_id\` text,
+    \`role_id\` text,
     \`parent_id\` text,
     \`number\` integer,
     \`started_at\` integer,
@@ -257,6 +260,9 @@ const STATEMENTS = [
     \`parent_task_id\` text,
     \`waiting_for_task_id\` text,
     \`hierarchy_mode\` text,
+    \`role_id\` text,
+    \`role_template_version\` integer,
+    \`role_forked_from_version\` integer,
     \`elapsed_ms\` integer,
     \`resume_at\` integer,
     \`failover_attempt\` integer DEFAULT 0 NOT NULL,
@@ -4439,6 +4445,57 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     expect(freedRes.status).toBe(201);
     expect((await freedRes.json<{ run: AgentRun }>()).run.workspaceStrategy).toBe("root");
     expect(await storedRunState(rootTask.id)).toBe("finished");
+  });
+
+  it("starts a role-assigned task with the composed role prompt and records the role version on the run (#BIT-231)", async () => {
+    await connectT3Host();
+    const project = await (
+      await request("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Bitig", key: "BIT" }),
+      })
+    ).json<Project>();
+    await request(`/api/t3/mappings/${project.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ t3ProjectId: "t3-proj-bitig", t3ProjectTitle: "Bitig Workspace" }),
+    });
+    const JUNIOR_DEVELOPER_ROLE_ID = "01a30000-0000-7000-8000-000000000001";
+    // This spec's schema predates the role tables, so the test adds them (migration 0042).
+    for (const statement of roleTablesMigration.split("--> statement-breakpoint")) {
+      await env.DB.prepare(statement.trim()).run();
+    }
+    const task = await (
+      await request("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: project.id, title: "Fix the login form", roleId: JUNIOR_DEVELOPER_ROLE_ID }),
+      })
+    ).json<Task>();
+    expect(task.roleId).toBe(JUNIOR_DEVELOPER_ROLE_ID);
+
+    mockState.launchThreadId = "thread-role-task";
+    const startRes = await request(`/api/tasks/${task.id}/t3-run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ workspaceStrategy: "worktree" }),
+    });
+    expect(startRes.status).toBe(201);
+    const started = await startRes.json<{ run: AgentRun }>();
+    expect(started.run).toMatchObject({
+      roleId: JUNIOR_DEVELOPER_ROLE_ID,
+      roleTemplateVersion: 1,
+      roleForkedFromVersion: 1,
+    });
+
+    const launch = mockState.toolCalls.find((call) => call.name === "t3_thread_launch");
+    const launchedPrompt = typeof launch?.arguments.message === "string" ? launch.arguments.message : "";
+    expect(launchedPrompt).toContain("## Role: Junior Web Developer");
+    expect(launchedPrompt).toContain("You are a junior web developer.");
+    expect(launchedPrompt.indexOf("## Role: Junior Web Developer")).toBeLessThan(
+      launchedPrompt.indexOf(`# BIT-${String(task.number)}: Fix the login form`),
+    );
   });
 
   it("orchestrates child T3 sessions from an umbrella task with waiting_subagent state and completion/failure handback (#BIT-141)", async () => {

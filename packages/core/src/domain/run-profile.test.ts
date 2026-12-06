@@ -362,6 +362,27 @@ describe("resolveRunSelection", () => {
   });
 });
 
+describe("resolveRunSelection role default level (#BIT-231)", () => {
+  it("applies the role's default level when the task has no profile level", () => {
+    const resolved = resolveRunSelection({ roleDefaultLevel: "strong", projectDefaultLevel: "cheap", levels: MAPPED_LEVELS });
+    expect(resolved).toEqual({
+      selection: STRONG_MODEL,
+      source: "role_default_level",
+      levelKey: "strong",
+      skipped: [],
+    });
+  });
+
+  it("lets the task's own profile level win over the role's default level", () => {
+    const resolved = resolveRunSelection({
+      profile: { level: "cheap", source: "manual" },
+      roleDefaultLevel: "strong",
+      levels: MAPPED_LEVELS,
+    });
+    expect(resolved).toMatchObject({ selection: CHEAP_MODEL, source: "profile_level", levelKey: "cheap" });
+  });
+});
+
 describe("pathsOverlap and glob matching", () => {
   it("normalizes path globs consistently", () => {
     expect(normalizePathGlob(" ./packages/core/src/ ")).toBe("packages/core/src");

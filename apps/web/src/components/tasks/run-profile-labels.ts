@@ -24,6 +24,8 @@ export function describeResolvedSelection(resolved: ResolvedRunSelection, levels
       return `From the task's model override${by}`;
     case "profile_level":
       return level ? `From the task's level ${level}${by}` : `From the task's level${by}`;
+    case "role_default_level":
+      return level ? `From the assigned role's level ${level}` : "From the assigned role's level";
     case "project_default_level":
       return level ? `From the project's default level ${level}` : "From the project's default level";
     case "default":

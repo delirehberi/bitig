@@ -42,8 +42,9 @@ export class T3RequestStore {
       ? this.d1.prepare(`INSERT INTO agent_runs
           (id, task_id, host_id, t3_project_id, thread_id, state, model, provider_instance_id,
            model_options, model_source, level_key, model_skip_reason, workspace_strategy,
-           parent_task_id, started_by, started_at, updated_at)
-          SELECT ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+           parent_task_id, started_by, started_at, updated_at, role_id, role_template_version,
+           role_forked_from_version)
+          SELECT ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
           WHERE EXISTS (SELECT 1 FROM t3_run_requests WHERE id = ? AND org_id = ? AND state = 'queued')
           ON CONFLICT(task_id) DO UPDATE SET id = excluded.id, host_id = excluded.host_id,
             t3_project_id = excluded.t3_project_id,
@@ -54,12 +55,15 @@ export class T3RequestStore {
             workspace_strategy = excluded.workspace_strategy,
             parent_task_id = excluded.parent_task_id, started_by = excluded.started_by,
             started_at = excluded.started_at, updated_at = excluded.updated_at,
+            role_id = excluded.role_id, role_template_version = excluded.role_template_version,
+            role_forked_from_version = excluded.role_forked_from_version,
             link = NULL, waiting_for_task_id = NULL,
             branch = NULL, head_sha = NULL, diff_stat = NULL, pull_request_urls = NULL`).bind(
           run.id, run.taskId, run.hostId ?? resolvedHostId, run.t3ProjectId, run.threadId, run.model ?? null,
           run.providerInstanceId ?? null, modelOptionsJson, run.modelSource ?? null, run.levelKey ?? null,
           run.skippedReason ?? null, run.workspaceStrategy ?? null, run.parentTaskId ?? null,
-          run.startedBy ?? null, run.startedAt, run.updatedAt, input.id, this.orgId,
+          run.startedBy ?? null, run.startedAt, run.updatedAt, run.roleId ?? null,
+          run.roleTemplateVersion ?? null, run.roleForkedFromVersion ?? null, input.id, this.orgId,
         )
       : this.d1.prepare(`UPDATE agent_runs SET state = 'queued', updated_at = ? WHERE task_id = ?
           AND EXISTS (SELECT 1 FROM t3_run_requests WHERE id = ? AND org_id = ? AND state = 'queued')`)

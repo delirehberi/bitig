@@ -15,6 +15,7 @@ import projectThreadModeMigration from "../migrations/0037_project_t3_thread_mod
 import projectThreadManagementMigration from "../migrations/0038_project_t3_thread_management.sql?raw";
 import distillationMigration from "../migrations/0040_project_thread_distillation.sql?raw";
 import globalConversationsMigration from "../migrations/0041_global_conversations.sql?raw";
+import roleMigration from "../migrations/0043_romantic_tarot.sql?raw";
 import { DEFAULT_ORGANISATION_ID, defaultIdGenerator } from "@bitig/core";
 import { T3_REQUEST_LEASE_MS } from "./t3-request-store";
 import { T3D1Store, type SaveProjectT3ThreadInput } from "./t3-store";
@@ -449,7 +450,7 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration, globalConversationsMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration, globalConversationsMigration, roleMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -989,7 +990,7 @@ describe("T3D1Store multi-host persistence and migration (BIT-147)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration, globalConversationsMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration, globalConversationsMigration, roleMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -1220,7 +1221,7 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration, globalConversationsMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration, globalConversationsMigration, roleMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }

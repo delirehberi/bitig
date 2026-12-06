@@ -34,10 +34,12 @@ import { TaskBasketToggle } from "./TaskBasketToggle";
 import { TaskCode } from "./TaskCode";
 import { T3GitBadges } from "./T3GitBadges";
 import { RunLevelChip } from "./RunLevelChip";
+import { TaskRoleSelect } from "./TaskRoleSelect";
 import { UmbrellaProgressBadge } from "./UmbrellaProgressBadge";
 import { TaskRunBadge } from "./TaskRunBadge";
 import { taskRunBadge } from "./task-run-liveness";
 import { useRunProfiles } from "../../domain/run-profiles";
+import { useRoleOptions } from "../../domain/task-roles";
 import { isFeedbackTask } from "../../domain/feedback-tasks";
 import { FeedbackTaskControlsContext } from "./feedback-task-controls";
 import { FeedbackReviewButtons } from "./FeedbackReviewButtons";
@@ -55,6 +57,8 @@ interface TaskCardProps {
   readonly onViewParent?: (() => void) | undefined;
   readonly onView: (task: Task) => void;
   readonly onEdit: (task: Task) => void;
+  /** Assigns or unassigns the task's role (#BIT-231); omit to hide the picker. */
+  readonly onRoleChange?: ((task: Task, roleId: string | null) => unknown) | undefined;
   readonly onDelete: (task: Task) => void;
   readonly onComplete: (task: Task) => void;
   readonly onStatusChange: (task: Task, status: TaskStatus) => void;
@@ -88,6 +92,7 @@ export function TaskCard({
   onViewParent,
   onView,
   onEdit,
+  onRoleChange,
   onDelete,
   onComplete,
   onStatusChange,
@@ -98,6 +103,7 @@ export function TaskCard({
 }: TaskCardProps) {
   const project = projects.find((p) => p.id === task.projectId);
   const runProfiles = useRunProfiles();
+  const roles = useRoleOptions();
   const feedbackControls = useContext(FeedbackTaskControlsContext);
   const isFeedback = isFeedbackTask(task);
   // Feedback review actions appear only on pending feedback cards in the Awaiting approval view.
@@ -203,6 +209,14 @@ export function TaskCard({
               </span>
             )}
             <RunLevelChip profile={runProfiles.profileFor(task.id)} levels={runProfiles.levels} />
+            {onRoleChange && (
+              <TaskRoleSelect
+                roleId={task.roleId}
+                roles={roles}
+                disabled={isArchived}
+                onChange={(roleId) => onRoleChange(task, roleId)}
+              />
+            )}
             <UmbrellaProgressBadge progress={umbrellaProgress} />
             {runBadge !== undefined && <TaskRunBadge badge={runBadge} now={effectiveNow} />}
           </div>

@@ -76,6 +76,7 @@ import {
 } from "@bitig/core";
 import * as schema from "./schema";
 import { D1ProviderFailoverStore } from "./provider-failover-store";
+import { D1OrgRoleStore } from "./org-role-store";
 import { hostHasFreeSlotCondition } from "./host-slot";
 import { D1RunMilestoneStore } from "./run-milestone-store";
 import { D1ApprovalGateStore } from "./approval-gate-store";
@@ -188,6 +189,10 @@ export interface SaveAgentRunInput {
   parentTaskId?: string | undefined;
   /** Hierarchy semantics active when this run was launched (`legacy` vs `explicit`, #BIT-195). */
   hierarchyMode?: HierarchyMode | undefined;
+  /** The role template the task ran with, and the versions its content came from (#BIT-231). */
+  roleId?: string | undefined;
+  roleTemplateVersion?: number | undefined;
+  roleForkedFromVersion?: number | undefined;
   startedBy?: TaskActor | undefined;
   startedAt: number;
   updatedAt: number;
@@ -303,6 +308,9 @@ function toAgentRun(row: AgentRunRecord): AgentRun {
     ...(row.parentTaskId !== null ? { parentTaskId: row.parentTaskId } : {}),
     ...(row.waitingForTaskId !== null ? { waitingForTaskId: row.waitingForTaskId } : {}),
     ...(row.hierarchyMode != null ? { hierarchyMode: row.hierarchyMode } : {}),
+    ...(row.roleId !== null ? { roleId: row.roleId } : {}),
+    ...(row.roleTemplateVersion !== null ? { roleTemplateVersion: row.roleTemplateVersion } : {}),
+    ...(row.roleForkedFromVersion !== null ? { roleForkedFromVersion: row.roleForkedFromVersion } : {}),
     ...usageFromRow(row),
     ...failoverFromRow(row),
     ...(row.startedBy !== null ? { startedBy: row.startedBy } : {}),
@@ -411,8 +419,10 @@ export class T3D1Store {
   readonly approvalGates: D1ApprovalGateStore;
   /** Provider health, model levels and failover order for the same organisation. */
   readonly providerFailover: D1ProviderFailoverStore;
+  /** Role templates and this organisation's role overrides (#BIT-231). */
+  readonly orgRoles: D1OrgRoleStore;
   private readonly db: DrizzleD1Database<typeof schema>;
-  private readonly orgId: string;
+  readonly orgId: string;
   private readonly explicitOrgScope: boolean;
 
   constructor(d1: D1Database, orgId?: string) {
@@ -423,6 +433,7 @@ export class T3D1Store {
     this.controls = new D1RunControlStore(d1);
     this.approvalGates = new D1ApprovalGateStore(d1);
     this.providerFailover = new D1ProviderFailoverStore(d1, this.orgId);
+    this.orgRoles = new D1OrgRoleStore(d1, this.orgId);
     this.explicitOrgScope = orgId !== undefined;
   }
 
@@ -850,6 +861,9 @@ export class T3D1Store {
       // A new launch never waits on a child yet; a relaunch drops any earlier wait.
       waitingForTaskId: null,
       hierarchyMode: input.hierarchyMode ?? null,
+      roleId: input.roleId ?? null,
+      roleTemplateVersion: input.roleTemplateVersion ?? null,
+      roleForkedFromVersion: input.roleForkedFromVersion ?? null,
       startedBy: input.startedBy ?? null,
       startedAt: input.startedAt,
       updatedAt: input.updatedAt,
@@ -888,6 +902,9 @@ export class T3D1Store {
           parentTaskId: record.parentTaskId,
           waitingForTaskId: record.waitingForTaskId,
           hierarchyMode: record.hierarchyMode,
+          roleId: record.roleId,
+          roleTemplateVersion: record.roleTemplateVersion,
+          roleForkedFromVersion: record.roleForkedFromVersion,
           startedBy: record.startedBy,
           startedAt: record.startedAt,
           updatedAt: record.updatedAt,

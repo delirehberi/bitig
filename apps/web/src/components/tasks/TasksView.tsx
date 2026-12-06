@@ -790,6 +790,7 @@ export function TasksView({
         onNotificationLevelChange={(t, runNotificationLevel) =>
           onUpdateTask(t.id, { runNotificationLevel })
         }
+        onRoleChange={(t, roleId) => onUpdateTask(t.id, { roleId })}
         onMoveToBacklog={handleMoveToBacklog}
         storage={storage}
         feedbackApi={feedbackApi}

@@ -95,6 +95,7 @@ interface TaskOptionalValues {
   readonly attachmentCount?: number | undefined;
   readonly runNotificationLevel?: RunNotificationLevel | undefined;
   readonly sourceThreadId?: string | undefined;
+  readonly roleId?: string | undefined;
 }
 
 /** Builds a task that omits unset optional fields (exactOptionalPropertyTypes). */
@@ -135,6 +136,7 @@ function assembleTask(base: TaskRequiredFields, optional: TaskOptionalValues): T
     task.runNotificationLevel = optional.runNotificationLevel;
   }
   if (optional.sourceThreadId !== undefined) task.sourceThreadId = optional.sourceThreadId;
+  if (optional.roleId !== undefined) task.roleId = optional.roleId;
   return task;
 }
 
@@ -477,6 +479,7 @@ export function buildTask(
       number,
       runNotificationLevel: parsed.runNotificationLevel,
       sourceThreadId: parsed.sourceThreadId,
+      roleId: parsed.roleId,
     },
   );
   return parseOrThrow(TaskSchema, task, "saveTask result");
@@ -540,6 +543,7 @@ export function applyTaskPatch(
       attachmentCount: task.attachmentCount,
       runNotificationLevel: resolveClearable(task.runNotificationLevel, parsed.runNotificationLevel),
       sourceThreadId: task.sourceThreadId,
+      roleId: resolveClearable(task.roleId, parsed.roleId),
     },
   );
   return parseOrThrow(TaskSchema, next, "updateTask result");
@@ -585,6 +589,7 @@ export function touchTaskEntity(task: Task, now: Date, actor?: string, user?: Ac
         attachmentCount: task.attachmentCount,
         runNotificationLevel: task.runNotificationLevel,
         sourceThreadId: task.sourceThreadId,
+        roleId: task.roleId,
       },
     ),
     "touchTask result",
@@ -653,6 +658,7 @@ export function completeTaskEntity(
       attachmentCount: task.attachmentCount,
       runNotificationLevel: task.runNotificationLevel,
       sourceThreadId: task.sourceThreadId,
+      roleId: task.roleId,
     },
   );
   return parseOrThrow(TaskSchema, next, "completeTask result");

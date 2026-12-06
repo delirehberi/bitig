@@ -16,6 +16,7 @@ import {
   HostFolderPathSchema,
   IdSchema,
   NeedsHumanSchema,
+  RoleTemplateIdSchema,
   SourceThreadIdSchema,
   NotFoundError,
   ProjectKeySchema,
@@ -114,6 +115,8 @@ const DEPENDS_ON_DESCRIPTION =
   "Tasks this task depends on, as task IDs or ticket codes (e.g. ['BIT-1', 'BIT-2']). It cannot be started or completed until they are done or archived. Set it when breaking work into ordered tasks.";
 const SOURCE_THREAD_ID_DESCRIPTION =
   "ID of the Bitig conversation this task is drafted in. Pass it when the conversation prompt gives you one, so the draft shows up there for review.";
+const ROLE_ID_DESCRIPTION =
+  "Role template ID the task is assigned to. The role's prompt starts the task's T3 thread when it is launched with start_t3_thread.";
 const PROJECT_REF = z.string().min(1).describe("Project ID or project key, e.g. BIT");
 const KEY_DESCRIPTION =
   "Project key for ticket codes (BIT in BIT-12): 2-10 letters or digits starting with a letter, unique across projects.";
@@ -1007,6 +1010,7 @@ export function registerBitigTools(
         dependsOn: z.array(TASK_REF).optional().describe(DEPENDS_ON_DESCRIPTION),
         runProfile: AgentRunProfileInputSchema.optional(),
         sourceThreadId: SourceThreadIdSchema.optional().describe(SOURCE_THREAD_ID_DESCRIPTION),
+        roleId: RoleTemplateIdSchema.optional().describe(ROLE_ID_DESCRIPTION),
       },
     },
     async (args, extra) => {
@@ -1081,6 +1085,7 @@ export function registerBitigTools(
           .optional()
           .describe(`${DEPENDS_ON_DESCRIPTION} Replaces the whole list; null or [] removes it.`),
         runProfile: AgentRunProfileInputSchema.optional(),
+        roleId: RoleTemplateIdSchema.nullable().optional().describe(`${ROLE_ID_DESCRIPTION} null unassigns the role.`),
       },
     },
     async (args, extra) => {

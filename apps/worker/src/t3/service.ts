@@ -112,8 +112,10 @@ import {
   type UmbrellaChildrenStatusResponse,
   type UmbrellaLaunchReadiness,
   type UmbrellaReadyBatchItem,
+  composeRunPrompt,
 } from "@bitig/core";
 import { loadActiveApprovalGates } from "./approvals";
+import { loadRunRole } from "../org-roles";
 import { recordRunMilestones, recordRunSummary } from "./run-milestones";
 import { buildDistillFollowUp, extractDistillResult } from "./distill";
 import { buildProjectDraftFollowUp, extractProjectDraft } from "./project-draft";
@@ -420,6 +422,10 @@ interface QueuedLaunchPayload {
   runtimeMode?: T3RuntimeMode | undefined;
   settleThreadId?: string | undefined;
   parentTaskId?: string | undefined;
+  /** The role the run starts with, recorded on the run when the queued launch dispatches (#BIT-231). */
+  roleId?: string | undefined;
+  roleTemplateVersion?: number | undefined;
+  roleForkedFromVersion?: number | undefined;
   hierarchyMode?: HierarchyMode | undefined;
   childLabel?: string | undefined;
   childTitle?: string | undefined;
@@ -473,6 +479,8 @@ export async function resolveTaskLaunchRunSelection(
     model?: string | undefined;
     options?: readonly T3ModelSelectionOption[] | undefined;
     level?: string | undefined;
+    /** The assigned role's default run level (#BIT-231); applies only when the task has no profile level. */
+    roleDefaultLevel?: string | undefined;
     now?: number | undefined;
   },
 ): Promise<ResolvedRunSelection> {
@@ -498,6 +506,7 @@ export async function resolveTaskLaunchRunSelection(
     explicit,
     explicitLevel: input.level,
     profile,
+    roleDefaultLevel: input.roleDefaultLevel,
     projectDefaultLevel: projectSettings?.defaultRunLevel,
     levels,
   });
@@ -654,6 +663,9 @@ export async function dispatchQueuedTaskT3Run(
 
         const launchTask = await deps.storage.getTask(taskId);
         if (launchTask) {
+          const launchRole = launchTask.roleId
+            ? await loadRunRole(deps.store.orgRoles, deps.store.orgId, launchTask.roleId, stepNow)
+            : undefined;
           let resolvedSelection: ResolvedRunSelection;
           if (payload.settleThreadId) {
             // A replacement launch keeps the selection it was queued with, but still skips a provider
@@ -688,6 +700,7 @@ export async function dispatchQueuedTaskT3Run(
               model: hasExplicitInPayload ? (payload.explicitModel ?? payload.model) : undefined,
               options: hasExplicitInPayload ? (payload.explicitOptions ?? payload.options) : undefined,
               level: payload.explicitLevel,
+              roleDefaultLevel: launchRole?.defaultRunProfile,
               now: stepNow,
             });
           }
@@ -775,6 +788,9 @@ export async function dispatchQueuedTaskT3Run(
           workspaceStrategy: payload.workspaceStrategy,
           ...(payload.parentTaskId ? { parentTaskId: payload.parentTaskId } : {}),
           hierarchyMode: payload.hierarchyMode ?? deps.hierarchyMode ?? DEFAULT_HIERARCHY_MODE,
+          ...(payload.roleId
+            ? { roleId: payload.roleId, roleTemplateVersion: payload.roleTemplateVersion, roleForkedFromVersion: payload.roleForkedFromVersion }
+            : {}),
           startedBy: payload.actor,
           startedAt: stepNow,
           updatedAt: stepNow,
@@ -1046,7 +1062,7 @@ export async function launchTaskInT3(
   const fallbackParentId =
     !parent && task.parentId && task.parentId !== task.id ? task.parentId : undefined;
   const umbrellaTaskId = parent?.task.id ?? fallbackParentId;
-  const [comments, childProfile, fallbackParentTask, promptAttachments, approvalGates] = await Promise.all([
+  const [comments, childProfile, fallbackParentTask, promptAttachments, approvalGates, runRole] = await Promise.all([
     deps.storage.getComments(task.id),
     parent ? deps.store.getTaskRunProfile(task.id) : Promise.resolve(undefined),
     fallbackParentId ? deps.storage.getTask(fallbackParentId) : Promise.resolve(null),
@@ -1055,7 +1071,11 @@ export async function launchTaskInT3(
       ...(umbrellaTaskId ? { umbrellaTaskId } : {}),
     }),
     loadActiveApprovalGates(deps, task),
+    task.roleId ? loadRunRole(deps.store.orgRoles, deps.store.orgId, task.roleId, now) : Promise.resolve(undefined),
   ]);
+  if (task.roleId && !runRole) {
+    throw new NotFoundError("org_role", task.roleId);
+  }
   const umbrellaTaskCode = parent
     ? parent.label
     : fallbackParentTask
@@ -1074,6 +1094,7 @@ export async function launchTaskInT3(
       model: options.model,
       options: options.options,
       level: options.level,
+      roleDefaultLevel: runRole?.defaultRunProfile,
       now,
     }),
     now,
@@ -1105,6 +1126,10 @@ export async function launchTaskInT3(
     ...(childProfile?.touches ? { declaredTouches: childProfile.touches } : {}),
     approvalGates,
   });
+  const launchPrompt = runRole ? composeRunPrompt({ role: runRole, taskPrompt: builtPrompt.prompt }) : builtPrompt.prompt;
+  const runRoleFields = runRole
+    ? { roleId: runRole.templateId, roleTemplateVersion: runRole.templateVersion, roleForkedFromVersion: runRole.forkedFromVersion }
+    : {};
 
   const actor = (options.actor?.trim() ?? "") || "t3";
   const selProvider = resolvedSelection.selection?.providerInstanceId.trim();
@@ -1144,7 +1169,7 @@ export async function launchTaskInT3(
       launched = await mcpClient.launchThread({
         projectId: mapping.t3ProjectId,
         title: builtPrompt.title,
-        prompt: builtPrompt.prompt,
+        prompt: launchPrompt,
         clientRequestId: queueReservation?.clientRequestId ?? options.clientRequestId ?? (existingRun
           ? `${builtPrompt.clientRequestId}:${gitMetadataRunId}`
           : builtPrompt.clientRequestId),
@@ -1196,6 +1221,7 @@ export async function launchTaskInT3(
       workspaceStrategy,
       ...(parent ? { parentTaskId: parent.task.id } : {}),
       hierarchyMode: effectiveLaunchMode,
+      ...runRoleFields,
       startedBy: actor,
       startedAt: now,
       updatedAt: now,
@@ -1225,7 +1251,7 @@ export async function launchTaskInT3(
     hostId: targetHostId,
     t3ProjectId: mapping.t3ProjectId,
     title: builtPrompt.title,
-    prompt: builtPrompt.prompt,
+    prompt: launchPrompt,
     clientRequestId: queueReservation?.clientRequestId ?? options.clientRequestId ?? (existingRunForLaunch
       ? `${builtPrompt.clientRequestId}:${gitMetadataRunId}`
       : builtPrompt.clientRequestId),
@@ -1255,6 +1281,7 @@ export async function launchTaskInT3(
         }
       : {}),
     hierarchyMode: effectiveLaunchMode,
+    ...runRoleFields,
     actor,
   };
 
@@ -1281,6 +1308,7 @@ export async function launchTaskInT3(
       workspaceStrategy,
       ...(parent ? { parentTaskId: parent.task.id } : {}),
       hierarchyMode: effectiveLaunchMode,
+      ...runRoleFields,
       startedBy: actor,
       startedAt: now,
       updatedAt: now,
@@ -4715,11 +4743,19 @@ export async function replyToTaskT3Run(
       (isActiveAgentRunState(existingRun.state)
         ? "legacy"
         : (deps.hierarchyMode ?? DEFAULT_HIERARCHY_MODE));
+    const runRole = task.roleId ? await loadRunRole(deps.store.orgRoles, deps.store.orgId, task.roleId, now) : undefined;
+    if (task.roleId && !runRole) {
+      throw new NotFoundError("org_role", task.roleId);
+    }
+    const launchPrompt = runRole ? composeRunPrompt({ role: runRole, taskPrompt: builtPrompt.prompt }) : builtPrompt.prompt;
+    const runRoleFields = runRole
+      ? { roleId: runRole.templateId, roleTemplateVersion: runRole.templateVersion, roleForkedFromVersion: runRole.forkedFromVersion }
+      : {};
     const launchPayload: QueuedLaunchPayload = {
       hostId: resolvedHostId,
       t3ProjectId: existingRun.t3ProjectId,
       title: builtPrompt.title,
-      prompt: builtPrompt.prompt,
+      prompt: launchPrompt,
       clientRequestId: builtPrompt.clientRequestId,
       workspaceStrategy,
       ...(targetProviderInstanceId ? { providerInstanceId: targetProviderInstanceId } : {}),
@@ -4728,6 +4764,7 @@ export async function replyToTaskT3Run(
       ...(!existingRun.threadId.startsWith("queued:") ? { settleThreadId: existingRun.threadId } : {}),
       ...(existingRun.parentTaskId ? { parentTaskId: existingRun.parentTaskId } : {}),
       hierarchyMode: preservedHierarchyMode,
+      ...runRoleFields,
       actor: input.actor,
     };
 
@@ -4751,6 +4788,7 @@ export async function replyToTaskT3Run(
         workspaceStrategy,
         ...(existingRun.parentTaskId ? { parentTaskId: existingRun.parentTaskId } : {}),
         hierarchyMode: preservedHierarchyMode,
+        ...runRoleFields,
         startedBy: input.actor,
         startedAt: now,
         updatedAt: now,
