@@ -48,6 +48,7 @@ import { useNotificationDispatcher } from "./hooks/useBrowserNotifications";
 import { useFeatureFlags } from "./hooks/useFeatureFlags";
 import { useHealth, type HealthState } from "./hooks/useHealth";
 import { useProjects } from "./hooks/useProjects";
+import { useAnalyticsProjectTrait, useAnalyticsUserSync, usePageViewTracking } from "./hooks/useAnalytics";
 import { dispatchRealtimeEvent, useRealtime } from "./hooks/useRealtime";
 import { useApiStorage, useStorage } from "./hooks/useStorage";
 import { useT3Runs } from "./hooks/useT3Runs";
@@ -148,6 +149,7 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
     deleteProject,
     refreshProjects,
   } = useProjects(storage);
+  useAnalyticsProjectTrait(!isProjectsLoading && projects.length > 0);
 
   const {
     tasks,
@@ -722,6 +724,7 @@ function Pages({ mode, health }: { readonly mode: StorageMode; readonly health: 
   const href = useLocationHref();
   const { status, needsOnboarding } = useAuth();
   const { passwordLogin } = useFeatureFlags();
+  useAnalyticsUserSync();
 
   // App renders the landing page itself; this only narrows the route type.
   if (route.name === "not_found" || route.name === "landing") return <Redirect to={hrefFor({ name: "overview" })} />;
@@ -789,6 +792,7 @@ function SessionGate({ mode, health }: { readonly mode: StorageMode; readonly he
 
 /** `/` is the public landing page; it needs no Worker, so it renders before the health check. */
 export function App() {
+  usePageViewTracking();
   const route = useRoute();
   if (route.name === "landing") return <LandingPage />;
   return <Dashboard />;
