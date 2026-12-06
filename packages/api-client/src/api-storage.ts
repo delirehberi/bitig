@@ -42,7 +42,12 @@ import type {
 } from "./types";
 import * as webhooks from "./webhooks";
 
-export type * from "./types";
+export type {
+  CreateFeedbackFormBody,
+  FeedbackFormSummary,
+  TaskFeedbackActionResult,
+  TaskFeedbackDetail,
+} from "./types";
 
 /** The feedback-task calls the dashboard makes outside the `StorageProvider` contract. */
 export type TaskFeedbackClient = Pick<

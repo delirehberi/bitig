@@ -1,6 +1,6 @@
 import type { CreateFeedbackFormInput, FeedbackEntry, FeedbackForm } from "@bitig/core";
 
-export interface BasicAuthCredentials {
+interface BasicAuthCredentials {
   readonly username: string;
   readonly password?: string;
 }
@@ -21,7 +21,7 @@ export interface FeedbackFormSummary extends FeedbackForm {
 }
 
 /** The form a feedback entry came from, as the task feedback route embeds it. */
-export interface TaskFeedbackFormSummary {
+interface TaskFeedbackFormSummary {
   readonly id: string;
   readonly name: string;
   readonly title: string;
