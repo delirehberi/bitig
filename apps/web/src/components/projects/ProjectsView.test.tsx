@@ -122,22 +122,16 @@ describe("ProjectsView filtering and detail modal", () => {
     expect(screen.getByRole("button", { name: "Alpha SaaS" })).toBeInTheDocument();
   });
 
-  it("opens ProjectDetailModal when clicking a project name", async () => {
+  it("opens ProjectDetailModal without the removed Message T3 (no task) section or card action (BIT-348)", async () => {
     const user = userEvent.setup();
     renderProjectsView();
+
+    expect(screen.queryByRole("button", { name: "Message Alpha SaaS in T3" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Alpha SaaS" }));
-    expect(screen.getByRole("dialog", { name: "Alpha SaaS" })).toBeInTheDocument();
-  });
-
-  it("opens the project's T3 message panel from the card's Message action (BIT-127)", async () => {
-    const user = userEvent.setup();
-    renderProjectsView();
-
-    await user.click(screen.getByRole("button", { name: "Message Alpha SaaS in T3" }));
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("heading", { name: "Alpha SaaS" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "Message T3 (no task)" })).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Alpha SaaS" });
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).queryByRole("heading", { name: "Message T3 (no task)" })).not.toBeInTheDocument();
   });
 
   it("hides archived projects from the main view, archives active projects, and recovers archived projects", async () => {

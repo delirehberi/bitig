@@ -47,8 +47,6 @@ interface ProjectDetailModalProps {
   readonly project: Project | null;
   readonly tasks: readonly Task[];
   readonly activeSessions?: readonly ResolvedProjectActiveSession[];
-  /** Focuses the T3 message box when the modal opens (the card's Message action, #BIT-127). */
-  readonly focusT3Composer?: boolean | undefined;
   /** Lets an organisation owner register or unregister the project's T3 host folder (#BIT-148). */
   readonly canManageHostFolder?: boolean | undefined;
   /** Notifies the parent when the project's host folder mapping changes (#BIT-152). */
@@ -97,7 +95,6 @@ export function ProjectDetailModal({
   project,
   tasks,
   activeSessions = [],
-  focusT3Composer = false,
   canManageHostFolder = false,
   feedbackFormsEnabled = false,
   canEditFeedbackForms = false,
@@ -238,7 +235,6 @@ export function ProjectDetailModal({
           <ProjectT3Panel
             key={project.id}
             project={project}
-            focusComposer={focusT3Composer}
             canManageHostFolder={canManageHostFolder}
             activeSessionsCount={activeSessions.length}
             onMappingChange={(next) => {
