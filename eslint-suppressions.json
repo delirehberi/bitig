@@ -1689,28 +1689,6 @@
       "count": 1
     }
   },
-  "packages/mcp-tools/src/register.ts": {
-    "complexity": {
-      "count": 6
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 5
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/mcp-tools/src/tools.test.ts": {
-    "complexity": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    }
-  },
   "packages/storage-d1/src/auth-code-store.ts": {
     "complexity": {
       "count": 1
