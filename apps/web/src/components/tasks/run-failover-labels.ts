@@ -6,7 +6,7 @@ import {
 } from "@bitig/core";
 import { formatFullTimestamp } from "../../domain/time-ago";
 
-export type RunFailoverBadgeKind = "failover_active" | "retrying" | "paused_limit";
+type RunFailoverBadgeKind = "failover_active" | "retrying" | "paused_limit";
 
 export interface RunFailoverSummary {
   readonly kind: RunFailoverBadgeKind;

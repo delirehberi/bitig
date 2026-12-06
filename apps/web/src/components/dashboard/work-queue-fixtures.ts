@@ -116,7 +116,7 @@ export function samplePlan(rows: readonly WorkQueuePlanRow[] = defaultRows()): W
   };
 }
 
-export function defaultRows(): WorkQueuePlanRow[] {
+function defaultRows(): WorkQueuePlanRow[] {
   return [
     row(92),
     row(93),

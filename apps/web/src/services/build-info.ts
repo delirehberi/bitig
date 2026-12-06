@@ -3,7 +3,7 @@
  */
 
 export const BUILD_INFO_PATH = "/api/version";
-export const BUILD_INFO_TIMEOUT_MS = 5_000;
+const BUILD_INFO_TIMEOUT_MS = 5_000;
 
 export interface BuildInfo {
   readonly version: string;

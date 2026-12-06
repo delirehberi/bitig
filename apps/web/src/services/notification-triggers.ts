@@ -18,7 +18,7 @@ import {
 import type { NotificationIntent, NotificationTrigger } from "./notifications";
 
 /** How a notification names a task: its ticket code (or ID) and title. */
-export interface TaskLabel {
+interface TaskLabel {
   readonly ref: string;
   readonly title: string;
 }

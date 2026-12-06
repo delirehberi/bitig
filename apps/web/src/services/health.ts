@@ -11,7 +11,7 @@ import {
 } from "@bitig/core";
 
 export const HEALTH_PATH = "/health";
-export const HEALTH_TIMEOUT_MS = 5_000;
+const HEALTH_TIMEOUT_MS = 5_000;
 
 export interface HealthPayload {
   status: "ok";

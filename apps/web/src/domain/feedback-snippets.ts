@@ -3,8 +3,8 @@
  * height (see the Worker's embed script), and the script snippet applies them to the matching iframe.
  */
 
-export const FEEDBACK_EMBED_QUERY = "embed=1";
-export const FEEDBACK_RESIZE_MESSAGE_TYPE = "bitig:feedback:resize";
+const FEEDBACK_EMBED_QUERY = "embed=1";
+const FEEDBACK_RESIZE_MESSAGE_TYPE = "bitig:feedback:resize";
 export const FEEDBACK_IFRAME_DEFAULT_HEIGHT_PX = 600;
 const FEEDBACK_IFRAME_DATA_ATTRIBUTE = "data-bitig-feedback";
 

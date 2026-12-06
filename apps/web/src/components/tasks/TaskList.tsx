@@ -44,7 +44,7 @@ import { TaskRunBadge } from "./TaskRunBadge";
 import { taskRunBadge, threadUpdatedAtFor } from "./task-run-liveness";
 
 export type SortColumn = "title" | "project" | "status" | "priority" | "dueDate";
-export type SortDirection = "asc" | "desc";
+type SortDirection = "asc" | "desc";
 
 interface SortState {
   readonly column: SortColumn;

@@ -810,7 +810,7 @@ export async function fetchProjectT3ThreadMessages(
   return (await response.json()) as ProjectT3ThreadMessagesResponse;
 }
 
-export interface StartedReadyChildSummary {
+interface StartedReadyChildSummary {
   readonly taskId: string;
   readonly code?: string | undefined;
   readonly title: string;
@@ -824,7 +824,7 @@ export interface StartedReadyChildSummary {
   readonly level?: string | undefined;
 }
 
-export interface SkippedReadyChildSummary {
+interface SkippedReadyChildSummary {
   readonly taskId: string;
   readonly code?: string | undefined;
   readonly title: string;

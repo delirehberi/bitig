@@ -53,7 +53,7 @@ interface OverviewProps {
  * The worker reconciles thread states with the T3 host only when runs are read, so the dashboard
  * polls to notice a thread that starts waiting on the person.
  */
-export const DASHBOARD_T3_POLL_INTERVAL_MS = 30_000;
+const DASHBOARD_T3_POLL_INTERVAL_MS = 30_000;
 
 export function Overview({
   mode,

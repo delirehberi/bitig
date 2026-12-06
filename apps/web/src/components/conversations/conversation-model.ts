@@ -12,9 +12,9 @@ import { hrefFor } from "../../routing/router";
 /** Where the conversation screen remembers the last time each thread was opened (#BIT-272). */
 export const CONVERSATION_SEEN_STORAGE_KEY = "bitig:conversations-seen";
 /** Pending task seeds passed from "Discuss this task" into a new planning conversation (#BIT-274). */
-export const CONVERSATION_TASK_SEEDS_STORAGE_KEY = "bitig:conversation-task-seeds";
+const CONVERSATION_TASK_SEEDS_STORAGE_KEY = "bitig:conversation-task-seeds";
 /** Task codes linked to a conversation thread, kept even if the thread title is renamed (#BIT-274). */
-export const CONVERSATION_LINKED_TASKS_STORAGE_KEY = "bitig:conversation-linked-tasks";
+const CONVERSATION_LINKED_TASKS_STORAGE_KEY = "bitig:conversation-linked-tasks";
 /** Number of recent conversations shown on the Overview homepage (#BIT-274). */
 export const RECENT_CONVERSATIONS_LIMIT = 3;
 
@@ -168,7 +168,7 @@ export const DEFAULT_CONVERSATION_FILTERS: ConversationFilters = {
 };
 
 /** Maps a thread's detailed live state to the three filter buckets (#BIT-273). */
-export function conversationStateBucket(
+function conversationStateBucket(
   state: ProjectT3Thread["state"],
 ): Exclude<ConversationStateFilter, "all"> {
   switch (state) {
@@ -382,7 +382,7 @@ export function recordConversationLinkedTasks(threadId: string, refs: readonly s
   }
 }
 
-export function readConversationLinkedTasks(threadId: string): readonly string[] {
+function readConversationLinkedTasks(threadId: string): readonly string[] {
   return readLinkedTasksStore()[threadId] ?? [];
 }
 

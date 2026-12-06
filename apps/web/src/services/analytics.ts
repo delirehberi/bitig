@@ -25,11 +25,11 @@ const USER_ID_PARAMETER = "user_id";
 const USER_PROPERTIES_PARAMETER = "user_properties";
 
 export type DeploymentType = "managed" | "self_hosted";
-export type AnalyticsAuthState = "anonymous" | "authenticated";
+type AnalyticsAuthState = "anonymous" | "authenticated";
 export type AnalyticsAccountState = "visitor" | "onboarding" | "active";
 export type AnalyticsFlag = "true" | "false";
 
-export interface AnalyticsUserProperties {
+interface AnalyticsUserProperties {
   readonly deployment_type: DeploymentType;
   readonly auth_state: AnalyticsAuthState;
   readonly account_state: AnalyticsAccountState;
@@ -81,7 +81,7 @@ declare global {
   }
 }
 
-export function currentAnalyticsEnvironment(): AnalyticsEnvironment {
+function currentAnalyticsEnvironment(): AnalyticsEnvironment {
   return {
     hostname: window.location.hostname,
     mode: import.meta.env.MODE,
@@ -97,12 +97,12 @@ export function toAnalyticsFlag(value: boolean): AnalyticsFlag {
   return value ? "true" : "false";
 }
 
-export function isAnalyticsSuppressed(environment: AnalyticsEnvironment): boolean {
+function isAnalyticsSuppressed(environment: AnalyticsEnvironment): boolean {
   return environment.mode === TEST_MODE || LOCAL_HOSTNAMES.has(environment.hostname);
 }
 
 /** The sanitized path for a route: no query string, dynamic segments replaced by placeholders. */
-export function sanitizeRoutePath(route: Route): string {
+function sanitizeRoutePath(route: Route): string {
   const basePath = ROUTE_PATHS[route.name];
   if ("threadId" in route && route.threadId) return `${basePath}/:threadId`;
   return basePath;

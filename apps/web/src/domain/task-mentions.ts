@@ -2,7 +2,7 @@ import { createContext } from "react";
 import { blockingTasks, withTaskCodes, type Project, type Task, type TaskStatus } from "@bitig/core";
 
 /** What a `#BIT-64` mention shows about the task it names. */
-export interface MentionTarget {
+interface MentionTarget {
   readonly code: string;
   readonly title: string;
   readonly status: TaskStatus;
