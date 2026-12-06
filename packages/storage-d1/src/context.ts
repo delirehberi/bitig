@@ -12,7 +12,7 @@ export interface D1Context {
   readonly orgId: string;
 }
 
-export function isD1Database(db: unknown): db is D1Database {
+function isD1Database(db: unknown): db is D1Database {
   return typeof db === "object" && db !== null && "prepare" in db && typeof db.prepare === "function";
 }
 

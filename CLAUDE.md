@@ -28,7 +28,7 @@ Single package / single test (run outside make, so load nvm in the same command)
 
 Build before testing the worker: its Vitest runtime (`@cloudflare/vitest-plugin`) loads `apps/web/dist` as static assets via `apps/worker/wrangler.jsonc`. CI runs build before test for this reason.
 
-D1 schema changes: edit `packages/storage-d1/src/schema.ts`, then `pnpm --filter @bitig/storage-d1 run generate` (drizzle-kit) to add a migration in `packages/storage-d1/migrations/` (the worker's `migrations_dir` points there). After changing worker bindings, regenerate types with `pnpm --filter @bitig/worker run types`.
+D1 schema changes: edit the table's file in `packages/storage-d1/src/schema/` (one per table, re-exported from `schema/index.ts`), then `pnpm --filter @bitig/storage-d1 run generate` (drizzle-kit) to add a migration in `packages/storage-d1/migrations/` (the worker's `migrations_dir` points there). After changing worker bindings, regenerate types with `pnpm --filter @bitig/worker run types`.
 
 ## Architecture
 

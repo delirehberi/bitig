@@ -1,4 +1,4 @@
-import { cloneTask, type Task } from "@bitig/core";
+import type { Task } from "@bitig/core";
 import type { InsertTaskRecord, TaskRecord } from "../schema";
 
 function assignPlanningFields(task: Task, row: TaskRecord): void {
@@ -82,10 +82,6 @@ export function recordToTask(row: TaskRecord): Task {
   assignGateFields(task, row);
   assignHistoryFields(task, row);
   return task;
-}
-
-export function copyTask(task: Task): Task {
-  return cloneTask(task);
 }
 
 export function activityColumn(task: Task) {

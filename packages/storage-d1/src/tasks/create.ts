@@ -6,6 +6,7 @@ import {
   assertTaskContainment,
   assertTaskDependencies,
   buildTask,
+  cloneTask,
   hasNewDependencies,
   parseOrThrow,
   renumberTask,
@@ -18,7 +19,7 @@ import type { D1Context } from "../context";
 import { findProjectRow } from "../projects/repository";
 import { tasks } from "../schema";
 import { canRetryTaskNumber, containmentGraph, dependencyGraph, nextTaskNumber } from "./graph";
-import { copyTask, taskToRecord, taskUpdateColumns } from "./records";
+import { taskToRecord, taskUpdateColumns } from "./records";
 import { userIdentity } from "./touch";
 
 function jsonText(value: readonly unknown[] | null): string | null {
@@ -119,5 +120,5 @@ export async function saveTask(ctx: D1Context, input: CreateTaskInput, opts?: Op
   await assertNewTaskAllowed(ctx, draft, opts);
   const task = await insertWithNumberRetry(ctx, draft, opts);
   throwIfAborted(opts?.signal);
-  return copyTask(task);
+  return cloneTask(task);
 }
