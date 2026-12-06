@@ -1,6 +1,5 @@
 import * as clack from "@clack/prompts";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
 import open from "open";
@@ -39,7 +38,7 @@ export function getCredentialsConfigPath(
   return path.join(baseDir, "bitig", "config.json");
 }
 
-export function deriveTokensSettingsUrl(mcpUrl: string): string {
+function deriveTokensSettingsUrl(mcpUrl: string): string {
   try {
     const parsed = new URL(mcpUrl);
     return `${parsed.origin}/settings/tokens`;
@@ -74,7 +73,7 @@ export function loadSavedCredentials(
   }
 }
 
-export function saveCredentials(
+function saveCredentials(
   credentials: BitigCredentials,
   homedir: string = os.homedir(),
   env: Readonly<Record<string, string | undefined>> = process.env,
@@ -213,67 +212,6 @@ function parseJsonRpcOrSsePayload(body: string, contentType: string): unknown {
   } catch {
     return null;
   }
-}
-
-export async function waitForLoopbackCallbackToken(timeoutMs = 120_000): Promise<{
-  port: number;
-  callbackUrl: string;
-  waitForToken: () => Promise<string | null>;
-  close: () => void;
-}> {
-  let resolveToken: ((token: string | null) => void) | undefined;
-  const tokenPromise = new Promise<string | null>((resolve) => {
-    resolveToken = resolve;
-  });
-
-  const server = http.createServer((req, res) => {
-    const reqUrl = new URL(req.url ?? "/", "http://127.0.0.1");
-    if (reqUrl.pathname === "/callback") {
-      const token = reqUrl.searchParams.get("token")?.trim();
-      if (token && token.length > 0) {
-        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-        res.end(
-          "<!doctype html><html><body style=\"font-family:sans-serif;padding:2rem\"><h2>Bitig CLI connected!</h2><p>You can close this tab and return to your terminal.</p></body></html>",
-        );
-        resolveToken?.(token);
-        server.close();
-        return;
-      }
-    }
-    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("Missing token parameter.");
-  });
-
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      resolve();
-    });
-  });
-
-  const address = server.address();
-  const port = typeof address === "object" && address !== null ? address.port : 0;
-  const timer = setTimeout(() => {
-    resolveToken?.(null);
-    server.close();
-  }, timeoutMs);
-
-  return {
-    port,
-    callbackUrl: `http://127.0.0.1:${String(port)}/callback`,
-    waitForToken: async () => {
-      try {
-        return await tokenPromise;
-      } finally {
-        clearTimeout(timer);
-      }
-    },
-    close: () => {
-      clearTimeout(timer);
-      resolveToken?.(null);
-      server.close();
-    },
-  };
 }
 
 export async function authenticateAndSave(
