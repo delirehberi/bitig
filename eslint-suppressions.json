@@ -1718,20 +1718,6 @@
       "count": 1
     }
   },
-  "packages/storage-markdown/src/markdown-storage.ts": {
-    "complexity": {
-      "count": 8
-    },
-    "max-depth": {
-      "count": 7
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "packages/storage-markdown/src/node/file-lock.ts": {
     "complexity": {
       "count": 1

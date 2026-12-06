@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MarkdownStorage } from "./markdown-storage";
 import { NodeFileSystem } from "./node/node-fs";
 
+const UNKNOWN_PROJECT_ID = "01a10000-0000-7000-8000-0000000000ff";
+
 describe("MarkdownStorage extra tests", () => {
   let tempDir: string;
   let storage: MarkdownStorage;
@@ -96,5 +98,37 @@ describe("MarkdownStorage extra tests", () => {
     await storage.updateTask(task.id, { projectId: other.id });
     await expect(fs.stat(path.join(tempDir, proj.id, `${task.id}.comments`))).rejects.toThrow();
     expect(await storage.getComments(task.id)).toEqual([comment]);
+  });
+
+  it("keeps a task in place when an attachment payload is missing during a project move", async () => {
+    const source = await storage.createProject({ name: "Source" });
+    const target = await storage.createProject({ name: "Target" });
+    const task = await storage.saveTask({ projectId: source.id, title: "Task" });
+    const attachment = await storage.addAttachment({
+      taskId: task.id,
+      name: "notes.txt",
+      mimeType: "text/plain",
+      data: new Uint8Array([1, 2, 3]),
+    });
+    const files = path.join(tempDir, source.id, `${task.id}.files`);
+    const payload = (await fs.readdir(files)).find((name) => !name.endsWith(".yaml"));
+    if (payload === undefined) throw new Error("attachment payload file not found");
+    await fs.rm(path.join(files, payload));
+
+    await expect(storage.getAttachment(attachment.id)).rejects.toThrow(/Missing attachment binary payload/);
+    await expect(storage.updateTask(task.id, { projectId: target.id })).rejects.toThrow(StorageError);
+    await expect(fs.stat(path.join(tempDir, source.id, `${task.id}.md`))).resolves.toBeDefined();
+  });
+
+  it("moves a webhook file to its new project and refuses an unknown one", async () => {
+    const source = await storage.createProject({ name: "Source" });
+    const target = await storage.createProject({ name: "Target" });
+    const webhook = await storage.createWebhook({ projectId: source.id, name: "CI" });
+
+    await expect(storage.updateWebhook(webhook.id, { projectId: UNKNOWN_PROJECT_ID })).rejects.toThrow(/not found/i);
+    await storage.updateWebhook(webhook.id, { projectId: target.id });
+
+    expect(await storage.getWebhooks({ projectId: source.id })).toEqual([]);
+    expect((await storage.getWebhooks({ projectId: target.id })).map((hook) => hook.id)).toEqual([webhook.id]);
   });
 });
