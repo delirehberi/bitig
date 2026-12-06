@@ -187,7 +187,7 @@ Umbrella parent-child containment is an **explicit** same-project, acyclic, sing
   - While an umbrella session has an active child delegation (`agent_run_children.state === "running"` or active `waiting_subagent` run), changing/clearing a child's `parentId`, moving the parent or child to another project, or deleting the parent/child task is rejected with `409 Conflict`.
 - **Read-only legacy inventory & human-confirmed import (`editor+`):**
   - `GET /api/tasks/hierarchy/inventory` (MCP `list_legacy_hierarchy_inventory`) inspects pre-cutoff umbrella candidates and returns `{ candidates, conflicts, summary }` with provenance (`run_ancestry`, `checklist`, `umbrella_marker`) without modifying any tasks.
-  - `POST /api/tasks/hierarchy/import` (MCP `import_explicit_hierarchy`, `editor` or `owner` role) applies only explicitly selected `(childTaskId, parentTaskId)` links, never overwrites an existing `parentId`, and rejects cross-project or cycle candidates. People can review and import candidates in **Settings → Task Hierarchy**.
+  - `POST /api/tasks/hierarchy/import` (REST-only; `editor` or `owner` role) applies only explicitly selected `(childTaskId, parentTaskId)` links, never overwrites an existing `parentId`, and rejects cross-project or cycle candidates. People can review and import candidates in **Settings → Task Hierarchy**.
 
 ---
 
@@ -404,8 +404,7 @@ Bitig keeps humans in control of every privilege boundary, cost escalation, and 
 | `start_ready_children` | Pick and launch the next batch of approved, unblocked, non-overlapping child tasks for `parentTaskId` |
 | `report_t3_git_metadata` | Report `branch`, `headSha`, `worktreePath`, `dirty` / `uncommittedChanges`, `changedPaths`, `diffStat`, and `pullRequestUrls` |
 | `report_child_merge` | Record that the umbrella session merged `childTaskId`'s branch into `parentTaskId`'s integration branch at `mergedSha` |
-| `list_legacy_hierarchy_inventory` | Inspect pre-cutoff inferred parent-child candidates and conflicts without mutating tasks |
-| `import_explicit_hierarchy` | Apply explicitly selected legacy parent-child links into `task.parentId` without overwriting existing parents |
+| `list_legacy_hierarchy_inventory` | Inspect pre-cutoff inferred parent-child candidates and conflicts without mutating tasks (applying selected links is REST-only via `POST /api/tasks/hierarchy/import`) |
 | `plan_work_queue` | Read-only preview (`route: false`, no writes) of how a `prompt` or `items` list parses into rows, classifications, lanes, waves, and run selections |
 | `queue_tasks` | Queue listed ticket `items` with `prompt` (`editor`+ role; never approves `needs_approval` tasks, returning `{ queued: false, reason: "nothing_to_queue", plan }` when nothing can be queued) |
 | `list_work_queues` | List open work queues and their entries (or all up to 50 with `includeClosed: true`) |

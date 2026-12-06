@@ -10,7 +10,8 @@
     }
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "generate-docs": "node ../../scripts/generate-mcp-docs.mjs"
   },
   "dependencies": {
     "@bitig/core": "workspace:*",

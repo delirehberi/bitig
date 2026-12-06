@@ -19,7 +19,7 @@ Always go through the Makefile (it loads Node from `.nvmrc` — Node 26, pnpm 11
 - `make test` — `pnpm -r run test` (Vitest in every package)
 - `make dev` — `wrangler dev` (worker) + `vite` (web) in parallel
 - `make cli ARGS="tasks list"` / `make mcp` — run the built CLI / STDIO MCP server from `apps/cli/dist/bitig.js`
-- `make deploy` — builds web, then `wrangler deploy` for the worker
+- `make deploy` — auto-bumps root version from `.deploy`, builds web, applies remote D1 migrations, and deploys the worker (`DRY_RUN=1` previews)
 
 Single package / single test (run outside make, so load nvm in the same command):
 
@@ -32,23 +32,24 @@ D1 schema changes: edit `packages/storage-d1/src/schema.ts`, then `pnpm --filter
 
 ## Architecture
 
-Dependency direction: `core` ← storage adapters / `api-client` / `mcp-tools` ← apps.
+Dependency direction: `core` ← storage adapters / `api-client` / `mcp-tools` / `cli` ← apps.
 
-- `packages/core` — domain types, Zod schemas, errors (`NotFoundError`, `ValidationError`), canonical sorting (`compareProjects`, `compareTasks`), an in-memory provider, and `@bitig/core/testing`. Must stay environment-neutral: no Node APIs, DOM, or Workers globals, because it is bundled into browser, Worker, and CLI.
+- `packages/core` — domain types, Zod schemas (`src/domain/`, including `domain/t3/*` and `domain/feedback/*`), errors (`NotFoundError`, `ValidationError`), canonical sorting (`compareProjects`, `compareTasks`), an in-memory provider, and `@bitig/core/testing` (`src/testing/contract/*`). Must stay environment-neutral: no Node APIs, DOM, or Workers globals, because it is bundled into browser, Worker, and CLI.
 - Storage adapters each implement `StorageProvider`:
-  - `storage-markdown` — filesystem behind `FileSystemPort`; Node implementation lives only under `src/node` (exported as `@bitig/storage-markdown/node`, typechecked by the separate `tsconfig.node.json`). Paths are identity: `<dataDir>/<projectId>/_project.yaml` and `<projectId>/<taskId>.md`; IDs are never written inside files. Uses file locking.
-  - `storage-d1` — Drizzle ORM over D1; timestamps stored as integers, ISO strings in the domain.
+  - `storage-markdown` — filesystem behind `FileSystemPort`; Node implementation lives only under `src/node` (exported as `@bitig/storage-markdown/node`, typechecked by the separate `tsconfig.node.json`). Paths are identity: `<dataDir>/<projectId>/_project.yaml`, `_webhooks/<webhookId>.yaml`, `<projectId>/<taskId>.md`, `<taskId>.comments/`, `<taskId>.checkpoints/`, and `<taskId>.files/`; IDs are never written inside files. Uses file locking.
+  - `storage-d1` — Drizzle ORM over D1 (plus optional R2 `ATTACHMENTS`), with modular Cloudflare-only stores under `src/t3/*`, `src/feedback/*`, auth/tenancy, MCP tokens, failover, and work queues; timestamps stored as integers, ISO strings in the domain.
   - `api-client` — `ApiStorage`, a `StorageProvider` over the worker's REST API.
-- `packages/mcp-tools` — single MCP tool registration shared by both MCP transports, plus `.bitig` workspace-link discovery.
-- `apps/cli` — commander CLI + STDIO MCP server on `MarkdownStorage`; bundled by esbuild (`build.mjs`) into `dist/bitig.js`. Follows XDG dirs (data/config/runtime lock); see README for override precedence.
-- `apps/worker` — Hono app built by `createApp()` in `src/index.ts`; injects `config` and `storage` per request (tests pass a `storageFactory`). Routes in `src/routes/`: REST under `/api/*` (session cookie from `/api/auth/login` or Basic Auth, CORS allowlist, CSRF, rate limiting), Streamable HTTP MCP at `/mcp` (Bearer token). Bindings validated by Zod in `src/config.ts` (`ALLOWED_ORIGINS`, `BASIC_AUTH_USER`, `BASIC_AUTH_PASS`, `SESSION_SECRET`, `MCP_AUTH_TOKEN`; local values in `.dev.vars`). Also serves the web SPA from `../web/dist`.
-- `apps/web` — React 19 + Vite + Tailwind 4 dashboard using Hallmark design tokens; URL routing via a small History API router in `src/routing/` (`/`, `/projects`, `/tasks?project=`, `/login`); uses `ApiStorage` (Cloudflare mode) or `InMemoryStorage`.
+- `packages/mcp-tools` — single MCP tool registration (`src/register.ts` delegating to `src/tools/*`, `src/plan-tools.ts`, and `src/run-tools.ts`) shared by both MCP transports, plus `.bitig` workspace-link discovery. When adding or changing MCP tools, update the snapshot and regenerate docs via `pnpm --filter @bitig/mcp-tools run generate-docs` (`scripts/generate-mcp-docs.mjs`; verified by `src/tools/tool-list.test.ts`).
+- `packages/cli` — `@bitig/cli` remote MCP & agent skill provisioner (`connect`, `status`, `disconnect`), bundled into `packages/cli/dist/index.js`.
+- `apps/cli` — `@bitig/cli-local` commander CLI + STDIO MCP server on `MarkdownStorage`; bundled by esbuild (`build.mjs`) into `dist/bitig.js`. Follows XDG dirs (data/config/runtime lock); see `README.md` for override precedence.
+- `apps/worker` — Hono app built by `createApp()` in `src/index.ts`; injects `config` and `storage` per request (tests pass a `storageFactory`). Routes in `src/routes/` (including `routes/t3/*` and `routes/feedback/*`), backed by `src/t3/{service,client,router}/*`, `src/failover/*`, and `src/work-queue/*`: REST under `/api/*` (`__Host-bitig_session` cookie from email verification codes or NIP-07 `LoginChallenge` DO, or `btg_...` personal access tokens with `X-Bitig-Org`; CORS allowlist, CSRF, rate limiting), Streamable HTTP MCP at `/mcp` (`btg_...` tokens, managed MCP tokens, or legacy `MCP_AUTH_TOKEN` / `MCP_URL_TOKEN`), and public feedback forms under `/f/*` and `/embed.js`. Bindings validated by Zod in `src/config.ts` (`SESSION_SECRET`, `ALLOWED_ORIGINS`, `MCP_AUTH_TOKEN`, `MAIL_FROM`, `T3_TOKEN_ENCRYPTION_KEY`, etc.; local values in `.dev.vars`). Also serves the web SPA from `../web/dist`.
+- `apps/web` — React 19 + Vite + Tailwind 4 dashboard using Hallmark design tokens; URL routing via a small History API router in `src/routing/` (`/`, `/app`, `/projects`, `/tasks?project=`, `/queue`, `/conversations`, `/login`, `/register`, `/f/:slug`); uses `ApiStorage` (Cloudflare mode) or `InMemoryStorage`.
 
 ### Contract tests
 Every adapter must pass `runStorageContractSuite(name, factory)` from `@bitig/core/testing` (see `*.contract.test.ts` / `*.contract.spec.ts`). The factory receives a `TestRuntime` (deterministic clock + ID generator) that the adapter must use. Adapter-specific behavior goes in `*.extra.test.ts`. A change to `StorageProvider` semantics means updating the contract suite and all adapters (memory, markdown, d1, api-client).
 
 ## TypeScript conventions
-`tsconfig.base.json` enables `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, and `allowImportingTsExtensions`. Use `import type` for types (lint-enforced). Packages export `src/*.ts` directly (no build step for libraries); only `cli`, `web`, and `worker` produce bundles.
+`tsconfig.base.json` enables `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, and `allowImportingTsExtensions`. Use `import type` for types (lint-enforced). Library packages export `src/*.ts` directly (no build step); only `apps/cli`, `packages/cli`, `apps/web`, and `apps/worker` produce bundles.
 
 ## Code size and structure
 
@@ -67,7 +68,6 @@ Follow these rules whenever adding or editing code:
 - Never add `eslint-disable` for these rules and never re-run `--suppress-rule` or `--suppress-all`. After fixing a suppressed file, run `make lint-prune` to drop resolved entries from `eslint-suppressions.json`.
 - A task is not done until `make check` passes.
 
-## Docs vs code
-README and `docs/architecture.md` are partly stale. Trust the code: Node 26 is required (not 20), and the real MCP tools are those registered in `packages/mcp-tools/src/register.ts` (e.g. `add_task`, not `create_task`; there is no `get_project`).
+## Documentation
 
-Further docs: `docs/architecture.md`, `docs/security.md`, `docs/interop-and-backup.md`. The roadmap and open work live in Bitig itself (project linked via `.bitig`), not in Markdown files.
+Further docs: `docs/architecture.md`, `docs/security.md`, `docs/interop-and-backup.md`, `docs/run-orchestration.md`, `docs/t3-hosts.md`, `docs/feedback-forms.md`, `docs/stuck-runs.md`. MCP tool lists in `README.md` and `docs/architecture.md` are generated from `packages/mcp-tools` (`node scripts/generate-mcp-docs.mjs`) and enforced in tests. The roadmap and open work live in Bitig itself (project linked via `.bitig`), not in Markdown files.

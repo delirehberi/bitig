@@ -6,10 +6,10 @@ Bitig (Old Turkic for *record* or *document*) is a flexible, edge-ready task and
 
 - **Local Markdown Storage:** Plaintext `.md` files and YAML metadata on disk. Path-as-identity (`<projectId>/<taskId>.md`), no database required.
 - **Unix & XDG Base Directory Standard:** Clean separation of user data, configuration, and runtime locks following Unix best practices.
-- **Model Context Protocol (MCP):** First-class STDIO MCP server (`bitig mcp`) and remote HTTP MCP endpoint exposing 24 annotated tools for AI agents.
+- **Model Context Protocol (MCP):** First-class STDIO MCP server (`bitig mcp`) and remote Streamable HTTP MCP endpoint (`/mcp`) exposing annotated tools for projects, tasks, plans, checkpoints, attachments, webhooks, run profiles, T3 orchestration, and work queues.
 - **Workspace Linking:** Automatic project binding via `.bitig` in workspace root directories.
 - **Ticket Codes:** Every task gets a short code like `BIT-12` (project key + number) that works wherever a task ID does.
-- **Strict & Type-Safe:** 100% strict TypeScript, comprehensive contract test suites, zero `any`.
+- **Strict & Type-Safe:** 100% strict TypeScript, enforced size and complexity limits, comprehensive contract test suites, zero `any`.
 
 ---
 
@@ -18,15 +18,16 @@ Bitig (Old Turkic for *record* or *document*) is a flexible, edge-ready task and
 ```
 bitig/
   packages/
-    core/              Domain types, Zod schemas, StorageProvider, contract tests
+    core/              Domain types, Zod schemas, StorageProvider, T3/feedback domain, contract tests
     storage-markdown/  MarkdownStorage engine (fs abstraction, YAML frontmatter, locking)
-    mcp-tools/         MCP tool definitions, schema annotations, .bitig discovery
-    storage-d1/        D1 / Drizzle ORM storage adapter
+    storage-d1/        D1 / Drizzle ORM storage adapter and T3, feedback, auth, and queue stores
+    mcp-tools/         Shared MCP tool modules (src/tools/*), schema annotations, .bitig discovery
     api-client/        StorageProvider implementation over Hono REST API
+    cli/               Remote MCP & agent skill provisioner (@bitig/cli: connect, status, disconnect)
   apps/
     cli/               Local CLI (`bitig`) and STDIO MCP server (`bitig mcp`)
-    worker/            Cloudflare Workers API + remote HTTP MCP
-    web/               React dashboard (Hallmark design system)
+    worker/            Cloudflare Workers API, Streamable HTTP MCP, T3 orchestration, feedback forms
+    web/               React 19 + Vite + Tailwind 4 dashboard (Hallmark design system)
 ```
 
 ---
@@ -45,20 +46,25 @@ Bitig follows the **XDG Base Directory Specification**:
 
 ```
 ~/.local/share/bitig/
-  ├── bitig/
+  ├── 019253ec-5a1e-7230-a89e-0123456789ab/
   │   ├── _project.yaml
-  │   ├── 019253ec-5a1e-7230-a89e-0123456789ab.md
-  │   └── setup-mcp.md
-  └── personal/
-      ├── _project.yaml
-      └── renew-domain.md
+  │   ├── _webhooks/
+  │   │   └── 019253ec-6b2f-7310-8a1b-0123456789cd.yaml
+  │   ├── 019253ec-7c30-7420-9b2c-0123456789ef.md
+  │   ├── 019253ec-7c30-7420-9b2c-0123456789ef.comments/
+  │   ├── 019253ec-7c30-7420-9b2c-0123456789ef.checkpoints/
+  │   └── 019253ec-7c30-7420-9b2c-0123456789ef.files/
+  └── 019253ed-1122-7530-ac3d-fedcba987654/
+      └── _project.yaml
 ```
 
-- Each directory name is the `projectId`.
-- `_project.yaml` contains project metadata (`name`, `description`, `kind`, `createdAt`, `updatedAt`).
-- `<taskId>.md` contains YAML frontmatter (`title`, `status`, `priority`, `dueDate`, `labels`, `createdAt`, `updatedAt`) and Markdown body description.
+- Each project directory and entity filename is a validated UUIDv7 (`projectId`, `taskId`, `commentId`, `checkpointId`, `attachmentId`, `webhookId`); non-UUIDv7 entries (such as `.git` or scratch notes) are ignored.
+- `_project.yaml` contains project metadata (`name`, `description`, `kind`, `key`, `resources`, `archived`, `createdAt`, `updatedAt`).
+- `_webhooks/<webhookId>.yaml` stores incoming webhook configuration for the project.
+- `<taskId>.md` contains YAML frontmatter (`title`, `status`, `priority`, `dueDate`, `labels`, `order`, `number`, `parentId`, `dependsOn`, `checklist`, `needsHuman`, `pendingApproval`, `createdAt`, `updatedAt`, and actor/activity fields) and the Markdown body description.
 - `<taskId>.comments/<commentId>.md` holds one comment each: frontmatter (`authorType`, `author`, `createdAt`) and the comment as the Markdown body.
-- `<taskId>.attachments/<attachmentId>.meta.yaml` and `<attachmentId>.bin` store attachment metadata (`name`, `mimeType`, `size`, `createdAt`, `createdBy`) and raw bytes (in Cloudflare mode, metadata lives in D1 `attachments` and blobs in R2 `ATTACHMENTS`).
+- `<taskId>.checkpoints/<checkpointId>.json` holds one sequential execution checkpoint per step.
+- `<taskId>.files/<attachmentId>.json` and `<attachmentId>.bin` store attachment metadata (`name`, `mimeType`, `size`, `createdAt`, `createdBy`) and raw bytes (in Cloudflare mode, metadata lives in D1 `attachments` and blobs in R2 `ATTACHMENTS`).
 - Redundant IDs are not stored inside file contents; paths are identity.
 
 ---
@@ -67,19 +73,19 @@ Bitig follows the **XDG Base Directory Specification**:
 
 ### Prerequisites
 
-- Node.js >= 26
-- pnpm >= 11
+- Node.js >= 26 (pinned in `.nvmrc`; `make` loads it via `nvm` automatically when available)
+- pnpm >= 11 (`pnpm@11.7.0`)
 
 ### Build from Source
 
 ```bash
 git clone https://github.com/delirehberi/bitig.git
 cd bitig
-pnpm install
+make install
 make build
 ```
 
-Link the CLI globally or add `apps/cli/dist` to your `PATH`:
+Run the local CLI through `make` (`make cli ARGS="paths"`), add `apps/cli/dist` to your `PATH`, or link it globally under Node 26:
 
 ```bash
 cd apps/cli && pnpm link --global
@@ -93,39 +99,41 @@ cd apps/cli && pnpm link --global
 
 ```bash
 bitig paths
+bitig paths --json
 ```
 
 ### Initialize a Project Link in a Workspace
 
-Creates a `.bitig` file in the current workspace or specified directory:
+Creates a `.bitig` file in the current directory (creating a new project or linking an existing project ID):
 
 ```bash
-bitig init . --project-id my-project
+bitig init --name "My Project"
+bitig init --project 019253ec-5a1e-7230-a89e-0123456789ab --force
 ```
 
 ### Project Management
 
 ```bash
-# List projects (TSV table or JSON)
+# List projects (table, TSV when piped, or JSON)
 bitig projects list
 bitig projects list --json
 
-# Create a project
-bitig projects create "Bitig Development" --id bitig --kind open_source --description "Task manager for edge and local"
+# Create a project (IDs are UUIDv7; --key sets the ticket prefix, e.g. BIT for BIT-1)
+bitig projects create "Bitig Development" --key BIT --kind open_source --description "Task manager for edge and local"
 
-# Show project details and links
-bitig projects show bitig
+# Show project details and links (by project ID or key)
+bitig projects show BIT
 
 # Link outside resources (repository, issue_tracker, design, documentation, other); positions are 1-based
-bitig projects link add bitig https://github.com/acme/bitig --type repository --label GitHub
-bitig projects link edit bitig 1 --label "GitHub (main)"
-bitig projects link remove bitig 1
+bitig projects link add BIT https://github.com/acme/bitig --type repository --label GitHub
+bitig projects link edit BIT 1 --label "GitHub (main)"
+bitig projects link remove BIT 1
 
 # Update a project
-bitig projects update bitig --name "Bitig (Core)" --kind hobby
+bitig projects update BIT --name "Bitig (Core)" --kind hobby
 
-# Delete a project (cascades to all project tasks)
-bitig projects delete bitig
+# Delete a project (cascades to all project tasks, comments, and webhooks)
+bitig projects delete BIT
 ```
 
 ### Task Management
@@ -133,48 +141,52 @@ bitig projects delete bitig
 ```bash
 # List tasks (auto-detects project from .bitig if in a linked workspace)
 bitig tasks list
-bitig tasks list --project bitig --status todo
+bitig tasks list --project BIT
 
-# Create a task (reads description from --description, stdin -, or $EDITOR)
-bitig tasks create "Implement MCP Server" --project bitig --priority urgent --due 2026-10-15
+# Add a task (reads description from --description, stdin '-', or $EDITOR via --edit)
+bitig tasks add "Implement MCP Server" --project BIT --priority urgent --due 2026-10-15 --description "STDIO and HTTP transports"
 
-# Get task details
-bitig tasks get 019253ec-5a1e-7230-a89e-0123456789ab
+# Show task details (by ticket code or UUIDv7)
+bitig tasks show BIT-1
 
 # Update task status, priority, or labels
-bitig tasks update 019253ec-5a1e-7230-a89e-0123456789ab --status in_progress --labels "mcp,cli"
+bitig tasks update BIT-1 --status in_progress --labels "mcp,cli"
 
-# Subtasks (checklist); positions are 1-based, progress shows as (2/5) in lists
-bitig tasks item add 019253ec-5a1e-7230-a89e-0123456789ab "Write release notes"
-bitig tasks item check 019253ec-5a1e-7230-a89e-0123456789ab 1
-bitig tasks item move 019253ec-5a1e-7230-a89e-0123456789ab 3 1
+# Subtasks (checklist); positions are 1-based, progress shows as (1/2) in lists
+bitig tasks item add BIT-1 "Write release notes"
+bitig tasks item add BIT-1 "Verify clean clone commands"
+bitig tasks item check BIT-1 1
+bitig tasks item uncheck BIT-1 1
+bitig tasks item rename BIT-1 2 "Verify README commands"
+bitig tasks item move BIT-1 2 1
+bitig tasks item remove BIT-1 2
 
 # Needs a human: flag what the task waits on a person for, list those tasks, clear once answered
-bitig tasks update BIT-12 --needs-human "Approve the schema change"
+bitig tasks update BIT-1 --needs-human "Approve the schema change"
 bitig tasks list --needs-human
-bitig tasks update BIT-12 --clear-needs-human
+bitig tasks update BIT-1 --clear-needs-human
 
 # Approval: tasks agents add over MCP, and tasks webhooks create, wait for you to approve them
 bitig tasks list --awaiting-approval
-bitig tasks approve BIT-12
+bitig tasks approve BIT-1
 
 # Dependencies: a task waiting on unfinished tasks cannot be started or completed until they are done or archived.
 # You can override it; the override is recorded in the task's activity. Agents (MCP) cannot.
-bitig tasks add "Signup" --depends-on BIT-12,BIT-13   # by code or ID; update replaces the list
-bitig tasks update BIT-14 --clear-depends-on
-bitig tasks done BIT-14 --override-blocked
+bitig tasks add "Signup" --project BIT --depends-on BIT-1   # by code or ID; update replaces the list
+bitig tasks update BIT-2 --clear-depends-on
+bitig tasks done BIT-2 --override-blocked
 
 # Comments: context agents keep on a task, and answers people give (oldest first, Markdown)
-bitig tasks comment add BIT-12 "Use the staging key"     # no text opens $EDITOR, '-' reads stdin
-bitig tasks comment add BIT-12 - --agent --author claude < notes.md
-bitig tasks comment list BIT-12
+bitig tasks comment add BIT-1 "Use the staging key"     # no text opens $EDITOR, '-' reads stdin
+bitig tasks comment add BIT-1 - --agent --author claude < notes.md
+bitig tasks comment list BIT-1
 bitig tasks comment delete 019253ec-7b2f-7a10-9c3d-0123456789ab
 
-# Mark task as completed
-bitig tasks complete 019253ec-5a1e-7230-a89e-0123456789ab
+# Mark task as completed (done)
+bitig tasks done BIT-1
 
 # Delete a task
-bitig tasks delete 019253ec-5a1e-7230-a89e-0123456789ab
+bitig tasks delete BIT-1
 ```
 
 ### Ticket Codes
@@ -216,9 +228,9 @@ bitig restore bitig-full-backup.json
 
 ## MCP Server Configuration
 
-Bitig includes a built-in STDIO MCP server for AI coding assistants (Claude Desktop, Cursor, Antigravity, Gemini CLI, Cline, etc.).
+Bitig includes both a local STDIO MCP server (`bitig mcp`) and a remote Streamable HTTP MCP server (`/mcp` on Cloudflare Workers) for AI coding assistants (Claude Code, Claude Desktop, Cursor, Antigravity, Gemini CLI, Codex, Cline, etc.).
 
-### Configuration Example
+### Local STDIO Configuration
 
 Add the server to your assistant's MCP configuration (`mcpServers`):
 
@@ -246,34 +258,63 @@ Or run against an explicit data directory:
 }
 ```
 
+### Remote MCP & Skill Provisioner (`@bitig/cli`)
+
+To authenticate against a deployed Cloudflare Bitig instance and configure local coding agents and skills automatically:
+
+```bash
+node packages/cli/dist/index.js connect --url https://your-bitig.example/mcp --token <token>
+node packages/cli/dist/index.js status
+node packages/cli/dist/index.js disconnect --yes
+```
+
 ### MCP Tools Provided
 
-1. `list_projects` - List all projects.
-2. `create_project` - Create a project (optionally with a `key` for ticket codes).
-3. `update_project` - Update a project's name, description, kind, links or key.
-4. `delete_project` - Delete a project and its tasks.
-5. `list_tasks` - List tasks with their codes, optionally for one project (ID or key) only those that need a human (`needsHuman: true`), only those awaiting approval (`pendingApproval: true`), or only blocked ones (`blocked: true`). A task waiting on unfinished dependencies carries their codes in `blockedBy`.
-6. `get_task` - Retrieve a task by ID or code (`BIT-12`), with its comments, attachments, the tasks it mentions (`#BIT-12` in its text or comments) and the tasks that mention it (`mentions`, `mentionedIn`), and the tasks it depends on and that depend on it (`dependsOn`, `dependents`), each as `{ id, code, title, status }`. REST: `GET /api/tasks/:id/links` gives the mention links.
-7. `add_task` - Add a task to a project (ID or key), optionally with `dependsOn` (task IDs or codes). The task awaits a person's approval (`pendingApproval: true`): agents cannot move it to `in_progress` or `done`, or approve it, until a person approves it in the web dashboard, with `bitig tasks approve`, or via REST `PATCH /api/tasks/:id` with `{ "pendingApproval": null }`.
-8. `update_task` - Update a task's fields, or move it to another project. `dependsOn` (IDs or codes) replaces the dependency list; `null` or `[]` clears it. Agents set `needsHuman` to what they need from a person (a decision, an approval, access); `null` clears it. Moving a task to `in_progress` or `done` is refused while it awaits approval or a task it depends on is unfinished.
-9. `complete_task` - Mark a task done (refused while the task awaits approval or a task it depends on is unfinished). People can override the dependency block from the web dashboard, the CLI (`--override-blocked`) or REST (`?overrideBlocked=true` on `PATCH /api/tasks/:id` and `POST /api/tasks/:id/complete`); agents cannot.
-10. `delete_task` - Delete a task.
-11. `backfill_ticket_codes` - Key older projects and number their tasks.
-12. `list_comments` - List a task's comments, oldest first.
-13. `add_comment` - Comment on a task (marked as written by an agent unless `authorType` says `human`).
-14. `delete_comment` - Delete a comment.
-15. `save_checkpoint` - Save or overwrite a structured execution checkpoint (`stepIndex`, `status`, `stateSnapshot`) for a task.
-16. `resume_from_checkpoint` - Retrieve the latest checkpoint (and full checkpoint list) for a task.
-17. `list_attachments` - List a task's file attachments (metadata only, oldest first).
-18. `get_attachment` - Retrieve an attachment by ID (`content` as UTF-8 text for Markdown/text files, `data` as Base64 + `downloadUrl` for images and binary files).
-19. `add_attachment` - Attach a file (`content` text or `data` Base64) to a task.
-20. `delete_attachment` - Delete a task attachment by ID.
-21. `list_webhooks` - List incoming webhooks configured for projects.
-22. `create_webhook` - Create an incoming webhook endpoint (`generic`, `sentry`, `github`, or `linear`) for a project.
-23. `update_webhook` - Update a webhook's name, provider, enabled state, field mapping, defaults, or rotate its secret token.
-24. `delete_webhook` - Delete an incoming webhook.
+Generated from `packages/mcp-tools/src/register.ts` (`pnpm --filter @bitig/mcp-tools run generate-docs`, verified by `make test`):
 
-In Cloudflare mode with a connected T3 host, `/mcp` also exposes run-orchestration tools (`list_run_levels`, `start_t3_thread`, `start_ready_children`, `report_child_merge`, and `report_t3_git_metadata`); see [`docs/run-orchestration.md`](./docs/run-orchestration.md).
+<!-- BEGIN GENERATED MCP TOOLS -->
+1. `list_projects` - List projects in Bitig storage, optionally filtered by archived status.
+2. `create_project` - Create a new project, optionally bound to an existing folder on a selected T3 Code host.
+3. `update_project` - Update project metadata (name, description, kind, resources, key, archived), or attach/reattach/detach a T3 host folder (workspaceRoot, hostId, force).
+4. `delete_project` - Permanently delete a project and all its tasks.
+5. `list_tasks` - List tasks with their ticket codes, optionally filtered by project ID or key, to the tasks that need a human, to the tasks awaiting approval, or to blocked tasks.
+6. `next_task` - Pick up project work without listing its history.
+7. `get_task` - Get a task by its ID or ticket code (e.g. BIT-12), with its comments and attachments oldest first, its runProfile and resolved model selection, explicit parent and direct children, the tasks it mentions (#BIT-12 in its description, subtasks or comments) as mentions, the tasks that mention it as mentionedIn, the tasks it depends on as dependsOn, the tasks that depend on it as dependents, and the unfinished ones it waits on as blockedBy.
+8. `add_task` - Add a new task to a project in Backlog (status todo, awaiting approval).
+9. `update_task` - Update task fields (set null to clear optional fields).
+10. `set_plan` - Write the run plan as the task's checklist, one unchecked step per entry, in order.
+11. `set_plan_step` - Set one step of the task's checklist (the run plan) to todo, doing, done or skipped without resending the list.
+12. `report_checks` - Record the final result of a check command (e.g. 'make check', a test run) in the task's run timeline.
+13. `request_approval` - Ask a person to approve a risky action before you take it, when the run prompt lists an approval gate for it (deleting files, changing a person-written plan, adding dependencies or migrations, running commands outside the project's known checks).
+14. `complete_task` - Mark a task as completed/done (idempotent).
+15. `delete_task` - Permanently delete a task by ID or ticket code.
+16. `backfill_ticket_codes` - Give projects created before ticket codes a key and number their tasks, oldest first.
+17. `list_comments` - List a task's comments, oldest first.
+18. `add_comment` - Add a Markdown comment to a task: context worth keeping for later, a decision, or a question for a person.
+19. `save_checkpoint` - Save where you are on a task so work can resume after an interruption.
+20. `resume_from_checkpoint` - Get what you need to continue a task: its goal, checklist, current approval/needsHuman/dependency gates, a bounded recent history of earlier steps, and the checkpoint to resume from (the latest step, or the given stepIndex).
+21. `delete_comment` - Permanently delete a comment by its ID.
+22. `list_attachments` - List a task's file attachments (metadata only), oldest first.
+23. `get_attachment` - Get a file attachment by ID.
+24. `add_attachment` - Attach a file (Markdown, plain text, JSON, CSV, YAML, XML, PDF, image, or archive) to a task.
+25. `delete_attachment` - Permanently delete a file attachment by its ID.
+26. `list_webhooks` - List incoming webhooks, optionally filtered by project ID or key.
+27. `create_webhook` - Create an incoming webhook endpoint for a project.
+28. `update_webhook` - Update a webhook's configuration, field mapping, enabled state, or rotate its secret token (regenerateToken: true).
+29. `delete_webhook` - Permanently delete a webhook by its ID.
+30. `report_t3_git_metadata` - Record Git metadata for the current task run (branch, headSha, worktreePath, dirty / uncommittedChanges, changedPaths, diffStat, pullRequestUrls).
+31. `report_child_merge` - Record that an umbrella task's T3 session merged a finished child task's branch into the umbrella's integration branch (`merged_at` / `merged_sha`).
+32. `start_t3_thread` - Launch a T3 Code thread for a task on the connected T3 host.
+33. `start_ready_children` - Pick the next parallel-safe batch of child tasks for an umbrella task (tasks with explicit parentId set to the umbrella in explicit mode), start them in T3 with worktree isolation branching from the umbrella's reported branch/head and their resolved run profiles, and return what started and why the rest were skipped.
+34. `list_legacy_hierarchy_inventory` - Read-only inventory of legacy inferred parent-child relationships (from run ancestry, mentions, checklists, and reverse dependencies) with provenance and conflict flags so humans can review before importing into explicit task.parentId.
+35. `list_run_levels` - List the organisation's ordered run levels (key, label, description, order, and mapped model selection when configured) so agents can choose valid level keys for task runProfile and start_t3_thread.
+36. `suggest_run_profile` - Suggest a run profile (level, effort, touches, parallelSafe, reason, confidence) for a task using the organisation's configured AI router.
+37. `plan_work_queue` - Preview how a free-text prompt (or explicit ticket code list) would be parsed and planned into a work queue across projects, lanes, waves and run selections.
+38. `queue_tasks` - Queue the listed tasks as a work queue, from ticket codes (e.g. BIT-92) you plan or choose.
+39. `list_work_queues` - List work queues with their entries (position, lane, status, task code and title).
+<!-- END GENERATED MCP TOOLS -->
+
+Host-backed orchestration, run-timeline, AI-router, and work-queue tools (`report_checks`, `request_approval`, `report_t3_git_metadata`, `report_child_merge`, `start_t3_thread`, `start_ready_children`, `suggest_run_profile`, `plan_work_queue`, `queue_tasks`, `list_work_queues`, and `workspaceRoot` host binding on `create_project`/`update_project`) require Cloudflare `/mcp` with the corresponding runtime callbacks configured; see [`docs/run-orchestration.md`](./docs/run-orchestration.md).
 
 ### Bundled Agent Skill (`bitig-planning`)
 
@@ -295,22 +336,21 @@ ln -s "$(pwd)/skills/bitig-planning" ~/.agents/skills/bitig-planning
 
 When working inside a codebase with an AI assistant:
 1. The assistant checks for a `.bitig` file at the repository root.
-2. If absent, the assistant prompts to create one or links to an existing project ID.
+2. If absent, the assistant prompts to create one or links to an existing project ID (`bitig init`).
 3. Once linked, tasks default to the workspace project without needing to pass `projectId` repeatedly.
 
 ---
 
 ## Configuration File (`config.yaml`)
 
-You can configure default settings in `~/.config/bitig/config.yaml`:
+You can configure the default data directory in `~/.config/bitig/config.yaml` (validated strictly; unknown keys are rejected):
 
 ```yaml
 # Override the data storage directory
 data_dir: ~/.local/share/bitig
-
-# Default project ID when not inside a linked workspace
-default_project: bitig
 ```
+
+To bind a repository to a default project, run `bitig init` inside the workspace root (writes `.bitig`).
 
 ---
 
@@ -336,17 +376,27 @@ Details: [`docs/architecture.md`](./docs/architecture.md#7-provider-failover-clo
 
 ## Development & Testing
 
+All Make targets load Node 26 from `.nvmrc` automatically when `nvm` is installed:
+
 ```bash
-# Run linting, typechecking, and tests
+# Install dependencies from the frozen lockfile
+make install
+
+# Run lint + typecheck + build + test (same order as CI)
 make check
 
 # Individual commands
-make test       # Runs vitest across all packages
-make test TEST_FILTER=@bitig/worker # Runs one package without unrelated suites
+make lint                             # Runs eslint . --max-warnings=0
+make lint-prune                       # Prunes resolved entries from eslint-suppressions.json
+make typecheck                        # Runs tsc -b across project references
+make build                            # Builds all packages and apps (worker last)
+make test                             # Runs Vitest across all packages plus release script tests
+make test TEST_FILTER=@bitig/worker   # Runs one package without unrelated suites
 make test TEST_FILTER=@bitig/web TEST_ARGS=src/components/settings # Focused tests
-make typecheck  # Runs tsc --noEmit
-make lint       # Runs oxlint / eslint
-make build      # Builds all packages and bundles apps/cli
+make dev                              # Applies local D1 migrations, then runs wrangler dev + vite
+make cli ARGS="tasks list"            # Runs the built local CLI
+make mcp                              # Runs the built STDIO MCP server
+make e2e                              # Runs Playwright browser lifecycle tests against local dev
 ```
 
 ### Versioning
@@ -357,9 +407,9 @@ Every worker build, dev start, test run and deploy runs `scripts/generate-build-
 <package version>+<short commit>[.dirty].<build id>   e.g. 0.0.0+820a45791be9.3f2c9e1a-...
 ```
 
-The worker serves this identity without authentication at `GET /api/version` (`version`, `commit`, `dirty`, `buildId`, `builtAt`). Outside a Git checkout the commit is reported as `unknown`. `pnpm install` also generates the file, so typechecking works on a fresh clone.
+The worker serves this identity without authentication at `GET /api/version` (`version`, `commit`, `dirty`, `buildId`, `builtAt`). Outside a Git checkout the commit is reported as `unknown`. `make install` (`pnpm install`) also generates the file via `prepare`, so typechecking works on a fresh clone.
 
-`make deploy` also automatically bumps the root `package.json` SemVer version (`major`, `minor`, or `patch`) by comparing commits since the hash recorded in `.deploy` (falling back to the latest `vX.Y.Z` tag on the first deploy), commits `package.json` and `.deploy` locally before deploying, and rolls back automatically if deployment fails. Preview with `make deploy DRY_RUN=1`.
+`make deploy` automatically bumps the root `package.json` SemVer version (`major`, `minor`, or `patch`) by comparing commits since the hash recorded in `.deploy` (falling back to the latest `vX.Y.Z` tag on the first deploy), commits `package.json` and `.deploy` locally, builds the web app, applies remote D1 migrations, deploys the worker, and rolls back automatically if deployment fails. Preview with `make deploy DRY_RUN=1`.
 
 ---
 
@@ -368,7 +418,7 @@ The worker serves this identity without authentication at `GET /api/version` (`v
 In Cloudflare (`D1`) mode, Bitig supports multi-user accounts and multi-organisation tenancy:
 
 - **Organisations & Roles:** Every project, task, comment, checkpoint, attachment, and webhook belongs to an organisation. Each member has an `owner`, `editor`, or `viewer` role, and project keys (`BIT`) are unique per organisation.
-- **Open Registration & One-Time Email Codes:** Visitors can sign up at `/register` and sign in at `/login` using 6-digit verification codes sent via **Cloudflare Email Sending** (`send_email` binding `EMAIL` in `apps/worker/wrangler.jsonc` and `EMAIL_FROM`). Newly registered users without an organisation are guided through onboarding to create their first organisation before entering the workspace.
+- **Open Registration & One-Time Email Codes:** Visitors can sign up at `/register` and sign in at `/login` using 6-digit verification codes sent via **Cloudflare Email Sending** (`send_email` binding `EMAIL` in `apps/worker/wrangler.jsonc` and `MAIL_FROM`, with optional `RESEND_API_KEY` fallback). Newly registered users without an organisation are guided through onboarding to create their first organisation before entering the workspace.
 - **Bootstrap Admin & Default Organisation:** Set `BOOTSTRAP_ADMIN_EMAIL` and `SESSION_SECRET` on the Worker. On startup, the Worker ensures the bootstrap admin user and a `default` organisation exist and migrates any pre-multi-user projects into that organisation.
 - **Server-Side Sessions & Per-User Access Tokens:** Browser sessions are stored in D1 (`sessions`) and presented via `__Host-bitig_session`. Users can issue per-user personal access tokens (`btg_...`) scoped to an organisation in **Settings → Sessions & API Tokens** (`/settings/security`) and pass `X-Bitig-Org: <slug>` when calling `/api/*` or `/mcp`.
 - **Nostr Identity:** Anyone with a NIP-07 extension can register and sign in on `/login` as an ordinary user. Keys in `NOSTR_AUTH_PUBKEYS` become platform admins and owners of the default organisation. On sign-in the Worker fills empty profile fields (display name, avatar, verified NIP-05) from the key's Nostr profile. Users can repeat this with **Fetch my profile from Nostr** on the Edit Profile page. Set `NOSTR_PROFILE_RELAYS` (comma-separated `wss://` URLs) to choose which relays are queried. Nostr relay storage is retired; see [the migration guide](./docs/interop-and-backup.md#retiring-nostr-storage) before upgrading an older deployment.
