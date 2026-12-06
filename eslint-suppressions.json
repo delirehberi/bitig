@@ -600,17 +600,6 @@
       "count": 1
     }
   },
-  "apps/web/src/components/settings/SettingsView.tsx": {
-    "complexity": {
-      "count": 4
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    }
-  },
   "apps/web/src/components/task-review/TaskReviewButtons.tsx": {
     "max-lines-per-function": {
       "count": 1
@@ -771,17 +760,6 @@
   "apps/web/src/components/tasks/TaskDetailPage.test.tsx": {
     "max-lines": {
       "count": 1
-    }
-  },
-  "apps/web/src/components/tasks/TaskDetailPage.tsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 4
     }
   },
   "apps/web/src/components/tasks/TaskFeedbackPanel.tsx": {
