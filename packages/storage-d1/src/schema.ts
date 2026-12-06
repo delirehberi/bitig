@@ -543,6 +543,13 @@ export const projectT3Threads = sqliteTable(
     startedBy: text("started_by").$type<TaskActor>(),
     pinnedAt: integer("pinned_at"),
     archivedAt: integer("archived_at"),
+    /** Distilled summary of the conversation (#BIT-276); null until a distillation is captured. */
+    distillSummary: text("distill_summary"),
+    distilledAt: integer("distilled_at"),
+    /** Set while a distill follow-up is waiting for the agent's reply (#BIT-276). */
+    distillRequestedAt: integer("distill_requested_at"),
+    /** Archive the conversation once its pending distillation is captured (#BIT-276). */
+    distillArchiveRequested: integer("distill_archive_requested", { mode: "boolean" }),
     startedAt: integer("started_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -551,6 +558,22 @@ export const projectT3Threads = sqliteTable(
     index("project_t3_threads_thread_id_idx").on(table.threadId),
     index("project_t3_threads_project_id_idx").on(table.projectId),
   ],
+);
+
+/** Decisions distilled from a conversation, injected into new planning conversations (#BIT-276). */
+export const projectDecisionNotes = sqliteTable(
+  "project_decision_notes",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    /** The conversation the decisions were distilled from; kept after the conversation is deleted. */
+    sourceThreadId: text("source_thread_id").notNull(),
+    body: text("body").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [index("project_decision_notes_project_id_idx").on(table.projectId, table.createdAt)],
 );
 
 export const mcpTokens = sqliteTable(
@@ -624,6 +647,7 @@ export type InsertCheckpointRecord = typeof checkpoints.$inferInsert;
 export type WebhookRecord = typeof webhooks.$inferSelect;
 export type InsertWebhookRecord = typeof webhooks.$inferInsert;
 export type ProjectT3ThreadRecord = typeof projectT3Threads.$inferSelect;
+export type DecisionNoteRecord = typeof projectDecisionNotes.$inferSelect;
 export type AttachmentRecord = typeof attachments.$inferSelect;
 export type InsertAttachmentRecord = typeof attachments.$inferInsert;
 export type T3ConnectionRecord = typeof t3Connections.$inferSelect;

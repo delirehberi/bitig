@@ -73,6 +73,7 @@ const STATEMENTS = [
   "DROP TABLE IF EXISTS `run_level_models`",
   "DROP TABLE IF EXISTS `run_levels`",
   "DROP TABLE IF EXISTS `t3_run_requests`",
+  "DROP TABLE IF EXISTS `project_decision_notes`",
   "DROP TABLE IF EXISTS `project_t3_threads`",
   "DROP TABLE IF EXISTS `run_milestones`",
   "DROP TABLE IF EXISTS `agent_runs`",
@@ -305,6 +306,10 @@ const STATEMENTS = [
     \`started_by\` text,
     \`pinned_at\` integer,
     \`archived_at\` integer,
+    \`distill_summary\` text,
+    \`distilled_at\` integer,
+    \`distill_requested_at\` integer,
+    \`distill_archive_requested\` integer,
     \`started_at\` integer NOT NULL,
     \`updated_at\` integer NOT NULL,
     FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`) ON UPDATE no action ON DELETE cascade
@@ -312,6 +317,15 @@ const STATEMENTS = [
   "CREATE UNIQUE INDEX `project_t3_threads_host_thread_idx` ON `project_t3_threads` (`host_id`, `thread_id`)",
   "CREATE INDEX `project_t3_threads_project_id_idx` ON `project_t3_threads` (`project_id`)",
   "CREATE INDEX `project_t3_threads_host_id_idx` ON `project_t3_threads` (`host_id`)",
+  `CREATE TABLE \`project_decision_notes\` (
+    \`id\` text PRIMARY KEY NOT NULL,
+    \`project_id\` text NOT NULL,
+    \`source_thread_id\` text NOT NULL,
+    \`body\` text NOT NULL,
+    \`created_at\` integer NOT NULL,
+    FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`) ON UPDATE no action ON DELETE cascade
+  )`,
+  "CREATE INDEX `project_decision_notes_project_id_idx` ON `project_decision_notes` (`project_id`, `created_at`)",
   `CREATE TABLE \`run_levels\` (
     \`org_id\` text NOT NULL REFERENCES \`organisations\` (\`id\`) ON DELETE CASCADE,
     \`key\` text NOT NULL,

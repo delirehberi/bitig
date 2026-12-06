@@ -8,6 +8,7 @@ import type {
   ProjectT3ThreadMessagesResponse,
   ProjectT3ThreadsResponse,
   ProviderHealthEntry,
+  DistillProjectT3ThreadInput,
   ReplyToT3RunInput,
   SendProjectT3MessageInput,
   StartProjectT3ThreadInput,
@@ -632,6 +633,31 @@ export async function sendProjectT3Message(
   });
   if (!response.ok) {
     throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not send message to T3 thread"));
+  }
+  return (await response.json()) as ProjectT3Thread;
+}
+
+/**
+ * Asks the agent to distill a project thread into a summary, decision notes and draft tasks; with
+ * `archive`, the thread is archived once the reply arrives (#BIT-276).
+ */
+export async function distillProjectT3Thread(
+  projectId: string,
+  threadId: string,
+  input: DistillProjectT3ThreadInput,
+  signal?: AbortSignal,
+  hostId?: string,
+): Promise<ProjectT3Thread> {
+  const hostQuery = hostId ? `?hostId=${encodeURIComponent(hostId)}` : "";
+  const response = await fetch(`${projectThreadsPath(projectId)}/${encodeURIComponent(threadId)}/distill${hostQuery}`, {
+    method: "POST",
+    headers: { ...baseHeaders(), "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify(input),
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not distill conversation"));
   }
   return (await response.json()) as ProjectT3Thread;
 }

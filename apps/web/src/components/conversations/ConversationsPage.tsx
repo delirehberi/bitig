@@ -9,7 +9,7 @@ import {
 import { TaskMentionsContext, type MentionResolver } from "../../domain/task-mentions";
 import { Link } from "../../routing/Link";
 import { hrefFor, navigate, useLocationHref, type ConversationsRoute } from "../../routing/router";
-import { updateProjectT3Thread } from "../../services/t3";
+import { distillProjectT3Thread, updateProjectT3Thread } from "../../services/t3";
 import type { ConversationDetailsProps } from "./ConversationDetails";
 import { ConversationDetailsPanels } from "./ConversationDetailsPanels";
 import { ConversationList } from "./ConversationList";
@@ -210,6 +210,18 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
     return updated;
   }
 
+  async function handleDistillThread(row: ConversationRow, archive: boolean): Promise<ProjectT3Thread> {
+    const updated = await distillProjectT3Thread(
+      row.project.id,
+      row.thread.threadId,
+      { archive },
+      undefined,
+      row.thread.hostId,
+    );
+    threads.upsertThread(updated);
+    return updated;
+  }
+
   const isProjectMissing = route.name === "project_conversations" && !isProjectsLoading && !scopedProject;
   const scopedProjectReady = scopedProject !== undefined && threads.readyProjectIds.has(scopedProject.id);
 
@@ -295,6 +307,7 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
           capabilities={capabilities}
           onThreadUpdated={threads.upsertThread}
           onUpdateThread={(patch) => handleUpdateThread(activeRow, patch)}
+          onDistill={(archive) => handleDistillThread(activeRow, archive)}
           onMessagesChange={handleMessagesChange}
           onBack={goToList}
           isRailOpen={isRailOpen}

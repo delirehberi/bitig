@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ExternalLink, Info, PanelRightClose, PanelRightOpen, Pin } from "lucide-react";
+import { Archive, ArchiveRestore, ExternalLink, Info, PanelRightClose, PanelRightOpen, Pin, Sparkles } from "lucide-react";
 import type { ProjectT3Thread } from "@bitig/core";
 import { STATE_BADGE_CLASSES, STATE_LABELS } from "../tasks/t3-run-state";
 import type { ThreadManagement } from "./useThreadManagement";
@@ -12,9 +12,11 @@ export interface ConversationHeaderActionsProps {
   readonly isRailOpen: boolean;
   readonly onToggleRail: () => void;
   readonly onOpenDetails: () => void;
+  /** Sends the Distill follow-up, archiving once its reply arrives when `archive` is set (#BIT-276). */
+  readonly onDistill: (archive: boolean) => Promise<ProjectT3Thread>;
 }
 
-/** State badge, pin, archive, T3 link and details toggles of the open conversation. */
+/** State badge, distill, pin, archive, T3 link and details toggles of the open conversation. */
 export function ConversationHeaderActions({
   thread,
   management,
@@ -22,9 +24,13 @@ export function ConversationHeaderActions({
   isRailOpen,
   onToggleRail,
   onOpenDetails,
+  onDistill,
 }: ConversationHeaderActionsProps) {
   const isPinned = Boolean(thread.pinnedAt);
   const isArchived = Boolean(thread.archivedAt);
+  const isDistilling = thread.distillRequestedAt !== undefined;
+  const isAgentBusy = thread.state === "queued" || thread.state === "working";
+  const canDistill = !isArchived && !isDistilling && !isAgentBusy && thread.state !== "offline";
 
   function togglePin() {
     return management.update({ pinned: !isPinned }, "Could not update conversation pin.");
@@ -32,6 +38,10 @@ export function ConversationHeaderActions({
 
   function toggleArchive() {
     return management.update({ archived: !isArchived }, "Could not archive conversation.");
+  }
+
+  function distill(archive: boolean) {
+    return management.run(() => onDistill(archive), "Could not distill conversation.");
   }
 
   return (
@@ -43,6 +53,41 @@ export function ConversationHeaderActions({
         {STATE_LABELS[thread.state]}
         {thread.model ? ` \u00b7 ${thread.model}` : ""}
       </span>
+      {isDistilling && (
+        <span
+          data-testid="conversation-distilling"
+          role="status"
+          className="inline-flex items-center rounded-pill border border-rule bg-paper-2 px-2 py-0.5 text-2xs font-semibold text-ink-2"
+        >
+          Distilling…
+        </span>
+      )}
+      {canDistill && (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              void distill(false);
+            }}
+            disabled={management.isUpdating}
+            className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-1 text-2xs text-ink-2 hover:bg-paper-3 disabled:opacity-50"
+          >
+            <Sparkles size={ICON_SIZE} aria-hidden="true" />
+            Distill
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void distill(true);
+            }}
+            disabled={management.isUpdating}
+            className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-1 text-2xs text-ink-2 hover:bg-paper-3 disabled:opacity-50"
+          >
+            <Archive size={ICON_SIZE} aria-hidden="true" />
+            Distill and archive
+          </button>
+        </>
+      )}
       {!isArchived && (
         <button
           type="button"

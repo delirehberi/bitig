@@ -795,6 +795,8 @@ export type ReplyToT3RunInput = z.input<typeof ReplyToT3RunInputSchema>;
 export const PROJECT_T3_PROMPT_MAX = 20_000;
 /** Longest title Bitig gives a project-level T3 thread, taken from the prompt's first line. */
 export const PROJECT_T3_THREAD_TITLE_MAX = 120;
+/** Longest distilled summary kept on a project-level T3 thread (#BIT-276). */
+export const PROJECT_T3_DISTILL_SUMMARY_MAX = 2_000;
 /** Project threads are usually environment checks, so they run in the project root by default. */
 export const DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY: T3WorkspaceStrategy = "root";
 
@@ -833,6 +835,13 @@ export const ProjectT3ThreadSchema = z.strictObject({
   startedBy: TaskActorSchema.exactOptional(),
   pinnedAt: TimestampSchema.exactOptional(),
   archivedAt: TimestampSchema.exactOptional(),
+  /** Short summary of decisions, open questions and ideas, set by Distill (#BIT-276). */
+  distillSummary: z.string().trim().min(1).max(PROJECT_T3_DISTILL_SUMMARY_MAX).exactOptional(),
+  distilledAt: TimestampSchema.exactOptional(),
+  /** Set while a Distill follow-up waits for the agent's reply (#BIT-276). */
+  distillRequestedAt: TimestampSchema.exactOptional(),
+  /** Archive the conversation once its pending Distill reply arrives (#BIT-276). */
+  distillArchiveRequested: z.boolean().exactOptional(),
   startedAt: TimestampSchema,
   updatedAt: TimestampSchema,
 });
@@ -866,6 +875,13 @@ export const UpdateProjectT3ThreadInputSchema = z
   );
 
 export type UpdateProjectT3ThreadInput = z.input<typeof UpdateProjectT3ThreadInputSchema>;
+
+/** Distills a conversation into a summary, decision notes and draft tasks (#BIT-276). */
+export const DistillProjectT3ThreadInputSchema = z.strictObject({
+  archive: z.boolean().exactOptional(),
+});
+
+export type DistillProjectT3ThreadInput = z.input<typeof DistillProjectT3ThreadInputSchema>;
 
 /** A follow-up to a project-level T3 thread; with `modelSelection`, the thread switches model first. */
 export const SendProjectT3MessageInputSchema = z.strictObject({

@@ -13,6 +13,7 @@ import runControlsMigration from "../migrations/0034_run_controls.sql?raw";
 import approvalGatesMigration from "../migrations/0035_approval_gates.sql?raw";
 import projectThreadModeMigration from "../migrations/0037_project_t3_thread_mode.sql?raw";
 import projectThreadManagementMigration from "../migrations/0038_project_t3_thread_management.sql?raw";
+import distillationMigration from "../migrations/0040_project_thread_distillation.sql?raw";
 import { DEFAULT_ORGANISATION_ID, defaultIdGenerator } from "@bitig/core";
 import { T3_REQUEST_LEASE_MS } from "./t3-request-store";
 import { T3D1Store, type SaveProjectT3ThreadInput } from "./t3-store";
@@ -29,6 +30,7 @@ const SETUP = [
   "DROP TABLE IF EXISTS `org_ai_router_settings`",
   "DROP TABLE IF EXISTS `run_level_models`",
   "DROP TABLE IF EXISTS `run_levels`",
+  "DROP TABLE IF EXISTS `project_decision_notes`",
   "DROP TABLE IF EXISTS `project_t3_threads`",
   "DROP TABLE IF EXISTS `tasks`",
   "DROP TABLE IF EXISTS `projects`",
@@ -74,6 +76,9 @@ describe("T3D1Store project threads (BIT-127)", () => {
     for (const statement of projectThreadManagementMigration.split("--> statement-breakpoint")) {
       await env.DB.prepare(statement.trim()).run();
     }
+    for (const statement of distillationMigration.split("--> statement-breakpoint")) {
+      await env.DB.prepare(statement.trim()).run();
+    }
     await env.DB.prepare("INSERT INTO projects (id, name) VALUES (?, ?), (?, ?)")
       .bind(PROJECT_ID, "Bitig", OTHER_PROJECT_ID, "Other")
       .run();
@@ -106,6 +111,40 @@ describe("T3D1Store project threads (BIT-127)", () => {
       startedAt: "2026-11-03T10:00:00.000Z",
     });
     expect(await store.getProjectThread(PROJECT_ID, "thread-1")).toEqual(saved);
+  });
+
+  it("stores a distilled summary and clears the pending request when the reply is captured (BIT-276)", async () => {
+    const store = new T3D1Store(env.DB);
+    await store.saveProjectThread(threadInput());
+    const requested = await store.updateProjectThread(PROJECT_ID, "thread-1", {
+      distillRequestedAt: LATER,
+      distillArchiveRequested: true,
+    });
+    expect(requested).toMatchObject({
+      distillRequestedAt: "2026-11-03T11:00:00.000Z",
+      distillArchiveRequested: true,
+    });
+    expect(requested).not.toHaveProperty("distilledAt");
+
+    const distilled = await store.updateProjectThread(PROJECT_ID, "thread-1", {
+      distillSummary: "Use D1 for the first release.",
+      distilledAt: LATER,
+      distillRequestedAt: null,
+      distillArchiveRequested: false,
+    });
+    expect(distilled).toMatchObject({ distillSummary: "Use D1 for the first release.", distilledAt: "2026-11-03T11:00:00.000Z" });
+    expect(distilled).not.toHaveProperty("distillRequestedAt");
+    expect(distilled).not.toHaveProperty("distillArchiveRequested");
+  });
+
+  it("lists decision notes newest first, scoped to the project, and honours the limit (BIT-276)", async () => {
+    const store = new T3D1Store(env.DB);
+    await store.saveDecisionNote({ id: "note-old", projectId: PROJECT_ID, sourceThreadId: "t-1", body: "- old", createdAt: STARTED_AT });
+    await store.saveDecisionNote({ id: "note-new", projectId: PROJECT_ID, sourceThreadId: "t-2", body: "- new", createdAt: LATER });
+    await store.saveDecisionNote({ id: "note-other", projectId: OTHER_PROJECT_ID, sourceThreadId: "t-3", body: "- other", createdAt: LATER });
+
+    expect((await store.listDecisionNotes(PROJECT_ID, 5)).map((note) => note.id)).toEqual(["note-new", "note-old"]);
+    expect((await store.listDecisionNotes(PROJECT_ID, 1)).map((note) => note.id)).toEqual(["note-new"]);
   });
 
   it("persists planning mode and defaults omitted mode to work (BIT-270)", async () => {
@@ -281,6 +320,7 @@ const AGENT_RUN_SETUP = [
   "DROP TABLE IF EXISTS `run_levels`",
   "DROP TABLE IF EXISTS `t3_run_requests`",
   "DROP TABLE IF EXISTS `agent_runs`",
+  "DROP TABLE IF EXISTS `project_decision_notes`",
   "DROP TABLE IF EXISTS `project_t3_threads`",
   "DROP TABLE IF EXISTS `t3_project_mappings`",
   "DROP TABLE IF EXISTS `t3_oauth_states`",
@@ -380,7 +420,7 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -920,7 +960,7 @@ describe("T3D1Store multi-host persistence and migration (BIT-147)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -1151,7 +1191,7 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }

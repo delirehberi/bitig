@@ -347,6 +347,9 @@ export function ConversationList({
                           {thread.title}
                         </span>
                       </span>
+                      {thread.distillSummary !== undefined && (
+                        <span className="line-clamp-2 text-2xs text-ink-2">{thread.distillSummary}</span>
+                      )}
                       <span className="flex flex-wrap items-center gap-1.5 text-2xs text-ink-3">
                         {showProjectChip && (
                           <span className="rounded-xs border border-rule bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2">

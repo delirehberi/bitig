@@ -39,6 +39,7 @@ import m0036 from "../../../../packages/storage-d1/migrations/0036_run_notificat
 import m0037 from "../../../../packages/storage-d1/migrations/0037_project_t3_thread_mode.sql?raw";
 import m0038 from "../../../../packages/storage-d1/migrations/0038_project_t3_thread_management.sql?raw";
 import m0039 from "../../../../packages/storage-d1/migrations/0039_task_source_thread.sql?raw";
+import m0040 from "../../../../packages/storage-d1/migrations/0040_project_thread_distillation.sql?raw";
 
 const MIGRATIONS: readonly string[] = [
   m0000,
@@ -81,6 +82,7 @@ const MIGRATIONS: readonly string[] = [
   m0037,
   m0038,
   m0039,
+  m0040,
 ];
 
 /** Applies all migrations once per isolated test storage; a no-op when the schema is already there. */

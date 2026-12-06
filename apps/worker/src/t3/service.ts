@@ -73,6 +73,8 @@ import {
   type ProjectT3ThreadMode,
   type ProjectT3ThreadsResponse,
   type UpdateProjectT3ThreadInput,
+  toTimestamp,
+  type T3ThreadMessage,
   type RealtimeEvent,
   type RejectedHierarchyEdge,
   type ResolvedRunSelection,
@@ -111,6 +113,7 @@ import {
 } from "@bitig/core";
 import { loadActiveApprovalGates } from "./approvals";
 import { recordRunMilestones, recordRunSummary } from "./run-milestones";
+import { buildDistillFollowUp, extractDistillResult } from "./distill";
 import type { SaveRunLevelsInput, T3ConnectionRecord, T3D1Store } from "@bitig/storage-d1";
 import { T3McpClient, T3McpError } from "./client";
 import { decryptT3Token } from "./crypto";
@@ -148,6 +151,7 @@ import {
   type RunProfileSuggestionFailure,
 } from "./router";
 import {
+  decisionNoteKnowledgeProvider,
   loadProjectPlanningContext,
   noopProjectKnowledgeProvider,
   type ProjectKnowledgeProvider,
@@ -5045,7 +5049,7 @@ export async function launchProjectThreadInT3(
       ? await loadProjectPlanningContext(
           {
             storage: deps.storage,
-            ...(deps.knowledgeProvider !== undefined ? { knowledgeProvider: deps.knowledgeProvider } : {}),
+            knowledgeProvider: deps.knowledgeProvider ?? decisionNoteKnowledgeProvider(deps.store),
           },
           { project, prompt: options.prompt },
         )
@@ -5147,6 +5151,96 @@ export async function sendProjectT3Message(
 
 export interface ListProjectT3ThreadsOptions {
   readonly includeArchived?: boolean | undefined;
+}
+
+export interface DistillProjectT3ThreadOptions {
+  hostId?: string | undefined;
+  /** Archive the conversation once its distillation reply arrives (#BIT-276). */
+  archive?: boolean | undefined;
+}
+
+/**
+ * Sends the fixed Distill follow-up to a project thread (#BIT-276). The reply is captured later by
+ * `captureDistillResult` when messages are read, so a Distill-and-archive waits for that reply.
+ * A thread that already awaits a distillation is returned unchanged.
+ */
+export async function distillProjectT3Thread(
+  deps: T3ServiceDeps,
+  projectId: string,
+  threadId: string,
+  options: DistillProjectT3ThreadOptions = {},
+): Promise<ProjectT3Thread> {
+  await requireProject(deps.storage, projectId);
+  const existing = await deps.store.getProjectThread(projectId, threadId, options.hostId);
+  if (!existing) {
+    throw new NotFoundError("t3_thread", threadId);
+  }
+  if (existing.distillRequestedAt !== undefined) {
+    return existing;
+  }
+
+  const now = deps.now ? deps.now() : Date.now();
+  const requestedAt = toTimestamp(new Date(now));
+  const armed = { hostId: existing.hostId, distillRequestedAt: now, distillArchiveRequested: options.archive === true };
+  await deps.store.updateProjectThread(projectId, existing.threadId, armed);
+  try {
+    return await sendProjectT3Message(deps, projectId, threadId, {
+      body: buildDistillFollowUp({ conversationId: existing.id, requestedAt }),
+      hostId: options.hostId,
+    });
+  } catch (err) {
+    await deps.store.updateProjectThread(projectId, existing.threadId, {
+      hostId: existing.hostId,
+      distillRequestedAt: null,
+      distillArchiveRequested: false,
+    });
+    throw err;
+  }
+}
+
+/**
+ * Saves the distillation once the agent's reply for the pending request is among `messages`: the
+ * summary on the thread, the decisions as a project note for new planning conversations, and the
+ * archive if one was requested (#BIT-276).
+ */
+async function captureDistillResult(
+  deps: T3ServiceDeps,
+  projectId: string,
+  thread: ProjectT3Thread,
+  messages: readonly T3ThreadMessage[],
+  hostId: string | undefined,
+): Promise<ProjectT3Thread> {
+  if (thread.distillRequestedAt === undefined) {
+    return thread;
+  }
+  const result = extractDistillResult(messages, thread.distillRequestedAt);
+  if (!result) {
+    return thread;
+  }
+
+  const now = deps.now ? deps.now() : Date.now();
+  if (result.decisions.length > 0) {
+    await deps.store.saveDecisionNote({
+      id: defaultIdGenerator(),
+      projectId,
+      sourceThreadId: thread.id,
+      body: result.decisions.map((decision) => `- ${decision}`).join("\n"),
+      createdAt: now,
+    });
+  }
+  const captured =
+    (await deps.store.updateProjectThread(projectId, thread.threadId, {
+      hostId: thread.hostId ?? hostId,
+      distillSummary: result.summary,
+      distilledAt: now,
+      distillRequestedAt: null,
+      distillArchiveRequested: false,
+      updatedAt: now,
+    })) ?? thread;
+  if (thread.distillArchiveRequested !== true) {
+    return captured;
+  }
+  return updateProjectT3Thread(deps, projectId, thread.threadId, { archived: true }, hostId);
 }
 
 /**
@@ -5328,6 +5422,8 @@ export async function readProjectT3ThreadMessages(
       }
     }
   }
+
+  thread = await captureDistillResult(deps, projectId, thread, readout.messages, targetHostId);
 
   const threadWithReason =
     readout.stopReason && (thread.state === "failed" || thread.state === "stopped")

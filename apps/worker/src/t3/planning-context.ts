@@ -4,12 +4,14 @@ import {
   compareComments,
   compareTasks,
   isPendingFeedbackTask,
+  toTimestamp,
   withTaskCodes,
   type Project,
   type ProjectPlanningKnowledgeEntry,
   type ProjectPlanningRecentNote,
   type StorageProvider,
 } from "@bitig/core";
+import type { T3D1Store } from "@bitig/storage-d1";
 
 /** Number of recently updated tasks scanned for latest comments and checkpoint decisions (#BIT-271). */
 export const PLANNING_RECENT_TASKS_SCAN_LIMIT = 6;
@@ -37,6 +39,26 @@ export interface ProjectKnowledgeProvider {
 export const noopProjectKnowledgeProvider: ProjectKnowledgeProvider = {
   getTopEntries: () => Promise.resolve({ entries: [] }),
 };
+
+/**
+ * Serves the decisions distilled from past conversations as the project's knowledge until a
+ * knowledge base exists (#BIT-276). Newest notes come first, which is what the list returns.
+ */
+export function decisionNoteKnowledgeProvider(store: Pick<T3D1Store, "listDecisionNotes">): ProjectKnowledgeProvider {
+  return {
+    getTopEntries: async ({ projectId, limit }) => {
+      const notes = await store.listDecisionNotes(projectId, limit);
+      return {
+        entries: notes.map((note) => ({
+          id: note.id,
+          title: "Decisions from a distilled conversation",
+          content: note.body,
+          updatedAt: toTimestamp(new Date(note.createdAt)),
+        })),
+      };
+    },
+  };
+}
 
 export interface LoadProjectPlanningContextDeps {
   readonly storage: StorageProvider;

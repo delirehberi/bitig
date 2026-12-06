@@ -83,6 +83,7 @@ import {
   organisations,
   projectRunSettings,
   projects,
+  projectDecisionNotes,
   projectT3Threads,
   runLevelModels,
   runLevels,
@@ -95,6 +96,7 @@ import {
   type AgentRunRecord,
   type OrgAiRouterSettingsRecord,
   type ProjectRunSettingsRecord,
+  type DecisionNoteRecord,
   type ProjectT3ThreadRecord,
   type RunLevelModelRecord,
   type RunLevelRecord,
@@ -330,6 +332,10 @@ export interface UpdateProjectT3ThreadPatch {
   readonly titleSource?: ProjectT3ThreadTitleSource | undefined;
   readonly pinnedAt?: number | null | undefined;
   readonly archivedAt?: number | null | undefined;
+  readonly distillSummary?: string | null | undefined;
+  readonly distilledAt?: number | null | undefined;
+  readonly distillRequestedAt?: number | null | undefined;
+  readonly distillArchiveRequested?: boolean | undefined;
   readonly state?: AgentRunState | undefined;
   readonly link?: string | undefined;
   readonly updatedAt?: number | undefined;
@@ -359,6 +365,12 @@ function toProjectT3Thread(row: ProjectT3ThreadRecord): ProjectT3Thread {
     ...(row.startedBy != null ? { startedBy: row.startedBy } : {}),
     ...(row.pinnedAt != null ? { pinnedAt: toTimestamp(new Date(row.pinnedAt)) } : {}),
     ...(row.archivedAt != null ? { archivedAt: toTimestamp(new Date(row.archivedAt)) } : {}),
+    ...(row.distillSummary != null ? { distillSummary: row.distillSummary } : {}),
+    ...(row.distilledAt != null ? { distilledAt: toTimestamp(new Date(row.distilledAt)) } : {}),
+    ...(row.distillRequestedAt != null
+      ? { distillRequestedAt: toTimestamp(new Date(row.distillRequestedAt)) }
+      : {}),
+    ...(row.distillArchiveRequested ? { distillArchiveRequested: true } : {}),
     startedAt: toTimestamp(new Date(row.startedAt)),
     updatedAt: toTimestamp(new Date(row.updatedAt)),
   });
@@ -1243,6 +1255,10 @@ export class T3D1Store {
       startedBy: input.startedBy ?? null,
       pinnedAt: input.pinnedAt ?? null,
       archivedAt: input.archivedAt ?? null,
+      distillSummary: null,
+      distilledAt: null,
+      distillRequestedAt: null,
+      distillArchiveRequested: null,
       startedAt: input.startedAt,
       updatedAt: input.updatedAt,
     };
@@ -1264,6 +1280,12 @@ export class T3D1Store {
       ...(patch.titleSource !== undefined ? { titleSource: patch.titleSource } : {}),
       ...(patch.pinnedAt !== undefined ? { pinnedAt: patch.pinnedAt } : {}),
       ...(patch.archivedAt !== undefined ? { archivedAt: patch.archivedAt } : {}),
+      ...(patch.distillSummary !== undefined ? { distillSummary: patch.distillSummary } : {}),
+      ...(patch.distilledAt !== undefined ? { distilledAt: patch.distilledAt } : {}),
+      ...(patch.distillRequestedAt !== undefined ? { distillRequestedAt: patch.distillRequestedAt } : {}),
+      ...(patch.distillArchiveRequested !== undefined
+        ? { distillArchiveRequested: patch.distillArchiveRequested }
+        : {}),
       ...(patch.state !== undefined ? { state: patch.state } : {}),
       ...(patch.link !== undefined ? { link: patch.link } : {}),
       ...(patch.updatedAt !== undefined ? { updatedAt: patch.updatedAt } : {}),
@@ -1278,6 +1300,29 @@ export class T3D1Store {
       .returning();
     const row = rows[0];
     return row ? toProjectT3Thread(row) : undefined;
+  }
+
+  /** Appends a decision distilled from a conversation to the project's planning notes (#BIT-276). */
+  async saveDecisionNote(input: {
+    readonly id: string;
+    readonly projectId: string;
+    readonly sourceThreadId: string;
+    readonly body: string;
+    readonly createdAt: number;
+  }): Promise<void> {
+    if (!(await this.canAccessProject(input.projectId))) throw new NotFoundError("project", input.projectId);
+    await this.db.insert(projectDecisionNotes).values(input);
+  }
+
+  /** The newest decision notes for a project, newest first (#BIT-276). */
+  async listDecisionNotes(projectId: string, limit: number): Promise<DecisionNoteRecord[]> {
+    if (!(await this.canAccessProject(projectId))) return [];
+    return this.db
+      .select()
+      .from(projectDecisionNotes)
+      .where(eq(projectDecisionNotes.projectId, projectId))
+      .orderBy(desc(projectDecisionNotes.createdAt), desc(projectDecisionNotes.id))
+      .limit(limit);
   }
 
   async updateProjectThreadState(

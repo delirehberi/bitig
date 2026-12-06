@@ -15,6 +15,7 @@ import { T3ModelPicker } from "../tasks/T3ModelPicker";
 import { ConversationComposer } from "./ConversationComposer";
 import { ConversationHeader } from "./ConversationHeader";
 import { ConversationMessages } from "./ConversationMessages";
+import { ConversationSummary } from "./ConversationSummary";
 import { errorMessage, safeHttpUrl } from "./conversation-model";
 import { useConversationMessages } from "./useConversationMessages";
 
@@ -30,6 +31,7 @@ export interface ConversationViewProps {
   readonly capabilities: readonly T3ModelCapability[];
   readonly onThreadUpdated: (thread: ProjectT3Thread) => void;
   readonly onUpdateThread: (patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>;
+  readonly onDistill: (archive: boolean) => Promise<ProjectT3Thread>;
   readonly onMessagesChange?: ((threadId: string, messages: readonly T3ThreadMessage[]) => void) | undefined;
   /** Returns to the conversation list on phones, where the list and the conversation are separate screens. */
   readonly onBack: () => void;
@@ -50,6 +52,7 @@ export function ConversationView({
   capabilities,
   onThreadUpdated,
   onUpdateThread,
+  onDistill,
   onMessagesChange,
   onBack,
   isRailOpen,
@@ -124,8 +127,11 @@ export function ConversationView({
         onToggleRail={onToggleRail}
         onOpenDetails={onOpenDetails}
         onUpdateThread={onUpdateThread}
+        onDistill={onDistill}
         onBack={onBack}
       />
+
+      <ConversationSummary thread={thread} />
 
       {hasStopReason && (
         <div

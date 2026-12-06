@@ -11,6 +11,7 @@ import {
   RespondT3PendingRequestInputSchema,
   RunLevelKeySchema,
   RunProfileConfidenceSchema,
+  DistillProjectT3ThreadInputSchema,
   RunProfileEffortSchema,
   RunProfileReasonSchema,
   RunProfileTouchesSchema,
@@ -66,6 +67,7 @@ import {
   resolveTaskRunProfileWithSelection,
   respondToTaskT3Request,
   resumeTaskT3RunNow,
+  distillProjectT3Thread,
   sendProjectT3Message,
   settleProjectT3Thread,
   startReadyChildrenInT3,
@@ -667,6 +669,27 @@ export const t3ApiRouter = new Hono<AppEnv>()
           input,
           readHostIdQuery(c.req.query("hostId")),
         );
+        return c.json(thread);
+      } catch (err) {
+        return handleT3RouteError(err, c);
+      }
+    },
+  )
+  .post(
+    "/projects/:projectId/threads/:threadId/distill",
+    zValidator("json", DistillProjectT3ThreadInputSchema, (result, c) => {
+      if (!result.success) {
+        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
+      }
+      return undefined;
+    }),
+    async (c) => {
+      const input = c.req.valid("json");
+      try {
+        const thread = await distillProjectT3Thread(buildServiceDeps(c), c.req.param("projectId"), c.req.param("threadId"), {
+          hostId: readHostIdQuery(c.req.query("hostId")),
+          archive: input.archive,
+        });
         return c.json(thread);
       } catch (err) {
         return handleT3RouteError(err, c);
