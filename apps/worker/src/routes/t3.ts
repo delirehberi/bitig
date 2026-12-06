@@ -271,6 +271,8 @@ export const t3OauthCallbackRouter = new Hono<AppEnv>().get("/", async (c) => {
 
     const redirectUrl = new URL("/settings", c.req.url);
     redirectUrl.searchParams.set("t3", "connected");
+    redirectUrl.searchParams.set("t3_action", stateRecord.hostId ? "reauth" : "new");
+    redirectUrl.searchParams.set("t3_kind", stateRecord.kind);
     return c.redirect(redirectUrl.toString(), HTTP_FOUND);
   } catch (err) {
     return handleT3RouteError(err, c);

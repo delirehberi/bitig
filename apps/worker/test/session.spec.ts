@@ -74,7 +74,7 @@ describe("NIP-07 dashboard login", () => {
   it("sets a hardened session cookie for an authorized signature", async () => {
     const res = await submitLogin(await signedLoginEvent());
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ user: TEST_NOSTR_PUBKEY });
+    expect(await res.json()).toMatchObject({ user: TEST_NOSTR_PUBKEY });
     const setCookie = res.headers.get("set-cookie") ?? "";
     expect(setCookie).toMatch(new RegExp(`^${COOKIE_NAME}=`));
     expect(setCookie).toContain("HttpOnly");
@@ -101,7 +101,7 @@ describe("NIP-07 dashboard login", () => {
     const pubkey = getPublicKey(secretKey);
     const res = await submitLogin(await signedLoginEvent(secretKey));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ user: pubkey });
+    expect(await res.json()).toEqual({ user: pubkey, isNewUser: true });
 
     const me = await request("/api/auth/me", { cookie: cookiePair(res) });
     const body = await me.json<{
@@ -120,6 +120,15 @@ describe("NIP-07 dashboard login", () => {
     expect(again.status).toBe(200);
     const stored = await new D1UserStore(env.DB).getByEmail(`${pubkey}@nostr.local`);
     expect(stored?.platformRole).toBe("user");
+  });
+
+  it("flags only the first Nostr sign-in of a key as a new user", async () => {
+    const secretKey = new Uint8Array(32).fill(9);
+    const pubkey = getPublicKey(secretKey);
+    const first = await submitLogin(await signedLoginEvent(secretKey));
+    expect(await first.json()).toEqual({ user: pubkey, isNewUser: true });
+    const returning = await submitLogin(await signedLoginEvent(secretKey));
+    expect(await returning.json()).toEqual({ user: pubkey, isNewUser: false });
   });
 
   it("makes an allowlisted key a platform admin and default organisation owner", async () => {
@@ -481,6 +490,53 @@ describe("one-time email code sign-in and registration", () => {
     expect(body.user).toBe(username);
     expect(body.memberships).toHaveLength(0);
     expect(body.needsOnboarding).toBe(true);
+  });
+
+  it("flags a first registration as new, and a re-registration or code sign-in of that email as returning", async () => {
+    const { mailer, appReq } = createMailerApp();
+    const suffix = crypto.randomUUID().slice(0, 6);
+    const email = `isnew-${suffix}@bitig.test`;
+    const username = `isnew-${suffix}`;
+    const jsonHeaders = { "Content-Type": "application/json", Origin: BASE_URL, "X-Bitig-Request": "true" };
+
+    await appReq("/api/auth/register", {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({ email, username, displayName: "Signal Person" }),
+    });
+    const registrationRes = await appReq("/api/auth/verify", {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({ email, code: mailer.extractLastCode(email) }),
+    });
+    expect(await registrationRes.json()).toMatchObject({ isNewUser: true });
+
+    // Submitting the same email to /register issues a sign-in code, so the account is not revealed as existing.
+    const reRegisterRes = await appReq("/api/auth/register", {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({ email, username: `${username}-b`, displayName: "Signal Person" }),
+    });
+    expect(reRegisterRes.status).toBe(200);
+    const reRegisterCode = mailer.extractLastCode(email);
+    const reRegisterVerify = await appReq("/api/auth/verify", {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({ email, code: reRegisterCode }),
+    });
+    expect(await reRegisterVerify.json()).toMatchObject({ user: username, isNewUser: false });
+
+    await appReq("/api/auth/code", {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({ email }),
+    });
+    const signInVerify = await appReq("/api/auth/verify", {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({ email, code: mailer.extractLastCode(email) }),
+    });
+    expect(await signInVerify.json()).toMatchObject({ isNewUser: false });
   });
 });
 

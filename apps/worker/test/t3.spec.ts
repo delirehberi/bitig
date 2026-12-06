@@ -1005,7 +1005,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       env,
     );
     expect(callbackRes.status).toBe(302);
-    expect(callbackRes.headers.get("location")).toBe(`${BASE_URL}/settings?t3=connected`);
+    expect(callbackRes.headers.get("location")).toBe(`${BASE_URL}/settings?t3=connected&t3_action=new&t3_kind=user`);
   }
 
   it("encrypts and decrypts T3 tokens with AES-256-GCM and a fresh IV", async () => {
@@ -6678,7 +6678,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       label?: string;
       kind?: "user" | "container";
       projectsRoot?: string;
-    }): Promise<void> {
+    }): Promise<string | null> {
       const startRes = await multiRequest("/api/t3/oauth/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -6692,7 +6692,26 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
         env,
       );
       expect(callbackRes.status).toBe(302);
+      return callbackRes.headers.get("location");
     }
+
+    it("tells an initial host connection apart from a reauthorisation, and reports the host kind", async () => {
+      const initialLocation = await authorizeHost({ mcpUrl: HOST_A_MCP_URL, label: "Workstation", kind: "user" });
+      expect(initialLocation).toBe(`${BASE_URL}/settings?t3=connected&t3_action=new&t3_kind=user`);
+
+      const hostsRes = await multiRequest("/api/t3/hosts");
+      const { hosts } = await hostsRes.json<{ hosts: T3HostConnectionStatus[] }>();
+      const hostA = hosts.find((h) => h.mcpUrl === HOST_A_MCP_URL);
+      if (!hostA) {
+        throw new Error("Expected Host A to be connected");
+      }
+
+      const reauthLocation = await authorizeHost({ mcpUrl: HOST_A_MCP_URL, hostId: hostA.id, kind: "user" });
+      expect(reauthLocation).toBe(`${BASE_URL}/settings?t3=connected&t3_action=reauth&t3_kind=user`);
+
+      const containerLocation = await authorizeHost({ mcpUrl: HOST_B_MCP_URL, label: "Sandbox", kind: "container" });
+      expect(containerLocation).toBe(`${BASE_URL}/settings?t3=connected&t3_action=new&t3_kind=container`);
+    });
 
     it("maintains two independently authenticated hosts, scopes OAuth reauthorisation and capability caches per host, and supports host CRUD", async () => {
       await authorizeHost({ mcpUrl: HOST_A_MCP_URL, label: "Workstation", kind: "user" });

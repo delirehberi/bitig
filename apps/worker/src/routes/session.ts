@@ -303,6 +303,7 @@ export const sessionRouter = new Hono<AppEnv>()
       const orgStore = new D1OrganisationStore(c.env.DB);
       let user = await userStore.getByEmail(email);
       const nowIso = new Date().toISOString();
+      let isNewUser = false;
 
       if (!user) {
         const payload = verified.record.payload;
@@ -323,6 +324,7 @@ export const sessionRouter = new Hono<AppEnv>()
           emailVerifiedAt: nowIso,
           lastLoginAt: nowIso,
         });
+        isNewUser = true;
       } else {
         if (user.status !== "active") {
           await recordAuthFailure(c);
@@ -359,6 +361,7 @@ export const sessionRouter = new Hono<AppEnv>()
         profile: user,
         memberships,
         needsOnboarding: memberships.length === 0,
+        isNewUser,
       });
     },
   )
@@ -433,6 +436,7 @@ export const sessionRouter = new Hono<AppEnv>()
       const isOperator = config.NOSTR_AUTH_PUBKEYS.includes(event.pubkey);
       let user = await userStore.getByEmail(nostrEmail);
       const nowIso = new Date().toISOString();
+      let isNewUser = false;
       if (!user) {
         if (!isOperator) {
           const resetSeconds = await checkNostrRegisterRateLimit(c.env, getClientIp(c));
@@ -453,6 +457,7 @@ export const sessionRouter = new Hono<AppEnv>()
           emailVerifiedAt: nowIso,
           lastLoginAt: nowIso,
         });
+        isNewUser = true;
       } else {
         if (user.status !== "active") {
           await recordAuthFailure(c);
@@ -484,7 +489,7 @@ export const sessionRouter = new Hono<AppEnv>()
           },
         ),
       );
-      return c.json<SessionResponse>({ user: event.pubkey });
+      return c.json({ user: event.pubkey, isNewUser });
     },
   )
   .post("/logout", async (c) => {

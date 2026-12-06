@@ -38,6 +38,7 @@ export type LoginResult =
       readonly profile?: User | undefined;
       readonly memberships?: readonly UserOrganisationMembership[] | undefined;
       readonly needsOnboarding?: boolean | undefined;
+      readonly isNewUser?: boolean | undefined;
     }
   | { readonly ok: false; readonly error: string; readonly field?: string | undefined };
 
@@ -53,6 +54,7 @@ interface AuthPayload {
   readonly profile?: User;
   readonly memberships?: UserOrganisationMembership[];
   readonly needsOnboarding?: boolean;
+  readonly isNewUser?: boolean;
 }
 
 async function readAuthPayload(response: Response): Promise<AuthPayload | null> {
@@ -64,12 +66,14 @@ async function readAuthPayload(response: Response): Promise<AuthPayload | null> 
         profile?: User;
         memberships?: UserOrganisationMembership[];
         needsOnboarding?: boolean;
+        isNewUser?: boolean;
       };
       return {
         user: obj.user,
         ...(obj.profile ? { profile: obj.profile } : {}),
         ...(Array.isArray(obj.memberships) ? { memberships: obj.memberships } : {}),
         ...(typeof obj.needsOnboarding === "boolean" ? { needsOnboarding: obj.needsOnboarding } : {}),
+        ...(typeof obj.isNewUser === "boolean" ? { isNewUser: obj.isNewUser } : {}),
       };
     }
   } catch {
@@ -270,6 +274,7 @@ export async function verifyAuthCode(input: {
       ...(payload.profile ? { profile: payload.profile } : {}),
       ...(payload.memberships ? { memberships: payload.memberships } : {}),
       ...(payload.needsOnboarding !== undefined ? { needsOnboarding: payload.needsOnboarding } : {}),
+      ...(payload.isNewUser !== undefined ? { isNewUser: payload.isNewUser } : {}),
     };
   }
 
@@ -350,7 +355,11 @@ export async function loginWithNostr(): Promise<LoginResult> {
     const payload = await readAuthPayload(response);
     return !payload?.user
       ? { ok: false, error: "Unexpected response from the Worker" }
-      : { ok: true, user: payload.user };
+      : {
+          ok: true,
+          user: payload.user,
+          ...(payload.isNewUser !== undefined ? { isNewUser: payload.isNewUser } : {}),
+        };
   }
   const { message } = await readErrorDetails(response);
   if (response.status === HTTP_UNAUTHORIZED) {
