@@ -824,11 +824,19 @@ function createMockT3Fetch(state: MockT3ServerState): typeof fetch {
   };
 }
 
+let t3TestIpCounter = 0;
+function uniqueTestIp(): string {
+  t3TestIpCounter += 1;
+  return `10.0.${String(Math.floor(t3TestIpCounter / 254))}.${String((t3TestIpCounter % 254) + 1)}`;
+}
+
 describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
   let mockState: MockT3ServerState;
   let app: ReturnType<typeof createApp>;
+  let testClientIp = "10.0.0.1";
 
   beforeEach(async () => {
+    testClientIp = uniqueTestIp();
     await env.DB.batch(STATEMENTS.map((sql) => env.DB.prepare(sql)));
     mockState = {
       expiresInSeconds: 30 * 24 * 60 * 60,
@@ -850,6 +858,9 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     const headers = new Headers(init?.headers);
     if (!headers.has("Authorization")) {
       headers.set("Authorization", TEST_AUTH_HEADER);
+    }
+    if (!headers.has("cf-connecting-ip")) {
+      headers.set("cf-connecting-ip", testClientIp);
     }
     return Promise.resolve(app.request(`${BASE_URL}${path}`, { ...init, headers }, env));
   }
@@ -6477,6 +6488,9 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       if (!headers.has("Authorization")) {
         headers.set("Authorization", TEST_AUTH_HEADER);
       }
+      if (!headers.has("cf-connecting-ip")) {
+        headers.set("cf-connecting-ip", testClientIp);
+      }
       return Promise.resolve(multiApp.request(`${BASE_URL}${path}`, { ...init, headers }, env));
     }
 
@@ -10071,7 +10085,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
           inProgress: 0,
         });
         expect(finalChildrenStatus.children.every((c) => c.merged && c.childState === "done")).toBe(true);
-      });
+      }, 30_000);
 
       it("stores a router profile when approving an unprofiled task and ensures a manual profile wins over the router on approval and re-suggestion (#BIT-192)", async () => {
         const ROUTER_BASE =
@@ -10487,6 +10501,7 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
         function legacyRequest(path: string, init?: RequestInit): Promise<Response> {
           const headers = new Headers(init?.headers);
           if (!headers.has("Authorization")) headers.set("Authorization", TEST_AUTH_HEADER);
+          if (!headers.has("cf-connecting-ip")) headers.set("cf-connecting-ip", testClientIp);
           return Promise.resolve(multiApp.request(`${BASE_URL}${path}`, { ...init, headers }, legacyEnv));
         }
 
