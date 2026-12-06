@@ -118,4 +118,4 @@ Members can block and unblock an IP hash for a form through the feedback forms A
 2. Open the project. The submission appears in **Awaiting approval**.
 3. Approve it. It moves to the backlog as a normal task, and its feedback entry shows the outcome as approved.
 
-The automated version of these steps is the `end to end` test in `apps/worker/test/feedback.spec.ts`.
+The automated version of these steps is the `end to end` test in `apps/worker/test/feedback/embed-end-to-end.spec.ts`.
