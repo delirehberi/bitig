@@ -378,14 +378,14 @@ describe("Dashboard Phase 4 Integration", () => {
     render(<App />);
 
     const nav = await screen.findByRole("navigation", { name: "Primary" });
-    // The cookie expires server-side while the page is open
-    vi.mocked(fetch).mockImplementation(() =>
-      Promise.resolve(Response.json({ error: "unauthorized" }, { status: 401 })),
-    );
     await user.click(within(nav).getByRole("link", { name: "Projects" }));
     await user.click(await screen.findByRole("button", { name: /new project/i }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/project name/i), "Late project");
+    // The cookie expires server-side while the page is open
+    vi.mocked(fetch).mockImplementation(() =>
+      Promise.resolve(Response.json({ error: "unauthorized" }, { status: 401 })),
+    );
     await user.click(within(dialog).getByRole("button", { name: "Create Project" }));
 
     expect(await screen.findByRole("heading", { level: 1, name: "Sign In" })).toBeInTheDocument();
