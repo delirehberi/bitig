@@ -302,6 +302,13 @@
       "when": 1796572866097,
       "tag": "0042_futuristic_darkhawk",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1796576416820,
+      "tag": "0043_romantic_tarot",
+      "breakpoints": true
     }
   ]
 }

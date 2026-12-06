@@ -75,6 +75,7 @@ const TASK_KEY_ORDER = [
   "dependsOn",
   "runNotificationLevel",
   "sourceThreadId",
+  "roleId",
   "createdBy",
   "startedBy",
   "completedBy",

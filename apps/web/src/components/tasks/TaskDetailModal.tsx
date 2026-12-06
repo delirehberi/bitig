@@ -46,6 +46,8 @@ import { ChecklistProgressBadge, ChecklistView, CurrentChecklistStep } from "./C
 import { ApprovalNote } from "./Approval";
 import { NeedsHumanNote } from "./NeedsHuman";
 import { RunNotificationLevelToggle } from "./RunNotificationLevelToggle";
+import { TaskRoleSelect } from "./TaskRoleSelect";
+import { useRoleOptions } from "../../domain/task-roles";
 import { TaskCode } from "./TaskCode";
 import { TaskCheckpoint } from "./TaskCheckpoint";
 import { TaskAttachments } from "./TaskAttachments";
@@ -74,6 +76,8 @@ interface TaskDetailModalProps {
   readonly onApprove?: ((task: Task) => void) | undefined;
   /** Updates the task's per-task run notification level, or resets to the project default (`null`) (#BIT-290). */
   readonly onNotificationLevelChange?: ((task: Task, level: RunNotificationLevel | null) => unknown) | undefined;
+  /** Assigns or unassigns the task's role (#BIT-231); omit to hide the picker. */
+  readonly onRoleChange?: ((task: Task, roleId: string | null) => unknown) | undefined;
   /** Loads and saves the task's comments; omit to hide them. */
   readonly storage?: StorageProvider | undefined;
   /** Loads the feedback behind a feedback task; omit to hide the Feedback panel (#BIT-181). */
@@ -170,6 +174,7 @@ export function TaskDetailModal({
   onNeedsHumanResolve,
   onApprove,
   onNotificationLevelChange,
+  onRoleChange,
   storage,
   feedbackApi,
   hierarchy,
@@ -182,6 +187,7 @@ export function TaskDetailModal({
   now,
   isUmbrella,
 }: TaskDetailModalProps) {
+  const roles = useRoleOptions();
   const isOpen = task !== null;
   // A toggled checklist shows at once and gives way to the saved task once the save settles
   // (or reverts if it fails). Only the latest toggle clears it, so quick clicks don't flicker.
@@ -308,6 +314,14 @@ export function TaskDetailModal({
                 value={task.runNotificationLevel}
                 projectDefault={project?.runNotificationLevel}
                 onChange={(level) => onNotificationLevelChange(task, level)}
+              />
+            )}
+            {onRoleChange && (
+              <TaskRoleSelect
+                roleId={task.roleId}
+                roles={roles}
+                disabled={task.status === "archived"}
+                onChange={(roleId) => onRoleChange(task, roleId)}
               />
             )}
             <Link

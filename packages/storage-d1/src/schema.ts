@@ -255,6 +255,8 @@ export const tasks = sqliteTable(
     runNotificationLevel: text("run_notification_level").$type<RunNotificationLevel>(),
     /** Conversation the task was drafted in (#BIT-275). */
     sourceThreadId: text("source_thread_id"),
+    /** Role template the task is assigned to (#BIT-231). */
+    roleId: text("role_id"),
     number: integer("number"),
     startedAt: integer("started_at"),
     completedAt: integer("completed_at"),
@@ -495,6 +497,10 @@ export const agentRuns = sqliteTable(
     waitingForTaskId: text("waiting_for_task_id").references(() => tasks.id, { onDelete: "set null" }),
     /** Hierarchy semantics active when this run was launched (`legacy` vs `explicit`, #BIT-195). */
     hierarchyMode: text("hierarchy_mode").$type<HierarchyMode>(),
+    /** Role template and template/override versions the run started with (#BIT-231). */
+    roleId: text("role_id"),
+    roleTemplateVersion: integer("role_template_version"),
+    roleForkedFromVersion: integer("role_forked_from_version"),
     /** Wall-clock run duration from T3's start and completion timestamps (#BIT-163); NULL until the run completes. */
     elapsedMs: integer("elapsed_ms"),
     /** While `limited`: when Bitig next tries the run again (plan section 6, BIT-294). */

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DEFAULT_COMMENT_AUTHOR_TYPE, DEFAULT_DESCRIPTION, DEFAULT_IS_PUBLIC, DEFAULT_PROJECT_KIND, DEFAULT_TASK_STATUS, DEFAULT_WEBHOOK_ENABLED, DEFAULT_WEBHOOK_PROVIDER, RESOURCE_URL_MAX } from "./constants";
 import { IdSchema } from "./checkpoint-schemas";
+import { RoleTemplateIdSchema } from "./role-template-seeds";
 import { DueDateSchema, TaskStatusSchema, TaskPrioritySchema, ProjectKindSchema, ProjectNameSchema, ProjectKeySchema, RunNotificationLevelSchema, SourceThreadIdSchema, TaskTitleSchema, DescriptionSchema, LabelsSchema, TaskOrderSchema, DependsOnSchema, ChecklistSchema, NeedsHumanSchema, ProjectResourcesSchema, CommentAuthorTypeSchema, CommentBodySchema, CommentAuthorSchema, AttachmentNameSchema, WebhookProviderSchema, WebhookNameSchema, WebhookMappingSchema } from "./schema-base";
 
 // ---------------------------------------------------------------------------
@@ -63,6 +64,8 @@ export const CreateTaskInputSchema = z.strictObject({
   runNotificationLevel: RunNotificationLevelSchema.optional(),
   /** Conversation the task was drafted in (#BIT-275); not patchable afterwards. */
   sourceThreadId: SourceThreadIdSchema.optional(),
+  /** Role template the task is assigned to (#BIT-231). */
+  roleId: RoleTemplateIdSchema.optional(),
 });
 
 /** `undefined` (or a missing key) leaves a field unchanged; `null` clears an
@@ -90,6 +93,8 @@ export const UpdateTaskInputSchema = z
     dependsOn: DependsOnSchema.nullable().optional(),
     /** Per-task run-event notification level; `null` resets to inherit from project. */
     runNotificationLevel: RunNotificationLevelSchema.nullable().optional(),
+    /** Role template the task is assigned to; `null` unassigns it (#BIT-231). */
+    roleId: RoleTemplateIdSchema.nullable().optional(),
   })
   .refine(hasAnyDefinedField, { message: EMPTY_PATCH_MESSAGE })
   .transform((patch): typeof patch => patch.pendingApproval === true ? { ...patch, status: DEFAULT_TASK_STATUS } : patch);

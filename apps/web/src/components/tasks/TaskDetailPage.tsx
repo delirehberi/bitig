@@ -50,6 +50,8 @@ import { newConversationHref, saveConversationTaskSeed } from "../conversations/
 import { Markdown } from "../Markdown";
 import { ChecklistView } from "./Checklist";
 import { RunNotificationLevelToggle } from "./RunNotificationLevelToggle";
+import { TaskRoleSelect } from "./TaskRoleSelect";
+import { useRoleOptions } from "../../domain/task-roles";
 import { TaskAttachments } from "./TaskAttachments";
 import { RailSectionToggle } from "./RailSectionToggle";
 import { TaskFeedbackPanel } from "./TaskFeedbackPanel";
@@ -90,6 +92,8 @@ export interface TaskDetailPageProps {
   readonly onApprove?: ((task: Task) => void) | undefined;
   /** Updates the task's per-task run notification level, or resets to the project default (`null`) (#BIT-290). */
   readonly onNotificationLevelChange?: ((task: Task, level: RunNotificationLevel | null) => unknown) | undefined;
+  /** Assigns or unassigns the task's role (#BIT-231); omit to hide the picker. */
+  readonly onRoleChange?: ((task: Task, roleId: string | null) => unknown) | undefined;
   readonly storage?: StorageProvider | undefined;
   /** Loads the feedback behind a feedback task; omit to hide the Feedback panel (#BIT-181). */
   readonly feedbackApi?: Pick<TaskFeedbackClient, "getTaskFeedback"> | undefined;
@@ -145,6 +149,7 @@ export function TaskDetailPage({
   onNeedsHumanResolve,
   onApprove,
   onNotificationLevelChange,
+  onRoleChange,
   storage,
   feedbackApi,
   hierarchy,
@@ -158,6 +163,7 @@ export function TaskDetailPage({
   onTaskUpdated,
   isUmbrella,
 }: TaskDetailPageProps) {
+  const roles = useRoleOptions();
   const locationHref = useLocationHref();
   const [pendingChecklist, setPendingChecklist] = useState<{
     readonly taskId: string;
@@ -387,6 +393,14 @@ export function TaskDetailPage({
               value={task.runNotificationLevel}
               projectDefault={project?.runNotificationLevel}
               onChange={(level) => onNotificationLevelChange(task, level)}
+            />
+          )}
+          {onRoleChange && (
+            <TaskRoleSelect
+              roleId={task.roleId}
+              roles={roles}
+              disabled={task.status === "archived"}
+              onChange={(roleId) => onRoleChange(task, roleId)}
             />
           )}
         </div>

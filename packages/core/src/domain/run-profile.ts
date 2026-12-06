@@ -243,6 +243,7 @@ export const RUN_SELECTION_SOURCES = [
   "explicit_level",
   "profile_override",
   "profile_level",
+  "role_default_level",
   "project_default_level",
   "default",
 ] as const;
@@ -253,6 +254,7 @@ export const RunSelectionSourceSchema = z.enum(RUN_SELECTION_SOURCES);
 export const RUN_SELECTION_SKIP_RULES = [
   "explicit_level",
   "profile_level",
+  "role_default_level",
   "project_default_level",
 ] as const;
 
@@ -281,6 +283,8 @@ export interface ResolveRunSelectionInput {
   readonly explicitLevel?: string | null | undefined;
   /** The task's stored run profile, if any. */
   readonly profile?: Pick<TaskRunProfile, "level" | "effort" | "selection" | "source"> | null | undefined;
+  /** The assigned role's default run level key (#BIT-231); a hint that only applies when the task has no profile level. */
+  readonly roleDefaultLevel?: string | null | undefined;
   /** The project's default run level key, if configured. */
   readonly projectDefaultLevel?: string | null | undefined;
   /** The organisation's configured run levels (with model selections mapped for the target host). */
@@ -457,7 +461,13 @@ export function resolveRunSelection(input: ResolveRunSelectionInput): ResolvedRu
   );
   if (fromProfileLevel) return fromProfileLevel;
 
-  // 5. Project default level
+  // 5. The assigned role's default level: a hint, so it never overrides a task's own profile level (#BIT-231)
+  if (!input.profile?.level) {
+    const fromRoleLevel = tryLevelRule(input.roleDefaultLevel, "role_default_level", "role_default_level");
+    if (fromRoleLevel) return fromRoleLevel;
+  }
+
+  // 6. Project default level
   const fromProjectDefault = tryLevelRule(
     input.projectDefaultLevel,
     "project_default_level",
@@ -465,7 +475,7 @@ export function resolveRunSelection(input: ResolveRunSelectionInput): ResolvedRu
   );
   if (fromProjectDefault) return fromProjectDefault;
 
-  // 6. Fallback to T3 default (no model sent)
+  // 7. Fallback to T3 default (no model sent)
   return withSkipped({
     source: "default",
   });

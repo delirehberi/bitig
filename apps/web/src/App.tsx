@@ -59,6 +59,7 @@ import { findTaskByRef } from "./domain/task-ref";
 import { TaskBasketProvider } from "./domain/task-basket-context";
 import { TaskMentionsProvider } from "./domain/task-mentions-context";
 import { RunProfilesProvider } from "./domain/run-profiles-context";
+import { RoleOptionsProvider } from "./domain/task-roles-context";
 import { Link } from "./routing/Link";
 import { hrefFor, navigate, taskHref, useLocationHref, useRoute, type Route } from "./routing/router";
 
@@ -372,6 +373,7 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
         />
 
         <TaskMentionsProvider projects={projects} tasks={tasks}>
+          <RoleOptionsProvider orgSlug={mode === "cloudflare" ? currentOrg?.slug : undefined}>
           <RunProfilesProvider enabled={mode === "cloudflare"} scopeKey={currentOrg?.id}>
           <main
             className={
@@ -561,6 +563,7 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                   onNotificationLevelChange={(t, runNotificationLevel) =>
                     updateTask(t.id, { runNotificationLevel })
                   }
+                  onRoleChange={(t, roleId) => updateTask(t.id, { roleId })}
                   onMoveToBacklog={(t) => {
                     void updateTask(t.id, { pendingApproval: true, status: "todo" });
                   }}
@@ -646,6 +649,7 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                   onNotificationLevelChange={(t, runNotificationLevel) =>
                     updateTask(t.id, { runNotificationLevel })
                   }
+                  onRoleChange={(t, roleId) => updateTask(t.id, { roleId })}
                   onMoveToBacklog={(t) => {
                     void updateTask(t.id, { pendingApproval: true, status: "todo" });
                   }}
@@ -692,6 +696,7 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
           </main>
           <TaskBasketBar />
           </RunProfilesProvider>
+          </RoleOptionsProvider>
         </TaskMentionsProvider>
       </div>
     </div>

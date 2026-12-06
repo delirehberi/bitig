@@ -283,6 +283,7 @@ export const AgentRunSchema = z.strictObject({
       "explicit_level",
       "profile_override",
       "profile_level",
+      "role_default_level",
       "project_default_level",
       "default",
     ])
@@ -299,6 +300,12 @@ export const AgentRunSchema = z.strictObject({
   /** Hierarchy semantics active when this run was launched (`legacy` vs `explicit`, #BIT-195). */
   hierarchyMode: HierarchyModeSchema.exactOptional(),
   startedBy: TaskActorSchema.exactOptional(),
+  /** The role template the task ran with (#BIT-231); omitted when the task had no role. */
+  roleId: IdSchema.exactOptional(),
+  /** Template version the role content came from when the run started (#BIT-231). */
+  roleTemplateVersion: z.int().positive().exactOptional(),
+  /** Template version the organisation's role overrides were made against (#BIT-231). */
+  roleForkedFromVersion: z.int().positive().exactOptional(),
   startedAt: TimestampSchema,
   updatedAt: TimestampSchema,
 });

@@ -3,6 +3,7 @@
  * changes: organisations whose fork is older then see an "update available" with a field diff.
  * Seeds are synced into storage by the adapter, so this file is the single source of template text.
  */
+import { z } from "zod";
 import type { RoleTemplateContent } from "./org-roles";
 
 export interface RoleTemplateSeed {
@@ -89,3 +90,8 @@ export const ROLE_TEMPLATE_SEEDS: readonly RoleTemplateSeed[] = [
     },
   },
 ];
+
+/** A role a task can be assigned: the ID of a seeded template (#BIT-231). */
+export const RoleTemplateIdSchema = z
+  .string()
+  .refine((id) => ROLE_TEMPLATE_SEEDS.some((seed) => seed.id === id), { message: "Unknown role" });
