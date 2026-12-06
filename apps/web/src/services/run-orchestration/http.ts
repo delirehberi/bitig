@@ -83,7 +83,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export interface RequestOptions {
-  readonly method?: "GET" | "POST" | "PUT" | "DELETE";
+  readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   readonly body?: unknown;
   readonly signal?: AbortSignal | undefined;
   readonly withActiveOrg: boolean;

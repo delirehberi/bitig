@@ -13,6 +13,7 @@ import { useRunProfiles } from "../../domain/run-profiles";
 import { AiRouterSection } from "./AiRouterSection";
 import { ModelLevelsSection } from "./model-levels/ModelLevelsSection";
 import { OrgDeleteSection, OrgExportSection, OrgGeneralSection } from "./OrgSettingsSections";
+import { RolesSection } from "./roles/RolesSection";
 import { TaskLevelsEditor } from "./TaskLevelsEditor";
 
 interface OrgSettingsViewProps {
@@ -167,20 +168,30 @@ function OrgSettingsHeader({ slug }: { readonly slug: string }) {
   );
 }
 
-function OrgOwnerSections({ slug, isActiveOrg }: { readonly slug: string; readonly isActiveOrg: boolean }) {
+interface OrgRunSectionsProps {
+  readonly slug: string;
+  readonly isOwner: boolean;
+  readonly isActiveOrg: boolean;
+}
+
+/** Roles are visible to every member; the level and router editors are owner-only. */
+function OrgRunSections({ slug, isOwner, isActiveOrg }: OrgRunSectionsProps) {
   const { setLevels } = useRunProfiles();
   const [levelsRevision, setLevelsRevision] = useState(0);
   return (
     <>
-      <TaskLevelsEditor
-        orgSlug={slug}
-        onSaved={(saved) => {
-          setLevelsRevision((revision) => revision + 1);
-          if (isActiveOrg) setLevels(saved.levels);
-        }}
-      />
-      <ModelLevelsSection key={levelsRevision} orgSlug={slug} isActiveOrg={isActiveOrg} />
-      <AiRouterSection orgSlug={slug} />
+      {isOwner && (
+        <TaskLevelsEditor
+          orgSlug={slug}
+          onSaved={(saved) => {
+            setLevelsRevision((revision) => revision + 1);
+            if (isActiveOrg) setLevels(saved.levels);
+          }}
+        />
+      )}
+      <RolesSection orgSlug={slug} canEdit={isOwner} />
+      {isOwner && <ModelLevelsSection key={levelsRevision} orgSlug={slug} isActiveOrg={isActiveOrg} />}
+      {isOwner && <AiRouterSection orgSlug={slug} />}
     </>
   );
 }
@@ -257,7 +268,7 @@ export function OrgSettingsView({ slug }: OrgSettingsViewProps) {
         onSlugChange={general.setNewSlug}
         onSubmit={(e) => void save.handleSave(e)}
       />
-      {ctx.isOwner && <OrgOwnerSections slug={slug} isActiveOrg={ctx.isActiveOrg} />}
+      <OrgRunSections slug={slug} isOwner={ctx.isOwner} isActiveOrg={ctx.isActiveOrg} />
       {ctx.canManage && (
         <>
           <OrgExportSection exporting={extra.exporting} onExport={() => void extra.handleExport()} />

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../index";
 import { modelLevelsRouter } from "./model-levels";
+import { orgRolesRouter } from "./org-roles";
 import { aiRouterSettingsRouter } from "./orgs/ai-router";
 import { invitationsRouter } from "./orgs/invitations";
 import { membersRouter } from "./orgs/members";
@@ -12,6 +13,7 @@ export { invitationsAcceptRouter, invitationsPublicRouter } from "./orgs/invitat
 export const orgsRouter = new Hono<AppEnv>();
 
 orgsRouter.route("/", modelLevelsRouter);
+orgsRouter.route("/", orgRolesRouter);
 orgsRouter.route("/", organisationsRouter);
 orgsRouter.route("/", membersRouter);
 orgsRouter.route("/", invitationsRouter);

@@ -10,6 +10,8 @@ export {
 export * from "./schema";
 export * from "./run-milestone-schema";
 export * from "./approval-gate-schema";
+export * from "./org-role-schema";
+export { D1OrgRoleStore } from "./org-role-store";
 export { McpTokenStore } from "./mcp-token-store";
 export { D1UserStore } from "./user-store";
 export { D1OrganisationStore } from "./organisation-store";

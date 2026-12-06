@@ -1,7 +1,12 @@
 import { defineConfig } from "drizzle-kit";
 
 export default defineConfig({
-  schema: ["./src/schema/index.ts", "./src/run-milestone-schema.ts", "./src/approval-gate-schema.ts"],
+  schema: [
+    "./src/schema/index.ts",
+    "./src/run-milestone-schema.ts",
+    "./src/approval-gate-schema.ts",
+    "./src/org-role-schema.ts",
+  ],
   out: "./migrations",
   dialect: "sqlite",
 });

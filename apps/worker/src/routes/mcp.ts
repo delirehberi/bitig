@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { BITIG_SERVER_INSTRUCTIONS, registerBitigTools } from "@bitig/mcp-tools";
+import { registerOrgRoleTools } from "../mcp-org-role-tools";
 import type { AppEnv } from "../index";
 import type { McpRequest } from "./mcp/context";
 import { hierarchyHooks, projectHooks, taskEventHooks } from "./mcp/project-hooks";
@@ -35,6 +36,7 @@ function createServer(c: Context<AppEnv>): McpServer {
     ...(c.get("customStorageFactory") ? {} : runProfileHooks(request)),
     fallbackActor: request.clientName,
   });
+  registerOrgRoleTools(server, c);
   return server;
 }
 

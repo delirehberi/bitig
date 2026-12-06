@@ -126,6 +126,7 @@ describe("Remote MCP Protocol & Tool Execution", () => {
       "list_attachments",
       "list_comments",
       "list_legacy_hierarchy_inventory",
+      "list_org_roles",
       "list_projects",
       "list_run_levels",
       "list_tasks",
