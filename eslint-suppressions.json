@@ -1415,14 +1415,6 @@
       "count": 1
     }
   },
-  "packages/api-client/src/api-storage.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    }
-  },
   "packages/cli/src/agents.ts": {
     "complexity": {
       "count": 1
@@ -1672,20 +1664,6 @@
       "count": 1
     }
   },
-  "packages/storage-d1/src/d1-storage.ts": {
-    "complexity": {
-      "count": 8
-    },
-    "max-depth": {
-      "count": 6
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 7
-    }
-  },
   "packages/storage-d1/src/feedback-store.test.ts": {
     "max-lines": {
       "count": 1
@@ -1705,11 +1683,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/storage-d1/src/schema.ts": {
     "max-lines": {
       "count": 1
     }
@@ -1735,20 +1708,6 @@
   "packages/storage-d1/src/work-queue-store.ts": {
     "max-lines": {
       "count": 1
-    }
-  },
-  "packages/storage-markdown/src/markdown-storage.ts": {
-    "complexity": {
-      "count": 8
-    },
-    "max-depth": {
-      "count": 7
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "packages/storage-markdown/src/node/file-lock.ts": {
