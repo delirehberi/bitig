@@ -19,6 +19,7 @@ import { MODE_COPY } from "../domain/modes";
 import { useFeatureFlags } from "../hooks/useFeatureFlags";
 import type { HealthState } from "../hooks/useHealth";
 import { hrefFor, navigate } from "../routing/router";
+import { trackEvent } from "../services/analytics";
 import { createOrganisation } from "../services/multi-user";
 
 interface HeaderProps {
@@ -89,6 +90,7 @@ export function Header({ mode, health, searchQuery, onSearchChange, onExpandRail
         name: newOrgName.trim(),
         ...(newOrgSlug.trim() ? { slug: newOrgSlug.trim() } : {}),
       });
+      trackEvent("org_created", { source: "settings" });
       selectOrg(created.organisation.slug);
       await refreshAuth();
       setNewOrgName("");
