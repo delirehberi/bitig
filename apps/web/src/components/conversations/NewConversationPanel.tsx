@@ -18,7 +18,7 @@ const NO_PROJECT_VALUE = "";
 
 export interface NewConversationPanelProps {
   readonly projects: readonly Project[];
-  /** The project the route names; the first project is used when the route names none. */
+  /** The selected project ID, `""` for "No project (just an idea)", or `undefined` to default to the first project. */
   readonly defaultProjectId: string | undefined;
   /** Pre-filled first message, e.g. task code and description from "Discuss this task" (#BIT-274). */
   readonly initialDraft?: string | undefined;

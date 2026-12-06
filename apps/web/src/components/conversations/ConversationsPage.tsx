@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useState } from "react";
+import { FolderKanban } from "lucide-react";
 import {
   extractTaskMentions,
   type Project,
@@ -18,6 +19,7 @@ import { ConversationView } from "./ConversationView";
 import { NewConversationPanel } from "./NewConversationPanel";
 import {
   DEFAULT_CONVERSATION_FILTERS,
+  NO_PROJECT_FILTER,
   buildTaskDiscussionPrompt,
   filterConversationRows,
   findProjectByRouteKey,
@@ -25,6 +27,7 @@ import {
   conversationHref,
   newConversationHref,
   parseConversationLaunchParams,
+  projectRouteKey,
   readConversationSeen,
   readConversationTaskSeed,
   recordConversationLinkedTasks,
@@ -72,11 +75,14 @@ function initialDraftFor(discussRef: string | undefined, resolveMention: Mention
   });
 }
 
+/** Sentinel select value shown while the URL names a project key that no longer matches any project. */
+const UNKNOWN_PROJECT_VALUE = "__missing__";
+
 /**
- * The full-page Conversations screen (#BIT-272, #BIT-273, #BIT-274): a filterable conversation list
- * with pinned threads on top, the open conversation as the only scrolling main column, and a
- * collapsible details rail. On phones the list and the conversation are separate screens, and the
- * details rail becomes a sheet.
+ * The full-page Conversations screen (#BIT-272, #BIT-273, #BIT-274, #BIT-350): a filterable
+ * conversation list with a project selector and pinned threads on top, the open conversation as
+ * the only scrolling main column, and a collapsible details rail. On phones the list and the
+ * conversation are separate screens, and the details rail becomes a sheet.
  */
 export function ConversationsPage({ route, projects, isProjectsLoading, taskSource, onProjectsChanged }: ConversationsPageProps) {
   const locationHref = useLocationHref();
@@ -86,11 +92,13 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
   const scopedProject =
     route.name === "project_conversations" ? findProjectByRouteKey(projects, route.projectKey) : undefined;
   const threadId = route.threadId;
-  const threads = useConversationThreads(route.name === "project_conversations" ? (scopedProject ? [scopedProject] : []) : projects);
+  const threads = useConversationThreads(projects);
   const [isComposing, setIsComposing] = useState(false);
   const [isRailOpen, setIsRailOpen] = useState(true);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [filters, setFilters] = useState<ConversationFilters>(DEFAULT_CONVERSATION_FILTERS);
+  // Tracks which URL a project filter belongs to so Browser Back to `/conversations` clears stale filters.
+  const [projectFilterHref, setProjectFilterHref] = useState<string | null>(null);
   const [activeMessages, setActiveMessages] = useState<{
     readonly threadId: string;
     readonly messages: readonly T3ThreadMessage[];
@@ -100,16 +108,28 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
     readonly project: Project | undefined;
   } | null>(null);
 
-  const effectiveFilters: ConversationFilters =
-    route.name === "project_conversations" && filters.projectId !== "all"
-      ? { ...filters, projectId: "all" }
-      : filters;
-
   const projectsById = new Map(projects.map((project) => [project.id, project]));
+  const rawProjectFilter =
+    route.name === "project_conversations"
+      ? "all"
+      : projectFilterHref === null || projectFilterHref === locationHref
+        ? filters.projectId
+        : "all";
+  const effectiveProjectId =
+    rawProjectFilter === "all" || rawProjectFilter === NO_PROJECT_FILTER || projectsById.has(rawProjectFilter)
+      ? rawProjectFilter
+      : "all";
+  const effectiveFilters: ConversationFilters =
+    effectiveProjectId === filters.projectId ? filters : { ...filters, projectId: effectiveProjectId };
+
   const allRows: ConversationRow[] = sortConversations(threads.threads).flatMap((thread): ConversationRow[] => {
+    if (route.name === "project_conversations") {
+      if (!scopedProject || thread.projectId !== scopedProject.id) return [];
+      return [{ thread, project: scopedProject }];
+    }
     if (thread.projectId === undefined) {
       // Conversations without a project belong to the all-projects list only (#BIT-277).
-      return route.name === "conversations" ? [{ thread, project: undefined }] : [];
+      return [{ thread, project: undefined }];
     }
     const project = projectsById.get(thread.projectId);
     return project ? [{ thread, project }] : [];
@@ -144,14 +164,32 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
   }, [activeThread]);
   const seen: ConversationSeenMap = readConversationSeen();
 
+  const isProjectMissing = route.name === "project_conversations" && !isProjectsLoading && !scopedProject;
+  const scopedProjectReady = scopedProject !== undefined && threads.readyProjectIds.has(scopedProject.id);
+  const selectedProject =
+    route.name === "project_conversations"
+      ? scopedProject
+      : effectiveFilters.projectId !== "all" && effectiveFilters.projectId !== NO_PROJECT_FILTER
+        ? projectsById.get(effectiveFilters.projectId)
+        : undefined;
+  const isNoProjectSelected = route.name === "conversations" && effectiveFilters.projectId === NO_PROJECT_FILTER;
+  const selectedProjectValue =
+    route.name === "project_conversations"
+      ? (scopedProject?.id ?? (isProjectMissing ? UNKNOWN_PROJECT_VALUE : "all"))
+      : effectiveFilters.projectId;
+
   const showNew = (isComposing || launch.isNew) && threadId === undefined;
   const showMain = showNew || threadId !== undefined;
   const listHref = listHrefFor(route);
 
-  const panelKey = `${scopedProject?.id ?? "all"}:${launch.discussRef ?? ""}`;
+  const panelKey = `${isNoProjectSelected ? NO_PROJECT_FILTER : (selectedProject?.id ?? "all")}:${launch.discussRef ?? ""}`;
   // A person's choice wins even when it is "no project" (#BIT-277).
   const composingProject =
-    composingProjectState?.panelKey === panelKey ? composingProjectState.project : (scopedProject ?? projects[0]);
+    composingProjectState?.panelKey === panelKey
+      ? composingProjectState.project
+      : isNoProjectSelected
+        ? undefined
+        : (selectedProject ?? projects[0]);
 
   const initialDraft = initialDraftFor(launch.discussRef, resolveMention);
 
@@ -191,6 +229,49 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
     setIsComposing(false);
     setIsSheetOpen(false);
     navigate(listHref);
+  }
+
+  function handleFiltersChange(next: ConversationFilters) {
+    setFilters(next);
+    if (next.projectId === "all") {
+      setProjectFilterHref(null);
+    }
+  }
+
+  function handleProjectSelect(nextValue: string) {
+    if (nextValue === "all" || nextValue === NO_PROJECT_FILTER) {
+      const targetHref = hrefFor({ name: "conversations" });
+      const shouldNavigate =
+        route.name === "project_conversations" ||
+        launch.isNew ||
+        (nextValue === NO_PROJECT_FILTER && activeThread?.projectId !== undefined) ||
+        window.location.pathname.startsWith("/projects/");
+      setFilters((prev) => ({ ...prev, projectId: nextValue }));
+      setProjectFilterHref(nextValue === NO_PROJECT_FILTER ? (shouldNavigate ? targetHref : locationHref) : null);
+      setIsComposing(false);
+      if (shouldNavigate) {
+        setIsSheetOpen(false);
+        navigate(targetHref);
+      }
+      return;
+    }
+
+    const nextProject = projectsById.get(nextValue);
+    if (!nextProject) return;
+
+    const targetHref = hrefFor({ name: "project_conversations", projectKey: projectRouteKey(nextProject) });
+    if (route.name === "project_conversations" && scopedProject?.id === nextProject.id && threadId === undefined && !showNew) {
+      return;
+    }
+
+    setFilters((prev) => ({
+      ...prev,
+      projectId: route.name === "project_conversations" ? "all" : nextProject.id,
+    }));
+    setProjectFilterHref(route.name === "project_conversations" ? null : targetHref);
+    setIsComposing(false);
+    setIsSheetOpen(false);
+    navigate(targetHref);
   }
 
   function handleCreated(thread: ProjectT3Thread, prompt: string) {
@@ -241,9 +322,6 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
     return updated;
   }
 
-  const isProjectMissing = route.name === "project_conversations" && !isProjectsLoading && !scopedProject;
-  const scopedProjectReady = scopedProject !== undefined && threads.readyProjectIds.has(scopedProject.id);
-
   let emptyMessage = "No conversations yet. Start one with New conversation.";
   if (!threads.isConnected && !threads.isLoading) {
     emptyMessage = "Connect a T3 Code host in Settings to see conversations.";
@@ -286,7 +364,7 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
         <NewConversationPanel
           key={panelKey}
           projects={projects}
-          defaultProjectId={scopedProject?.id}
+          defaultProjectId={isNoProjectSelected ? "" : selectedProject?.id}
           initialDraft={initialDraft}
           readyProjectIds={threads.readyProjectIds}
           ideasHostId={threads.ideasHostId}
@@ -354,9 +432,37 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
         aria-label="Conversation list"
         className={`${showMain ? "hidden md:flex" : "flex"} min-h-0 w-full shrink-0 flex-col border-rule bg-paper-2 md:w-72 md:border-r`}
       >
-        <header className="flex shrink-0 flex-col gap-0.5 border-b border-rule px-4 py-3">
+        <header className="flex shrink-0 flex-col gap-2 border-b border-rule px-4 py-3">
           <h1 className="m-0 font-display text-base font-bold text-ink">Conversations</h1>
-          <p className="m-0 text-2xs text-ink-3">{scopedProject ? scopedProject.name : "All projects"}</p>
+          <div className="relative flex items-center">
+            <FolderKanban
+              size={13}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 text-ink-3"
+            />
+            <select
+              aria-label="Filter by project"
+              value={selectedProjectValue}
+              disabled={isProjectsLoading && projects.length === 0}
+              onChange={(event) => {
+                handleProjectSelect(event.target.value);
+              }}
+              className="w-full rounded-md border border-rule bg-paper py-1.5 pr-2.5 pl-7 text-xs font-medium text-ink focus-visible:outline-focus disabled:opacity-50"
+            >
+              {isProjectMissing && (
+                <option value={UNKNOWN_PROJECT_VALUE} disabled>
+                  {route.projectKey} (not found)
+                </option>
+              )}
+              <option value="all">All projects</option>
+              <option value={NO_PROJECT_FILTER}>No project</option>
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.key ? `${project.key} \u00b7 ${project.name}` : project.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </header>
         {threads.isLoading ? (
           <p className="m-0 p-3 text-xs text-ink-3">Loading conversations…</p>
@@ -364,9 +470,8 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
           <ConversationList
             rows={rows}
             totalCount={allRows.length}
-            projects={projects}
             filters={effectiveFilters}
-            onFiltersChange={setFilters}
+            onFiltersChange={handleFiltersChange}
             activeThreadId={activeThread?.id}
             seen={seen}
             showProjectChip={route.name === "conversations"}
@@ -374,7 +479,11 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
             onNew={() => {
               setIsComposing(true);
               if (threadId !== undefined || launch.discussRef !== undefined) {
-                navigate(newConversationHref(scopedProject));
+                const nextHref = newConversationHref(selectedProject);
+                if (isNoProjectSelected) {
+                  setProjectFilterHref(nextHref);
+                }
+                navigate(nextHref);
               }
             }}
             onSelect={() => {

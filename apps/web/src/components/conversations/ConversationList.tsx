@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Archive, ArchiveRestore, Check, MessageSquarePlus, Pencil, Pin, Search, X } from "lucide-react";
 import {
   PROJECT_T3_THREAD_TITLE_MAX,
-  type Project,
   type ProjectT3Thread,
   type UpdateProjectT3ThreadInput,
 } from "@bitig/core";
@@ -15,7 +14,6 @@ import {
   errorMessage,
   hasNonDefaultConversationFilters,
   isConversationUnread,
-  NO_PROJECT_FILTER,
   type ConversationFilters,
   type ConversationModeFilter,
   type ConversationRow,
@@ -29,12 +27,11 @@ const ACTION_ICON_SIZE = 12;
 export interface ConversationListProps {
   readonly rows: readonly ConversationRow[];
   readonly totalCount: number;
-  readonly projects: readonly Project[];
   readonly filters: ConversationFilters;
   readonly onFiltersChange: (filters: ConversationFilters) => void;
   readonly activeThreadId: string | undefined;
   readonly seen: ConversationSeenMap;
-  /** Shows each row's project chip and project filter; hidden when the list already belongs to one project. */
+  /** Shows each row's project chip; hidden when the list already belongs to one project. */
   readonly showProjectChip: boolean;
   readonly isNewActive: boolean;
   readonly onNew: () => void;
@@ -49,12 +46,11 @@ export interface ConversationListProps {
 
 /**
  * Conversations, pinned on top and newest activity first (#BIT-273). Supports inline title rename,
- * pin/unpin, archive/unarchive, and filters by project, mode, state, archived status, and title search.
+ * pin/unpin, archive/unarchive, and filters by mode, state, archived status, and title search.
  */
 export function ConversationList({
   rows,
   totalCount,
-  projects,
   filters,
   onFiltersChange,
   activeThreadId,
@@ -173,25 +169,6 @@ export function ConversationList({
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
-          {showProjectChip && (
-            <select
-              aria-label="Filter by project"
-              value={filters.projectId}
-              onChange={(event) => {
-                onFiltersChange({ ...filters, projectId: event.target.value });
-              }}
-              className="max-w-full rounded-md border border-rule bg-paper px-1.5 py-1 text-2xs text-ink-2"
-            >
-              <option value="all">All projects</option>
-              <option value={NO_PROJECT_FILTER}>No project</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </select>
-          )}
-
           <select
             aria-label="Filter by mode"
             value={filters.mode}
