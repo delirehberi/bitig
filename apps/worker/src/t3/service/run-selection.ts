@@ -17,6 +17,8 @@ export async function resolveTaskLaunchRunSelection(
     model?: string | undefined;
     options?: readonly T3ModelSelectionOption[] | undefined;
     level?: string | undefined;
+    /** The assigned role's default run level (#BIT-231); applies only when the task has no profile level. */
+    roleDefaultLevel?: string | undefined;
     now?: number | undefined;
   },
 ): Promise<ResolvedRunSelection> {
@@ -42,6 +44,7 @@ export async function resolveTaskLaunchRunSelection(
     explicit,
     explicitLevel: input.level,
     profile,
+    roleDefaultLevel: input.roleDefaultLevel,
     projectDefaultLevel: projectSettings?.defaultRunLevel,
     levels,
   });

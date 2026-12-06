@@ -29,7 +29,13 @@ export function TaskDetailPage(props: TaskDetailPageProps) {
     <div data-testid="task-detail-page" className="flex min-h-0 flex-1 flex-col">
       <TopBar task={task} projects={projects} project={project} code={code} />
 
-      <TaskHeader task={task} project={project} run={run} onNotificationLevelChange={onNotificationLevelChange} />
+      <TaskHeader
+        task={task}
+        project={project}
+        run={run}
+        onNotificationLevelChange={onNotificationLevelChange}
+        onRoleChange={props.onRoleChange}
+      />
 
       {/* Shell: Main column (scrolling thread + pinned dock) and Side rail (collapsible on narrow screens) */}
       <div className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(0,1fr)_340px] md:grid-rows-[minmax(0,1fr)]">

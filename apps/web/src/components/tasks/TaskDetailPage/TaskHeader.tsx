@@ -1,3 +1,5 @@
+import { TaskRoleSelect } from "../TaskRoleSelect";
+import { useRoleOptions } from "../../../domain/task-roles";
 import { Clock, ShieldQuestionMark } from "lucide-react";
 import { formatDuration, getTaskTiming, type Project, type Task } from "@bitig/core";
 import { RunNotificationLevelToggle } from "../RunNotificationLevelToggle";
@@ -72,12 +74,15 @@ export function TaskHeader({
   project,
   run,
   onNotificationLevelChange,
+  onRoleChange,
 }: {
   readonly task: Task;
   readonly project: Project | undefined;
   readonly run: TaskRunContext;
   readonly onNotificationLevelChange: TaskDetailPageProps["onNotificationLevelChange"];
+  readonly onRoleChange: TaskDetailPageProps["onRoleChange"];
 }) {
+  const roles = useRoleOptions();
   return (
     <header className="border-b border-rule py-3.5">
       <h1
@@ -97,6 +102,14 @@ export function TaskHeader({
             value={task.runNotificationLevel}
             projectDefault={project?.runNotificationLevel}
             onChange={(level) => onNotificationLevelChange(task, level)}
+          />
+        )}
+        {onRoleChange && (
+          <TaskRoleSelect
+            roleId={task.roleId}
+            roles={roles}
+            disabled={task.status === "archived"}
+            onChange={(roleId) => onRoleChange(task, roleId)}
           />
         )}
       </div>

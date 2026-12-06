@@ -1,3 +1,5 @@
+import { TaskRoleSelect } from "../TaskRoleSelect";
+import { useRoleOptions } from "../../../domain/task-roles";
 import { formatDuration, type Project, type RunNotificationLevel, type Task } from "@bitig/core";
 import { Clock, X } from "lucide-react";
 import { taskRef } from "../../../domain/task-ref";
@@ -36,9 +38,12 @@ interface HeaderBadgesProps {
   readonly projects: Project[];
   readonly spentMs: number | undefined;
   readonly onNotificationLevelChange: ((task: Task, level: RunNotificationLevel | null) => unknown) | undefined;
+  readonly onRoleChange: ((task: Task, roleId: string | null) => unknown) | undefined;
 }
 
-function HeaderBadges({ task, project, projects, spentMs, onNotificationLevelChange }: HeaderBadgesProps) {
+function HeaderBadges(props: HeaderBadgesProps) {
+  const { task, project, projects, spentMs, onNotificationLevelChange, onRoleChange } = props;
+  const roles = useRoleOptions();
   return (
     <div className="mb-2 flex flex-wrap items-center gap-1.5">
       <StatusAndPriorityChips task={task} project={project} />
@@ -59,6 +64,14 @@ function HeaderBadges({ task, project, projects, spentMs, onNotificationLevelCha
           onChange={(level) => onNotificationLevelChange(task, level)}
         />
       )}
+      {onRoleChange && (
+        <TaskRoleSelect
+          roleId={task.roleId}
+          roles={roles}
+          disabled={task.status === "archived"}
+          onChange={(roleId) => onRoleChange(task, roleId)}
+        />
+      )}
       <Link
         href={taskPageHref(taskRef(task, projects))}
         className="ml-auto inline-flex items-center gap-1 rounded-pill border border-rule bg-paper-2 px-2.5 py-0.5 text-2xs font-semibold text-accent-ink transition-colors hover:bg-paper-3 focus-visible:outline-focus"
@@ -77,6 +90,7 @@ interface ModalHeaderProps {
   readonly spentMs: number | undefined;
   readonly onClose: () => void;
   readonly onNotificationLevelChange: ((task: Task, level: RunNotificationLevel | null) => unknown) | undefined;
+  readonly onRoleChange: ((task: Task, roleId: string | null) => unknown) | undefined;
 }
 
 export function ModalHeader({
@@ -87,6 +101,7 @@ export function ModalHeader({
   spentMs,
   onClose,
   onNotificationLevelChange,
+  onRoleChange,
 }: ModalHeaderProps) {
   return (
     <>
@@ -106,6 +121,7 @@ export function ModalHeader({
           projects={projects}
           spentMs={spentMs}
           onNotificationLevelChange={onNotificationLevelChange}
+          onRoleChange={onRoleChange}
         />
         <h2
           id="task-detail-title"

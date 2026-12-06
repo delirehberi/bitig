@@ -30,6 +30,8 @@ export interface TaskDetailPageProps {
   readonly onApprove?: ((task: Task) => void) | undefined;
   /** Updates the task's per-task run notification level, or resets to the project default (`null`) (#BIT-290). */
   readonly onNotificationLevelChange?: ((task: Task, level: RunNotificationLevel | null) => unknown) | undefined;
+  /** Assigns or unassigns the task's role (#BIT-231); omit to hide the picker. */
+  readonly onRoleChange?: ((task: Task, roleId: string | null) => unknown) | undefined;
   readonly storage?: StorageProvider | undefined;
   /** Loads the feedback behind a feedback task; omit to hide the Feedback panel (#BIT-181). */
   readonly feedbackApi?: Pick<TaskFeedbackClient, "getTaskFeedback"> | undefined;

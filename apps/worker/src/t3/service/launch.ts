@@ -13,6 +13,7 @@ import {
   resolveLaunchTarget,
 } from "./launch-target";
 import { assertRootWorkspaceFree, assertRootWorkspaceFreeOffline } from "./root-workspace";
+import { requireTaskRunRole } from "./run-role";
 
 /**
  * Connects to the host, or resolves `undefined` when it is offline and the launch may be queued.
@@ -61,13 +62,14 @@ export async function launchTaskInT3(
   const { task, code } = target;
   const mcpClient = await openLaunchClient(deps, target, requireActiveConnection);
   const promptContext = await loadLaunchPromptContext(deps, target);
-  const selection = await resolveLaunchSelection(deps, target, options, mcpClient);
+  const role = await requireTaskRunRole(deps, task, target.now);
+  const selection = await resolveLaunchSelection(deps, target, options, { mcpClient, role });
 
   const reservation = await reserveWorkQueueLaunch(deps, task.id);
   if (reservation?.existing) {
     return { run: reservation.existing, task, ...omitFalsy({ code }) };
   }
 
-  const plan = planLaunch(target, options, { promptContext, selection, reservation });
+  const plan = planLaunch(target, options, { promptContext, selection, role, reservation });
   return requireActiveConnection && mcpClient ? launchNow(deps, mcpClient, plan) : queueLaunch(deps, mcpClient, plan);
 }

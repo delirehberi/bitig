@@ -41,6 +41,7 @@ function ConnectedTaskDetailPage({ task, state }: { readonly task: Task; readonl
         void updateTask(t.id, { pendingApproval: null, status: "todo" });
       }}
       onNotificationLevelChange={(t, runNotificationLevel) => updateTask(t.id, { runNotificationLevel })}
+      onRoleChange={(t, roleId) => updateTask(t.id, { roleId })}
       onMoveToBacklog={(t) => {
         void updateTask(t.id, { pendingApproval: true, status: "todo" });
       }}

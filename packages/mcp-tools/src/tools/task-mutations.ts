@@ -6,6 +6,7 @@ import {
   CreateTaskInputSchema,
   DueDateSchema,
   NeedsHumanSchema,
+  RoleTemplateIdSchema,
   NotFoundError,
   SourceThreadIdSchema,
   TaskOrderSchema,
@@ -31,6 +32,7 @@ import {
   DEPENDS_ON_DESCRIPTION,
   NEEDS_HUMAN_DESCRIPTION,
   PROJECT_REF,
+  ROLE_ID_DESCRIPTION,
   SOURCE_THREAD_ID_DESCRIPTION,
   TASK_REF,
 } from "./schemas";
@@ -54,6 +56,7 @@ const addTaskInput = {
   dependsOn: z.array(TASK_REF).optional().describe(DEPENDS_ON_DESCRIPTION),
   runProfile: AgentRunProfileInputSchema.optional(),
   sourceThreadId: SourceThreadIdSchema.optional().describe(SOURCE_THREAD_ID_DESCRIPTION),
+  roleId: RoleTemplateIdSchema.optional().describe(ROLE_ID_DESCRIPTION),
 };
 
 async function addTask(context: ToolContext, args: ToolArgs<typeof addTaskInput>, extra: ToolExtra) {
@@ -124,6 +127,7 @@ const updateTaskInput = {
     .optional()
     .describe(`${DEPENDS_ON_DESCRIPTION} Replaces the whole list; null or [] removes it.`),
   runProfile: AgentRunProfileInputSchema.optional(),
+  roleId: RoleTemplateIdSchema.nullable().optional().describe(`${ROLE_ID_DESCRIPTION} null unassigns the role.`),
 };
 
 type UpdateTaskArgs = ToolArgs<typeof updateTaskInput>;

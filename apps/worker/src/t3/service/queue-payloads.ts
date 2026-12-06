@@ -5,6 +5,7 @@ import type {
   T3RuntimeMode,
   T3WorkspaceStrategy,
 } from "@bitig/core";
+import type { RunRoleFields } from "./run-role";
 import type { LaunchSelection } from "./run-selection";
 
 /** The thread ID a run holds until its queued launch is delivered. */
@@ -18,7 +19,7 @@ export function isQueuedThreadId(threadId: string): boolean {
   return threadId.startsWith(QUEUED_THREAD_PREFIX);
 }
 
-export interface QueuedLaunchPayload extends LaunchSelection {
+export interface QueuedLaunchPayload extends LaunchSelection, RunRoleFields {
   hostId?: string | undefined;
   t3ProjectId: string;
   title: string;

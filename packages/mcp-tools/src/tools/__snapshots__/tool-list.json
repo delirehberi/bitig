@@ -525,6 +525,10 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 256
+        },
+        "roleId": {
+          "description": "Role template ID the task is assigned to. The role's prompt starts the task's T3 thread when it is launched with start_t3_thread.",
+          "type": "string"
         }
       },
       "required": [
@@ -792,6 +796,13 @@
           },
           "additionalProperties": false,
           "description": "Optional run profile for the task: { level, effort, touches, parallelSafe, reason }. Stored with source 'agent' and never overwrites a profile set manually by a person."
+        },
+        "roleId": {
+          "description": "Role template ID the task is assigned to. The role's prompt starts the task's T3 thread when it is launched with start_t3_thread. null unassigns the role.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

@@ -102,6 +102,7 @@ function ModalDialogContent({ task, modal, state }: ModalDialogContentProps) {
         spentMs={spentMs}
         onClose={modal.onClose}
         onNotificationLevelChange={modal.onNotificationLevelChange}
+        onRoleChange={modal.onRoleChange}
       />
       <ModalStatusNotes
         task={task}

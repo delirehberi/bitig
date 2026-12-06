@@ -56,6 +56,7 @@ export function buildTask({ input, deps, number, actor, user }: BuildTaskOptions
       number,
       runNotificationLevel: parsed.runNotificationLevel,
       sourceThreadId: parsed.sourceThreadId,
+      roleId: parsed.roleId,
     },
   );
   return parseOrThrow(TaskSchema, task, "saveTask result");

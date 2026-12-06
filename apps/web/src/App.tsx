@@ -14,6 +14,7 @@ import { TaskBasketBar } from "./components/tasks/TaskBasketBar";
 import { FeatureFlagsProvider } from "./domain/feature-context";
 import { DEFAULT_MODE } from "./domain/modes";
 import { RunProfilesProvider } from "./domain/run-profiles-context";
+import { RoleOptionsProvider } from "./domain/task-roles-context";
 import { TaskBasketProvider } from "./domain/task-basket-context";
 import { TaskMentionsProvider } from "./domain/task-mentions-context";
 import { useAnalyticsUserSync, usePageViewTracking } from "./hooks/useAnalytics";
@@ -71,8 +72,10 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
 
         <TaskMentionsProvider projects={collections.projectsState.projects} tasks={collections.tasksState.tasks}>
           <RunProfilesProvider enabled={mode === "cloudflare"} scopeKey={currentOrg?.id}>
-            <WorkspaceMainContent state={state} />
-            <TaskBasketBar />
+            <RoleOptionsProvider orgSlug={mode === "cloudflare" ? currentOrg?.slug : undefined}>
+              <WorkspaceMainContent state={state} />
+              <TaskBasketBar />
+            </RoleOptionsProvider>
           </RunProfilesProvider>
         </TaskMentionsProvider>
       </div>

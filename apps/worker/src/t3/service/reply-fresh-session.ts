@@ -20,6 +20,7 @@ import {
 } from "./reply-target";
 import { deliverQueuedRequests, requirePersistedRun } from "./queued-dispatch";
 import { isQueuedThreadId, type QueuedLaunchPayload, queuedThreadId } from "./queue-payloads";
+import { requireTaskRunRole, runRoleFields, withRolePrompt } from "./run-role";
 import { loadPromptContext } from "./prompt-context";
 import { addModelSwitchComment, describeModelSwitch } from "./model-switch";
 import type { T3ServiceDeps } from "./deps";
@@ -126,8 +127,11 @@ export async function replyInFreshSession(
   const runId = defaultIdGenerator();
   const { comment, built } = await buildFreshSessionPrompt(deps, target, input, runId);
 
+  const role = await requireTaskRunRole(deps, task, now);
+
   await deps.store.requests.cancel(task.id, now);
   const session = {
+    ...runRoleFields(role),
     hostId,
     t3ProjectId: run.t3ProjectId,
     workspaceStrategy: run.workspaceStrategy ?? "worktree",
@@ -137,6 +141,7 @@ export async function replyInFreshSession(
   const launchPayload: QueuedLaunchPayload = {
     ...session,
     ...built,
+    prompt: withRolePrompt(role, built.prompt),
     ...omitFalsy({
       providerInstanceId: selection.providerInstanceId,
       model: selection.model,

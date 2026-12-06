@@ -15,6 +15,7 @@ interface BoardCardActions {
   readonly showProject: boolean;
   readonly onView: (task: Task) => void;
   readonly onEdit: (task: Task) => void;
+  readonly onRoleChange: ((task: Task, roleId: string | null) => unknown) | undefined;
   readonly onDelete: (task: Task) => void;
   readonly onComplete: (task: Task) => void;
   readonly onStatusChange: (task: Task, status: TaskStatus) => void;

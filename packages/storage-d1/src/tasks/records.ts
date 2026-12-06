@@ -41,6 +41,9 @@ function assignGateFields(task: Task, row: TaskRecord): void {
   if (row.sourceThreadId !== null) {
     task.sourceThreadId = row.sourceThreadId;
   }
+  if (row.roleId !== null) {
+    task.roleId = row.roleId;
+  }
 }
 
 function assignHistoryFields(task: Task, row: TaskRecord): void {
@@ -105,6 +108,7 @@ function gateColumns(task: Task) {
     pendingApproval: task.pendingApproval ?? null,
     dependsOn: task.dependsOn ? [...task.dependsOn] : null,
     runNotificationLevel: task.runNotificationLevel ?? null,
+    roleId: task.roleId ?? null,
   };
 }
 

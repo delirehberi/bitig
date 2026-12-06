@@ -31,6 +31,7 @@ type TaskRequiredFields = Omit<
   | "attachmentCount"
   | "runNotificationLevel"
   | "sourceThreadId"
+  | "roleId"
 >;
 
 interface TaskOptionalValues {
@@ -55,6 +56,7 @@ interface TaskOptionalValues {
   readonly attachmentCount?: number | undefined;
   readonly runNotificationLevel?: RunNotificationLevel | undefined;
   readonly sourceThreadId?: string | undefined;
+  readonly roleId?: string | undefined;
 }
 
 export function patchedTaskBase(task: Task, patch: ParsedUpdateTaskInput, updatedAt: string): TaskRequiredFields {
@@ -88,6 +90,7 @@ export function assembleTask(base: TaskRequiredFields, optional: TaskOptionalVal
   assignDefined(task, "number", optional.number);
   assignDefined(task, "runNotificationLevel", optional.runNotificationLevel);
   assignDefined(task, "sourceThreadId", optional.sourceThreadId);
+  assignDefined(task, "roleId", optional.roleId);
   assignCollections(task, optional);
   assignPositiveCount(task, "commentCount", optional.commentCount);
   assignPositiveCount(task, "attachmentCount", optional.attachmentCount);

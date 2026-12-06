@@ -61,6 +61,7 @@ export function touchTaskEntity(task: Task, now: Date, actor?: string, user?: Ac
         attachmentCount: task.attachmentCount,
         runNotificationLevel: task.runNotificationLevel,
         sourceThreadId: task.sourceThreadId,
+        roleId: task.roleId,
       },
     ),
     "touchTask result",
@@ -121,6 +122,7 @@ export function completeTaskEntity({ task, now, actor, overrideBlockedBy, user }
       attachmentCount: task.attachmentCount,
       runNotificationLevel: task.runNotificationLevel,
       sourceThreadId: task.sourceThreadId,
+      roleId: task.roleId,
     },
   );
   return parseOrThrow(TaskSchema, next, "completeTask result");

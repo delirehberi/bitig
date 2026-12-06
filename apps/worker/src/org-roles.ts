@@ -17,6 +17,16 @@ import type { D1OrgRoleStore } from "@bitig/storage-d1";
 
 export type OrgRoleAction = "merge" | "ignore" | "reset";
 
+/** The role content a run starts with, and the template/override versions it came from (#BIT-231). */
+export interface RunRole {
+  readonly templateId: string;
+  readonly name: string;
+  readonly systemPrompt: string;
+  readonly defaultRunProfile: string;
+  readonly templateVersion: number;
+  readonly forkedFromVersion: number;
+}
+
 interface RoleEntry {
   readonly template: RoleTemplate;
   readonly record: OrgRoleRecord;
@@ -54,6 +64,26 @@ async function viewOf(store: D1OrgRoleStore, { template, record }: RoleEntry): P
 export async function listOrgRoles(store: D1OrgRoleStore, orgId: string, now: number): Promise<OrgRoleView[]> {
   const entries = await loadRoleEntries(store, orgId, now);
   return Promise.all(entries.map((entry) => viewOf(store, entry)));
+}
+
+/** The role a task is assigned to, as this organisation sees it; undefined when the template is unknown. */
+export async function loadRunRole(
+  store: D1OrgRoleStore,
+  orgId: string,
+  templateId: string,
+  now: number,
+): Promise<RunRole | undefined> {
+  const entry = (await loadRoleEntries(store, orgId, now)).find(({ template }) => template.id === templateId);
+  if (!entry) return undefined;
+  const effective = resolveEffectiveRole(entry.template, entry.record);
+  return {
+    templateId,
+    name: effective.content.name,
+    systemPrompt: effective.content.systemPrompt,
+    defaultRunProfile: effective.content.defaultRunProfile,
+    templateVersion: effective.templateVersion,
+    forkedFromVersion: effective.forkedFromVersion,
+  };
 }
 
 export async function updateOrgRole(

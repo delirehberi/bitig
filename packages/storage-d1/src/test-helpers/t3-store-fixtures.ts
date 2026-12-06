@@ -14,6 +14,7 @@ import projectThreadModeMigration from "../../migrations/0037_project_t3_thread_
 import projectThreadManagementMigration from "../../migrations/0038_project_t3_thread_management.sql?raw";
 import distillationMigration from "../../migrations/0040_project_thread_distillation.sql?raw";
 import globalConversationsMigration from "../../migrations/0041_global_conversations.sql?raw";
+import runRoleMigration from "../../migrations/0043_romantic_tarot.sql?raw";
 import { defaultIdGenerator } from "@bitig/core";
 import { type SaveProjectT3ThreadInput } from "../t3-store";
 import { AGENT_RUN_SETUP, THREAD_SETUP } from "./t3-store-schema";
@@ -97,6 +98,7 @@ export async function applyRunOrchestrationMigrations(): Promise<void> {
     projectThreadManagementMigration,
     distillationMigration,
     globalConversationsMigration,
+    runRoleMigration,
   );
 }
 

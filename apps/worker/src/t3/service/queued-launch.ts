@@ -13,6 +13,7 @@ import { publishRun, publishRunChild, type T3ServiceDeps } from "./deps";
 import { persistLiveGitMetadata } from "./git-metadata";
 import { launchThreadOrRecordLimit } from "./launch-now";
 import { isQueuedThreadId, type QueuedLaunchPayload } from "./queue-payloads";
+import { findTaskRunRole } from "./run-role";
 import { finishDelivered, markAttempted, type QueuedDelivery } from "./queued-delivery";
 import { assertRootWorkspaceFree } from "./root-workspace";
 import {
@@ -62,6 +63,7 @@ async function resolveDeliverySelection(
   const task = await deps.storage.getTask(claimed.task_id);
   if (!task) return payload;
   const { projectId } = task;
+  const role = await findTaskRunRole(deps, task, now);
   const resolved = payload.settleThreadId
     ? queuedRunSelection(payload)
     : await resolveTaskLaunchRunSelection(deps, {
@@ -70,6 +72,7 @@ async function resolveDeliverySelection(
         hostId,
         ...explicitModelChoice(payload),
         level: payload.explicitLevel,
+        roleDefaultLevel: role?.defaultRunProfile,
         now,
       });
   return toLaunchSelection(
@@ -146,6 +149,13 @@ async function startQueuedThread(
     workspaceStrategy,
     parentTaskId,
     hierarchyMode: payload.hierarchyMode ?? deps.hierarchyMode ?? DEFAULT_HIERARCHY_MODE,
+    ...(payload.roleId
+      ? {
+          roleId: payload.roleId,
+          roleTemplateVersion: payload.roleTemplateVersion,
+          roleForkedFromVersion: payload.roleForkedFromVersion,
+        }
+      : {}),
     startedBy: payload.actor,
     startedAt: now,
     updatedAt: now,

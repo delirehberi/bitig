@@ -43,6 +43,7 @@ const STATEMENTS = [
     \`depends_on\` text,
     \`run_notification_level\` text,
     \`source_thread_id\` text,
+    \`role_id\` text,
     \`parent_id\` text,
     \`number\` integer,
     \`started_at\` integer,

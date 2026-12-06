@@ -38,6 +38,8 @@ interface TaskBoardProps {
   readonly hierarchyMode?: HierarchyMode | undefined;
   readonly onView: (task: Task) => void;
   readonly onEdit: (task: Task) => void;
+  /** Assigns or unassigns the task's role (#BIT-231). */
+  readonly onRoleChange?: ((task: Task, roleId: string | null) => unknown) | undefined;
   readonly onDelete: (task: Task) => void;
   readonly onComplete: (task: Task) => void;
   readonly onStatusChange: (task: Task, status: TaskStatus) => void;
@@ -93,6 +95,7 @@ function buildBoardCardContext(
       showProject: props.showProject ?? true,
       onView: props.onView,
       onEdit: props.onEdit,
+      onRoleChange: props.onRoleChange,
       onDelete: props.onDelete,
       onComplete: props.onComplete,
       onStatusChange: props.onStatusChange,

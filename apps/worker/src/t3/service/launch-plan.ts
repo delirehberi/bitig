@@ -7,10 +7,12 @@ import {
 } from "@bitig/core";
 import type { T3McpClient } from "../client/client";
 import type { LaunchT3ThreadInput } from "../client/launch";
+import type { RunRole } from "../../org-roles";
 import { applyProviderAvailability } from "../provider-availability";
 import type { T3ServiceDeps } from "./deps";
 import type { LaunchTarget, LaunchTaskInT3Options } from "./launch-target";
 import { loadPromptContext } from "./prompt-context";
+import { type RunRoleFields, runRoleFields, withRolePrompt } from "./run-role";
 import {
   type LaunchSelection,
   launchSelectionColumns,
@@ -26,6 +28,7 @@ export interface LaunchPlan {
   readonly runId: string;
   readonly actor: string;
   readonly selection: LaunchSelection;
+  readonly role: RunRoleFields;
   /** The thread without its model and request ID. */
   readonly thread: Pick<
     LaunchT3ThreadInput,
@@ -62,8 +65,9 @@ export async function resolveLaunchSelection(
   deps: T3ServiceDeps,
   target: LaunchTarget,
   options: LaunchTaskInT3Options,
-  mcpClient: T3McpClient | undefined,
+  resolution: { readonly mcpClient: T3McpClient | undefined; readonly role: RunRole | undefined },
 ): Promise<LaunchSelection> {
+  const { mcpClient, role } = resolution;
   const { hostId, now } = target;
   const { id: taskId, projectId } = target.task;
   const { providerInstanceId, model, options: modelOptions, level } = options;
@@ -75,6 +79,7 @@ export async function resolveLaunchSelection(
     model,
     options: modelOptions,
     level,
+    roleDefaultLevel: role?.defaultRunProfile,
     now,
   });
   return toLaunchSelection(
@@ -99,6 +104,7 @@ export function planLaunch(
   resolved: {
     readonly promptContext: LaunchPromptContext;
     readonly selection: LaunchSelection;
+    readonly role: RunRole | undefined;
     readonly reservation: { readonly runId: string; readonly clientRequestId: string } | undefined;
   },
 ): LaunchPlan {
@@ -117,9 +123,10 @@ export function planLaunch(
     runId,
     actor: (options.actor?.trim() ?? "") || "t3",
     selection,
+    role: runRoleFields(resolved.role),
     thread: {
       title,
-      prompt,
+      prompt: withRolePrompt(resolved.role, prompt),
       workspaceStrategy,
       ...(parent ? umbrellaWorktree(parent) : {}),
       branch,
@@ -144,6 +151,7 @@ export function launchRunColumns(plan: LaunchPlan) {
     workspaceStrategy,
     parentTaskId: parent?.task.id,
     hierarchyMode,
+    ...plan.role,
     startedBy: plan.actor,
     startedAt: now,
     updatedAt: now,

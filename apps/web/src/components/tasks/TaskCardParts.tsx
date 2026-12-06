@@ -7,6 +7,8 @@ import { UmbrellaProgressBadge } from "./UmbrellaProgressBadge";
 import { TaskRunBadge } from "./TaskRunBadge";
 import type { taskRunBadge } from "./task-run-liveness";
 import { useRunProfiles } from "../../domain/run-profiles";
+import { useRoleOptions } from "../../domain/task-roles";
+import { TaskRoleSelect } from "./TaskRoleSelect";
 import type { FeedbackTaskControls } from "./feedback-task-controls";
 
 export { TaskCardFooter } from "./TaskCardFooter";
@@ -142,6 +144,20 @@ interface TaskCardHeaderProps {
   readonly onReorder?: ((direction: -1 | 1) => void) | undefined;
   readonly onEdit: (task: Task) => void;
   readonly onDelete: (task: Task) => void;
+  readonly onRoleChange?: ((task: Task, roleId: string | null) => unknown) | undefined;
+}
+
+function CardRoleSelect({ task, onRoleChange }: Pick<TaskCardHeaderProps, "task" | "onRoleChange">) {
+  const roles = useRoleOptions();
+  if (!onRoleChange) return null;
+  return (
+    <TaskRoleSelect
+      roleId={task.roleId}
+      roles={roles}
+      disabled={task.status === "archived"}
+      onChange={(roleId) => onRoleChange(task, roleId)}
+    />
+  );
 }
 
 function TaskCardHeaderChips(props: Omit<TaskCardHeaderProps, "onReorder" | "onEdit" | "onDelete">) {
@@ -180,6 +196,7 @@ function TaskCardHeaderChips(props: Omit<TaskCardHeaderProps, "onReorder" | "onE
         </span>
       )}
       <RunLevelChip profile={runProfiles.profileFor(task.id)} levels={runProfiles.levels} />
+      <CardRoleSelect task={task} onRoleChange={props.onRoleChange} />
       <UmbrellaProgressBadge progress={props.umbrellaProgress} />
       {props.runBadge !== undefined && <TaskRunBadge badge={props.runBadge} now={props.effectiveNow} />}
     </div>

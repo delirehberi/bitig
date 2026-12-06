@@ -34,6 +34,7 @@ function queuedLaunchPayload(plan: LaunchPlan, existingRun: AgentRun | undefined
         }
       : {}),
     hierarchyMode,
+    ...plan.role,
     actor: plan.actor,
   };
 }

@@ -36,6 +36,7 @@ import {
   WEBHOOK_TOKEN_PATTERN,
 } from "./constants";
 import { IdSchema, TaskActorSchema, TimestampSchema } from "./checkpoint-schemas";
+import { RoleTemplateIdSchema } from "./role-template-seeds";
 
 // ---------------------------------------------------------------------------
 // Primitives
@@ -259,6 +260,8 @@ export const TaskSchema = z.strictObject({
   runNotificationLevel: RunNotificationLevelSchema.exactOptional(),
   /** Conversation (project T3 thread) the task was drafted in; set once at creation (#BIT-275). */
   sourceThreadId: SourceThreadIdSchema.exactOptional(),
+  /** Role template the task is assigned to; omitted when unassigned (#BIT-231). */
+  roleId: RoleTemplateIdSchema.exactOptional(),
 });
 
 /** A note on a task. Comments are never edited: they are added and deleted. */

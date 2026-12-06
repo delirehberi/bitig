@@ -43,6 +43,7 @@ function ConnectedTaskDetailModal({ state }: { readonly state: WorkspaceState })
       onNeedsHumanResolve={(t) => void updateTask(t.id, { needsHuman: null })}
       onApprove={(t) => void updateTask(t.id, { pendingApproval: null, status: "todo" })}
       onNotificationLevelChange={(t, runNotificationLevel) => updateTask(t.id, { runNotificationLevel })}
+      onRoleChange={(t, roleId) => updateTask(t.id, { roleId })}
       onMoveToBacklog={(t) => void updateTask(t.id, { pendingApproval: true, status: "todo" })}
       storage={storage}
       links={viewTask && mentionIndex ? mentionIndex.linksFor(viewTask) : undefined}

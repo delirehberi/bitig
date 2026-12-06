@@ -10,6 +10,7 @@ import {
   RESOURCE_URL_MAX,
 } from "./constants";
 import { IdSchema } from "./checkpoint-schemas";
+import { RoleTemplateIdSchema } from "./role-template-seeds";
 import {
   DueDateSchema,
   TaskStatusSchema,
@@ -96,6 +97,8 @@ export const CreateTaskInputSchema = z.strictObject({
   runNotificationLevel: RunNotificationLevelSchema.optional(),
   /** Conversation the task was drafted in (#BIT-275); not patchable afterwards. */
   sourceThreadId: SourceThreadIdSchema.optional(),
+  /** Role template the task is assigned to (#BIT-231). */
+  roleId: RoleTemplateIdSchema.optional(),
 });
 
 /** `undefined` (or a missing key) leaves a field unchanged; `null` clears an
@@ -123,6 +126,8 @@ export const UpdateTaskInputSchema = z
     dependsOn: DependsOnSchema.nullable().optional(),
     /** Per-task run-event notification level; `null` resets to inherit from project. */
     runNotificationLevel: RunNotificationLevelSchema.nullable().optional(),
+    /** Role template the task is assigned to; `null` unassigns it (#BIT-231). */
+    roleId: RoleTemplateIdSchema.nullable().optional(),
   })
   .refine(hasAnyDefinedField, { message: EMPTY_PATCH_MESSAGE })
   .transform((patch): typeof patch =>

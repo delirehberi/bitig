@@ -34,6 +34,8 @@ export const tasks = sqliteTable(
     runNotificationLevel: text("run_notification_level").$type<RunNotificationLevel>(),
     /** Conversation the task was drafted in (#BIT-275). */
     sourceThreadId: text("source_thread_id"),
+    /** Role template the task is assigned to (#BIT-231). */
+    roleId: text("role_id"),
     number: integer("number"),
     startedAt: integer("started_at"),
     completedAt: integer("completed_at"),

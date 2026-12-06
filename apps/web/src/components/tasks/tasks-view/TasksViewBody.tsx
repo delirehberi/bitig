@@ -140,6 +140,7 @@ function ActiveTaskDetailModal(props: TasksViewDialogsProps) {
       }}
       onApprove={props.onApprove}
       onNotificationLevelChange={(t, runNotificationLevel) => props.onUpdateTask(t.id, { runNotificationLevel })}
+      onRoleChange={(t, roleId) => props.onUpdateTask(t.id, { roleId })}
       onMoveToBacklog={props.onMoveToBacklog}
       storage={props.storage}
       feedbackApi={props.feedbackApi}

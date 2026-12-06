@@ -68,6 +68,7 @@ export function applyTaskPatch({ task, patch, now, actor, overrideBlockedBy, use
       attachmentCount: task.attachmentCount,
       runNotificationLevel: resolveClearable(task.runNotificationLevel, parsed.runNotificationLevel),
       sourceThreadId: task.sourceThreadId,
+      roleId: resolveClearable(task.roleId, parsed.roleId),
     },
   );
   return parseOrThrow(TaskSchema, next, "updateTask result");

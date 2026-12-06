@@ -3,9 +3,15 @@ import type { RunLevel } from "./levels";
 import type { RunProfileSource, TaskRunProfile } from "./profile";
 
 export type RunSelectionSource =
-  "explicit" | "explicit_level" | "profile_override" | "profile_level" | "project_default_level" | "default";
+  | "explicit"
+  | "explicit_level"
+  | "profile_override"
+  | "profile_level"
+  | "role_default_level"
+  | "project_default_level"
+  | "default";
 
-type RunSelectionSkipRule = "explicit_level" | "profile_level" | "project_default_level";
+type RunSelectionSkipRule = "explicit_level" | "profile_level" | "role_default_level" | "project_default_level";
 
 type RunSelectionSkipReason = "unknown_level" | "unmapped_level";
 
@@ -29,6 +35,8 @@ export interface ResolveRunSelectionInput {
   readonly explicitLevel?: string | null | undefined;
   /** The task's stored run profile, if any. */
   readonly profile?: Pick<TaskRunProfile, "level" | "effort" | "selection" | "source"> | null | undefined;
+  /** The assigned role's default run level key (#BIT-231); a hint that only applies when the task has no profile level. */
+  readonly roleDefaultLevel?: string | null | undefined;
   /** The project's default run level key, if configured. */
   readonly projectDefaultLevel?: string | null | undefined;
   /** The organisation's configured run levels (with model selections mapped for the target host). */
@@ -76,8 +84,9 @@ function isValidSelection(selection: T3ModelSelection | null | undefined): selec
  * 2. `explicitLevel`: an explicit level key in the call (if provided).
  * 3. `profile.selection`: the task run profile's explicit model override.
  * 4. `profile.level`: the task run profile's level key.
- * 5. `projectDefaultLevel`: the project's default level key.
- * 6. Nothing (`selection: undefined`, `source: "default"`), meaning the T3 default.
+ * 5. `roleDefaultLevel`: the assigned role's level, only when the profile names no level.
+ * 6. `projectDefaultLevel`: the project's default level key.
+ * 7. Nothing (`selection: undefined`, `source: "default"`), meaning the T3 default.
  *
  * A level key that no longer exists in `levels`, or a level with no `selection` mapped,
  * records a `SkippedRunSelectionRule` and falls through to the next rule.
@@ -94,6 +103,7 @@ export function resolveRunSelection(input: ResolveRunSelectionInput): ResolvedRu
     tryLevelRule(input.explicitLevel, "explicit_level", context) ??
     resolveProfileSelection(input.profile) ??
     tryLevelRule(input.profile?.level, "profile_level", context, input.profile) ??
+    tryRoleLevelRule(input, context) ??
     tryLevelRule(input.projectDefaultLevel, "project_default_level", context) ?? { source: "default" as const };
   const firstSkip = skipped[0];
   return { ...selected, skipped, ...(firstSkip ? { skippedReason: firstSkip.message } : {}) };
@@ -148,6 +158,12 @@ function applyProfileEffort(selection: T3ModelSelection, effort: string | undefi
   if (currentOption) options[effortIndex] = { id: currentOption.id, value: trimmedEffort };
   else options.push({ id: "effort", value: trimmedEffort });
   return { ...selection, options };
+}
+
+/** The role's level is a hint, so it never overrides a task's own profile level (#BIT-231). */
+function tryRoleLevelRule(input: ResolveRunSelectionInput, context: LevelRuleContext): SelectionResult | undefined {
+  if (input.profile?.level) return undefined;
+  return tryLevelRule(input.roleDefaultLevel, "role_default_level", context);
 }
 
 function tryLevelRule(

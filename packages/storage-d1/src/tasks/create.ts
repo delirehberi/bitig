@@ -40,7 +40,7 @@ async function insertChildTask(ctx: D1Context, task: Task): Promise<number> {
       due_date, priority, labels, "order", checklist, needs_human,
       pending_approval, depends_on, run_notification_level, number, started_at, completed_at,
       created_by, started_by, completed_by, updated_by, activity,
-      source_thread_id,
+      source_thread_id, role_id,
       created_at, updated_at
     )
     SELECT
@@ -48,7 +48,7 @@ async function insertChildTask(ctx: D1Context, task: Task): Promise<number> {
       ${row.dueDate}, ${row.priority}, ${jsonText(row.labels)}, ${row.order}, ${jsonText(row.checklist)}, ${row.needsHuman},
       ${row.pendingApproval ? 1 : null}, ${jsonText(row.dependsOn)}, ${row.runNotificationLevel}, ${row.number}, ${row.startedAt}, ${row.completedAt},
       ${row.createdBy}, ${row.startedBy}, ${row.completedBy}, ${row.updatedBy}, ${jsonText(row.activity)},
-      ${row.sourceThreadId},
+      ${row.sourceThreadId}, ${row.roleId},
       ${row.createdAt}, ${row.updatedAt}
     WHERE EXISTS (
       SELECT 1 FROM projects pr

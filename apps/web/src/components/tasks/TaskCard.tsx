@@ -22,6 +22,8 @@ interface TaskCardProps {
   readonly onViewParent?: (() => void) | undefined;
   readonly onView: (task: Task) => void;
   readonly onEdit: (task: Task) => void;
+  /** Assigns or unassigns the task's role (#BIT-231); omit to hide the picker. */
+  readonly onRoleChange?: ((task: Task, roleId: string | null) => unknown) | undefined;
   readonly onDelete: (task: Task) => void;
   readonly onComplete: (task: Task) => void;
   readonly onStatusChange: (task: Task, status: TaskStatus) => void;
@@ -238,6 +240,7 @@ function TaskCardBody({
         effectiveNow={effectiveNow}
         onReorder={props.onReorder}
         onEdit={props.onEdit}
+        onRoleChange={props.onRoleChange}
         onDelete={props.onDelete}
       />
       <TaskCardTitleRow

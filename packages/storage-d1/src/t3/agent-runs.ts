@@ -38,6 +38,10 @@ export interface SaveAgentRunInput {
   parentTaskId?: string | undefined;
   /** Hierarchy semantics active when this run was launched (`legacy` vs `explicit`, #BIT-195). */
   hierarchyMode?: HierarchyMode | undefined;
+  /** The role template the task ran with, and the versions its content came from (#BIT-231). */
+  roleId?: string | undefined;
+  roleTemplateVersion?: number | undefined;
+  roleForkedFromVersion?: number | undefined;
   startedBy?: TaskActor | undefined;
   startedAt: number;
   updatedAt: number;
@@ -84,6 +88,9 @@ function launchColumns(input: SaveAgentRunInput, hostId: string | undefined): Om
     // A new launch never waits on a child yet; a relaunch drops any earlier wait.
     waitingForTaskId: null,
     hierarchyMode: orNull(input.hierarchyMode),
+    roleId: orNull(input.roleId),
+    roleTemplateVersion: orNull(input.roleTemplateVersion),
+    roleForkedFromVersion: orNull(input.roleForkedFromVersion),
     startedBy: orNull(input.startedBy),
     startedAt: input.startedAt,
     updatedAt: input.updatedAt,

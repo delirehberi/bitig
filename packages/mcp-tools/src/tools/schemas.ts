@@ -24,6 +24,8 @@ export const DEPENDS_ON_DESCRIPTION =
   "Tasks this task depends on, as task IDs or ticket codes (e.g. ['BIT-1', 'BIT-2']). It cannot be started or completed until they are done or archived. Set it when breaking work into ordered tasks.";
 export const SOURCE_THREAD_ID_DESCRIPTION =
   "ID of the Bitig conversation this task is drafted in. Pass it when the conversation prompt gives you one, so the draft shows up there for review.";
+export const ROLE_ID_DESCRIPTION =
+  "Role template ID the task is assigned to. The role's prompt starts the task's T3 thread when it is launched with start_t3_thread.";
 export const PROJECT_REF = z.string().min(1).describe("Project ID or project key, e.g. BIT");
 export const KEY_DESCRIPTION =
   "Project key for ticket codes (BIT in BIT-12): 2-10 letters or digits starting with a letter, unique across projects.";
