@@ -56,5 +56,22 @@ export default tseslint.config(
       "react-refresh/only-export-components": ["error", { allowConstantExport: true }],
     },
   },
+  {
+    files: ["**/*.{ts,tsx}"],
+    rules: {
+      "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],
+      "max-lines-per-function": ["error", { max: 50, skipBlankLines: true, skipComments: true }],
+      "max-depth": ["error", 3],
+      complexity: ["error", 10],
+      "max-params": ["error", 4],
+    },
+  },
+  {
+    // describe() callbacks always exceed the function limit; test files keep the file-size limit.
+    files: ["**/*.{test,spec}.{ts,tsx}", "apps/*/test/**"],
+    rules: {
+      "max-lines-per-function": "off",
+    },
+  },
 );
 

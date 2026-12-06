@@ -17,7 +17,7 @@ NODE_ENV_SETUP := if [ -z "$$CI" ] && [ -s "$(NVM_SCRIPT)" ]; then source "$(NVM
 # Local Worker credentials; the browser tests sign in with them.
 WORKER_DEV_VARS := apps/worker/.dev.vars
 
-.PHONY: help install lockfile version bump-major bump-minor bump-patch release-major release-minor release-patch dev migrate-local migrate-remote build test e2e lint typecheck check deploy clean
+.PHONY: help install lockfile version bump-major bump-minor bump-patch release-major release-minor release-patch dev migrate-local migrate-remote build test e2e lint lint-prune typecheck check deploy clean
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -74,6 +74,9 @@ e2e: ## Run browser lifecycle tests against the local dev stack
 
 lint: ## Lint the whole workspace
 	@$(NODE_ENV_SETUP) pnpm run lint
+
+lint-prune: ## Remove eslint-suppressions.json entries for violations that were fixed
+	@$(NODE_ENV_SETUP) pnpm exec eslint . --prune-suppressions
 
 typecheck: ## Typecheck the whole workspace (tsc -b)
 	@$(NODE_ENV_SETUP) pnpm run typecheck
