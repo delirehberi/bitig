@@ -1,0 +1,2093 @@
+[
+  {
+    "name": "list_projects",
+    "description": "List projects in Bitig storage, optionally filtered by archived status",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "archived": {
+          "description": "false lists only active projects, true lists only archived projects; omit for all",
+          "type": "boolean"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "create_project",
+    "description": "Create a new project, optionally bound to an existing folder on a selected T3 Code host. Returns project details and the .bitig link content to save in the workspace root.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "paid",
+            "hobby",
+            "open_source",
+            "personal",
+            "internal"
+          ]
+        },
+        "resources": {
+          "description": "Links to outside resources in order, each { type, label, url }. type is repository, issue_tracker, design, documentation or other; url must be http(s). To add, edit or remove a link, send the full edited list.",
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "repository",
+                  "issue_tracker",
+                  "design",
+                  "documentation",
+                  "other"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 2048,
+                "format": "uri"
+              }
+            },
+            "required": [
+              "type",
+              "label",
+              "url"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "key": {
+          "description": "Project key for ticket codes (BIT in BIT-12): 2-10 letters or digits starting with a letter, unique across projects. Derived from the name when omitted.",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+        },
+        "hostId": {
+          "description": "Optional ID of the connected T3 Code host to bind the project to when workspaceRoot is provided.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "workspaceRoot": {
+          "description": "Existing folder path on the selected T3 host (e.g. /var/www/my-project or ~/www/my-project) to register and link.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "update_project",
+    "description": "Update project metadata (name, description, kind, resources, key, archived), or attach/reattach/detach a T3 host folder (workspaceRoot, hostId, force)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "paid",
+            "hobby",
+            "open_source",
+            "personal",
+            "internal"
+          ]
+        },
+        "resources": {
+          "description": "Links to outside resources in order, each { type, label, url }. type is repository, issue_tracker, design, documentation or other; url must be http(s). To add, edit or remove a link, send the full edited list. Replaces the whole list; null or [] removes it.",
+          "anyOf": [
+            {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "repository",
+                      "issue_tracker",
+                      "design",
+                      "documentation",
+                      "other"
+                    ]
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "type",
+                  "label",
+                  "url"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "key": {
+          "description": "Project key for ticket codes (BIT in BIT-12): 2-10 letters or digits starting with a letter, unique across projects. Changing it changes every task's code in the project.",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+        },
+        "archived": {
+          "description": "true archives the project; false or null recovers/unarchives it.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "hostId": {
+          "description": "Selected T3 host ID when attaching or reattaching workspaceRoot, or null to detach the project from its host.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workspaceRoot": {
+          "description": "Existing folder path on the selected T3 host to attach/reattach, or null to detach the project from its host without touching host files.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "force": {
+          "description": "Pass true when detaching (workspaceRoot: null) to forward force=true to t3_project_delete once Bitig verifies no sessions are active.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "delete_project",
+    "description": "Permanently delete a project and all its tasks",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "list_tasks",
+    "description": "List tasks with their ticket codes, optionally filtered by project ID or key, to the tasks that need a human, to the tasks awaiting approval, or to blocked tasks. A blocked task lists the codes of its unfinished dependencies in blockedBy and cannot be started or completed until they are done or archived.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Project ID or project key, e.g. BIT"
+        },
+        "needsHuman": {
+          "description": "true lists only tasks waiting on a person, false only tasks that are not",
+          "type": "boolean"
+        },
+        "pendingApproval": {
+          "description": "true lists only tasks awaiting a person's approval, false only approved tasks",
+          "type": "boolean"
+        },
+        "blocked": {
+          "description": "true lists only tasks waiting on unfinished dependencies, false only tasks that are not",
+          "type": "boolean"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "next_task",
+    "description": "Pick up project work without listing its history. Returns up to three in-progress tasks (latest touch first), three actionable todo tasks (canonical order), overlapping live gate counts, and bounded description, checklist, recent comments and latest checkpoint for the primary ungated task. Archived projects have no actionable work. Text ending in … and omitted counts indicate truncation; use get_task or resume_from_checkpoint for full context. A checkpoint never overrides approval, dependencies or needsHuman.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Project ID or project key, e.g. BIT"
+        }
+      },
+      "required": [
+        "projectId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_task",
+    "description": "Get a task by its ID or ticket code (e.g. BIT-12), with its comments and attachments oldest first, its runProfile and resolved model selection, explicit parent and direct children, the tasks it mentions (#BIT-12 in its description, subtasks or comments) as mentions, the tasks that mention it as mentionedIn, the tasks it depends on as dependsOn, the tasks that depend on it as dependents, and the unfinished ones it waits on as blockedBy",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "add_task",
+    "description": "Add a new task to a project in Backlog (status todo, awaiting approval). The result's code (e.g. BIT-12) names the task from then on. The task cannot be started or completed until a person approves it, nor while any task in dependsOn is unfinished.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Project ID or project key, e.g. BIT"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "description": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "const": "todo"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "dueDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "trivial",
+            "low",
+            "medium",
+            "high",
+            "urgent"
+          ]
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "order": {
+          "type": "number"
+        },
+        "checklist": {
+          "description": "Subtasks in order, each { text, done }. To check, rename, reorder, add or remove an item, send the full edited list.",
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "done": {
+                "type": "boolean"
+              },
+              "startedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "completedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "text",
+              "done"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "needsHuman": {
+          "description": "Set when the task is blocked on a person: say what you need from them (a decision, an approval, access, an answer). The task then shows as needing a human until it is cleared.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "parentId": {
+          "description": "Optional explicit same-project parent task ID or ticket code (e.g. BIT-10)",
+          "type": "string",
+          "minLength": 1
+        },
+        "dependsOn": {
+          "description": "Tasks this task depends on, as task IDs or ticket codes (e.g. ['BIT-1', 'BIT-2']). It cannot be started or completed until they are done or archived. Set it when breaking work into ordered tasks.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task ID or ticket code, e.g. BIT-12"
+          }
+        },
+        "runProfile": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "description": "Organisation run level key (call list_run_levels to inspect valid keys), e.g. 'cheap', 'standard', 'strong'",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$"
+            },
+            "effort": {
+              "description": "Optional effort value supported by the level's model, e.g. 'low', 'medium', 'high'",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "selection": {
+              "description": "Optional explicit model selection override ({ providerInstanceId, model, options })",
+              "type": "object",
+              "properties": {
+                "providerInstanceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "options": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "providerInstanceId",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            "touches": {
+              "description": "Relative repository path globs this task modifies, e.g. ['packages/core/**']",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "parallelSafe": {
+              "description": "Whether this task is safe to run in parallel alongside sibling tasks when touched paths do not overlap",
+              "type": "boolean"
+            },
+            "reason": {
+              "description": "Brief explanation for why this level and profile were chosen",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "additionalProperties": false,
+          "description": "Optional run profile for the task: { level, effort, touches, parallelSafe, reason }. Stored with source 'agent' and never overwrites a profile set manually by a person."
+        },
+        "sourceThreadId": {
+          "description": "ID of the Bitig conversation this task is drafted in. Pass it when the conversation prompt gives you one, so the draft shows up there for review.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "projectId",
+        "title"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "update_task",
+    "description": "Update task fields (set null to clear optional fields). Moving a task to another project gives it a new code there, and is refused while the task has a parent or children. Moving it to in_progress or done is refused while it awaits approval or any task it depends on is unfinished.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Project ID or project key, e.g. BIT"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "description": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "todo",
+            "in_progress",
+            "done",
+            "archived"
+          ]
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "dueDate": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "trivial",
+                "low",
+                "medium",
+                "high",
+                "urgent"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "labels": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "order": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "checklist": {
+          "description": "Subtasks in order, each { text, done }. To check, rename, reorder, add or remove an item, send the full edited list. Replaces the whole list; null or [] removes it.",
+          "anyOf": [
+            {
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "done": {
+                    "type": "boolean"
+                  },
+                  "startedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "completedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "text",
+                  "done"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "needsHuman": {
+          "description": "Set when the task is blocked on a person: say what you need from them (a decision, an approval, access, an answer). The task then shows as needing a human until it is cleared. null clears it when resolved manually or when a person's comment explicitly states it is resolved.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parentId": {
+          "description": "Explicit same-project parent task ID or ticket code, or null to detach from current parent.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "description": "Task ID or ticket code, e.g. BIT-12"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dependsOn": {
+          "description": "Tasks this task depends on, as task IDs or ticket codes (e.g. ['BIT-1', 'BIT-2']). It cannot be started or completed until they are done or archived. Set it when breaking work into ordered tasks. Replaces the whole list; null or [] removes it.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Task ID or ticket code, e.g. BIT-12"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runProfile": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "description": "Organisation run level key (call list_run_levels to inspect valid keys), e.g. 'cheap', 'standard', 'strong'",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$"
+            },
+            "effort": {
+              "description": "Optional effort value supported by the level's model, e.g. 'low', 'medium', 'high'",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "selection": {
+              "description": "Optional explicit model selection override ({ providerInstanceId, model, options })",
+              "type": "object",
+              "properties": {
+                "providerInstanceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "options": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "providerInstanceId",
+                "model"
+              ],
+              "additionalProperties": false
+            },
+            "touches": {
+              "description": "Relative repository path globs this task modifies, e.g. ['packages/core/**']",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "parallelSafe": {
+              "description": "Whether this task is safe to run in parallel alongside sibling tasks when touched paths do not overlap",
+              "type": "boolean"
+            },
+            "reason": {
+              "description": "Brief explanation for why this level and profile were chosen",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "additionalProperties": false,
+          "description": "Optional run profile for the task: { level, effort, touches, parallelSafe, reason }. Stored with source 'agent' and never overwrites a profile set manually by a person."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "set_plan",
+    "description": "Write the run plan as the task's checklist, one unchecked step per entry, in order. Only an empty checklist can be written: a checklist that already has steps, from a person or an earlier run, is never replaced. Work against those steps, and ask a person before changing them.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "task": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        },
+        "steps": {
+          "minItems": 1,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "description": "Plan steps in order, one short sentence each"
+        }
+      },
+      "required": [
+        "task",
+        "steps"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "set_plan_step",
+    "description": "Set one step of the task's checklist (the run plan) to todo, doing, done or skipped without resending the list. index is the 1-based position in the checklist. doing stamps the start time; done and skipped stamp the finish time. skipped is stored as a finished step, so pass a note saying why; a note is saved as an agent comment on the task.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "task": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "1-based position of the step in the checklist"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "todo",
+            "doing",
+            "done",
+            "skipped"
+          ]
+        },
+        "note": {
+          "description": "Saved as a comment on the task, e.g. why a step was skipped",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        }
+      },
+      "required": [
+        "task",
+        "index",
+        "status"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "report_checks",
+    "description": "Record the final result of a check command (e.g. 'make check', a test run) in the task's run timeline. Call it once per command with the result you end on, not after every attempt; reporting the same command again replaces its result. summary holds the counts, e.g. '640 passed'.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "task": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The command that was run, e.g. 'make check'"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed"
+          ]
+        },
+        "summary": {
+          "description": "Counts or the main failure, e.g. '640 passed'",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "task",
+        "command",
+        "status"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "idempotentHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "request_approval",
+    "description": "Ask a person to approve a risky action before you take it, when the run prompt lists an approval gate for it (deleting files, changing a person-written plan, adding dependencies or migrations, running commands outside the project's known checks). The task then needs a human and the run waits. After calling it, end your turn without taking the action or anything that depends on it, and do not poll: Bitig sends the answer into this thread. On approval take exactly the approved action; on rejection change course.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "task": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        },
+        "gate": {
+          "description": "The approval gate the action falls under",
+          "type": "string",
+          "enum": [
+            "delete_files",
+            "change_plan",
+            "add_dependencies",
+            "run_commands"
+          ]
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Exactly what you will do, e.g. 'Delete apps/web/src/hooks/useStickToBottom.ts and its test'"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Why the action is needed"
+        }
+      },
+      "required": [
+        "task",
+        "action",
+        "reason"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "complete_task",
+    "description": "Mark a task as completed/done (idempotent). Refused while the task awaits approval or any task it depends on is unfinished.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "idempotentHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "delete_task",
+    "description": "Permanently delete a task by ID or ticket code. Refused while the task still has child tasks or an active delegation run.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "backfill_ticket_codes",
+    "description": "Give projects created before ticket codes a key and number their tasks, oldest first. Safe to run again; existing codes never change.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "idempotentHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "list_comments",
+    "description": "List a task's comments, oldest first",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        }
+      },
+      "required": [
+        "taskId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "add_comment",
+    "description": "Add a Markdown comment to a task: context worth keeping for later, a decision, or a question for a person. People answer with comments too.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "author": {
+          "description": "Your name, e.g. claude",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "authorType": {
+          "description": "agent (the default) or human, when relaying a person's own words",
+          "type": "string",
+          "enum": [
+            "human",
+            "agent"
+          ]
+        }
+      },
+      "required": [
+        "taskId",
+        "body"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "save_checkpoint",
+    "description": "Save where you are on a task so work can resume after an interruption. One checkpoint per stepIndex: saving a step again overwrites it. It records progress only and never changes the task's status, approval or needsHuman state. Replies with a short confirmation, not the stored snapshot.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        },
+        "stepIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "PENDING",
+            "IN_PROGRESS",
+            "WAITING_HUMAN_APPROVAL",
+            "COMPLETED",
+            "FAILED"
+          ]
+        },
+        "stateSnapshot": {
+          "type": "object",
+          "properties": {
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "modifiedArtifacts": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            },
+            "decisionsMade": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "blockersOrErrors": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "nextStepInstructions": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "metadata": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "summary",
+            "modifiedArtifacts",
+            "decisionsMade",
+            "nextStepInstructions"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "taskId",
+        "stepIndex",
+        "status",
+        "stateSnapshot"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "idempotentHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "resume_from_checkpoint",
+    "description": "Get what you need to continue a task: its goal, checklist, current approval/needsHuman/dependency gates, a bounded recent history of earlier steps, and the checkpoint to resume from (the latest step, or the given stepIndex). Gates come from live task state, not from the saved snapshot, so check them before acting: you may not start work a person has not approved or that is blocked.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        },
+        "stepIndex": {
+          "description": "Resume from this step instead of the latest",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "taskId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "delete_comment",
+    "description": "Permanently delete a comment by its ID",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "list_attachments",
+    "description": "List a task's file attachments (metadata only), oldest first",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        }
+      },
+      "required": [
+        "taskId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_attachment",
+    "description": "Get a file attachment by ID. Returns decoded UTF-8 text in `content` for Markdown/text files (`.md`, `.txt`, `.json`, `.csv`, `.yaml`, `.xml`) and base64-encoded bytes in `data` plus `downloadUrl` for images and binary files.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "add_attachment",
+    "description": "Attach a file (Markdown, plain text, JSON, CSV, YAML, XML, PDF, image, or archive) to a task. Pass UTF-8 text in `content` for Markdown/text files, or base64-encoded bytes in `data` for binary files.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "File name with extension, e.g. 'spec.md' or 'screenshot.png'"
+        },
+        "mimeType": {
+          "description": "Optional MIME type (inferred from file extension when omitted)",
+          "type": "string"
+        },
+        "content": {
+          "description": "UTF-8 text content for Markdown or text attachments",
+          "type": "string"
+        },
+        "data": {
+          "description": "Base64-encoded file bytes for binary or image attachments",
+          "type": "string"
+        }
+      },
+      "required": [
+        "taskId",
+        "name"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "delete_attachment",
+    "description": "Permanently delete a file attachment by its ID",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "list_webhooks",
+    "description": "List incoming webhooks, optionally filtered by project ID or key",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Project ID or project key, e.g. BIT"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "create_webhook",
+    "description": "Create an incoming webhook endpoint for a project. Returns the webhook including its secret token for POST /webhooks/<token>.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Project ID or project key, e.g. BIT"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "provider": {
+          "description": "generic (default), sentry, jira, or github",
+          "type": "string",
+          "enum": [
+            "generic",
+            "sentry",
+            "jira",
+            "github"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "mapping": {
+          "description": "Optional JSON dot-path mappings from incoming payload fields to task fields, e.g. { title: 'issue.fields.summary', description: 'issue.fields.description', priority: 'issue.fields.priority.name', labels: 'issue.fields.labels' }.",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "priority": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "labels": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "additionalProperties": false
+        },
+        "defaultPriority": {
+          "type": "string",
+          "enum": [
+            "trivial",
+            "low",
+            "medium",
+            "high",
+            "urgent"
+          ]
+        },
+        "defaultLabels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "skipPendingFeedback": {
+          "description": "When true, skips pending feedback tasks for this webhook",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "projectId",
+        "name"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "update_webhook",
+    "description": "Update a webhook's configuration, field mapping, enabled state, or rotate its secret token (regenerateToken: true)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Project ID or project key, e.g. BIT"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "generic",
+            "sentry",
+            "jira",
+            "github"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "mapping": {
+          "description": "Optional JSON dot-path mappings from incoming payload fields to task fields, e.g. { title: 'issue.fields.summary', description: 'issue.fields.description', priority: 'issue.fields.priority.name', labels: 'issue.fields.labels' }.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "priority": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "labels": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "defaultPriority": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "trivial",
+                "low",
+                "medium",
+                "high",
+                "urgent"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "defaultLabels": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "skipPendingFeedback": {
+          "description": "Set true to skip pending feedback tasks; false or null to clear",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "regenerateToken": {
+          "description": "Set true to rotate the secret token",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "delete_webhook",
+    "description": "Permanently delete a webhook by its ID",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "report_t3_git_metadata",
+    "description": "Record Git metadata for the current task run (branch, headSha, worktreePath, dirty / uncommittedChanges, changedPaths, diffStat, pullRequestUrls). Pass the runId from your launch instructions (or your T3 threadId; omit threadId when you only have runId — never substitute a provider-local thread or conversation ID such as CODEX_THREAD_ID). Umbrella sessions must report clean git metadata (branch, headSha, worktreePath, dirty: false) before starting child tasks. Omitted fields preserve saved values; null clears a field and [] clears PR links or changedPaths. Never guess metadata.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+        },
+        "threadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "metadata": {
+          "type": "object",
+          "properties": {
+            "branch": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "headSha": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "worktreePath": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dirty": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "uncommittedChanges": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "changedPaths": {
+              "anyOf": [
+                {
+                  "maxItems": 500,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "diffStat": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "filesChanged": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "insertions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "deletions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "filesChanged",
+                    "insertions",
+                    "deletions"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pullRequestUrls": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2048,
+                "format": "uri"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "taskId",
+        "metadata"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "report_child_merge",
+    "description": "Record that an umbrella task's T3 session merged a finished child task's branch into the umbrella's integration branch (`merged_at` / `merged_sha`). Call this after merging each finished child branch in task order and running `make check`.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "parentTaskId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Umbrella task ID or ticket code (e.g. BIT-183) whose integration branch received the merge"
+        },
+        "childTaskId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Finished child task ID or ticket code (e.g. BIT-190) whose branch was merged"
+        },
+        "mergedSha": {
+          "type": "string",
+          "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$",
+          "description": "Full or short Git commit SHA on the umbrella integration branch after merging the child branch"
+        }
+      },
+      "required": [
+        "parentTaskId",
+        "childTaskId",
+        "mergedSha"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "start_t3_thread",
+    "description": "Launch a T3 Code thread for a task on the connected T3 host. Refused if the task is archived, has pendingApproval: true, has unfinished dependencies in dependsOn, belongs to an unmapped project, or if no T3 host is connected. Moves the task to in_progress and records the T3 thread link. From an umbrella task's T3 session, pass parentTaskId to start a child task (which must have explicit parentId set to parentTaskId in the same project, use workspaceStrategy 'worktree', branch from the umbrella's reported branch/head with no uncommitted changes, stay under the project's max_parallel_children, and have no path overlap with running siblings): the umbrella session then waits (waiting_subagent), so end your turn; Bitig resumes it once every running child in the batch has ended. Checklist items are steps of a task, never child sessions.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Task ID or ticket code, e.g. BIT-12"
+        },
+        "parentTaskId": {
+          "description": "Umbrella task whose T3 session starts this task as a child session, as a task ID or ticket code, e.g. TAS-1. It must have an active T3 session and, in explicit hierarchy mode, match the child task's parentId.",
+          "type": "string",
+          "minLength": 1
+        },
+        "workspaceStrategy": {
+          "description": "Workspace strategy: 'worktree' (default, isolated git worktree; required when parentTaskId is passed) or 'root'",
+          "type": "string",
+          "enum": [
+            "worktree",
+            "root"
+          ]
+        },
+        "providerInstanceId": {
+          "description": "Optional T3 provider instance ID",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "model": {
+          "description": "Optional explicit model slug override to run in T3",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "options": {
+          "description": "Optional model options (e.g. [{ id: 'effort', value: 'high' }]) when overriding the model",
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "level": {
+          "description": "Optional run level key override (call list_run_levels to inspect valid keys), e.g. 'cheap', 'standard', 'strong'",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$"
+        }
+      },
+      "required": [
+        "taskId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "start_ready_children",
+    "description": "Pick the next parallel-safe batch of child tasks for an umbrella task (tasks with explicit parentId set to the umbrella in explicit mode), start them in T3 with worktree isolation branching from the umbrella's reported branch/head and their resolved run profiles, and return what started and why the rest were skipped. Refused until the umbrella has reported clean git metadata (branch, headSha, worktreePath, dirty: false). After starting a batch, end your turn without polling: Bitig resumes the umbrella session once when every running child in the batch has ended.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "parentTaskId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Umbrella task ID or ticket code (e.g. BIT-183) whose T3 session is starting the batch"
+        },
+        "max": {
+          "description": "Optional maximum number of children to start in this call (capped by the project's max_parallel_children)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      },
+      "required": [
+        "parentTaskId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "list_legacy_hierarchy_inventory",
+    "description": "Read-only inventory of legacy inferred parent-child relationships (from run ancestry, mentions, checklists, and reverse dependencies) with provenance and conflict flags so humans can review before importing into explicit task.parentId. Never modifies tasks.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Project ID or project key, e.g. BIT"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "list_run_levels",
+    "description": "List the organisation's ordered run levels (key, label, description, order, and mapped model selection when configured) so agents can choose valid level keys for task runProfile and start_t3_thread.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "suggest_run_profile",
+    "description": "Suggest a run profile (level, effort, touches, parallelSafe, reason, confidence) for a task using the organisation's configured AI router. Stores the suggestion with source 'router' when valid and never overwrites a 'manual' or 'agent' profile.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "description": "Task ID or ticket code, e.g. BIT-12",
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "description": "Alias for taskId",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "plan_work_queue",
+    "description": "Preview how a free-text prompt (or explicit ticket code list) would be parsed and planned into a work queue across projects, lanes, waves and run selections. Makes no writes (does not route or save task profiles, and does not approve or queue tasks). Tasks still pending approval show with classification 'needs_approval' and queueable: false.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000,
+          "description": "Free-text prompt to parse and plan, e.g. 'Start BIT-92 to BIT-102, WOR-1 and KMZ-3'"
+        },
+        "items": {
+          "description": "Optional explicit ticket codes; when given the prompt is not parsed again",
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task ID or ticket code, e.g. BIT-12"
+          }
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "queue_tasks",
+    "description": "Queue the listed tasks as a work queue, from ticket codes (e.g. BIT-92) you plan or choose. The worker rebuilds the plan from these codes. Agents cannot approve tasks: tasks still pending approval are left out of the queue and show as 'needs_approval' in the returned plan, and a person must approve them in Bitig. Returns { queued: false, reason: 'nothing_to_queue', plan } when no listed task can be queued.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000,
+          "description": "The text the queue was planned from; stored on the queue"
+        },
+        "items": {
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task ID or ticket code, e.g. BIT-12"
+          },
+          "description": "Ticket codes to queue in order, e.g. ['BIT-92', 'BIT-93']"
+        }
+      },
+      "required": [
+        "prompt",
+        "items"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "list_work_queues",
+    "description": "List work queues with their entries (position, lane, status, task code and title). Returns open queues only unless includeClosed is true.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeClosed": {
+          "description": "Also list finished and cancelled queues",
+          "type": "boolean"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  }
+]

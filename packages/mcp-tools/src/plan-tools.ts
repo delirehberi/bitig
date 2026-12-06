@@ -16,7 +16,7 @@ import {
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { formatErrorResult, formatSuccessResult } from "./errors";
-import type { McpExtraLike } from "./register";
+import type { McpExtraLike } from "./actor";
 import type { RecordRunMilestones } from "./run-tools";
 
 export interface PlanToolsContext {
