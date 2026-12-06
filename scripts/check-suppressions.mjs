@@ -4,7 +4,7 @@
 //   2. The number of `eslint-disable` directives that name one of the size/complexity rules.
 // Removing suppressions always passes; any increase in either count fails the check.
 // Usage: node scripts/check-suppressions.mjs <base-ref>   (e.g. origin/master)
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -26,6 +26,17 @@ function runGit(args) {
     throw new Error(`git ${args.join(" ")} exited with ${String(result.status)}: ${result.stderr.trim()}`);
   }
   return result.stdout;
+}
+
+function baseHasFile(baseRef, filePath) {
+  const result = spawnSync(GIT_BINARY, ["cat-file", "-e", `${baseRef}:${filePath}`], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (result.error) {
+    throw new Error(`running git cat-file -e ${baseRef}:${filePath}: ${result.error.message}`);
+  }
+  return result.status === 0;
 }
 
 // `git grep` exits 1 when nothing matches; that is an empty result, not a failure.
@@ -64,10 +75,16 @@ function parseSuppressions(source, origin) {
 }
 
 function readBaseSuppressions(baseRef) {
+  if (!baseHasFile(baseRef, SUPPRESSIONS_PATH)) {
+    return {};
+  }
   return parseSuppressions(runGit(["show", `${baseRef}:${SUPPRESSIONS_PATH}`]), `${baseRef}:${SUPPRESSIONS_PATH}`);
 }
 
 function readHeadSuppressions() {
+  if (!existsSync(SUPPRESSIONS_PATH)) {
+    return {};
+  }
   return parseSuppressions(readFileSync(SUPPRESSIONS_PATH, "utf8"), SUPPRESSIONS_PATH);
 }
 

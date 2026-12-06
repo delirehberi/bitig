@@ -68,7 +68,7 @@ export default tseslint.config(
   },
   {
     // describe() callbacks always exceed the function limit; test files keep the file-size limit.
-    files: ["**/*.{test,spec}.{ts,tsx}", "apps/*/test/**"],
+    files: ["**/*.{test,spec}.{ts,tsx}", "apps/*/test/**", "packages/core/src/testing/**"],
     rules: {
       "max-lines-per-function": "off",
     },
