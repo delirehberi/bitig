@@ -36,6 +36,7 @@ import { ChecklistProgressBadge } from "./Checklist";
 import { ApprovalBadge } from "./Approval";
 import { NeedsHumanBadge } from "./NeedsHuman";
 import { BlockedBadge } from "./Blocked";
+import { TaskBasketToggle } from "./TaskBasketToggle";
 import { TaskCode } from "./TaskCode";
 import { T3GitBadges } from "./T3GitBadges";
 import { UmbrellaProgressBadge } from "./UmbrellaProgressBadge";
@@ -315,6 +316,7 @@ export function TaskList({
                 <td className="py-3 px-3 min-w-[200px]">
                   <div className="flex flex-col gap-1">
                     <span className="flex flex-wrap items-center gap-2">
+                      <TaskBasketToggle task={task} project={project} />
                       <TaskCode task={task} project={project} />
                       <button
                         type="button"

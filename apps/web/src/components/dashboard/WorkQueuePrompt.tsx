@@ -1,5 +1,5 @@
 import { ListPlus } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react";
 import type { Project, T3ModelCapability } from "@bitig/core";
 import { useRunProfiles } from "../../domain/run-profiles";
 import { Link } from "../../routing/Link";
@@ -34,6 +34,10 @@ interface WorkQueuePromptProps {
   readonly t3Connected?: boolean | undefined;
   /** Puts the cursor in the prompt once it is shown, e.g. when arriving at `/queue?new=1`. */
   readonly focusOnArrival?: boolean | undefined;
+  /** Ticket codes planned once the T3 host is connected, e.g. from the task basket (#BIT-351). */
+  readonly initialCodes?: readonly string[] | undefined;
+  /** Runs after a queue is confirmed, so the caller can clear the codes it handed over. */
+  readonly onQueued?: (() => void) | undefined;
 }
 
 export const WORK_QUEUE_PLACEHOLDER = "Start BIT-92 to BIT-102, WOR-1 and KMZ-3";
@@ -64,7 +68,14 @@ function confirmedSummary(result: WorkQueueConfirmResult): string {
  * Dashboard prompt (#BIT-205): free text becomes a plan preview through the worker, and one confirm
  * queues the tasks. The typed text is never cleared by a failure, only by a successful queue.
  */
-export function WorkQueuePrompt({ enabled, projects, t3Connected, focusOnArrival = false }: WorkQueuePromptProps) {
+export function WorkQueuePrompt({
+  enabled,
+  projects,
+  t3Connected,
+  focusOnArrival = false,
+  initialCodes,
+  onQueued,
+}: WorkQueuePromptProps) {
   const connection = useT3Connected(enabled, t3Connected);
   const { levels } = useRunProfiles();
   const [prompt, setPrompt] = useState("");
@@ -91,6 +102,19 @@ export function WorkQueuePrompt({ enabled, projects, t3Connected, focusOnArrival
   useEffect(() => {
     if (focusOnArrival && connection === "connected") promptInput.current?.focus();
   }, [focusOnArrival, connection]);
+
+  // The basket's codes are planned once per arrival; editing the basket afterwards does not re-plan.
+  const handedOff = useRef(false);
+  const planHandedOffCodes = useEffectEvent((codes: readonly string[]) => {
+    planCodes(codes);
+  });
+  useEffect(() => {
+    if (handedOff.current || connection !== "connected" || initialCodes === undefined || initialCodes.length === 0) {
+      return;
+    }
+    handedOff.current = true;
+    planHandedOffCodes(initialCodes);
+  }, [connection, initialCodes]);
 
   // Models are only needed once there is a plan to edit; a failure leaves the level selector alone.
   useEffect(() => {
@@ -180,6 +204,7 @@ export function WorkQueuePrompt({ enabled, projects, t3Connected, focusOnArrival
       );
       if (signal.aborted) return;
       setNotice(confirmedSummary(result));
+      onQueued?.();
       setPrompt("");
       setPlan(null);
       setApprovals(new Set());

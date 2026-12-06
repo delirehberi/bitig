@@ -30,6 +30,7 @@ import { ApprovalNote } from "./Approval";
 import { BlockedBadge } from "./Blocked";
 import { NeedsHumanNote } from "./NeedsHuman";
 import { RunApprovalActions } from "./RunApprovalActions";
+import { TaskBasketToggle } from "./TaskBasketToggle";
 import { TaskCode } from "./TaskCode";
 import { T3GitBadges } from "./T3GitBadges";
 import { RunLevelChip } from "./RunLevelChip";
@@ -155,6 +156,7 @@ export function TaskCard({
                 className="size-4 accent-accent focus-visible:outline-focus"
               />
             )}
+            <TaskBasketToggle task={task} project={project} />
             <TaskCode task={task} project={project} />
             {parentLabel &&
               (onViewParent ? (

@@ -37,6 +37,7 @@ import { BlockedTaskDialog, type BlockedStatusChange } from "./components/tasks/
 import { DeleteTaskDialog } from "./components/tasks/DeleteTaskDialog";
 import { TaskDetailModal } from "./components/tasks/TaskDetailModal";
 import { TaskDetailPage } from "./components/tasks/TaskDetailPage";
+import { TaskBasketBar } from "./components/tasks/TaskBasketBar";
 import { TaskModal } from "./components/tasks/TaskModal";
 import { TasksView } from "./components/tasks/TasksView";
 import { WebhooksView } from "./components/webhooks/WebhooksView";
@@ -54,6 +55,7 @@ import { useTasks, type StatusChangeChoice } from "./hooks/useTasks";
 import { useWebhooks } from "./hooks/useWebhooks";
 import { LandingPage } from "./landing/LandingPage";
 import { findTaskByRef } from "./domain/task-ref";
+import { TaskBasketProvider } from "./domain/task-basket-context";
 import { TaskMentionsProvider } from "./domain/task-mentions-context";
 import { RunProfilesProvider } from "./domain/run-profiles-context";
 import { Link } from "./routing/Link";
@@ -686,6 +688,7 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
               </>
             )}
           </main>
+          <TaskBasketBar />
           </RunProfilesProvider>
         </TaskMentionsProvider>
       </div>
@@ -768,7 +771,9 @@ function Dashboard() {
 
   return (
     <FeatureFlagsProvider mode={mode}>
-      <SessionGate mode={mode} health={health} />
+      <TaskBasketProvider enabled={mode === "cloudflare"}>
+        <SessionGate mode={mode} health={health} />
+      </TaskBasketProvider>
     </FeatureFlagsProvider>
   );
 }

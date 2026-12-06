@@ -2,7 +2,16 @@ import type { StorageMode } from "@bitig/core";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_RUN_PROFILES, RunProfilesContext } from "../../domain/run-profiles";
-import { fetchAllWorkQueues, fetchWorkQueues, type WorkQueueView } from "../../services/work-queue";
+import { TASK_BASKET_STORAGE_KEY } from "../../domain/task-basket";
+import { TaskBasketProvider } from "../../domain/task-basket-context";
+import { MemoryStorage } from "../../test/notification-fixtures";
+import {
+  fetchAllWorkQueues,
+  fetchWorkQueues,
+  planWorkQueue,
+  type WorkQueuePlanView,
+  type WorkQueueView,
+} from "../../services/work-queue";
 import type * as WorkQueueService from "../../services/work-queue";
 import { WQ_LEVELS, WQ_PROJECTS } from "../dashboard/work-queue-fixtures";
 import { QueuePage } from "./QueuePage";
@@ -11,6 +20,7 @@ vi.mock("../../services/work-queue", async (importActual) => ({
   ...(await importActual<typeof WorkQueueService>()),
   fetchWorkQueues: vi.fn(),
   fetchAllWorkQueues: vi.fn(),
+  planWorkQueue: vi.fn(),
 }));
 
 vi.mock("../../services/t3", () => ({
@@ -35,17 +45,42 @@ function renderPage({
   focusOnArrival = false,
 }: { mode?: StorageMode; focusOnArrival?: boolean } = {}) {
   return render(
-    <RunProfilesContext.Provider value={{ ...EMPTY_RUN_PROFILES, levels: WQ_LEVELS }}>
-      <QueuePage mode={mode} projects={WQ_PROJECTS} focusOnArrival={focusOnArrival} />
-    </RunProfilesContext.Provider>,
+    <TaskBasketProvider enabled>
+      <RunProfilesContext.Provider value={{ ...EMPTY_RUN_PROFILES, levels: WQ_LEVELS }}>
+        <QueuePage mode={mode} projects={WQ_PROJECTS} focusOnArrival={focusOnArrival} />
+      </RunProfilesContext.Provider>
+    </TaskBasketProvider>,
   );
 }
 
 describe("QueuePage", () => {
+  let storage: MemoryStorage;
+
   beforeEach(() => {
     vi.resetAllMocks();
+    storage = MemoryStorage.install();
     vi.mocked(fetchWorkQueues).mockResolvedValue([]);
     vi.mocked(fetchAllWorkQueues).mockResolvedValue([]);
+    // Planning stays pending: these tests only check what is sent to the planner.
+    vi.mocked(planWorkQueue).mockReturnValue(new Promise<WorkQueuePlanView>(() => undefined));
+  });
+
+  it("plans the task basket's codes when it is opened with Plan queue", async () => {
+    storage.setItem(TASK_BASKET_STORAGE_KEY, JSON.stringify(["BIT-92", "BIT-93"]));
+    renderPage({ focusOnArrival: true });
+    await waitFor(() => {
+      expect(planWorkQueue).toHaveBeenCalledWith(
+        { prompt: "BIT-92, BIT-93", items: ["BIT-92", "BIT-93"] },
+        expect.any(AbortSignal),
+      );
+    });
+  });
+
+  it("leaves the basket unplanned on an ordinary visit to the queue", async () => {
+    storage.setItem(TASK_BASKET_STORAGE_KEY, JSON.stringify(["BIT-92"]));
+    renderPage();
+    await screen.findByRole("region", { name: "Active queues" });
+    expect(planWorkQueue).not.toHaveBeenCalled();
   });
 
   it("shows the Plan work, Active queues, and History sections in Cloudflare mode", async () => {

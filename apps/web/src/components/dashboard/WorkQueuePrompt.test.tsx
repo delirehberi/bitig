@@ -30,12 +30,22 @@ vi.mock("../../services/t3", () => ({
 const HTTP_BAD_GATEWAY = 502;
 const HTTP_CONFLICT = 409;
 
-function renderPrompt(t3Connected = true) {
-  return render(
+interface PromptOptions {
+  readonly initialCodes?: readonly string[];
+  readonly focusOnArrival?: boolean;
+  readonly onQueued?: () => void;
+}
+
+function PromptWithOptions({ t3Connected, ...options }: PromptOptions & { readonly t3Connected: boolean }) {
+  return (
     <RunProfilesContext.Provider value={{ ...EMPTY_RUN_PROFILES, levels: WQ_LEVELS }}>
-      <WorkQueuePrompt enabled projects={WQ_PROJECTS} t3Connected={t3Connected} />
-    </RunProfilesContext.Provider>,
+      <WorkQueuePrompt enabled projects={WQ_PROJECTS} t3Connected={t3Connected} {...options} />
+    </RunProfilesContext.Provider>
   );
+}
+
+function renderPrompt(t3Connected = true, options: PromptOptions = {}) {
+  return render(<PromptWithOptions t3Connected={t3Connected} {...options} />);
 }
 
 function textarea(): HTMLTextAreaElement {
@@ -224,5 +234,32 @@ describe("WorkQueuePrompt", () => {
     expect(within(planRow("BIT-92")).getByText("Already queued")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Queue 0 tasks" })).toBeDisabled();
     expect(textarea()).toHaveValue("Start BIT-92 to BIT-97 and KOM-3");
+  });
+
+  it("plans the handed-over basket codes once, however often the basket changes afterwards", async () => {
+    const { rerender } = renderPrompt(true, { initialCodes: ["BIT-92", "BIT-93"], focusOnArrival: true });
+    await screen.findByRole("list", { name: "Planned tasks" });
+    expect(planWorkQueue).toHaveBeenCalledTimes(1);
+    expect(planWorkQueue).toHaveBeenCalledWith(
+      { prompt: "BIT-92, BIT-93", items: ["BIT-92", "BIT-93"] },
+      expect.any(AbortSignal),
+    );
+
+    rerender(<PromptWithOptions t3Connected initialCodes={["BIT-92", "BIT-93", "BIT-94"]} focusOnArrival />);
+    expect(planWorkQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the handed-over basket once its queue is confirmed", async () => {
+    const user = userEvent.setup();
+    const onQueued = vi.fn();
+    vi.mocked(confirmWorkQueue).mockResolvedValue(confirmResult(samplePlan(), ["BIT-92", "BIT-93", "BIT-94", "BIT-95"]));
+    renderPrompt(true, { initialCodes: ["BIT-92", "BIT-93"], focusOnArrival: true, onQueued });
+    await screen.findByRole("list", { name: "Planned tasks" });
+
+    await user.click(await screen.findByRole("button", { name: /^Queue \d+ tasks$/ }));
+
+    await waitFor(() => {
+      expect(onQueued).toHaveBeenCalledTimes(1);
+    });
   });
 });

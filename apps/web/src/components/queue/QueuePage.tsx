@@ -1,5 +1,6 @@
 import type { Project, StorageMode } from "@bitig/core";
 import { WorkQueuePanel } from "../dashboard/WorkQueuePanel";
+import { useTaskBasket } from "../../domain/task-basket";
 import { WorkQueuePrompt } from "../dashboard/WorkQueuePrompt";
 import { QueueHistory } from "./QueueHistory";
 
@@ -17,6 +18,7 @@ interface QueuePageProps {
  */
 export function QueuePage({ mode, projects, focusOnArrival }: QueuePageProps) {
   const t3Available = mode === "cloudflare";
+  const basket = useTaskBasket();
 
   return (
     <div className="flex flex-col gap-8">
@@ -24,7 +26,13 @@ export function QueuePage({ mode, projects, focusOnArrival }: QueuePageProps) {
 
       {t3Available ? (
         <>
-          <WorkQueuePrompt enabled projects={projects} focusOnArrival={focusOnArrival} />
+          <WorkQueuePrompt
+            enabled
+            projects={projects}
+            focusOnArrival={focusOnArrival}
+            initialCodes={focusOnArrival ? basket?.codes : undefined}
+            onQueued={basket?.clear}
+          />
           <WorkQueuePanel enabled />
           <QueueHistory />
         </>
