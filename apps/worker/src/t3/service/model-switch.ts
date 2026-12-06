@@ -9,7 +9,7 @@ import {
 import type { T3McpClient } from "../client";
 import { configureIdleT3Thread } from "../runtime";
 import { omitFalsy } from "../records";
-import { T3_MODEL_SWITCH_COMMENT_AUTHOR } from "./comment-author";
+import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
 import type { T3ServiceDeps } from "./deps";
 
 interface StoredModel {
@@ -71,7 +71,7 @@ export async function addModelSwitchComment(
       taskId,
       body: buildT3ModelSwitchComment(switched.from, switched.to),
       authorType: "agent",
-      author: T3_MODEL_SWITCH_COMMENT_AUTHOR,
+      author: T3_BITIG_COMMENT_AUTHOR,
     },
     { actor },
   );

@@ -33,7 +33,7 @@ export interface ModelLevelRouterContext {
   readonly signal?: AbortSignal | undefined;
 }
 
-export interface ModelLevelSuggestion {
+interface ModelLevelSuggestion {
   readonly providerInstanceId: string;
   readonly model: string;
   readonly levelKey: string;

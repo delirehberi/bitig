@@ -37,7 +37,7 @@ function parseThreadMessage(item: unknown, maxCharsPerItem: number): T3ThreadMes
  * Extracts user and assistant messages from `t3_thread_read` `items[]`, ignoring tool calls,
  * reasoning, or malformed entries (#BIT-131).
  */
-export function parseThreadMessages(rawItems: unknown, maxCharsPerItem: number): T3ThreadMessage[] {
+function parseThreadMessages(rawItems: unknown, maxCharsPerItem: number): T3ThreadMessage[] {
   return parseItems(rawItems, (item) => parseThreadMessage(item, maxCharsPerItem));
 }
 

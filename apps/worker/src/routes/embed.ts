@@ -14,13 +14,13 @@ import type { AppEnv } from "../index";
 // ---------------------------------------------------------------------------
 
 export const EMBED_SCRIPT_PATH = "/embed.js";
-export const EMBED_SCRIPT_CONTENT_TYPE = "text/javascript; charset=utf-8";
-export const EMBED_SCRIPT_CACHE_CONTROL = "public, max-age=300";
-export const EMBED_SCRIPT_CORP_VALUE = "cross-origin";
-export const EMBED_CROSS_ORIGIN_RESOURCE_POLICY_HEADER = "Cross-Origin-Resource-Policy";
+const EMBED_SCRIPT_CONTENT_TYPE = "text/javascript; charset=utf-8";
+const EMBED_SCRIPT_CACHE_CONTROL = "public, max-age=300";
+const EMBED_SCRIPT_CORP_VALUE = "cross-origin";
+const EMBED_CROSS_ORIGIN_RESOURCE_POLICY_HEADER = "Cross-Origin-Resource-Policy";
 export const EMBED_RESIZE_MESSAGE_TYPE = "bitig:feedback:resize";
-export const EMBED_DATA_FORM_ATTRIBUTE = "data-form";
-export const EMBED_LABEL = "Feedback";
+const EMBED_DATA_FORM_ATTRIBUTE = "data-form";
+const EMBED_LABEL = "Feedback";
 const EMBED_PANEL_TITLE = "Send feedback";
 
 const EMBED_DEFAULT_HEIGHT_PX = 600;

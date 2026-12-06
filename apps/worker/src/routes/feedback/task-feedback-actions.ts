@@ -21,7 +21,7 @@ export interface FeedbackTaskEntry {
 }
 
 /** Loads the task, throwing `NotFoundError("task", id)` when it does not exist. */
-export async function requireTask(c: Context<AppEnv>, id: string): Promise<Task> {
+async function requireTask(c: Context<AppEnv>, id: string): Promise<Task> {
   const task = await c.get("storage").getTask(id);
   if (!task) {
     throw new NotFoundError("task", id);
@@ -30,7 +30,7 @@ export async function requireTask(c: Context<AppEnv>, id: string): Promise<Task>
 }
 
 /** Loads the feedback entry linked to `feedbackTask`, throwing when there is none. */
-export async function requireFeedbackEntry(
+async function requireFeedbackEntry(
   c: Context<AppEnv>,
   feedbackTask: Task,
 ): Promise<FeedbackTaskEntry> {
@@ -45,7 +45,7 @@ export async function requireFeedbackEntry(
 }
 
 /** Sets the triage outcome, detaching the entry from its task. */
-export function closeFeedbackEntry(
+function closeFeedbackEntry(
   c: Context<AppEnv>,
   target: FeedbackTaskEntry,
   outcome: "merged" | "rejected" | "spam",
@@ -58,7 +58,7 @@ export function closeFeedbackEntry(
   });
 }
 
-export async function deleteFeedbackTask(
+async function deleteFeedbackTask(
   c: Context<AppEnv>,
   taskId: string,
   actor: string | undefined,

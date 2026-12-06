@@ -17,7 +17,7 @@ export interface FeedbackFormValues {
   readonly submitterEmail?: string | undefined;
 }
 
-export const HONEYPOT_FIELD_HTML = `<div class="feedback-hp" aria-hidden="true">
+const HONEYPOT_FIELD_HTML = `<div class="feedback-hp" aria-hidden="true">
           <label for="feedback-website">Website</label>
           <input id="feedback-website" name="website" type="text" tabindex="-1" autocomplete="off" value="" />
         </div>`;

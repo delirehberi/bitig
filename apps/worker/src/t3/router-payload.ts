@@ -7,7 +7,7 @@ import { isRecord } from "./records";
  */
 
 /** Model selectors accepted by the Clef decision-model API (`@cf/cloudflare/clef[-flash]`, #BIT-210). */
-export const CLEF_MODEL_SELECTORS = ["clef", "clef-flash"] as const;
+const CLEF_MODEL_SELECTORS = ["clef", "clef-flash"] as const;
 export type ClefModelSelector = (typeof CLEF_MODEL_SELECTORS)[number];
 
 /** Resolves the Clef `model` selector from a configured model id such as `@cf/cloudflare/clef-flash`. */

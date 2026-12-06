@@ -3,7 +3,7 @@ import { parseThreadSummary } from "./thread-summary";
 import type { T3CallTool } from "./session";
 import { firstStringField, positionOrUndefined } from "../records";
 
-export const STOP_REASON_TAIL_WINDOW = 30;
+const STOP_REASON_TAIL_WINDOW = 30;
 const STOP_REASON_MAX_PAGES = 5;
 const ASSISTANT_REASON_MAX = 300;
 
@@ -43,7 +43,7 @@ function lastReasonOf(
 }
 
 /** Items that only report how a turn ended; any other item after the user message means the turn did work. */
-export const TURN_OUTCOME_ITEM_TYPES: ReadonlySet<string> = new Set([
+const TURN_OUTCOME_ITEM_TYPES: ReadonlySet<string> = new Set([
   "assistant_message",
   "error",
   "system_notice",
@@ -57,7 +57,7 @@ function itemRecords(rawItems: unknown): Record<string, unknown>[] {
 }
 
 /** The items after the last `user_message`, and whether that message is among `items`. */
-export function latestTurnOf(rawItems: unknown): { items: Record<string, unknown>[]; startsWithUserMessage: boolean } {
+function latestTurnOf(rawItems: unknown): { items: Record<string, unknown>[]; startsWithUserMessage: boolean } {
   const records = itemRecords(rawItems);
   const lastUserIndex = records.findLastIndex((record) => record.type === "user_message");
   return { items: records.slice(lastUserIndex + 1), startsWithUserMessage: lastUserIndex >= 0 };

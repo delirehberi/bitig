@@ -55,24 +55,24 @@ const FEEDBACK_FORM_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const FEEDBACK_FORM_MAX_SUBMISSIONS = 60;
 
 /** Per-IP per-form feedback submission limit (`feedback:<publicId>:<ip>`, 5 per 10 min). */
-export const FEEDBACK_POLICY: RateLimitPolicy = {
+const FEEDBACK_POLICY: RateLimitPolicy = {
   name: "feedback",
   windowMs: FEEDBACK_IP_WINDOW_MS,
   max: FEEDBACK_IP_MAX_SUBMISSIONS,
 };
 
 /** Per-form feedback submission limit (`feedback-form:<publicId>`, 60 per hour). */
-export const FEEDBACK_FORM_POLICY: RateLimitPolicy = {
+const FEEDBACK_FORM_POLICY: RateLimitPolicy = {
   name: "feedback-form",
   windowMs: FEEDBACK_FORM_WINDOW_MS,
   max: FEEDBACK_FORM_MAX_SUBMISSIONS,
 };
 
-export function feedbackIpRateLimitKey(publicId: string, ip: string): string {
+function feedbackIpRateLimitKey(publicId: string, ip: string): string {
   return `${FEEDBACK_POLICY.name}:${publicId}:${ip}`;
 }
 
-export function feedbackFormRateLimitKey(publicId: string): string {
+function feedbackFormRateLimitKey(publicId: string): string {
   return `${FEEDBACK_FORM_POLICY.name}:${publicId}`;
 }
 

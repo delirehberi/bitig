@@ -6,9 +6,9 @@ import { firstTextField, isRecord, omitUndefined, parseItems, positionOrUndefine
 /** Bounds a single T3 host project operation (connect + one tool call). */
 export const T3_PROJECT_OPERATION_TIMEOUT_MS = 20_000;
 /** `t3_project_list` page size; T3 caps `limit` at 100. */
-export const T3_PROJECT_LIST_PAGE_LIMIT = 100;
+const T3_PROJECT_LIST_PAGE_LIMIT = 100;
 /** Stops paging after this many pages, so a misbehaving host cannot keep the Worker busy. */
-export const T3_PROJECT_LIST_MAX_PAGES = 50;
+const T3_PROJECT_LIST_MAX_PAGES = 50;
 
 function parseRemoteProject(item: unknown): T3RemoteProject | undefined {
   if (!isRecord(item)) return undefined;

@@ -2,12 +2,10 @@ export { requireRecordedHostId, type T3ServiceDeps } from "./deps";
 export {
   getT3ConnectionStatus,
   listT3HostConnectionStatuses,
-  requireT3ConnectionForQueue,
   resolveActiveT3ConnectionAndClient,
   createActiveT3McpClient,
 } from "./connection";
-export { launchTaskInT3, startT3Thread } from "./launch";
-export type { LaunchTaskInT3Options, LaunchTaskInT3Result } from "./launch-target";
+export { launchTaskInT3 } from "./launch";
 export { resolveTaskLaunchRunSelection } from "./run-selection";
 export { dispatchQueuedTaskT3Run, drainAllQueuedT3Runs } from "./queued-dispatch";
 export { reportTaskT3GitMetadata, reportChildMerge } from "./git-metadata";
@@ -21,65 +19,28 @@ export {
   listOrgProviderHealth,
   clearHostProviderHealth,
 } from "./failover";
-export { T3_BITIG_COMMENT_AUTHOR, T3_MODEL_SWITCH_COMMENT_AUTHOR } from "./comment-author";
-export { buildT3CommentPrompt } from "./comment-prompt";
-export { forwardCommentToT3Run, type ForwardCommentToT3Options } from "./comment-forward";
+export { forwardCommentToT3Run } from "./comment-forward";
 export { settleTaskT3Run, stopTaskT3Run } from "./run-actions";
 export { getUmbrellaChildrenStatus } from "./umbrella-children";
-export {
-  startReadyChildrenInT3,
-  type StartReadyChildrenInput,
-  type StartedReadyChildSummary,
-  type SkippedReadyChildSummary,
-  type StartReadyChildrenResult,
-} from "./start-children";
+export { startReadyChildrenInT3 } from "./start-children";
 export { stopAllUmbrellaChildren } from "./stop-children";
 export { respondToTaskT3Request } from "./pending-requests";
-export {
-  T3_CAPABILITIES_CACHE_TTL_SECONDS,
-  listT3ModelCapabilities,
-  readCachedCapabilitiesForOrg,
-} from "./capabilities";
+export { listT3ModelCapabilities, readCachedCapabilitiesForOrg } from "./capabilities";
 export { replyToTaskT3Run } from "./reply";
-export type { ReplyToTaskT3RunInput, ReplyToTaskT3RunResult } from "./reply-target";
 export { settleProjectT3Thread, updateProjectT3Thread } from "./project-thread-update";
-export {
-  launchProjectThreadInT3,
-  launchIdeaThreadInT3,
-  type LaunchProjectThreadInT3Options,
-  type LaunchIdeaThreadInT3Options,
-} from "./project-thread-launch";
-export {
-  requestProjectDraft,
-  createProjectFromConversation,
-  type CreateProjectFromConversationOptions,
-} from "./project-draft";
-export { sendProjectT3Message, type SendProjectT3MessageOptions } from "./project-thread-message";
-export { distillProjectT3Thread, type DistillProjectT3ThreadOptions } from "./project-thread-distill";
-export { listProjectT3ThreadsLive, type ListProjectT3ThreadsOptions } from "./project-threads-live";
-export {
-  readProjectT3ThreadMessages,
-  type ReadProjectT3ThreadMessagesOptions,
-} from "./project-thread-messages";
+export { launchProjectThreadInT3, launchIdeaThreadInT3 } from "./project-thread-launch";
+export { requestProjectDraft, createProjectFromConversation } from "./project-draft";
+export { sendProjectT3Message } from "./project-thread-message";
+export { distillProjectT3Thread } from "./project-thread-distill";
+export { listProjectT3ThreadsLive } from "./project-threads-live";
+export { readProjectT3ThreadMessages } from "./project-thread-messages";
 export { resolveTaskRunProfileWithSelection } from "./run-profile";
-export { createOrgRunProfileRouter, type RunProfileRouterCreation } from "./run-profile-router";
-export {
-  suggestTaskRunProfile,
-  type SuggestTaskRunProfileOptions,
-  type SuggestTaskRunProfileResult,
-} from "./run-profile-suggest";
-export { validateAndSaveOrgRunLevels, type ValidateAndSaveOrgRunLevelsInput } from "./run-levels";
+export { createOrgRunProfileRouter } from "./run-profile-router";
+export { suggestTaskRunProfile } from "./run-profile-suggest";
+export { validateAndSaveOrgRunLevels } from "./run-levels";
 export {
   resolveEffectiveHierarchyMode,
   assertHierarchyMutationAllowed,
   getLegacyHierarchyInventory,
 } from "./hierarchy";
 export { importExplicitHierarchy } from "./hierarchy-import";
-export { FailoverConflictError } from "../../failover/continue";
-export { T3ModelSwitchConflictError } from "../runtime";
-export {
-  loadProjectPlanningContext,
-  noopProjectKnowledgeProvider,
-  type ProjectKnowledgeProvider,
-  type ProjectKnowledgeQueryResult,
-} from "../planning-context";

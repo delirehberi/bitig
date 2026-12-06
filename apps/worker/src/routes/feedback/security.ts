@@ -23,7 +23,7 @@ function normalizeOriginList(origins: readonly string[]): string[] {
  *   from the form's normalized `allowedOrigins` (or `'none'` when empty).
  * - Allows `https://challenges.cloudflare.com` for Cloudflare Turnstile.
  */
-export function buildPublicFeedbackCsp(allowedOrigins?: readonly string[]): string {
+function buildPublicFeedbackCsp(allowedOrigins?: readonly string[]): string {
   const normalizedOrigins = normalizeOriginList(allowedOrigins ?? []);
   const frameAncestors =
     normalizedOrigins.length > 0 ? normalizedOrigins.join(" ") : "'none'";

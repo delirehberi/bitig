@@ -23,7 +23,7 @@ import {
 import { decryptT3Token, type EncryptedToken } from "../t3/crypto";
 import { buildAiRouterEndpointUrl } from "../t3/router";
 
-export const WORK_QUEUE_PARSE_TIMEOUT_MS = 8_000;
+const WORK_QUEUE_PARSE_TIMEOUT_MS = 8_000;
 /** Longer prompts are not sent to the model; the deterministic result is returned instead. */
 export const WORK_QUEUE_PROMPT_MAX_CHARS = 2_000;
 const WORK_QUEUE_RESPONSE_MAX_CODES = 200;
@@ -49,12 +49,12 @@ const ModelRangeSchema = z.object({
 });
 
 /** Strict contract for the model's JSON answer. Anything else is rejected as a whole. */
-export const WorkQueueModelResponseSchema = z.object({
+const WorkQueueModelResponseSchema = z.object({
   codes: z.array(z.string().regex(CODE_PATTERN)).max(WORK_QUEUE_RESPONSE_MAX_CODES),
   ranges: z.array(ModelRangeSchema).max(WORK_QUEUE_RESPONSE_MAX_RANGES),
 });
 
-export type WorkQueueModelResponse = z.output<typeof WorkQueueModelResponseSchema>;
+type WorkQueueModelResponse = z.output<typeof WorkQueueModelResponseSchema>;
 
 /** Structural subset of the stored AI router settings row. */
 export interface WorkQueueRouterSettingsRecord {

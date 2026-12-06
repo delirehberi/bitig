@@ -26,7 +26,7 @@ import { HostFolderError, toHostFolderError } from "./host-folder-error";
 const HTTP_UNPROCESSABLE = 422;
 const HTTP_CONFLICT = 409;
 
-export { HostFolderError, type HostFolderErrorCode } from "./host-folder-error";
+export { HostFolderError } from "./host-folder-error";
 
 export interface HostFolderDeps {
   readonly store: T3D1Store;

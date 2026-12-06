@@ -65,7 +65,7 @@ const ConfirmDeleteSchema = z.object({
   code: z.string().trim().regex(/^\d{6}$/),
 });
 
-export class SoleOwnerConflictError extends Error {
+class SoleOwnerConflictError extends Error {
   readonly orgId: string;
   readonly orgName: string;
 

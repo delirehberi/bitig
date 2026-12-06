@@ -73,6 +73,3 @@ export async function launchTaskInT3(
     ? launchNow(deps, mcpClient, plan)
     : queueLaunch(deps, mcpClient, plan);
 }
-
-/** Alias for `launchTaskInT3` used by REST and MCP launch paths (#BIT-186). */
-export const startT3Thread = launchTaskInT3;

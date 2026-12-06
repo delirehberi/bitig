@@ -2,7 +2,7 @@ import { type RunLevel, sortRunLevels } from "@bitig/core";
 import type { RunProfileRouterContext, RunProfileRouterTaskInput } from "./types";
 import { configuredEffort, withDefaultEfforts } from "./efforts";
 
-export const DEFAULT_REPO_MAP = [
+const DEFAULT_REPO_MAP = [
   "apps/cli",
   "apps/web",
   "apps/worker",

@@ -55,13 +55,13 @@ import {
 } from "./parse-fallback";
 
 /** Label on every queue umbrella task. */
-export const WORK_QUEUE_LABEL = "work-queue";
+const WORK_QUEUE_LABEL = "work-queue";
 /** Upper bound for the whole "route unprofiled tasks" phase of a plan request. */
-export const WORK_QUEUE_ROUTING_TIMEOUT_MS = 10_000;
+const WORK_QUEUE_ROUTING_TIMEOUT_MS = 10_000;
 /** Shown on rows whose level is a fallback because no profile exists and the router gave none. */
-export const WORK_QUEUE_DEFAULT_NOTE = "default, not routed";
+const WORK_QUEUE_DEFAULT_NOTE = "default, not routed";
 /** Most queues returned by one list call (newest first). */
-export const WORK_QUEUE_LIST_LIMIT = 50;
+const WORK_QUEUE_LIST_LIMIT = 50;
 /** A lane gets a queue umbrella task from this many queued tasks. */
 const QUEUE_UMBRELLA_MIN_TASKS = 2;
 /** Above this many codes a non-contiguous umbrella title is shortened to a span. */
@@ -105,7 +105,7 @@ export interface WorkQueueActor {
   readonly avatarUrl?: string | undefined;
 }
 
-export interface WorkQueueRunChoice {
+interface WorkQueueRunChoice {
   readonly level: string | null;
   readonly providerInstanceId: string | null;
   readonly model: string | null;
@@ -118,7 +118,7 @@ export interface WorkQueueRunChoice {
   readonly selection: T3ModelSelection | null;
 }
 
-export interface WorkQueuePlanRow {
+interface WorkQueuePlanRow {
   readonly code: string;
   readonly raw: string;
   readonly classification: WorkQueueClassification;
@@ -133,13 +133,13 @@ export interface WorkQueuePlanRow {
   readonly run?: WorkQueueRunChoice | undefined;
 }
 
-export interface WorkQueuePlanWaveView {
+interface WorkQueuePlanWaveView {
   readonly number: number;
   readonly codes: readonly string[];
   readonly skipped: readonly WorkQueueWaveSkip[];
 }
 
-export interface WorkQueuePlanLaneView {
+interface WorkQueuePlanLaneView {
   readonly projectId: string;
   readonly projectKey: string;
   readonly projectName: string;
@@ -148,7 +148,7 @@ export interface WorkQueuePlanLaneView {
   readonly waves: readonly WorkQueuePlanWaveView[];
 }
 
-export interface WorkQueueParseView {
+interface WorkQueueParseView {
   readonly items: readonly { readonly code: string; readonly raw: string }[];
   readonly unknownKeys: readonly WorkQueueUnknownKey[];
   readonly unparsed: readonly string[];
@@ -156,7 +156,7 @@ export interface WorkQueueParseView {
   readonly fallback: WorkQueueFallbackStatus;
 }
 
-export interface WorkQueueRoutingSummary {
+interface WorkQueueRoutingSummary {
   /** Whether the organisation's AI router is configured and enabled. */
   readonly enabled: boolean;
   readonly attempted: number;
@@ -179,7 +179,7 @@ export interface WorkQueueView extends WorkQueue {
   readonly entries: readonly WorkQueueEntryView[];
 }
 
-export interface WorkQueueUmbrellaView {
+interface WorkQueueUmbrellaView {
   readonly projectId: string;
   readonly taskId: string;
   readonly code?: string | undefined;
@@ -195,7 +195,7 @@ export interface WorkQueueConfirmResult {
   readonly plan: WorkQueuePlanView;
 }
 
-export interface WorkQueueRunOverride {
+interface WorkQueueRunOverride {
   readonly code: string;
   readonly level?: string | undefined;
   readonly effort?: string | undefined;
