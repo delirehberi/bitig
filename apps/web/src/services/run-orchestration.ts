@@ -133,7 +133,7 @@ function isRunProfilesListResponse(body: unknown): body is RunProfilesListRespon
 }
 
 interface RequestOptions {
-  readonly method?: "GET" | "POST" | "PUT" | "DELETE";
+  readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   readonly body?: unknown;
   readonly signal?: AbortSignal | undefined;
   readonly withActiveOrg: boolean;

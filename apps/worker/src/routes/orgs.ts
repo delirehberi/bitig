@@ -40,6 +40,7 @@ import {
 } from "../t3/router";
 import { readCachedCapabilitiesForOrg, validateAndSaveOrgRunLevels } from "../t3/service";
 import { modelLevelsRouter } from "./model-levels";
+import { orgRolesRouter } from "./org-roles";
 import { resolveOrgForMember } from "./org-access";
 import { handleT3RouteError } from "./t3";
 
@@ -69,6 +70,7 @@ const acceptInvitationBodySchema = z.object({
 export const orgsRouter = new Hono<AppEnv>();
 
 orgsRouter.route("/", modelLevelsRouter);
+orgsRouter.route("/", orgRolesRouter);
 
 orgsRouter.get("/", async (c) => {
   const user = c.get("user");
