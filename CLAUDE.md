@@ -13,6 +13,7 @@ Always go through the Makefile (it loads Node from `.nvmrc` — Node 26, pnpm 11
 - `make install` — `pnpm install --frozen-lockfile`
 - `make check` — lint + typecheck + build + test (same order as CI; tests need the built bundles)
 - `make lint` — `eslint . --max-warnings=0` (strictTypeChecked; warnings fail)
+- `make lint-prune` — `eslint . --prune-suppressions` (drop resolved entries from `eslint-suppressions.json`)
 - `make typecheck` — `tsc -b` over the root project references
 - `make build` — builds all packages, then the worker last
 - `make test` — `pnpm -r run test` (Vitest in every package)
@@ -48,6 +49,23 @@ Every adapter must pass `runStorageContractSuite(name, factory)` from `@bitig/co
 
 ## TypeScript conventions
 `tsconfig.base.json` enables `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, and `allowImportingTsExtensions`. Use `import type` for types (lint-enforced). Packages export `src/*.ts` directly (no build step for libraries); only `cli`, `web`, and `worker` produce bundles.
+
+## Code size and structure
+
+`make lint` enforces hard size and complexity limits on TypeScript sources (`**/*.{ts,tsx}`):
+
+- **300 lines per file** (`max-lines`, blank lines and comments excluded; applies to test files too)
+- **50 lines per function** (`max-lines-per-function`, blank lines and comments excluded; `describe()` blocks in test files are exempt)
+- **Nesting depth 3** (`max-depth`)
+- **Cyclomatic complexity 10** (`complexity`)
+- **4 parameters per function** (`max-params`)
+
+Follow these rules whenever adding or editing code:
+
+- When a file nears 300 lines, split it into a folder module (`feature/index.ts` re-exporting `feature/*.ts`) instead of appending. Split large test files by concern (`feature.foo.test.ts`, `feature.bar.test.ts`) rather than growing a single spec file.
+- Use an options object instead of a 5th parameter; use early returns and helpers instead of deep nesting.
+- Never add `eslint-disable` for these rules and never re-run `--suppress-rule` or `--suppress-all`. After fixing a suppressed file, run `make lint-prune` to drop resolved entries from `eslint-suppressions.json`.
+- A task is not done until `make check` passes.
 
 ## Docs vs code
 README and `docs/architecture.md` are partly stale. Trust the code: Node 26 is required (not 20), and the real MCP tools are those registered in `packages/mcp-tools/src/register.ts` (e.g. `add_task`, not `create_task`; there is no `get_project`).
