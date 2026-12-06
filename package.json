@@ -18,6 +18,7 @@
     "build": "pnpm -r --filter=!@bitig/worker run build && pnpm --filter @bitig/worker run build",
     "test": "pnpm --filter '!bitig' -r run test && pnpm run test:scripts",
     "lint": "eslint . --max-warnings=0",
+    "knip": "knip",
     "typecheck": "tsc -b",
     "prepare": "node scripts/generate-build-info.mjs",
     "test:scripts": "node --test 'scripts/release/*.test.mjs'"
@@ -29,6 +30,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
     "globals": "^17.13.0",
+    "knip": "^6.52.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.71.1",
     "vitest": "^4.1.11"
