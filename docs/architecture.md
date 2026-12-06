@@ -2,21 +2,37 @@
 
 ## 1. Monorepo Structure
 
-Bitig is organized as a pnpm monorepo with strict TypeScript typing, environment-neutral core packages, and specialized runtime applications.
+Bitig is organized as a pnpm 11 monorepo running on Node 26, with strict TypeScript typing, environment-neutral core packages, and specialized runtime applications.
 
 ```
 bitig/
   packages/
-    core/              Domain entities, Zod schemas, StorageProvider contract, in-memory double
-    storage-markdown/  MarkdownStorage (FileSystemPort, FileLock, YAML frontmatter codec)
-    storage-d1/        D1Storage (Drizzle ORM schema, SQL migrations, D1 driver)
-    mcp-tools/         MCP tool definitions and schema registrations
+    core/              Domain entities, Zod schemas, StorageProvider contract, in-memory double, contract test suite
+    storage-markdown/  MarkdownStorage (FileSystemPort, FileLock, YAML frontmatter codec, @bitig/storage-markdown/node)
+    storage-d1/        D1Storage (Drizzle ORM schema, SQL migrations, D1 + optional R2 attachment driver, tenancy/T3/feedback stores)
+    mcp-tools/         Shared MCP tool definitions, Zod schemas, and workspace-link (.bitig) discovery
     api-client/        ApiStorage (HTTP REST StorageProvider client)
+    cli/               @bitig/cli remote MCP & agent skill provisioner (connect, status, disconnect)
   apps/
-    worker/            Cloudflare Worker (Hono REST API, HTTP MCP, D1 binding, static asset hosting)
-    web/               React + Vite dashboard with Hallmark design tokens
-    cli/               Local CLI commands and STDIO MCP server
+    worker/            Cloudflare Worker (Hono REST API, Streamable HTTP MCP, D1/R2/DO/Email bindings, static SPA hosting)
+    web/               React 19 + Vite + Tailwind 4 dashboard with Hallmark design tokens
+    cli/               Local CLI commands and STDIO MCP server (@bitig/cli-local -> apps/cli/dist/bitig.js)
 ```
+
+### Module Splits & Code Size Guardrails
+
+ESLint enforces hard size and complexity limits across `**/*.{ts,tsx}` (`max-lines: 300`, `max-lines-per-function: 50`, `max-depth: 3`, `complexity: 10`, `max-params: 4`). Large subsystems are organized into focused folder modules with barrel re-exports:
+
+- **`packages/core/src/`:**
+  - `domain/t3/` — T3 host connections, project mappings, run levels, run profiles, worktree git metadata, child run batches, `AgentRuntime`, and provider stop classification (`classifyRunStop`, `pickAvailableModel`).
+  - `domain/feedback/` — Public feedback form configs, submission payloads, rate/spam metadata, and schemas.
+  - `testing/contract/` — Modular `StorageProvider` contract suite (`projects`, `tasks`, `task-dependencies`, `task-hierarchy`, `task-run-profiles`, `comments`, `checkpoints`, `attachments`, `webhooks`, `bundles`, `abort`, `immutability`, etc.) composed by `runStorageContractSuite`.
+- **`packages/mcp-tools/src/`:**
+  - `register.ts` wires per-area tool modules under `src/tools/` (`projects`, `tasks`, `task-mutations`, `comments`, `checkpoints`, `attachments`, `webhooks`, `t3`, `run-profiles`, `work-queue`, plus `plan-tools` and `run-tools`) and `doc-tool-list.ts` renders the generated documentation blocks.
+- **`packages/storage-d1/src/`:**
+  - `D1Storage` implements `StorageProvider`, while Cloudflare-only stores are split into `src/t3/` (`T3D1Store`), `src/feedback/` (`D1FeedbackStore`), auth/tenancy, MCP token, work-queue, failover (`provider_health`, `model_levels`), milestone, and approval-gate stores.
+- **`apps/worker/src/`:**
+  - HTTP routes live in `src/routes/` (including `routes/t3/*` and `routes/feedback/*`), backed by `src/t3/{service,client,router}/*`, `src/failover/*`, and `src/work-queue/*`.
 
 ---
 
@@ -31,19 +47,20 @@ The architecture enforces strict runtime boundaries:
    - Bundles safely into browser apps, edge Workers, and CLI executables.
 
 2. **Storage Adapters** depend only on `@bitig/core`:
-   - `storage-markdown` abstracts the filesystem behind `FileSystemPort`.
-   - `storage-d1` interacts with D1 via Drizzle ORM.
+   - `storage-markdown` abstracts the filesystem behind `FileSystemPort`; Node `fs` code is isolated under `src/node` (`@bitig/storage-markdown/node`).
+   - `storage-d1` interacts with Cloudflare D1 via Drizzle ORM (and optionally offloads binary attachments to R2 via `ATTACHMENTS`).
+   - `api-client` implements `StorageProvider` over HTTP `fetch`.
 
 3. **Applications** consume storage through the `StorageProvider` interface:
    - `apps/cli` instantiates `MarkdownStorage`.
-   - `apps/worker` instantiates `D1Storage`.
-   - `apps/web` instantiates `ApiStorage` for D1-backed deployments.
+   - `apps/worker` instantiates `D1Storage` (scoped per organisation in multi-tenant mode).
+   - `apps/web` instantiates `ApiStorage` (or `InMemoryStorage` in local tests/sandboxes).
 
 ---
 
 ## 3. StorageProvider Contract Design
 
-All storage backends implement a unified interface:
+All storage backends implement a unified interface (`packages/core/src/storage/provider.ts`):
 
 ```typescript
 export interface StorageProvider {
@@ -62,11 +79,21 @@ export interface StorageProvider {
   deleteTask(id: string, opts?: OperationOptions): Promise<void>;
   completeTask(id: string, opts?: OperationOptions): Promise<Task>;
 
+  // Checkpoints
+  getCheckpoints(taskId: string, opts?: OperationOptions): Promise<Checkpoint[]>;
+  saveCheckpoint(input: SaveCheckpointInput, opts?: OperationOptions): Promise<Checkpoint>;
+
   // Comments
   getComments(taskId: string, opts?: OperationOptions): Promise<Comment[]>;
   getComment?(id: string, opts?: OperationOptions): Promise<Comment | null>;
   addComment(input: CreateCommentInput, opts?: OperationOptions): Promise<Comment>;
   deleteComment(id: string, opts?: OperationOptions): Promise<void>;
+
+  // Attachments
+  getAttachments(taskId: string, opts?: OperationOptions): Promise<Attachment[]>;
+  getAttachment(id: string, opts?: OperationOptions): Promise<AttachmentContent | null>;
+  addAttachment(input: CreateAttachmentInput, opts?: OperationOptions): Promise<Attachment>;
+  deleteAttachment(id: string, opts?: OperationOptions): Promise<void>;
 
   // Webhooks
   getWebhooks(filter?: WebhookFilter, opts?: OperationOptions): Promise<Webhook[]>;
@@ -85,9 +112,9 @@ export interface StorageProvider {
 }
 ```
 
-Every adapter is verified against `@bitig/core/testing` contract test suite, ensuring:
+Every adapter (`InMemoryStorage`, `MarkdownStorage`, `D1Storage`, `ApiStorage`) is verified against `@bitig/core/testing` (`packages/core/src/testing/contract/`), ensuring:
 - Standardized `NotFoundError` and `ValidationError` semantics.
-- Identical canonical sorting (`compareProjects` and `compareTasks`).
+- Identical canonical sorting (`compareProjects`, `compareTasks`, `compareComments`, `compareAttachments`, `compareWebhooks`).
 - Strict signal cancellation (`AbortSignalLike`) support.
 - Immutability of returned copies.
 
@@ -95,25 +122,34 @@ Every adapter is verified against `@bitig/core/testing` contract test suite, ens
 
 ## 4. MCP (Model Context Protocol) Architecture
 
-Bitig exposes unified MCP tools across two distribution channels:
+Bitig exposes unified MCP tools (`packages/mcp-tools/src/register.ts`) across two distribution channels:
 
 1. **Local STDIO Server (`apps/cli`):**
    - Activated via `bitig mcp` or `make mcp`.
-   - Communicates over standard input/output with MCP desktop clients (e.g. Claude Desktop, Cursor).
-   - Backed directly by `MarkdownStorage`.
+   - Communicates over standard input/output with MCP clients (Claude Code, Claude Desktop, Cursor, Codex, etc.).
+   - Backed directly by `MarkdownStorage` (resolving `.bitig` workspace links automatically when present).
 
 2. **Remote Streamable HTTP Server (`apps/worker`):**
-   - Mounted at `/mcp`.
-   - Protected by Bearer token authentication (or `?token=<MCP_URL_TOKEN>` for clients that cannot send headers) and edge rate limiting.
-   - Backed by Cloudflare D1 storage.
+   - Mounted at `/mcp` (provisioned for local agent clients via `@bitig/cli` `connect`).
+   - Protected by per-user `btg_...` personal access tokens (`X-Bitig-Org` scoped), managed MCP credentials (`Settings -> MCP Tokens`), or legacy `MCP_AUTH_TOKEN` / `?token=<MCP_URL_TOKEN>`, plus edge rate limiting.
+   - Backed by Cloudflare D1 storage and optional T3/run-profile/work-queue ports (`t3Port`, `runProfilePort`, `workQueuePort`).
 
-### Unified Tool Suite:
+### Unified Tool Suite
+
+Generated from `packages/mcp-tools` (`node scripts/generate-mcp-docs.mjs`):
+
+<!-- BEGIN GENERATED MCP TOOLS -->
 - **Projects:** `list_projects`, `create_project`, `update_project`, `delete_project`
-- **Tasks:** `list_tasks`, `get_task`, `add_task`, `update_task`, `complete_task`, `delete_task`, `backfill_ticket_codes`
-- **Hierarchy (Cloudflare / explicit containment):** `list_legacy_hierarchy_inventory`, `import_explicit_hierarchy`
-- **Comments:** `list_comments`, `add_comment`, `delete_comment`
-- **Checkpoints:** `save_checkpoint`, `resume_from_checkpoint`
+- **Tasks, Plans & Run Timeline:** `list_tasks`, `next_task`, `get_task`, `add_task`, `update_task`, `set_plan`, `set_plan_step`, `report_checks`, `request_approval`, `complete_task`, `delete_task`, `backfill_ticket_codes`
+- **Comments & Checkpoints:** `list_comments`, `add_comment`, `save_checkpoint`, `resume_from_checkpoint`, `delete_comment`
+- **Attachments:** `list_attachments`, `get_attachment`, `add_attachment`, `delete_attachment`
 - **Webhooks:** `list_webhooks`, `create_webhook`, `update_webhook`, `delete_webhook`
+- **T3 Orchestration & Hierarchy:** `report_t3_git_metadata`, `report_child_merge`, `start_t3_thread`, `start_ready_children`, `list_legacy_hierarchy_inventory`
+- **Run Profiles:** `list_run_levels`, `suggest_run_profile`
+- **Work Queues:** `plan_work_queue`, `queue_tasks`, `list_work_queues`
+<!-- END GENERATED MCP TOOLS -->
+
+> Note: Explicit legacy hierarchy import (`POST /api/tasks/hierarchy/import`) is an HTTP REST endpoint for human review (`editor+`), not an MCP tool; MCP exposes only the read-only `list_legacy_hierarchy_inventory` inspection tool.
 
 ### Execution checkpoints
 
@@ -134,12 +170,12 @@ Storage: Markdown keeps `<projectId>/<taskId>.checkpoints/<checkpointId>.json`; 
 
 ## 5. Product Scope
 
-Bitig (Turkic for "record/document") is a flexible, edge-ready task and project manager. Every task belongs to a project. Core logic and UI are separated from storage by the `StorageProvider` interface.
+Bitig (Turkic for "record/document") is a flexible, edge-ready task and project manager for humans and AI coding agents. Every task belongs to a project. Core logic and UI are separated from storage by the `StorageProvider` interface.
 
 ### Storage modes
 1. **Local (Markdown as DB):** offline, no network, single-user. Projects are directories; tasks are `.md` files (YAML frontmatter + body). Node `fs` for CLI/desktop; File System Access API in the browser (Chromium only).
-2. **Cloudflare (Hono + D1 + Durable Objects + Cloudflare Email Sending):** multi-user and multi-organisation relational storage via Drizzle ORM. Organisations own projects, tasks, comments, checkpoints, attachments, and webhooks with `owner`, `editor`, and `viewer` roles. Users register at `/register` and sign in at `/login` with 6-digit one-time email codes sent via Cloudflare Email Sending (`send_email` binding `EMAIL`) or allowlisted Nostr NIP-07 keys. Live WebSocket push updates (`/api/realtime`) are scoped per organisation by the `RealtimeHub` Durable Object.
-MCP is available over STDIO (local CLI) and Streamable HTTP (Cloudflare, authenticated via per-user `btg_...` access tokens or legacy MCP tokens). The deployed web UI uses `ApiStorage` with `X-Bitig-Org` organisation scoping.
+2. **Cloudflare (Hono + D1 + R2 + Durable Objects + Cloudflare Email Sending):** multi-user and multi-organisation relational storage via Drizzle ORM. Organisations own projects, tasks, comments, checkpoints, attachments, webhooks, feedback forms, T3 host connections, and work queues with `owner`, `editor`, and `viewer` roles. Users register at `/register` and sign in at `/login` with 6-digit one-time email codes sent via Cloudflare Email Sending (`send_email` binding `EMAIL` with `MAIL_FROM`, or optional `RESEND_API_KEY`) or Nostr NIP-07 keys. Live WebSocket push updates (`/api/realtime`) are scoped per organisation by the `RealtimeHub` Durable Object. Public feedback forms (`/f/:slug` and `/embed.js`, optionally protected by Cloudflare Turnstile) create triage tasks directly in the target project.
+MCP is available over STDIO (local CLI) and Streamable HTTP (Cloudflare, authenticated via per-user `btg_...` access tokens, managed MCP tokens, or legacy MCP tokens). The deployed web UI uses `ApiStorage` with `X-Bitig-Org` organisation scoping.
 
 ---
 
@@ -147,18 +183,20 @@ MCP is available over STDIO (local CLI) and Streamable HTTP (Cloudflare, authent
 
 - `Project`: `id`, `name`, `description`, `kind`, `createdAt`, `updatedAt`, plus optional `key` (2–10 uppercase characters for ticket codes), `resources` (`repository | issue_tracker | design | documentation | other`), and `archived`.
   - `kind`: `paid | hobby | open_source | personal | internal`; defaults to `hobby`, cannot be cleared.
-- `Task`: `id`, `projectId`, `title`, `description`, `status`, `createdAt`, `updatedAt`, `isPublic`, plus optional `parentId` (explicit single-parent, same-project, acyclic containment; stored in D1 via migration `0029_task_parent_id.sql` and in Markdown frontmatter), `dependsOn` (ordering prerequisites, distinct from containment), `dueDate`, `priority`, `labels`, `order`, `number` (for ticket codes like `BIT-12`), `checklist` (`{ text, done, startedAt?, completedAt? }[]`), `needsHuman`, `pendingApproval` (`true` while a task an agent or webhook created waits for a person's approval), `startedAt`, `completedAt`, `createdBy`, `startedBy`, `completedBy`, `updatedBy`, `activity`, and `commentCount`.
-- `Comment`: `id`, `taskId`, `body`, `authorType` (`human | agent`), `createdAt`, plus optional `author`.
-- `Webhook`: `id`, `projectId`, `name`, `provider` (`generic | sentry | github | linear`), `token`, `enabled`, `triggerCount`, `createdAt`, `updatedAt`, plus optional `mapping`, `defaultPriority`, `defaultLabels`, and `lastTriggeredAt`.
+- `Task`: `id`, `projectId`, `title`, `description`, `status`, `createdAt`, `updatedAt`, `isPublic`, plus optional `parentId` (explicit single-parent, same-project, acyclic containment; stored in D1 via migration `0029_task_parent_id.sql` and in Markdown frontmatter), `dependsOn` (ordering prerequisites, distinct from containment), `dueDate`, `priority`, `labels`, `order`, `number` (for ticket codes like `BIT-12`), `checklist` (`{ text, done, startedAt?, completedAt?, status?, note? }[]`), `checks` (`{ command, status, summary?, checkedAt }[]`), `runProfile` (`{ level, effort?, selection?, touches?, parallelSafe?, reason?, source? }`), `needsHuman`, `pendingApproval` (`true` while a task an agent or webhook created waits for a person's approval), `startedAt`, `completedAt`, `createdBy`, `startedBy`, `completedBy`, `updatedBy`, `activity`, and `commentCount`.
+- `Comment`: `id`, `taskId`, `body`, `authorType` (`human | agent`), `createdAt`, plus optional `author` and `authorUserId` / `authorAvatarUrl`.
+- `Checkpoint`: `id`, `taskId`, `stepIndex`, `status`, `stateSnapshot`, `createdAt`, `updatedAt`.
+- `Attachment`: `id`, `taskId`, `filename`, `mimeType`, `sizeBytes`, `sha256`, `createdAt`, plus optional `createdBy`.
+- `Webhook`: `id`, `projectId`, `name`, `provider` (`generic | sentry | jira | github`), `token`, `enabled`, `triggerCount`, `createdAt`, `updatedAt`, plus optional `mapping`, `defaultPriority`, `defaultLabels`, and `lastTriggeredAt`.
 - `status`: `todo | in_progress | done | archived`.
 - `priority`: `trivial | low | medium | high | urgent` (lowest to highest).
 - `dueDate`: calendar date `YYYY-MM-DD` (no time or timezone).
 - Timestamps: ISO 8601 UTC strings in the domain; stored as integers in D1.
-- **ID strategy:** domain IDs are opaque strings (UUIDv7 or user-defined slug identifiers).
-  - Markdown: directory name is `<projectId>`, task filename is `<taskId>.md`. IDs and project IDs are derived from the filesystem path and omitted from file frontmatter/body.
+- **ID strategy:** domain IDs are canonical lowercase UUIDv7 strings (`IdSchema = z.uuidv7()`), with human-friendly ticket codes (`<PROJECT_KEY>-<number>`, e.g. `BIT-332`) accepted by CLI/MCP lookup helpers.
+  - Markdown: directory name is `<projectId>`, task filename is `<taskId>.md`, comments live in `<taskId>.comments/<commentId>.md`, attachments live in `<taskId>.files/<attachmentId>.{json,bin}`, checkpoints live in `<taskId>.checkpoints/<checkpointId>.json`, and webhooks live in `_webhooks/<webhookId>.yaml`. IDs and project IDs are derived from the filesystem path and omitted from file frontmatter/body.
   - D1: ID is the primary key.
 - `isPublic` is retained for bundle compatibility but has no runtime effect and defaults to `false`.
-- `deleteProject` cascades to tasks, comments, and webhooks (D1: FK `ON DELETE CASCADE`; Markdown: remove directory).
+- `deleteProject` cascades to tasks, comments, checkpoints, attachments, and webhooks (D1: FK `ON DELETE CASCADE`; Markdown: remove `<projectId>/` directory).
 - **Hierarchy mode (`HIERARCHY_MODE`):** Defaults to `"explicit"` (exposed on `/health` as `hierarchyMode`), where parent-child containment comes solely from `task.parentId` (separate from `dependsOn`, `#BIT-x` mentions, checklist items, and run ancestry); `"legacy"` enables read-time fallback inference for pre-cutoff workspaces.
 
 ---
@@ -215,9 +253,9 @@ A new checkpoint or head commit counts as progress: the same-provider retry beco
 
 ## 8. Security Checklist
 
-- Dashboard sign-in: the Worker issues a short-lived single-use challenge, verifies an allowlisted NIP-07 signature, then sets an HMAC-signed `__Host-` session cookie. Basic Auth remains for API clients only.
-- MCP: Bearer token, or a separate URL token for header-less clients; no credentials in Bitig's own logs.
-- Input validation with zod at every boundary; path traversal protection in `MarkdownStorage`.
+- **Dashboard & API auth:** Server-side `__Host-bitig_session` cookies (`HttpOnly`, `Secure`, `SameSite=Strict`) issued after 6-digit one-time email verification (`auth_codes`) or single-use `LoginChallenge` Durable Object NIP-07 signature verification; API clients authenticate with organisation-scoped `btg_...` personal access tokens (`X-Bitig-Org`). Basic Auth is retired.
+- **MCP auth:** Per-user `btg_...` personal access tokens, managed MCP tokens (`Settings -> MCP Tokens`), or legacy `MCP_AUTH_TOKEN` / `?token=<MCP_URL_TOKEN>` for header-less clients; no credentials in Bitig's own logs.
+- **Validation & isolation:** Zod validation at every boundary, strict `org_id` tenant isolation (`404` on cross-tenant access), CSRF/CORS allowlists, edge rate limiting, and path traversal protection in `MarkdownStorage`.
 
 See `docs/security.md` for details.
 
