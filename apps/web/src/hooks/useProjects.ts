@@ -7,6 +7,7 @@ import {
   type StorageProvider,
   type UpdateProjectInput,
 } from "@bitig/core";
+import { trackEvent } from "../services/analytics";
 import { useRealtimeEvent } from "./useRealtime";
 
 function upsertProject(projects: readonly Project[], incoming: Project): Project[] {
@@ -79,11 +80,13 @@ export function useProjects(storage: StorageProvider) {
 
   const createProject = useCallback(
     async (input: CreateProjectInput): Promise<Project> => {
+      const isFirstProject = projects.length === 0;
       const created = await storage.createProject(input, { actor: "you" });
+      trackEvent("project_created", { kind: created.kind, is_first_project: isFirstProject });
       setProjects((prev) => upsertProject(prev, created));
       return created;
     },
-    [storage],
+    [storage, projects],
   );
 
   const updateProject = useCallback(

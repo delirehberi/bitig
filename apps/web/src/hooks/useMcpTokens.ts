@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MCP_TOKEN_LIST_LIMIT, type CreatedMcpToken, type CreateMcpTokenInput, type McpTokenMetadata } from "@bitig/core";
+import { trackEvent } from "../services/analytics";
 import { createMcpToken, listMcpTokens, revokeMcpToken } from "../services/mcp-tokens";
 
 const STATUS_REFRESH_MS = 30_000;
@@ -58,6 +59,7 @@ export function useMcpTokens() {
     try {
       const result = await createMcpToken(input, controller.signal);
       if (controller.signal.aborted) return;
+      trackEvent("mcp_token_created");
       setCreated(result);
       setTokens((current) => [result.credential, ...current].slice(0, MCP_TOKEN_LIST_LIMIT));
     } catch (reason) {

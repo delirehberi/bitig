@@ -10,6 +10,7 @@ import {
   type T3HostConnectionStatus,
   type T3ProjectMapping,
 } from "@bitig/core";
+import { trackEvent } from "../../services/analytics";
 import { T3ApiError, registerT3HostFolder, unregisterT3HostFolder } from "../../services/t3";
 
 const ICON_SIZE = 12;
@@ -122,6 +123,7 @@ export function ProjectHostFolder({
           ? `Registered ${targetPath} in T3.`
           : `${targetPath} was already registered in T3; linked it.`,
       );
+      trackEvent("project_host_linked", { source: "project_modal" });
       onMappingChange(result.mapping);
     } catch (err: unknown) {
       if (signal.aborted) return;

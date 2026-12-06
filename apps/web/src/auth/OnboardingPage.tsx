@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from "react";
 import { Building2, LogOut } from "lucide-react";
+import { trackEvent } from "../services/analytics";
 import { acceptInvitation, createOrganisation } from "../services/multi-user";
 import { useAuth } from "./useAuth";
 
@@ -24,6 +25,7 @@ export function OnboardingPage() {
         name: name.trim(),
         ...(slug.trim() ? { slug: slug.trim() } : {}),
       });
+      trackEvent("org_created", { source: "onboarding" });
       selectOrg(created.organisation.slug);
       await refreshAuth();
     } catch (err) {
@@ -43,6 +45,7 @@ export function OnboardingPage() {
     setError(null);
     try {
       const joined = await acceptInvitation(inviteToken.trim());
+      trackEvent("org_invite_accepted", { source: "onboarding" });
       selectOrg(joined.organisation.slug);
       await refreshAuth();
     } catch (err) {

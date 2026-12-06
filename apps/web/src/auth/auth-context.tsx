@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Organisation, OrganisationRole, User, UserOrganisationMembership } from "@bitig/core";
 import * as sessionApi from "../services/session";
+import { trackEvent } from "../services/analytics";
 import { AuthContext, type AuthContextValue, type AuthStatus } from "./auth-types";
 
 const ACTIVE_ORG_STORAGE_KEY = "bitig:active-org";
+
+/** Emits `sign_up` for a new account and `login` otherwise; failed or unmarked results emit nothing. */
+function trackSignInOutcome(result: sessionApi.LoginResult, method: "email" | "nostr", invited: boolean): void {
+  if (!result.ok || result.isNewUser === undefined) return;
+  if (result.isNewUser) {
+    trackEvent("sign_up", { method, invited });
+  } else {
+    trackEvent("login", { method });
+  }
+}
 
 function readStoredOrgRef(): string | null {
   try {
@@ -158,7 +169,11 @@ export function AuthProvider({ enabled, children }: AuthProviderProps) {
       readonly code: string;
       readonly inviteToken?: string | undefined;
       readonly organisationName?: string | undefined;
-    }) => applyLogin(await sessionApi.verifyAuthCode(input)),
+    }) => {
+      const result = await sessionApi.verifyAuthCode(input);
+      trackSignInOutcome(result, "email", Boolean(input.inviteToken));
+      return applyLogin(result);
+    },
     [applyLogin],
   );
 
@@ -168,10 +183,11 @@ export function AuthProvider({ enabled, children }: AuthProviderProps) {
     [applyLogin],
   );
 
-  const loginWithNostr = useCallback(
-    async () => applyLogin(await sessionApi.loginWithNostr()),
-    [applyLogin],
-  );
+  const loginWithNostr = useCallback(async () => {
+    const result = await sessionApi.loginWithNostr();
+    trackSignInOutcome(result, "nostr", false);
+    return applyLogin(result);
+  }, [applyLogin]);
 
   const selectOrg = useCallback((orgIdOrSlug: string) => {
     setSelectedOrgRef(orgIdOrSlug);

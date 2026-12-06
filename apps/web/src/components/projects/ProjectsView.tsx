@@ -13,6 +13,7 @@ import {
   type UpdateProjectInput,
 } from "@bitig/core";
 import { useT3Runs } from "../../hooks/useT3Runs";
+import { trackEvent } from "../../services/analytics";
 import * as t3Service from "../../services/t3";
 import {
   T3ApiError,
@@ -330,6 +331,7 @@ export function ProjectsView({
         ...prev.filter((m) => m.projectId !== created.id),
         result.mapping,
       ]);
+      trackEvent("project_host_linked", { source: "project_create" });
       setHostFolderNotice({
         tone: "success",
         text: result.created

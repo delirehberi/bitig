@@ -2,6 +2,7 @@ import { useEffect, useState, type SyntheticEvent } from "react";
 import { Mail, UserPlus } from "lucide-react";
 import { Link } from "../routing/Link";
 import { hrefFor, navigate } from "../routing/router";
+import { trackEvent } from "../services/analytics";
 import { getPublicInvitationInfo, type PublicInvitationPreview } from "../services/multi-user";
 import { useAuth } from "./useAuth";
 
@@ -47,6 +48,7 @@ export function RegisterPage({ next, invite }: RegisterPageProps) {
     }
     setSubmitting(true);
     setError(null);
+    trackEvent("sign_up_started", { method: "email", invited: Boolean(invite) });
     const result = await requestRegistrationCode({
       email: email.trim(),
       username: username.trim(),
@@ -80,6 +82,12 @@ export function RegisterPage({ next, invite }: RegisterPageProps) {
     if (!result.ok) {
       setError(result.error);
       return;
+    }
+    // The Worker accepts an invite before it considers an organisation name, so only one of these applies.
+    if (invite) {
+      trackEvent("org_invite_accepted", { source: "register" });
+    } else if (organisationName.trim()) {
+      trackEvent("org_created", { source: "register" });
     }
     navigate(next ?? hrefFor({ name: "overview" }), { replace: true });
   }

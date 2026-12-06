@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import {
   defaultT3HostProjectsRoot,
+  T3HostKindSchema,
   type OrganisationRole,
   type Project,
   type ProviderHealthEntry,
@@ -31,6 +32,7 @@ import {
   type T3RemoteProject,
 } from "@bitig/core";
 import { useOptionalAuth } from "../../auth/useAuth";
+import { trackEvent } from "../../services/analytics";
 import {
   clearT3ProviderHealth,
   deleteT3IdeasWorkspace,
@@ -435,6 +437,43 @@ function HostCard({
 /** `savingProjectId` value while the ideas workspace is being saved, so its select disables itself. */
 const IDEAS_WORKSPACE_SAVING_KEY = "ideas-workspace";
 
+const T3_STATUS_PARAM = "t3";
+const T3_ACTION_PARAM = "t3_action";
+const T3_KIND_PARAM = "t3_kind";
+const T3_REASON_PARAM = "reason";
+const T3_CALLBACK_PARAMS: readonly string[] = [T3_STATUS_PARAM, T3_ACTION_PARAM, T3_KIND_PARAM, T3_REASON_PARAM];
+const T3_STATUS_CONNECTED = "connected";
+const T3_STATUS_ERROR = "error";
+
+/**
+ * Tracks the outcome of a T3 OAuth callback, then strips its params from the URL. Stripping is what
+ * makes a refresh of `/settings?t3=connected` count once. Only fixed enum values reach analytics:
+ * the raw `reason` text and host URLs are never sent.
+ */
+function consumeT3CallbackParams(): void {
+  const params = new URLSearchParams(window.location.search);
+  const status = params.get(T3_STATUS_PARAM);
+  if (status === null) return;
+  if (status === T3_STATUS_CONNECTED) {
+    const kind = T3HostKindSchema.safeParse(params.get(T3_KIND_PARAM));
+    const action = params.get(T3_ACTION_PARAM);
+    if (kind.success && (action === "new" || action === "reauth")) {
+      trackEvent("host_connected", { host_kind: kind.data, action });
+    }
+  } else if (status === T3_STATUS_ERROR) {
+    trackEvent("host_connect_failed", { stage: "callback" });
+  }
+  for (const name of T3_CALLBACK_PARAMS) {
+    params.delete(name);
+  }
+  const query = params.toString();
+  window.history.replaceState(
+    window.history.state,
+    "",
+    `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+  );
+}
+
 function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
   const auth = useOptionalAuth();
   const effectiveRole: OrganisationRole = role ?? auth?.currentRole ?? "owner";
@@ -466,6 +505,10 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
     const params = new URLSearchParams(window.location.search);
     return params.get("t3") === "connected" ? "Connected to T3 Code host." : null;
   });
+
+  useEffect(() => {
+    consumeT3CallbackParams();
+  }, []);
 
   const loadRemoteProjectsForHosts = useCallback(
     async (targetHosts: readonly T3HostConnectionStatus[], signal?: AbortSignal) => {
@@ -576,6 +619,7 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
     setIsSubmitting(true);
     setError(null);
     setBanner(null);
+    trackEvent("host_connect_started", { host_kind: kindInput, action: "connect" });
     try {
       const { authorizationUrl } = await startT3OAuth({
         mcpUrl: typedUrl,
@@ -585,6 +629,7 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
       });
       window.location.assign(authorizationUrl);
     } catch (err) {
+      trackEvent("host_connect_failed", { stage: "start" });
       setError(err instanceof Error ? err.message : "Could not start T3 OAuth.");
       setIsSubmitting(false);
     }
@@ -594,6 +639,7 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
     setIsSubmitting(true);
     setError(null);
     setBanner(null);
+    trackEvent("host_connect_started", { host_kind: host.kind, action: "reauthorise" });
     try {
       const { authorizationUrl } = await startT3OAuth({
         mcpUrl: host.mcpUrl,
@@ -604,6 +650,7 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
       });
       window.location.assign(authorizationUrl);
     } catch (err) {
+      trackEvent("host_connect_failed", { stage: "start" });
       setError(err instanceof Error ? err.message : "Could not reauthorise T3 host.");
       setIsSubmitting(false);
     }
@@ -623,6 +670,7 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
       setRemoteProjectsByHost((prev) =>
         Object.fromEntries(Object.entries(prev).filter(([key]) => key !== host.id)),
       );
+      trackEvent("host_disconnected", { host_kind: host.kind });
       setBanner(`Disconnected ${hostDisplayName(host)}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not disconnect T3 host.");
@@ -674,6 +722,7 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
           ...prev.filter((m) => m.projectId !== projectId),
           saved,
         ]);
+        trackEvent("project_host_linked", { source: "settings" });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update project mapping.");

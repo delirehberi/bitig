@@ -2,6 +2,7 @@ import { useEffect, useState, type SyntheticEvent } from "react";
 import { Lock, Mail } from "lucide-react";
 import { Link } from "../routing/Link";
 import { hrefFor, navigate } from "../routing/router";
+import { trackEvent } from "../services/analytics";
 import { getPublicInvitationInfo, type PublicInvitationPreview } from "../services/multi-user";
 import { useAuth } from "./useAuth";
 
@@ -73,13 +74,15 @@ export function LoginPage({ next, invite }: LoginPageProps) {
     }
     setSubmittingMethod("verify");
     setError(null);
-    finishLogin(
-      await verifyAuthCode({
-        email: email.trim(),
-        code: code.trim(),
-        ...(invite ? { inviteToken: invite } : {}),
-      }),
-    );
+    const result = await verifyAuthCode({
+      email: email.trim(),
+      code: code.trim(),
+      ...(invite ? { inviteToken: invite } : {}),
+    });
+    if (result.ok && invite) {
+      trackEvent("org_invite_accepted", { source: "login" });
+    }
+    finishLogin(result);
   }
 
   async function handleNostrLogin() {

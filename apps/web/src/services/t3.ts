@@ -38,6 +38,7 @@ import type {
   UpdateT3HostInput,
   UpsertT3IdeasWorkspaceInput,
 } from "@bitig/core";
+import { trackEvent } from "./analytics";
 
 const BASE_HEADERS = {
   Accept: "application/json",
@@ -475,6 +476,7 @@ export async function startTaskT3Run(
     }
     throw new T3ApiError(response.status, message);
   }
+  trackEvent("agent_run_started");
   return (await response.json()) as { run: AgentRun; task: Task; code?: string | undefined };
 }
 
@@ -569,6 +571,7 @@ export async function startIdeaT3Thread(input: StartIdeaT3ThreadInput, signal?: 
   if (!response.ok) {
     throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not start the conversation"));
   }
+  trackEvent("conversation_started");
   return (await response.json()) as ProjectT3Thread;
 }
 
@@ -687,6 +690,7 @@ export async function startProjectT3Thread(
   if (!response.ok) {
     throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not start T3 thread"));
   }
+  trackEvent("conversation_started");
   return (await response.json()) as ProjectT3Thread;
 }
 

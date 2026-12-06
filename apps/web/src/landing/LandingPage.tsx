@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "../routing/Link";
 import { hrefFor } from "../routing/router";
+import { trackEvent } from "../services/analytics";
 import { RoadmapTimeline } from "./RoadmapTimeline";
 import { ROADMAP_CHOICES, ROADMAP_MILESTONES, ROADMAP_SECTION } from "./roadmap";
 
@@ -84,7 +85,13 @@ interface Plan {
   readonly badge?: string;
   readonly description: string;
   readonly features: readonly string[];
-  readonly cta: { readonly label: string; readonly href: string; readonly external: boolean };
+  readonly cta: {
+    readonly label: string;
+    readonly href: string;
+    readonly external: boolean;
+    readonly location: string;
+    readonly destination: string;
+  };
   readonly featured: boolean;
 }
 
@@ -102,7 +109,7 @@ const PLANS: readonly Plan[] = [
     badge: "Most popular",
     description: "Everything you need to try Bitig with your agents.",
     features: [`${String(FREE_MCP_REQUESTS)} MCP requests a month`, "Unlimited projects and tasks", "Web dashboard"],
-    cta: { label: "Start free", href: APP_HREF, external: false },
+    cta: { label: "Start free", href: APP_HREF, external: false, location: "pricing_free", destination: "app" },
     featured: true,
   },
   {
@@ -111,7 +118,13 @@ const PLANS: readonly Plan[] = [
     note: "T3 Code Cloud",
     description: "Connect multiple T3 Code hosts to run agents against your repositories.",
     features: CLOUD_HOST_FEATURES,
-    cta: { label: "Connect in Settings", href: SETTINGS_HREF, external: false },
+    cta: {
+      label: "Connect in Settings",
+      href: SETTINGS_HREF,
+      external: false,
+      location: "pricing_cloud",
+      destination: "settings",
+    },
     featured: false,
   },
   {
@@ -120,7 +133,13 @@ const PLANS: readonly Plan[] = [
     note: "Forever",
     description: "Run Bitig on your own machine or Cloudflare account.",
     features: ["Unlimited MCP requests", "Markdown and D1 storage", "Open source"],
-    cta: { label: "View on GitHub", href: REPO_URL, external: true },
+    cta: {
+      label: "View on GitHub",
+      href: REPO_URL,
+      external: true,
+      location: "pricing_self_hosted",
+      destination: "github",
+    },
     featured: false,
   },
 ];
@@ -143,26 +162,39 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   ghost: "text-ink hover:bg-paper-3",
 };
 
+/** Where a CTA sits and where it leads. Both are fixed labels, never URLs or user data. */
+interface CtaTracking {
+  readonly location: string;
+  readonly destination: string;
+}
+
 interface ButtonLinkProps {
   readonly href: string;
   readonly variant: ButtonVariant;
   readonly external?: boolean;
   readonly className?: string;
+  /** Omit for CTAs that are not part of the activation funnel report. */
+  readonly tracking?: CtaTracking;
   readonly children: ReactNode;
 }
 
 /** Call-to-action link styled as a button: in-app paths route without a reload. */
-function ButtonLink({ href, variant, external = false, className = "", children }: ButtonLinkProps) {
+function ButtonLink({ href, variant, external = false, className = "", tracking, children }: ButtonLinkProps) {
   const classes = `${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${className}`;
+  const handleClick = tracking
+    ? () => {
+        trackEvent("cta_click", { location: tracking.location, destination: tracking.destination });
+      }
+    : undefined;
   if (external) {
     return (
-      <a href={href} className={classes}>
+      <a href={href} className={classes} onClick={handleClick}>
         {children}
       </a>
     );
   }
   return (
-    <Link href={href} className={classes}>
+    <Link href={href} className={classes} onClick={handleClick}>
       {children}
     </Link>
   );
@@ -290,10 +322,15 @@ export function LandingPage() {
           </ul>
         </nav>
         <div className="flex items-center gap-2">
-          <ButtonLink href={APP_HREF} variant="ghost" className="hidden sm:inline-flex">
+          <ButtonLink
+            href={APP_HREF}
+            variant="ghost"
+            className="hidden sm:inline-flex"
+            tracking={{ location: "header", destination: "app" }}
+          >
             Sign in
           </ButtonLink>
-          <ButtonLink href={APP_HREF} variant="primary">
+          <ButtonLink href={APP_HREF} variant="primary" tracking={{ location: "header", destination: "app" }}>
             Start free
           </ButtonLink>
         </div>
@@ -320,10 +357,15 @@ export function LandingPage() {
               Claude, Cursor, your CLI agents and you the same board, over MCP.
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <ButtonLink href={APP_HREF} variant="primary">
+              <ButtonLink href={APP_HREF} variant="primary" tracking={{ location: "hero", destination: "app" }}>
                 Start free: {FREE_MCP_REQUESTS} MCP requests
               </ButtonLink>
-              <ButtonLink href="#hosting" variant="secondary" external>
+              <ButtonLink
+                href="#hosting"
+                variant="secondary"
+                external
+                tracking={{ location: "hero", destination: "hosting" }}
+              >
                 Self-host it
               </ButtonLink>
             </div>
@@ -549,6 +591,7 @@ export function LandingPage() {
                     external={plan.cta.external}
                     variant={plan.featured ? "primary" : "secondary"}
                     className="mt-auto w-full"
+                    tracking={{ location: plan.cta.location, destination: plan.cta.destination }}
                   >
                     {plan.cta.label}
                   </ButtonLink>
@@ -583,7 +626,11 @@ export function LandingPage() {
                   ))}
                 </dl>
               </div>
-              <ButtonLink href={REGISTER_HREF} variant="primary">
+              <ButtonLink
+                href={REGISTER_HREF}
+                variant="primary"
+                tracking={{ location: "roadmap", destination: "register" }}
+              >
                 {ROADMAP_SECTION.ctaLabel}
               </ButtonLink>
             </div>

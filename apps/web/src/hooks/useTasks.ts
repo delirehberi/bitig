@@ -11,6 +11,7 @@ import {
   type UpdateTaskInput,
 } from "@bitig/core";
 import { useOptionalAuth } from "../auth/useAuth";
+import { trackEvent } from "../services/analytics";
 import { useRealtimeEvent } from "./useRealtime";
 
 /** A person's confirmed go-ahead to start or complete a task despite unfinished dependencies. */
@@ -211,11 +212,14 @@ export function useTasks(storage: StorageProvider, projectId?: string) {
   const saveTask = useCallback(
     async (input: CreateTaskInput): Promise<Task> => {
       await checkNewTaskStatus(storage, input, "saveTask");
+      // Only the loaded scope is known here: project-scoped when projectId is set, so this is not user-wide.
+      const isFirstTask = tasks.length === 0;
       const created = await storage.saveTask(input, { actor: actorName });
+      trackEvent("task_created", { is_first_task: isFirstTask });
       setTasks((prev) => upsertTask(prev, created, projectId));
       return created;
     },
-    [storage, projectId, actorName],
+    [storage, projectId, actorName, tasks],
   );
 
   const updateTask = useCallback(
