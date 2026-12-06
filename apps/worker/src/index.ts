@@ -7,10 +7,8 @@ import {
   ProjectBusyError,
   ValidationError,
   type HierarchyMode,
-  type OrganisationRole,
   type StorageMode,
   type StorageProvider,
-  type User,
 } from "@bitig/core";
 import { D1Storage } from "@bitig/storage-d1";
 import { parseConfig, type AppConfig } from "./config";
@@ -59,23 +57,8 @@ import {
   shouldDispatchWorkQueuesAfter,
 } from "./background";
 import { BUILD_INFO } from "./build-info.generated";
-
-export interface AppEnv {
-  Bindings: Env;
-  Variables: {
-    config: AppConfig;
-    storage: StorageProvider;
-    customStorageFactory: boolean;
-    t3Fetch: typeof fetch | undefined;
-    mailer: Mailer;
-    nostrProfileFetcher: NostrProfileFetcher;
-    user: User | undefined;
-    sessionId: string | undefined;
-    orgId: string | undefined;
-    orgRole: OrganisationRole | undefined;
-    feedbackAllowedOrigins: string[] | undefined;
-  };
-}
+import type { AppEnv } from "./app-env";
+export type { AppEnv } from "./app-env";
 
 const HTTP_NOT_FOUND = 404;
 const HTTP_FORBIDDEN = 403;

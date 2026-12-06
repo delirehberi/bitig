@@ -3,12 +3,10 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
   BITIG_SERVER_INSTRUCTIONS,
-  formatErrorResult,
-  formatSuccessResult,
   registerBitigTools,
 } from "@bitig/mcp-tools";
 import { DEFAULT_RUN_LEVELS, ValidationError, hasMinimumOrgRole } from "@bitig/core";
-import { D1OrgRoleStore, D1WorkQueueStore } from "@bitig/storage-d1";
+import { D1WorkQueueStore } from "@bitig/storage-d1";
 import { ForbiddenRoleError } from "../auth";
 import type { AppEnv } from "../index";
 import { registerHostFolder, unregisterHostFolder } from "../t3/host-folders";
@@ -34,7 +32,8 @@ import { recordRunMilestones, reportRunChecks } from "../t3/run-milestones";
 import { requestRunApproval } from "../t3/approvals";
 import { buildHostFolderDeps, buildServiceDeps, requireOrgOwner } from "./t3";
 import { handBackFinishedTaskInBackground, handBackNeedsHumanTaskInBackground } from "./tasks";
-import { listOrgRoles } from "../org-roles";
+import { registerOrgRoleTools } from "../mcp-org-role-tools";
+import { authorizeMcpToolRequest } from "../mcp-tool-authorization";
 
 const MCP_SERVER_NAME = "bitig";
 const MCP_SERVER_VERSION = "1.0.0";
@@ -44,6 +43,8 @@ const NOTHING_TO_QUEUE_REASON = "nothing_to_queue";
 let lastInitializedClientName: string | undefined;
 
 export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
+  const rejected = await authorizeMcpToolRequest(c);
+  if (rejected) return rejected;
   const storage = c.get("storage");
   const server = new McpServer(
     {
@@ -297,31 +298,10 @@ export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
       : {}),
   });
 
-  // Read-only view of the organisation's roles: effective settings and any pending update diff (#BIT-229).
-  server.registerTool(
-    "list_org_roles",
-    {
-      description:
-        "List the organisation's agent roles: each global role template with this organisation's overrides applied, its autonomy and budget, and any pending template update with the field-level diff.",
-      annotations: { readOnlyHint: true },
-      inputSchema: {},
-    },
-    async () => {
-      try {
-        const orgId = c.get("orgId");
-        if (!orgId) throw new Error("No organisation is selected for this token");
-        return formatSuccessResult(
-          await listOrgRoles(new D1OrgRoleStore(c.env.DB, orgId), orgId, Date.now()),
-        );
-      } catch (err) {
-        return formatErrorResult(err);
-      }
-    },
-  );
+  registerOrgRoleTools(server, c);
 
   // Stateless mode: session management is disabled when sessionIdGenerator is omitted
   const transport = new WebStandardStreamableHTTPServerTransport();
-
   await server.connect(transport);
 
   const response = await transport.handleRequest(c.req.raw);
