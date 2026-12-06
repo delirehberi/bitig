@@ -1,0 +1,2037 @@
+{
+  "apps/cli/src/commands/interop.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/cli/src/commands/projects.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/cli/src/commands/tasks.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "apps/cli/src/main.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/cli/src/paths/resolve.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/e2e/focus.e2e.ts": {
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/e2e/lifecycle.e2e.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/e2e/settings.e2e.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/App.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/auth/LoginPage.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/auth/OnboardingPage.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/auth/RegisterPage.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/auth/auth-context.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/Header.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/Markdown.tsx": {
+    "complexity": {
+      "count": 3
+    },
+    "max-depth": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "apps/web/src/components/Overview.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/Overview.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/Rail.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/Reports.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/account/ProfileEditView.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/account/ProfileView.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/account/SecurityView.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/admin/AdminUsersView.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/conversations/ConversationComposer.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/conversations/ConversationDetails.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/conversations/ConversationHeaderActions.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/conversations/ConversationList.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/conversations/ConversationMessages.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/conversations/ConversationTitle.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/conversations/ConversationView.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/conversations/ConversationsPage.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/conversations/ConversationsPage.tsx": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/conversations/NewConversationPanel.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/conversations/ProjectDraftPanel.tsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/conversations/conversation-model.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/conversations/useConversationMessages.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/conversations/useConversationThreads.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/dashboard/DashboardConversations.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/dashboard/NeedsYou.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/dashboard/QueueSummary.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/dashboard/Stalled.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/dashboard/WorkQueuePanel.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/dashboard/WorkQueuePanel.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "apps/web/src/components/dashboard/WorkQueuePlanPreview.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "apps/web/src/components/dashboard/WorkQueuePrompt.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/dashboard/WorkingNow.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/dashboard/dashboard-model.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/dashboard/work-queue-model.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/dashboard/work-queue-model.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/orgs/AiRouterSection.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/orgs/OrgMembersView.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/orgs/OrgSettingsView.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/orgs/TaskLevelsEditor.tsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/orgs/model-levels/ModelChip.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/orgs/model-levels/ModelLevelTable.tsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/orgs/model-levels/ModelLevelsScope.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/orgs/model-levels/useModelLevelGrid.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/projects/DeleteProjectDialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/projects/FeedbackFormDialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/projects/ProjectCard.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "apps/web/src/components/projects/ProjectDetailModal.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/projects/ProjectFeedbackPanel.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/projects/ProjectHostFolder.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/projects/ProjectHostFolder.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/projects/ProjectModal.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/projects/ProjectRunSettingsPanel.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/projects/ProjectT3Panel.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/projects/ProjectsView.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/projects/ProjectsView.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/projects/Resources.tsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/projects/activeSessions.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/queue/QueueHistory.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/settings/LegacyHierarchyPanel.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/settings/McpTokensPanel.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/settings/NotificationsPanel.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/settings/ProviderHealthSection.tsx": {
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "apps/web/src/components/settings/SettingsView.test.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/settings/SettingsView.tsx": {
+    "complexity": {
+      "count": 4
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "apps/web/src/components/task-review/TaskReviewButtons.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/task-review/TaskReviewEditForm.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/task-review/TaskReviewList.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/ApprovalGatesSettings.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/BlockedTaskDialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/Checklist.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    }
+  },
+  "apps/web/src/components/tasks/DeleteTaskDialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/DependsOnPicker.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/FeedbackMergeDialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/ParentTaskPicker.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/RunNotificationLevelToggle.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/T3GitBadges.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/T3ModelPicker.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskAttachments.tsx": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "apps/web/src/components/tasks/TaskBasketBar.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskBoard.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskBoard.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/tasks/TaskCard.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskChildrenList.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/tasks/TaskComments.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskComments.tsx": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    }
+  },
+  "apps/web/src/components/tasks/TaskDetailModal.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskDetailModal.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskDetailPage.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskDetailPage.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    }
+  },
+  "apps/web/src/components/tasks/TaskFeedbackPanel.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskList.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/tasks/TaskModal.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskRunActivityRow.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskRunActivityRow.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskRunBadge.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskRunBadge.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskRunBanner.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskRunControls.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskRunProfileControl.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskT3Section.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TaskT3Section.tsx": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/TasksView.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/UmbrellaChildrenPanel.test.tsx": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/UmbrellaChildrenPanel.tsx": {
+    "complexity": {
+      "count": 6
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "apps/web/src/components/tasks/UmbrellaProgressBadge.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/attachment-utils.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/reorder.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/run-failover-labels.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/run-log/RunLogDrawer.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/run-log/group-run-log.test.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/run-profile-labels.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/t3-run-state.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/task-run-liveness.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/task-run-liveness.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/timeline/RunGroupItem.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/timeline/TimelineList.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/tasks/timeline/items.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/tasks/timeline/run-groups.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/webhooks/DeleteWebhookDialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/webhooks/WebhookCard.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/webhooks/WebhookModal.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/webhooks/WebhooksView.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/dashboard.test.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/domain/run-profiles-context.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/hooks/useAttachments.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/hooks/useComments.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/hooks/useFocusTrap.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/hooks/useMcpTokens.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/hooks/useProjects.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/hooks/useRealtime.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/hooks/useRunActivity.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/hooks/useT3Runs.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/hooks/useTasks.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "apps/web/src/hooks/useWebhooks.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/landing/LandingPage.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/landing/RoadmapTimeline.tsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/multi-user.test.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/web/src/routing/router.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/web/src/services/multi-user.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/services/notification-triggers.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/services/notification-triggers.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/web/src/services/run-orchestration.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/services/session.ts": {
+    "complexity": {
+      "count": 4
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/web/src/services/t3.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 3
+    }
+  },
+  "apps/web/src/services/work-queue.ts": {
+    "max-params": {
+      "count": 2
+    }
+  },
+  "apps/worker/src/auth.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 5
+    }
+  },
+  "apps/worker/src/bootstrap.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/csrf.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/failover/continue.ts": {
+    "complexity": {
+      "count": 5
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    },
+    "max-params": {
+      "count": 2
+    }
+  },
+  "apps/worker/src/index.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/mailer.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/nostr-profile.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/realtime.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/routes/admin.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/routes/embed.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/routes/feedback.ts": {
+    "complexity": {
+      "count": 8
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 6
+    }
+  },
+  "apps/worker/src/routes/mcp.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/routes/me.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/routes/org-access.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/routes/orgs.ts": {
+    "complexity": {
+      "count": 6
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    }
+  },
+  "apps/worker/src/routes/projects.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/routes/run-controls.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/routes/session.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "apps/worker/src/routes/t3.ts": {
+    "complexity": {
+      "count": 5
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/worker/src/routes/tasks.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/routes/webhooks.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/t3/activity-host.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/t3/activity-poller.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "apps/worker/src/t3/activity-read.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/t3/client.ts": {
+    "complexity": {
+      "count": 17
+    },
+    "max-depth": {
+      "count": 4
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 10
+    }
+  },
+  "apps/worker/src/t3/host-folders.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/worker/src/t3/model-level-router.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/t3/planning-context.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/t3/provider-availability.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/t3/router-payload.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/t3/router.ts": {
+    "complexity": {
+      "count": 8
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 7
+    }
+  },
+  "apps/worker/src/t3/run-controls.ts": {
+    "complexity": {
+      "count": 5
+    }
+  },
+  "apps/worker/src/t3/service.ts": {
+    "complexity": {
+      "count": 37
+    },
+    "max-depth": {
+      "count": 42
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 26
+    },
+    "max-params": {
+      "count": 7
+    }
+  },
+  "apps/worker/src/t3/stuck-detector.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "apps/worker/src/t3/stuck-events.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/work-queue/dispatcher.ts": {
+    "complexity": {
+      "count": 8
+    },
+    "max-depth": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "apps/worker/src/work-queue/parse-fallback.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/worker/src/work-queue/service.ts": {
+    "complexity": {
+      "count": 4
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "apps/worker/test/api.spec.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/background-reconcile.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/failover.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/feedback.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/helpers/fake-t3-host.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/mcp.spec.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/multi-user.spec.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/realtime.spec.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/router-clef.spec.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/session.spec.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/t3.spec.ts": {
+    "complexity": {
+      "count": 9
+    },
+    "max-depth": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/work-queue-dispatch.spec.ts": {
+    "complexity": {
+      "count": 4
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/work-queue-e2e.spec.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/work-queue-parse.spec.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "apps/worker/test/work-queue.spec.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/api-client/src/api-storage.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/cli/src/agents.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/cli/src/auth.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-depth": {
+      "count": 5
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "packages/cli/src/cli.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/cli/src/index.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/cli/src/skills.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/attachments.ts": {
+    "complexity": {
+      "count": 5
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/containment.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/entities.ts": {
+    "complexity": {
+      "count": 5
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 5
+    }
+  },
+  "packages/core/src/domain/feedback.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/feedback.ts": {
+    "complexity": {
+      "count": 7
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    }
+  },
+  "packages/core/src/domain/host-folder.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/organisations.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/provider-failover.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/core/src/domain/run-failure.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "packages/core/src/domain/run-milestone.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/run-notifications.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/run-profile.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/run-profile.ts": {
+    "complexity": {
+      "count": 5
+    },
+    "max-depth": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/status-gate.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/t3.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/t3.ts": {
+    "complexity": {
+      "count": 8
+    },
+    "max-depth": {
+      "count": 16
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 6
+    }
+  },
+  "packages/core/src/domain/time-tracking.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "packages/core/src/domain/umbrella.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/umbrella.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-depth": {
+      "count": 6
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/users.ts": {
+    "complexity": {
+      "count": 3
+    }
+  },
+  "packages/core/src/domain/webhooks.ts": {
+    "complexity": {
+      "count": 8
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/work-queue-parse.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/work-queue-plan.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/core/src/domain/work-queue-plan.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/core/src/memory/memory-storage.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/core/src/testing/index.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 18
+    }
+  },
+  "packages/mcp-tools/src/plan-tools.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/mcp-tools/src/register.ts": {
+    "complexity": {
+      "count": 6
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 5
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/mcp-tools/src/tools.test.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/storage-d1/src/auth-code-store.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/storage-d1/src/d1-storage.ts": {
+    "complexity": {
+      "count": 8
+    },
+    "max-depth": {
+      "count": 6
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 7
+    }
+  },
+  "packages/storage-d1/src/feedback-store.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/storage-d1/src/feedback-store.ts": {
+    "complexity": {
+      "count": 8
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "packages/storage-d1/src/multi-user-stores.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/storage-d1/src/organisation-store.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/storage-d1/src/roundtrip.spec.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/storage-d1/src/schema.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/storage-d1/src/t3-request-store.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "packages/storage-d1/src/t3-store.test.ts": {
+    "complexity": {
+      "count": 4
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/storage-d1/src/t3-store.ts": {
+    "complexity": {
+      "count": 17
+    },
+    "max-depth": {
+      "count": 6
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 14
+    },
+    "max-params": {
+      "count": 2
+    }
+  },
+  "packages/storage-d1/src/user-store.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "packages/storage-d1/src/work-queue-store.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "packages/storage-markdown/src/markdown-storage.ts": {
+    "complexity": {
+      "count": 8
+    },
+    "max-depth": {
+      "count": 7
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/storage-markdown/src/node/file-lock.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/storage-markdown/src/node/node-fs.ts": {
+    "complexity": {
+      "count": 3
+    }
+  }
+}
