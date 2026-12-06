@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it, beforeEach } from "vitest";
 import { drizzle } from "drizzle-orm/d1";
-import { D1Storage } from "./d1-storage";
+import { D1Storage, findWebhookOrgId } from "./d1-storage";
 import * as schema from "./schema";
 
 const STATEMENTS = [
@@ -178,6 +178,19 @@ describe("D1Storage extra tests", () => {
     const storageFromDrizzle = new D1Storage({ db: drizzleDb });
     const p3 = await storageFromDrizzle.createProject({ name: "From Drizzle" });
     expect(p3.name).toBe("From Drizzle");
+  });
+
+  it("resolves a webhook token to its owning organisation from any organisation's storage", async () => {
+    const owner = new D1Storage({ db: env.DB, orgId: "01a10000-0000-7000-8000-0000000000aa" });
+    const project = await owner.createProject({ name: "Hooks" });
+    const webhook = await owner.createWebhook({ projectId: project.id, name: "CI" });
+    const other = new D1Storage(env.DB);
+
+    expect(await other.findWebhookOrgId(webhook.token)).toBe(owner.orgId);
+    expect(await findWebhookOrgId(env.DB, webhook.token)).toBe(owner.orgId);
+    expect(await findWebhookOrgId(env.DB, "unknown-token-value-0000000000000000")).toBeNull();
+    expect(await findWebhookOrgId(env.DB, "")).toBeNull();
+    expect(await other.getWebhookByToken(webhook.token)).toBeNull();
   });
 
   it("cascades task deletion when project is deleted", async () => {

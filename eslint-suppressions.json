@@ -1672,20 +1672,6 @@
       "count": 1
     }
   },
-  "packages/storage-d1/src/d1-storage.ts": {
-    "complexity": {
-      "count": 8
-    },
-    "max-depth": {
-      "count": 6
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 7
-    }
-  },
   "packages/storage-d1/src/feedback-store.test.ts": {
     "max-lines": {
       "count": 1
@@ -1705,11 +1691,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/storage-d1/src/schema.ts": {
     "max-lines": {
       "count": 1
     }
