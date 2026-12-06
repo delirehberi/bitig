@@ -1553,17 +1553,6 @@
       "count": 1
     }
   },
-  "apps/worker/test/t3.spec.ts": {
-    "complexity": {
-      "count": 9
-    },
-    "max-depth": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    }
-  },
   "apps/worker/test/work-queue-dispatch.spec.ts": {
     "complexity": {
       "count": 4
