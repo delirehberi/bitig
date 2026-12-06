@@ -62,6 +62,7 @@ export const PLAN_STEP_STATUSES = ["todo", "doing", "done", "skipped"] as const;
 
 /** Human in the loop: what a task needs from a person. A task without it needs nobody. */
 export const NEEDS_HUMAN_MAX = 2000;
+export const SOURCE_THREAD_ID_MAX = 256;
 
 /**
  * LLM / actor attribution on tasks: records who created, started, completed, or updated a task,

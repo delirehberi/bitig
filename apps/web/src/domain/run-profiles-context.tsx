@@ -55,14 +55,19 @@ export function RunProfilesProvider({ enabled, scopeKey, children }: RunProfiles
     setLevelsState(next);
   }, []);
 
+  const reload = useCallback(() => {
+    setReloadCount((count) => count + 1);
+  }, []);
+
   const value = useMemo<RunProfilesValue>(
     () => ({
       levels,
       profileFor: (taskId) => profiles.get(taskId),
       setProfile,
       setLevels,
+      reload,
     }),
-    [levels, profiles, setProfile, setLevels],
+    [levels, profiles, setProfile, setLevels, reload],
   );
 
   return <RunProfilesContext.Provider value={value}>{children}</RunProfilesContext.Provider>;

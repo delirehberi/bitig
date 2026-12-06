@@ -74,6 +74,7 @@ const TASK_KEY_ORDER = [
   "pendingApproval",
   "dependsOn",
   "runNotificationLevel",
+  "sourceThreadId",
   "createdBy",
   "startedBy",
   "completedBy",

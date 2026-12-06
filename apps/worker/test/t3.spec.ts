@@ -124,6 +124,7 @@ const STATEMENTS = [
     \`pending_approval\` integer,
     \`depends_on\` text,
     \`run_notification_level\` text,
+    \`source_thread_id\` text,
     \`parent_id\` text,
     \`number\` integer,
     \`started_at\` integer,
@@ -3750,6 +3751,8 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     expect(injectedContext).toContain("BIT-2 (comment by Emre): Match Cmd+Enter across composers.");
     expect(injectedContext).toContain("list_tasks");
     expect(injectedContext).toContain("get_task");
+    const conversation = await planRes.json<{ id: string }>();
+    expect(launchedMessage).toContain(`conversation id is ${conversation.id}.`);
     expect(stripProjectT3PromptHeader(launchedMessage)).toBe("What is open in this project and what is blocked?");
 
     // Work threads do not inject <bitig-project-context>

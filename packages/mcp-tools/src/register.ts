@@ -16,6 +16,7 @@ import {
   HostFolderPathSchema,
   IdSchema,
   NeedsHumanSchema,
+  SourceThreadIdSchema,
   NotFoundError,
   ProjectKeySchema,
   ProjectKindSchema,
@@ -111,6 +112,8 @@ const NEEDS_HUMAN_DESCRIPTION =
 const TASK_REF = z.string().min(1).describe("Task ID or ticket code, e.g. BIT-12");
 const DEPENDS_ON_DESCRIPTION =
   "Tasks this task depends on, as task IDs or ticket codes (e.g. ['BIT-1', 'BIT-2']). It cannot be started or completed until they are done or archived. Set it when breaking work into ordered tasks.";
+const SOURCE_THREAD_ID_DESCRIPTION =
+  "ID of the Bitig conversation this task is drafted in. Pass it when the conversation prompt gives you one, so the draft shows up there for review.";
 const PROJECT_REF = z.string().min(1).describe("Project ID or project key, e.g. BIT");
 const KEY_DESCRIPTION =
   "Project key for ticket codes (BIT in BIT-12): 2-10 letters or digits starting with a letter, unique across projects.";
@@ -1003,6 +1006,7 @@ export function registerBitigTools(
         ),
         dependsOn: z.array(TASK_REF).optional().describe(DEPENDS_ON_DESCRIPTION),
         runProfile: AgentRunProfileInputSchema.optional(),
+        sourceThreadId: SourceThreadIdSchema.optional().describe(SOURCE_THREAD_ID_DESCRIPTION),
       },
     },
     async (args, extra) => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import {
   canSwitchT3Model,
@@ -7,6 +7,7 @@ import {
   type T3ModelCapability,
   type T3ModelSelection,
   type T3ThreadMessage,
+  type Task,
   type UpdateProjectT3ThreadInput,
 } from "@bitig/core";
 import { sendProjectT3Message } from "../../services/t3";
@@ -23,6 +24,9 @@ const AGENT_BUSY_STATES: readonly ProjectT3Thread["state"][] = ["queued", "worki
 export interface ConversationViewProps {
   readonly thread: ProjectT3Thread;
   readonly project: Project;
+  /** Tasks drafted in this conversation, and how one turn's drafts are shown. */
+  readonly tasks: readonly Task[];
+  readonly renderTaskGroup: (tasks: readonly Task[]) => ReactNode;
   readonly capabilities: readonly T3ModelCapability[];
   readonly onThreadUpdated: (thread: ProjectT3Thread) => void;
   readonly onUpdateThread: (patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>;
@@ -41,6 +45,8 @@ export interface ConversationViewProps {
 export function ConversationView({
   thread,
   project,
+  tasks,
+  renderTaskGroup,
   capabilities,
   onThreadUpdated,
   onUpdateThread,
@@ -73,7 +79,7 @@ export function ConversationView({
   useEffect(() => {
     const element = scrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [messages.length, thread.state]);
+  }, [messages.length, thread.state, tasks.length]);
 
   async function send() {
     const body = draft.trim();
@@ -138,6 +144,8 @@ export function ConversationView({
           isLoading={isLoading}
           error={messagesError}
           link={link}
+          tasks={tasks}
+          renderTaskGroup={renderTaskGroup}
         />
       </div>
 

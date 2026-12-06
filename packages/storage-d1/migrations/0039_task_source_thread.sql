@@ -1,0 +1,1 @@
+ALTER TABLE `tasks` ADD `source_thread_id` text;

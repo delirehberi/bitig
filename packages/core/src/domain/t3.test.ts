@@ -887,6 +887,26 @@ describe("project-level T3 threads (BIT-127)", () => {
     expect(stripProjectT3PromptHeader(workPrompt)).toBe("npm test");
   });
 
+  it("gives planning agents their conversation id and strips it from what the person sees (BIT-275)", () => {
+    const project = { name: "Bitig", key: "BIT" };
+    for (const context of [undefined, "Open tasks: none"]) {
+      const prompt = buildProjectT3LaunchPrompt({
+        project,
+        prompt: "Break this down",
+        mode: "planning",
+        conversationId: "conversation-1",
+        context,
+      });
+      expect(prompt).toContain("conversation id is conversation-1");
+      expect(prompt).toContain("sourceThreadId");
+      expect(stripProjectT3PromptHeader(prompt)).toBe("Break this down");
+      expect(extractProjectT3PlanningContext(prompt)).toBe(context);
+    }
+    expect(buildProjectT3LaunchPrompt({ project, prompt: "x", conversationId: "conversation-1" })).not.toContain(
+      "conversation-1",
+    );
+  });
+
   it("formats bounded planning context with resources, task buckets, recent notes, KB entries, and “… N more” truncation (BIT-271)", () => {
     const projectId = "0196ed60-0000-7000-8000-000000000101";
     const otherProjectId = "0196ed60-0000-7000-8000-000000000102";

@@ -20,6 +20,7 @@ import { DEFAULT_OVERRIDE_ACTOR, PROJECT_KINDS } from "../domain/constants";
 import type { AbortSignalLike } from "../storage/abort";
 import type { StorageProvider } from "../storage/provider";
 import { createTestRuntime, type TestRuntime } from "./fixtures";
+import { describeSourceThread } from "./source-thread";
 
 export {
   TEST_EPOCH,
@@ -84,6 +85,8 @@ export function runStorageContractSuite(name: string, factory: StorageFactory): 
     async function createProject(projectName = "Project"): Promise<Project> {
       return storage.createProject({ name: projectName });
     }
+
+    describeSourceThread(() => storage);
 
     describe("projects", () => {
       it("starts empty", async () => {

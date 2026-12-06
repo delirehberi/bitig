@@ -70,6 +70,7 @@ type TaskRequiredFields = Omit<
   | "commentCount"
   | "attachmentCount"
   | "runNotificationLevel"
+  | "sourceThreadId"
 >;
 
 interface TaskOptionalValues {
@@ -93,6 +94,7 @@ interface TaskOptionalValues {
   readonly commentCount?: number | undefined;
   readonly attachmentCount?: number | undefined;
   readonly runNotificationLevel?: RunNotificationLevel | undefined;
+  readonly sourceThreadId?: string | undefined;
 }
 
 /** Builds a task that omits unset optional fields (exactOptionalPropertyTypes). */
@@ -132,6 +134,7 @@ function assembleTask(base: TaskRequiredFields, optional: TaskOptionalValues): T
   if (optional.runNotificationLevel !== undefined) {
     task.runNotificationLevel = optional.runNotificationLevel;
   }
+  if (optional.sourceThreadId !== undefined) task.sourceThreadId = optional.sourceThreadId;
   return task;
 }
 
@@ -473,6 +476,7 @@ export function buildTask(
       dependsOn: parsed.dependsOn,
       number,
       runNotificationLevel: parsed.runNotificationLevel,
+      sourceThreadId: parsed.sourceThreadId,
     },
   );
   return parseOrThrow(TaskSchema, task, "saveTask result");
@@ -535,6 +539,7 @@ export function applyTaskPatch(
       commentCount: task.commentCount,
       attachmentCount: task.attachmentCount,
       runNotificationLevel: resolveClearable(task.runNotificationLevel, parsed.runNotificationLevel),
+      sourceThreadId: task.sourceThreadId,
     },
   );
   return parseOrThrow(TaskSchema, next, "updateTask result");
@@ -579,6 +584,7 @@ export function touchTaskEntity(task: Task, now: Date, actor?: string, user?: Ac
         commentCount: task.commentCount,
         attachmentCount: task.attachmentCount,
         runNotificationLevel: task.runNotificationLevel,
+        sourceThreadId: task.sourceThreadId,
       },
     ),
     "touchTask result",
@@ -646,6 +652,7 @@ export function completeTaskEntity(
       commentCount: task.commentCount,
       attachmentCount: task.attachmentCount,
       runNotificationLevel: task.runNotificationLevel,
+      sourceThreadId: task.sourceThreadId,
     },
   );
   return parseOrThrow(TaskSchema, next, "completeTask result");

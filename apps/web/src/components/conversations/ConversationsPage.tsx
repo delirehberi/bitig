@@ -13,6 +13,7 @@ import { updateProjectT3Thread } from "../../services/t3";
 import type { ConversationDetailsProps } from "./ConversationDetails";
 import { ConversationDetailsPanels } from "./ConversationDetailsPanels";
 import { ConversationList } from "./ConversationList";
+import { ConversationTaskGroup } from "./ConversationTaskGroup";
 import { ConversationView } from "./ConversationView";
 import { NewConversationPanel } from "./NewConversationPanel";
 import {
@@ -35,14 +36,18 @@ import {
   type ConversationRow,
   type ConversationSeenMap,
 } from "./conversation-model";
+import { tasksForConversation } from "./conversation-tasks";
+import { useConversationTaskSync } from "./useConversationTaskSync";
 import { useConversationThreads } from "./useConversationThreads";
 import { useT3Capabilities } from "./useT3Capabilities";
+import type { ConversationTaskSource } from "./useTaskReview";
 
 export interface ConversationsPageProps {
   readonly route: ConversationsRoute;
   /** Active projects; archived projects are not shown. */
   readonly projects: readonly Project[];
   readonly isProjectsLoading: boolean;
+  readonly taskSource: ConversationTaskSource;
 }
 
 /** Path of the list the route shows: all projects, or one project's conversations. */
@@ -71,7 +76,7 @@ function initialDraftFor(discussRef: string | undefined, resolveMention: Mention
  * collapsible details rail. On phones the list and the conversation are separate screens, and the
  * details rail becomes a sheet.
  */
-export function ConversationsPage({ route, projects, isProjectsLoading }: ConversationsPageProps) {
+export function ConversationsPage({ route, projects, isProjectsLoading, taskSource }: ConversationsPageProps) {
   const locationHref = useLocationHref();
   const launch = parseConversationLaunchParams(locationHref);
   const resolveMention = useContext(TaskMentionsContext);
@@ -117,6 +122,8 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
   );
   const currentMessages =
     activeThread && activeMessages?.threadId === activeThread.id ? activeMessages.messages : undefined;
+  const draftedTasks = activeThread ? tasksForConversation(taskSource.tasks, activeThread) : [];
+  useConversationTaskSync(activeThread, currentMessages?.length ?? 0, taskSource.resyncTasks);
 
   // Opening a conversation marks it read; the dot returns only when the agent updates it again.
   useEffect(() => {
@@ -158,6 +165,7 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
         thread: activeRow.thread,
         link: activeLink,
         linkedTasks: activeLinkedTasks,
+        drafted: { tasks: draftedTasks, projects },
       }
     : showNew && composingProject && composingLinkedTasks.length > 0
       ? {
@@ -282,6 +290,8 @@ export function ConversationsPage({ route, projects, isProjectsLoading }: Conver
           key={activeThread.id}
           thread={activeThread}
           project={activeRow.project}
+          tasks={draftedTasks}
+          renderTaskGroup={(group) => <ConversationTaskGroup tasks={group} projects={projects} source={taskSource} />}
           capabilities={capabilities}
           onThreadUpdated={threads.upsertThread}
           onUpdateThread={(patch) => handleUpdateThread(activeRow, patch)}

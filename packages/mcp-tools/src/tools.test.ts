@@ -34,6 +34,16 @@ describe("MCP Tools integration", () => {
     await server.close();
   });
 
+  it("records the conversation a task was drafted in (BIT-275)", async () => {
+    const project = await storage.createProject({ name: "Drafts" });
+    const result = await client.callTool({
+      name: "add_task",
+      arguments: { projectId: project.id, title: "Draft", sourceThreadId: "conversation-1" },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(await storage.getTasks()).toMatchObject([{ sourceThreadId: "conversation-1", pendingApproval: true }]);
+  });
+
   it("lists tools and executes project and task lifecycles", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([

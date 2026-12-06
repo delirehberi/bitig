@@ -1,9 +1,10 @@
 import { ExternalLink } from "lucide-react";
-import type { Project, ProjectT3Thread } from "@bitig/core";
+import type { Project, ProjectT3Thread, Task } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { Link } from "../../routing/Link";
 import { taskPageHref } from "../../routing/router";
 import type { ConversationLinkedTask } from "./conversation-model";
+import { ConversationTaskList } from "./ConversationTaskList";
 
 const SECTION_HEADING_CLASSES = "m-0 text-2xs font-semibold uppercase tracking-wider text-ink-3";
 
@@ -12,6 +13,8 @@ export interface ConversationDetailsProps {
   readonly thread?: ProjectT3Thread | undefined;
   readonly link: string | undefined;
   readonly linkedTasks?: readonly ConversationLinkedTask[] | undefined;
+  /** Tasks the agent drafted here; omitted before the conversation exists (#BIT-275). */
+  readonly drafted?: { readonly tasks: readonly Task[]; readonly projects: readonly Project[] } | undefined;
 }
 
 function workspaceLabel(thread: ProjectT3Thread): string {
@@ -22,7 +25,7 @@ function workspaceLabel(thread: ProjectT3Thread): string {
  * Details of the open conversation: the project, the thread's setup, linked tasks, and a link to T3.
  * It sits in the desktop side rail and in the phone's details sheet (#BIT-272, #BIT-274).
  */
-export function ConversationDetails({ project, thread, link, linkedTasks = [] }: ConversationDetailsProps) {
+export function ConversationDetails({ project, thread, link, linkedTasks = [], drafted }: ConversationDetailsProps) {
   return (
     <div className="flex flex-col gap-5 text-sm text-ink-2">
       <section aria-labelledby="conversation-details-project" className="flex flex-col gap-1.5">
@@ -53,6 +56,15 @@ export function ConversationDetails({ project, thread, link, linkedTasks = [] }:
               </time>
             </dd>
           </dl>
+        </section>
+      )}
+
+      {drafted && (
+        <section aria-labelledby="conversation-details-drafted" className="flex flex-col gap-1.5">
+          <h3 id="conversation-details-drafted" className={SECTION_HEADING_CLASSES}>
+            Tasks from this conversation
+          </h3>
+          <ConversationTaskList tasks={drafted.tasks} projects={drafted.projects} />
         </section>
       )}
 

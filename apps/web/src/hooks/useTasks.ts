@@ -90,6 +90,15 @@ export function useTasks(storage: StorageProvider, projectId?: string) {
     };
   }, [storage, projectId]);
 
+  /** Re-reads the list without a loading state; a failure keeps what is shown. */
+  const resyncTasks = useCallback(async () => {
+    try {
+      setTasks(await storage.getTasks(projectId ? { projectId } : undefined));
+    } catch (err: unknown) {
+      console.warn("failed to resync tasks", err);
+    }
+  }, [storage, projectId]);
+
   useRealtimeEvent((event) => {
     switch (event.type) {
       case "task.created":
@@ -177,15 +186,7 @@ export function useTasks(storage: StorageProvider, projectId?: string) {
         break;
       }
       case "sync": {
-        const filter = projectId ? { projectId } : undefined;
-        void storage
-          .getTasks(filter)
-          .then((result) => {
-            setTasks(result);
-          })
-          .catch((err: unknown) => {
-            console.warn("failed to resync tasks", err);
-          });
+        void resyncTasks();
         break;
       }
       default:
@@ -262,5 +263,6 @@ export function useTasks(storage: StorageProvider, projectId?: string) {
     completeTask,
     deleteTask,
     refreshTasks,
+    resyncTasks,
   };
 }

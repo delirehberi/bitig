@@ -900,6 +900,11 @@ const PROJECT_PLANNING_INSTRUCTIONS =
   "and use Bitig MCP to read tasks (`list_tasks`, `get_task`, `list_comments`) and to draft tasks with `add_task` " +
   "(drafted tasks stay pending approval — do not start, complete, or delete tasks).";
 
+/** Tells a planning agent which conversation its drafts belong to (#BIT-275). */
+function planningConversationLine(conversationId: string): string {
+  return `This Bitig conversation id is ${conversationId}. Pass it as \`sourceThreadId\` every time you call \`add_task\`, so the drafts appear in this conversation for review.`;
+}
+
 export const PROJECT_T3_CONTEXT_OPEN_TAG = "<bitig-project-context>";
 export const PROJECT_T3_CONTEXT_CLOSE_TAG = "</bitig-project-context>";
 /** Default character cap (~3.6k chars) for injected planning context (#BIT-271). */
@@ -1175,6 +1180,8 @@ export function buildProjectT3LaunchPrompt(input: {
   readonly prompt: string;
   readonly mode?: ProjectT3ThreadMode | undefined;
   readonly context?: string | undefined;
+  /** Bitig conversation record id, given to planning agents (#BIT-275). */
+  readonly conversationId?: string | undefined;
 }): string {
   const mode = input.mode ?? DEFAULT_PROJECT_T3_THREAD_MODE;
   if (mode === "planning") {
@@ -1183,6 +1190,7 @@ export function buildProjectT3LaunchPrompt(input: {
     return [
       `Planning conversation for Bitig project ${formatProjectT3Label(input.project)}.`,
       PROJECT_PLANNING_INSTRUCTIONS,
+      ...(input.conversationId ? [planningConversationLine(input.conversationId)] : []),
       ...(sanitizedContext
         ? ["", PROJECT_T3_CONTEXT_OPEN_TAG, sanitizedContext, PROJECT_T3_CONTEXT_CLOSE_TAG]
         : []),
@@ -1207,7 +1215,7 @@ const PROJECT_LAUNCH_PROMPT_HEADER_PATTERN =
   /^Project-level message from Bitig project [^\n]+\nThere is no Bitig task for this thread: do not create, update, or complete Bitig tasks unless asked to\.\n\n/;
 
 const PROJECT_PLANNING_LAUNCH_PROMPT_HEADER_PATTERN =
-  /^Planning conversation for Bitig project [^\n]+\nAnswer as a planning partner: read the code and docs freely, never edit files or run destructive commands, and use Bitig MCP to read tasks \(`list_tasks`, `get_task`, `list_comments`\) and to draft tasks with `add_task` \(drafted tasks stay pending approval — do not start, complete, or delete tasks\)\.\n\n/;
+  /^Planning conversation for Bitig project [^\n]+\nAnswer as a planning partner: read the code and docs freely, never edit files or run destructive commands, and use Bitig MCP to read tasks \(`list_tasks`, `get_task`, `list_comments`\) and to draft tasks with `add_task` \(drafted tasks stay pending approval — do not start, complete, or delete tasks\)\.\n(?:This Bitig conversation id is [^\n]+\n)?\n/;
 
 const PROJECT_PLANNING_CONTEXT_BLOCK_PATTERN =
   /^<bitig-project-context>\n([\s\S]*?)\n<\/bitig-project-context>\n\n/;

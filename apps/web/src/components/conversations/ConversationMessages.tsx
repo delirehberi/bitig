@@ -1,7 +1,8 @@
-import { extractProjectT3PlanningContext, stripProjectT3PromptHeader, type ProjectT3Thread, type T3ThreadMessage } from "@bitig/core";
-import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
-import { Markdown } from "../Markdown";
+import { Fragment, type ReactNode } from "react";
+import { extractProjectT3PlanningContext, type ProjectT3Thread, type T3ThreadMessage, type Task } from "@bitig/core";
 import { ProjectT3ContextMessage } from "../projects/ProjectT3ContextMessage";
+import { ConversationMessage } from "./ConversationMessage";
+import { placeTasksByTurn } from "./conversation-tasks";
 
 export interface ConversationMessagesProps {
   readonly thread: ProjectT3Thread;
@@ -10,10 +11,14 @@ export interface ConversationMessagesProps {
   readonly error: string | null;
   /** The T3 link for the full text of truncated replies, when the host provided one. */
   readonly link: string | undefined;
+  /** Tasks drafted in this conversation, shown after the turn that created them (#BIT-275). */
+  readonly tasks: readonly Task[];
+  readonly renderTaskGroup: (tasks: readonly Task[]) => ReactNode;
 }
 
 /** Messages of one conversation, with the agent-working indicator after the last message (#BIT-272). */
-export function ConversationMessages({ thread, messages, isLoading, error, link }: ConversationMessagesProps) {
+export function ConversationMessages(props: ConversationMessagesProps) {
+  const { thread, messages, isLoading, error, link, tasks, renderTaskGroup } = props;
   const isWorking = thread.state === "working";
   const firstUserMessage = messages.find((msg) => msg.role === "user");
   const injectedContext = firstUserMessage ? extractProjectT3PlanningContext(firstUserMessage.text) : undefined;
@@ -36,6 +41,8 @@ export function ConversationMessages({ thread, messages, isLoading, error, link 
     );
   }
 
+  const placed = placeTasksByTurn(messages, tasks);
+
   return (
     <div className="flex flex-col gap-3">
       {error && (
@@ -46,43 +53,15 @@ export function ConversationMessages({ thread, messages, isLoading, error, link 
       <ol aria-label="Messages" className="m-0 flex list-none flex-col gap-3 p-0">
         {injectedContext && <ProjectT3ContextMessage context={injectedContext} />}
         {messages.map((msg) => {
-          const isUser = msg.role === "user";
-          const displayBody = isUser ? stripProjectT3PromptHeader(msg.text) : msg.text;
+          const drafted = placed.afterPosition.get(msg.position);
           return (
-            <li
-              key={msg.position}
-              className={`flex flex-col gap-1.5 rounded-md border px-3 py-2.5 ${
-                isUser ? "border-rule bg-paper text-ink" : "border-accent/25 bg-accent-soft/40 text-ink"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 text-2xs text-ink-3">
-                <span className="font-semibold text-ink-2">{isUser ? "You" : "Agent"}</span>
-                {msg.updatedAt && (
-                  <time dateTime={msg.updatedAt} title={formatFullTimestamp(msg.updatedAt)}>
-                    {formatTimeAgo(msg.updatedAt)}
-                  </time>
-                )}
-              </div>
-              {isUser ? (
-                <p className="m-0 whitespace-pre-wrap text-sm text-ink">{displayBody}</p>
-              ) : (
-                <Markdown content={displayBody} className="text-sm text-ink" />
-              )}
-              {msg.truncated && (
-                <p className="m-0 text-2xs italic text-ink-3">
-                  Message cut short.{" "}
-                  {link ? (
-                    <a href={link} target="_blank" rel="noreferrer" className="text-accent-ink underline">
-                      Open in T3 for the full text
-                    </a>
-                  ) : (
-                    "Open in T3 for the full text."
-                  )}
-                </p>
-              )}
-            </li>
+            <Fragment key={msg.position}>
+              <ConversationMessage message={msg} link={link} />
+              {drafted && <li className="min-w-0">{renderTaskGroup(drafted)}</li>}
+            </Fragment>
           );
         })}
+        {placed.trailing.length > 0 && <li className="min-w-0">{renderTaskGroup(placed.trailing)}</li>}
       </ol>
       {isWorking && (
         <p role="status" className="m-0 flex items-center gap-2 text-xs text-ink-3">

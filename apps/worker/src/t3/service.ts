@@ -5057,6 +5057,7 @@ export async function launchProjectThreadInT3(
       project,
       prompt: options.prompt,
       mode,
+      conversationId: id,
       ...(planningContext !== undefined ? { context: planningContext } : {}),
     }),
     clientRequestId: id,

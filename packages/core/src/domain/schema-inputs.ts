@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { DEFAULT_COMMENT_AUTHOR_TYPE, DEFAULT_DESCRIPTION, DEFAULT_IS_PUBLIC, DEFAULT_PROJECT_KIND, DEFAULT_TASK_STATUS, DEFAULT_WEBHOOK_ENABLED, DEFAULT_WEBHOOK_PROVIDER, RESOURCE_URL_MAX } from "./constants";
 import { IdSchema } from "./checkpoint-schemas";
-import { DueDateSchema, TaskStatusSchema, TaskPrioritySchema, ProjectKindSchema, ProjectNameSchema, ProjectKeySchema, RunNotificationLevelSchema, TaskTitleSchema, DescriptionSchema, LabelsSchema, TaskOrderSchema, DependsOnSchema, ChecklistSchema, NeedsHumanSchema, ProjectResourcesSchema, CommentAuthorTypeSchema, CommentBodySchema, CommentAuthorSchema, AttachmentNameSchema, WebhookProviderSchema, WebhookNameSchema, WebhookMappingSchema } from "./schema-base";
+import { DueDateSchema, TaskStatusSchema, TaskPrioritySchema, ProjectKindSchema, ProjectNameSchema, ProjectKeySchema, RunNotificationLevelSchema, SourceThreadIdSchema, TaskTitleSchema, DescriptionSchema, LabelsSchema, TaskOrderSchema, DependsOnSchema, ChecklistSchema, NeedsHumanSchema, ProjectResourcesSchema, CommentAuthorTypeSchema, CommentBodySchema, CommentAuthorSchema, AttachmentNameSchema, WebhookProviderSchema, WebhookNameSchema, WebhookMappingSchema } from "./schema-base";
 
 // ---------------------------------------------------------------------------
 // Inputs
@@ -61,6 +61,8 @@ export const CreateTaskInputSchema = z.strictObject({
   dependsOn: DependsOnSchema.optional(),
   /** Per-task run-event notification level override (#BIT-290). */
   runNotificationLevel: RunNotificationLevelSchema.optional(),
+  /** Conversation the task was drafted in (#BIT-275); not patchable afterwards. */
+  sourceThreadId: SourceThreadIdSchema.optional(),
 });
 
 /** `undefined` (or a missing key) leaves a field unchanged; `null` clears an

@@ -114,8 +114,14 @@ function mockReady(threads: ProjectT3Thread[] = [], projects: Project[] = [PROJE
   );
 }
 
+const NO_TASKS = {
+  tasks: [],
+  updateTask: () => Promise.reject(new Error("no tasks in this test")),
+  resyncTasks: () => Promise.resolve(),
+};
+
 function renderPage(route: ConversationsRoute, projects: Project[] = [PROJECT]) {
-  return render(<ConversationsPage route={route} projects={projects} isProjectsLoading={false} />);
+  return render(<ConversationsPage route={route} projects={projects} isProjectsLoading={false} taskSource={NO_TASKS} />);
 }
 
 const THREAD_ROUTE: ConversationsRoute = { name: "project_conversations", projectKey: "BIT", threadId: THREAD_ID };
@@ -208,7 +214,7 @@ describe("ConversationsPage (BIT-272)", () => {
       <ConversationsPage
         route={{ name: "project_conversations", projectKey: "BIT", threadId: created.id }}
         projects={[PROJECT]}
-        isProjectsLoading={false}
+        isProjectsLoading={false} taskSource={NO_TASKS}
       />,
     );
     expect(await screen.findByText("Here is a plan.")).toBeInTheDocument();
@@ -457,7 +463,7 @@ describe("ConversationsPage (BIT-272)", () => {
       <ConversationsPage
         route={{ name: "project_conversations", projectKey: "BIT", threadId: past.id }}
         projects={[PROJECT]}
-        isProjectsLoading={false}
+        isProjectsLoading={false} taskSource={NO_TASKS}
       />,
     );
     expect(await screen.findByText("Let us plan the milestone")).toBeInTheDocument();
@@ -480,13 +486,13 @@ describe("ConversationsPage (BIT-272)", () => {
       <ConversationsPage
         route={{ name: "project_conversations", projectKey: "BIT", threadId: THREAD_ID }}
         projects={[PROJECT]}
-        isProjectsLoading={false}
+        isProjectsLoading={false} taskSource={NO_TASKS}
       />,
     );
     expect(await screen.findByText("New findings.")).toBeInTheDocument();
     expect(localStorage.getItem(CONVERSATION_SEEN_STORAGE_KEY)).toContain(LATER);
 
-    rerender(<ConversationsPage route={ALL_ROUTE} projects={[PROJECT]} isProjectsLoading={false} />);
+    rerender(<ConversationsPage route={ALL_ROUTE} projects={[PROJECT]} isProjectsLoading={false} taskSource={NO_TASKS} />);
     expect(await screen.findByRole("list", { name: "Conversation list" })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "Unread" })).not.toBeInTheDocument();
   });
@@ -574,7 +580,7 @@ describe("ConversationsPage (BIT-272)", () => {
       <ConversationsPage
         route={{ name: "project_conversations", projectKey: "BIT", threadId: older.id }}
         projects={[PROJECT]}
-        isProjectsLoading={false}
+        isProjectsLoading={false} taskSource={NO_TASKS}
       />,
     );
     expect(await screen.findByRole("heading", { name: "Q4 architecture plan" })).toBeInTheDocument();
@@ -590,7 +596,7 @@ describe("ConversationsPage (BIT-272)", () => {
     expect(await screen.findByRole("heading", { name: "Final Q4 architecture" })).toBeInTheDocument();
 
     // 4. Archive hides it from the default list and surfaces it under the Archived filter
-    rerender(<ConversationsPage route={ALL_ROUTE} projects={[PROJECT]} isProjectsLoading={false} />);
+    rerender(<ConversationsPage route={ALL_ROUTE} projects={[PROJECT]} isProjectsLoading={false} taskSource={NO_TASKS} />);
     const archivedOlder: ProjectT3Thread = {
       ...older,
       title: "Final Q4 architecture",
@@ -763,7 +769,7 @@ describe("ConversationsPage (BIT-272)", () => {
         <ConversationsPage
           route={{ name: "project_conversations", projectKey: "BIT" }}
           projects={[PROJECT]}
-          isProjectsLoading={false}
+          isProjectsLoading={false} taskSource={NO_TASKS}
         />
       </TaskMentionsContext.Provider>,
     );
@@ -798,7 +804,7 @@ describe("ConversationsPage (BIT-272)", () => {
         <ConversationsPage
           route={{ name: "project_conversations", projectKey: "BIT", threadId: created.id }}
           projects={[PROJECT]}
-          isProjectsLoading={false}
+          isProjectsLoading={false} taskSource={NO_TASKS}
         />
       </TaskMentionsContext.Provider>,
     );

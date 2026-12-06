@@ -252,6 +252,8 @@ export const tasks = sqliteTable(
     pendingApproval: integer("pending_approval", { mode: "boolean" }),
     dependsOn: text("depends_on", { mode: "json" }).$type<string[]>(),
     runNotificationLevel: text("run_notification_level").$type<RunNotificationLevel>(),
+    /** Conversation the task was drafted in (#BIT-275). */
+    sourceThreadId: text("source_thread_id"),
     number: integer("number"),
     startedAt: integer("started_at"),
     completedAt: integer("completed_at"),

@@ -153,6 +153,7 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
     updateTask,
     completeTask,
     deleteTask,
+    resyncTasks,
   } = useTasks(storage);
 
   const {
@@ -413,6 +414,7 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                 route={route}
                 projects={projects.filter((project) => !project.archived)}
                 isProjectsLoading={isProjectsLoading}
+                taskSource={{ tasks, updateTask, resyncTasks }}
               />
             )}
 
