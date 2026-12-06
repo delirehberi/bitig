@@ -10,9 +10,9 @@ import { ignoreMissingT3Table } from "../provider-availability";
 import { recordRunMilestones } from "../run-milestones";
 import { handBackNeedsHumanChildTask } from "./child-handback";
 import { FINISHED_TASK_STATUSES } from "./child-state";
-import { T3_BITIG_COMMENT_AUTHOR } from "./comment-forward";
 import { publishRunChild, type T3ServiceDeps } from "./deps";
 import { syncParentWaitingSubagentState } from "./umbrella-parent";
+import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
 
 async function hasOtherOpenChildNeedingHuman(
   deps: T3ServiceDeps,

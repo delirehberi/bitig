@@ -1,16 +1,15 @@
 import {
   type AgentRun,
   type AgentRunChild,
-  type AgentRunChildState,
   findOutOfBoundsPaths,
   type T3GitMetadata,
   type T3SubagentBatchHandbackChildItem,
 } from "@bitig/core";
-import { FINISHED_TASK_STATUSES } from "./child-state";
-import { T3_BITIG_COMMENT_AUTHOR } from "./comment-forward";
+import { type AgentRunChildEndState, FINISHED_TASK_STATUSES } from "./child-state";
 import type { T3ServiceDeps } from "./deps";
 import { latestCheckpoint } from "./runs-live";
 import { labelTask } from "./umbrella-parent";
+import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
 
 export function selectCurrentBatchChildren(allChildren: readonly AgentRunChild[]): AgentRunChild[] {
   if (allChildren.length <= 1) return [...allChildren];
@@ -50,8 +49,6 @@ export function selectCurrentBatchChildren(allChildren: readonly AgentRunChild[]
   }
   return batches.at(-1) ?? [...candidates];
 }
-
-export type AgentRunChildEndState = Exclude<AgentRunChildState, "running">;
 
 export async function buildBatchChildHandbackItem(
   deps: T3ServiceDeps,

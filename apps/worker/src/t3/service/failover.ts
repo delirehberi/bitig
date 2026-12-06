@@ -17,11 +17,11 @@ import {
 import type { T3D1Store } from "@bitig/storage-d1";
 import { ignoreMissingT3Table } from "../provider-availability";
 import { dispatchWorkQueuesForT3 } from "../../work-queue/dispatcher";
-import { T3_BITIG_COMMENT_AUTHOR } from "./comment-forward";
 import { createActiveT3McpClient } from "./connection";
 import type { T3ServiceDeps } from "./deps";
 import { enrichTaskRunLiveResponse } from "./live-status";
 import { afterRunStateChange } from "./run-state";
+import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
 
 /** Failover through the runtime interface, connecting to a run's host only when a step needs it (#BIT-297). */
 function failoverDeps(deps: T3ServiceDeps): FailoverDeps {

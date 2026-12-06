@@ -1,20 +1,20 @@
 import {
-  ModelSwitchRefusedError,
-  canSwitchT3Model,
-  deriveLiveAgentRunState,
   type AgentRunState,
   type AgentRuntime,
-  type LaunchRunInput,
+  canSwitchT3Model,
+  deriveLiveAgentRunState,
   type LaunchedRun,
+  type LaunchRunInput,
+  ModelSwitchRefusedError,
+  type RunContinuationContext,
   type RunHandle,
   type RunMessage,
   type RunReadout,
-  type RunContinuationContext,
   type RuntimeCapabilities,
   type RuntimeModel,
   type RuntimeModelSelection,
 } from "@bitig/core";
-import { T3McpError, type T3McpClient } from "./client";
+import { type T3McpClient, T3McpError } from "./client";
 
 const CONTEXT_MESSAGE_LIMIT = 6;
 const CONTEXT_MESSAGE_MAX_CHARS = 4_000;
@@ -53,14 +53,13 @@ export class T3ModelSwitchConflictError extends ModelSwitchRefusedError {
 }
 
 /**
- * Configures the thread's model, but only while it waits on a person or is past its turn (see
- * `canSwitchT3Model`); otherwise throws `T3ModelSwitchConflictError` before anything changes.
+ * The state of a thread that waits on a person or is past its turn (see `canSwitchT3Model`);
+ * otherwise throws `T3ModelSwitchConflictError`.
  */
-export async function configureIdleT3Thread(
-  client: Pick<T3McpClient, "readThreadLiveStatus" | "configureThreadModel">,
+export async function requireIdleT3ThreadState(
+  client: Pick<T3McpClient, "readThreadLiveStatus">,
   threadId: string,
-  selection: RuntimeModelSelection,
-): Promise<void> {
+): Promise<AgentRunState> {
   const live = await client.readThreadLiveStatus(threadId);
   const liveState = deriveLiveAgentRunState({
     thread: live.thread,
@@ -73,7 +72,19 @@ export async function configureIdleT3Thread(
   if (!canSwitchT3Model(liveState) || midTurn) {
     throw new T3ModelSwitchConflictError(midTurn ? "working" : liveState);
   }
+  return liveState;
+}
 
+/**
+ * Configures the thread's model, but only while it waits on a person or is past its turn (see
+ * `canSwitchT3Model`); otherwise throws `T3ModelSwitchConflictError` before anything changes.
+ */
+export async function configureIdleT3Thread(
+  client: Pick<T3McpClient, "readThreadLiveStatus" | "configureThreadModel">,
+  threadId: string,
+  selection: RuntimeModelSelection,
+): Promise<void> {
+  const liveState = await requireIdleT3ThreadState(client, threadId);
   try {
     await client.configureThreadModel(threadId, selection);
   } catch (error) {

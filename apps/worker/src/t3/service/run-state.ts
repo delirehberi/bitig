@@ -2,7 +2,7 @@ import { type AgentRun, type AgentRunState, isActiveAgentRunState } from "@bitig
 import { dispatchWorkQueuesForT3 } from "../../work-queue/dispatcher";
 import { recordRunSummary } from "../run-milestones";
 import { ignoreMissingT3Table } from "../provider-availability";
-import { type AgentRunChildEndState, ensureParentChildRows } from "./child-batch";
+import { ensureParentChildRows } from "./child-batch";
 import {
   handBackCompletedChildTask,
   handBackEndedChildRun,
@@ -10,11 +10,16 @@ import {
   transitionChildAndMaybeResumeUmbrella,
 } from "./child-handback";
 import { reconcileUmbrellaAfterChildNeedsHumanResolved } from "./child-needs-human";
-import { childPausedMidTask, ENDED_CHILD_RUN_STATES, FINISHED_TASK_STATUSES } from "./child-state";
-import { T3_BITIG_COMMENT_AUTHOR } from "./comment-forward";
-import type { T3ServiceDeps } from "./deps";
+import {
+  type AgentRunChildEndState,
+  childPausedMidTask,
+  ENDED_CHILD_RUN_STATES,
+  FINISHED_TASK_STATUSES,
+} from "./child-state";
+import { publishRun, type T3ServiceDeps } from "./deps";
 import { continueStoppedRun } from "./failover";
 import { syncParentWaitingSubagentState } from "./umbrella-parent";
+import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
 
 /**
  * Runs after a run's stored state changed. A run that just stopped on a usage limit or a temporary
@@ -70,6 +75,20 @@ export async function afterRunStateChange(
     });
   }
   return updated;
+}
+
+/** Stores a changed run state, publishes it and runs the follow-ups of the change. */
+export async function storeRunState(
+  deps: T3ServiceDeps,
+  run: AgentRun,
+  state: AgentRunState,
+  now: number,
+): Promise<void> {
+  if (state === run.state) return;
+  const updatedRun = await deps.store.updateAgentRunState(run.taskId, { state, now });
+  if (!updatedRun) return;
+  await publishRun(deps, updatedRun);
+  await afterRunStateChange(deps, run, updatedRun);
 }
 
 /**

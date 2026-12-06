@@ -1,13 +1,9 @@
 import {
   type Comment,
   defaultIdGenerator,
-  extractCommentAttachmentReferences,
-  formatT3CommentAttachmentContext,
   isActiveAgentRunState,
   NotFoundError,
   parseT3RunCommentCommand,
-  type StorageProvider,
-  type T3CommentAttachmentInfo,
   taskCode,
 } from "@bitig/core";
 import type { T3ServiceDeps } from "./deps";
@@ -15,40 +11,8 @@ import { launchTaskInT3 } from "./launch";
 import { resolveOriginatingTaskHostId } from "./originating-host";
 import type { QueuedMessagePayload } from "./queue-payloads";
 import { dispatchQueuedTaskT3Run } from "./queued-dispatch";
-
-/** Author of the comments Bitig itself records on tasks (model switches, child sessions). */
-export const T3_BITIG_COMMENT_AUTHOR = "bitig";
-
-/** Shown as the comment author in the T3 prompt when the comment has no explicit author. */
-export const DEFAULT_COMMENT_AUTHOR_LABEL = "a person";
-
-export async function resolveCommentAttachments(
-  storage: StorageProvider,
-  taskId: string,
-  body: string,
-): Promise<T3CommentAttachmentInfo[]> {
-  const refs = extractCommentAttachmentReferences(body);
-  if (refs.length === 0) return [];
-  try {
-    const taskAttachments = await storage.getAttachments(taskId);
-    const byId = new Map(taskAttachments.map((att) => [att.id, att]));
-    return refs.map((ref) => byId.get(ref.id) ?? ref);
-  } catch {
-    return refs;
-  }
-}
-
-/** Builds the follow-up prompt a T3 agent receives for a new comment on its task. */
-export function buildT3CommentPrompt(input: {
-  taskLabel: string;
-  author: string;
-  body: string;
-  attachments?: readonly T3CommentAttachmentInfo[] | undefined;
-}): string {
-  const attachmentContext = formatT3CommentAttachmentContext(input.body, input.attachments);
-  const base = `New comment on ${input.taskLabel} from ${input.author}:\n\n${input.body}`;
-  return attachmentContext ? `${base}\n\n${attachmentContext}` : base;
-}
+import { DEFAULT_COMMENT_AUTHOR_LABEL } from "./comment-author";
+import { buildT3CommentPrompt, resolveCommentAttachments } from "./comment-prompt";
 
 export interface ForwardCommentToT3Options {
   /**

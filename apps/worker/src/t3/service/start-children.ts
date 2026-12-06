@@ -2,8 +2,9 @@ import { type AgentRunState, type ParallelSkipReason, type T3WorkspaceStrategy, 
 import { WorkQueueCapReachedError, WorkQueueHeldError } from "../../work-queue/dispatcher";
 import { ProvidersUnavailableError } from "../provider-availability";
 import { makeValidationIssue, type T3ServiceDeps } from "./deps";
-import { launchTaskInT3, type LaunchTaskInT3Result } from "./launch";
+import { launchTaskInT3 } from "./launch";
 import { evaluateUmbrellaChildren } from "./umbrella-children";
+import type { LaunchTaskInT3Result } from "./launch-target";
 
 export interface StartReadyChildrenInput {
   parentTaskRef: string;

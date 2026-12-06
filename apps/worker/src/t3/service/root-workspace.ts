@@ -2,36 +2,70 @@ import {
   type ActiveAgentRunState,
   type AgentRun,
   type AgentRunState,
-  deriveLiveAgentRunState,
   isActiveAgentRunState,
   type StorageProvider,
   T3WorkspaceBusyError,
   type T3WorkspaceBusySession,
   taskCode,
 } from "@bitig/core";
-import { type T3McpClient, T3McpError } from "../client";
+import type { T3McpClient } from "../client/client";
+import { T3McpError } from "../client/errors";
 import { sameHostId, type T3ServiceDeps } from "./deps";
-import { afterRunStateChange, resolveUmbrellaRunState } from "./run-state";
+import { isQueuedThreadId } from "./queue-payloads";
+import { resolveUmbrellaRunState, storeRunState } from "./run-state";
+import { listedThreadState, liveThreadState } from "./thread-state";
 
-export async function assertRootWorkspaceFreeOffline(
-  deps: T3ServiceDeps,
-  hostId: string | undefined,
-  t3ProjectId: string,
-  ignoredTaskId?: string,
-  currentTaskId?: string,
-): Promise<void> {
-  const candidates = (await deps.store.listAgentRuns()).filter(
+/** The root checkout of one T3 project on one host, as a launch would use it. */
+export interface RootWorkspace {
+  readonly hostId: string | undefined;
+  readonly t3ProjectId: string;
+  /** Tasks whose runs never block the launch: the launched task and its umbrella task. */
+  readonly ignoredTaskIds: readonly (string | undefined)[];
+}
+
+async function listActiveRootRuns(deps: T3ServiceDeps, workspace: RootWorkspace): Promise<AgentRun[]> {
+  return (await deps.store.listAgentRuns()).filter(
     (run) =>
-      sameHostId(run.hostId, hostId) &&
-      run.t3ProjectId === t3ProjectId &&
+      sameHostId(run.hostId, workspace.hostId) &&
+      run.t3ProjectId === workspace.t3ProjectId &&
       run.workspaceStrategy === "root" &&
-      run.taskId !== ignoredTaskId &&
-      run.taskId !== currentTaskId &&
+      !workspace.ignoredTaskIds.includes(run.taskId) &&
       isActiveAgentRunState(run.state),
   );
-  const firstBusy = candidates[0];
-  if (firstBusy && isActiveAgentRunState(firstBusy.state)) {
-    throw new T3WorkspaceBusyError(await describeBusyRun(deps.storage, firstBusy, firstBusy.state));
+}
+
+async function describeBusyRun(
+  storage: StorageProvider,
+  run: AgentRun,
+  state: ActiveAgentRunState,
+): Promise<T3WorkspaceBusySession> {
+  const busyTask = await storage.getTask(run.taskId);
+  const busyProject = (busyTask ? await storage.getProject(busyTask.projectId) : null) ?? undefined;
+  const busyCode = busyTask ? taskCode(busyTask, busyProject) : undefined;
+  return {
+    threadId: run.threadId,
+    state,
+    taskId: run.taskId,
+    ...(busyCode ? { taskCode: busyCode } : {}),
+    ...(busyTask ? { title: busyTask.title } : {}),
+    ...(run.link ? { link: run.link } : {}),
+  };
+}
+
+export async function assertRootWorkspaceFreeOffline(deps: T3ServiceDeps, workspace: RootWorkspace): Promise<void> {
+  const busyRun = (await listActiveRootRuns(deps, workspace))[0];
+  if (busyRun && isActiveAgentRunState(busyRun.state)) {
+    throw new T3WorkspaceBusyError(await describeBusyRun(deps.storage, busyRun, busyRun.state));
+  }
+}
+
+/** The state T3 reports for a thread, or `offline` when T3 cannot read it. */
+async function readThreadState(mcpClient: T3McpClient, threadId: string): Promise<AgentRunState> {
+  try {
+    return liveThreadState(await mcpClient.readThreadLiveStatus(threadId));
+  } catch (err) {
+    if (!(err instanceof T3McpError)) throw err;
+    return "offline";
   }
 }
 
@@ -52,35 +86,21 @@ const ROOT_WORKSPACE_THREAD_LIST_LIMIT = 100;
 export async function assertRootWorkspaceFree(
   deps: T3ServiceDeps,
   mcpClient: T3McpClient,
-  hostId: string | undefined,
-  t3ProjectId: string,
+  workspace: RootWorkspace,
   now: number,
-  ignoredTaskId?: string,
-  currentTaskId?: string,
 ): Promise<void> {
-  const candidates = (await deps.store.listAgentRuns()).filter(
-    (run) =>
-      sameHostId(run.hostId, hostId) &&
-      run.t3ProjectId === t3ProjectId &&
-      run.workspaceStrategy === "root" &&
-      run.taskId !== ignoredTaskId &&
-      run.taskId !== currentTaskId &&
-      isActiveAgentRunState(run.state),
-  );
-  if (candidates.length === 0) {
-    return;
-  }
+  const candidates = await listActiveRootRuns(deps, workspace);
+  if (candidates.length === 0) return;
 
-  for (const run of candidates) {
-    if (run.threadId.startsWith("queued:")) {
-      throw new T3WorkspaceBusyError(await describeBusyRun(deps.storage, run, "queued"));
-    }
+  const queuedRun = candidates.find((run) => isQueuedThreadId(run.threadId));
+  if (queuedRun) {
+    throw new T3WorkspaceBusyError(await describeBusyRun(deps.storage, queuedRun, "queued"));
   }
 
   // A T3McpError here propagates: the host is unreachable, so the launch could not succeed either.
   const listed = await mcpClient.listThreads({
     allProjects: false,
-    projectId: t3ProjectId,
+    projectId: workspace.t3ProjectId,
     includeSubagents: false,
     limit: ROOT_WORKSPACE_THREAD_LIST_LIMIT,
   });
@@ -88,62 +108,13 @@ export async function assertRootWorkspaceFree(
 
   for (const run of candidates) {
     const listedThread = listedById.get(run.threadId);
-    let liveState: AgentRunState;
-    if (listedThread) {
-      liveState = deriveLiveAgentRunState({
-        threadStatus: listedThread.status,
-        pendingRequestCount: listedThread.pendingRequestCount,
-        activeRunId: listedThread.activeRunId,
-        settled: listedThread.settled,
-        pendingBackgroundTasks: listedThread.pendingBackgroundTasks,
-      });
-    } else {
-      try {
-        const live = await mcpClient.readThreadLiveStatus(run.threadId);
-        liveState = deriveLiveAgentRunState({
-          thread: live.thread,
-          recentRuns: live.recentRuns,
-          pendingRequestIds: live.pendingRequestIds,
-        });
-      } catch (err) {
-        if (!(err instanceof T3McpError)) {
-          throw err;
-        }
-        liveState = "offline";
-      }
-    }
-    liveState = await resolveUmbrellaRunState(deps, run, liveState);
-
-    if (liveState !== run.state) {
-      const updatedRun = await deps.store.updateAgentRunState(run.taskId, { state: liveState, now });
-      if (updatedRun && deps.publishRealtime) {
-        await deps.publishRealtime({ type: "agent_run.updated", run: updatedRun }).catch(() => undefined);
-      }
-      if (updatedRun) {
-        await afterRunStateChange(deps, run, updatedRun);
-      }
-    }
-
+    const threadState = listedThread
+      ? listedThreadState(listedThread)
+      : await readThreadState(mcpClient, run.threadId);
+    const liveState = await resolveUmbrellaRunState(deps, run, threadState);
+    await storeRunState(deps, run, liveState, now);
     if (isActiveAgentRunState(liveState)) {
       throw new T3WorkspaceBusyError(await describeBusyRun(deps.storage, run, liveState));
     }
   }
-}
-
-async function describeBusyRun(
-  storage: StorageProvider,
-  run: AgentRun,
-  state: ActiveAgentRunState,
-): Promise<T3WorkspaceBusySession> {
-  const busyTask = await storage.getTask(run.taskId);
-  const busyProject = (busyTask ? await storage.getProject(busyTask.projectId) : null) ?? undefined;
-  const busyCode = busyTask ? taskCode(busyTask, busyProject) : undefined;
-  return {
-    threadId: run.threadId,
-    state,
-    taskId: run.taskId,
-    ...(busyCode ? { taskCode: busyCode } : {}),
-    ...(busyTask ? { title: busyTask.title } : {}),
-    ...(run.link ? { link: run.link } : {}),
-  };
 }

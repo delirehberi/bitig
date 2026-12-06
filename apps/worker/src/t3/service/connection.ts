@@ -8,7 +8,7 @@ import {
 } from "@bitig/core";
 import { T3McpClient, T3McpError } from "../client";
 import { decryptT3Token } from "../crypto";
-import { makeValidationIssue } from "./deps";
+import { makeValidationIssue, type T3ServiceDeps } from "./deps";
 
 export async function getT3ConnectionStatus(
   store: T3D1Store,
@@ -124,4 +124,20 @@ export function isQueueableT3Error(err: unknown): boolean {
     return err.issues.some((issue) => issue.message.endsWith(EXPIRED_T3_TOKEN_MESSAGE));
   }
   return false;
+}
+
+/** Connects to a host with the service's store, key and fetch. */
+export function connectT3Host(deps: T3ServiceDeps, hostId: string | undefined, now: number): Promise<T3McpClient> {
+  const { store, encryptionKey, fetchFn } = deps;
+  return createActiveT3McpClient({ store, encryptionKey, hostId, fetchFn, now });
+}
+
+/** Runs a T3 call, or resolves `undefined` when the host is unreachable or its token expired. */
+export async function ifT3Reachable<T>(call: () => Promise<T>): Promise<{ readonly value: T } | undefined> {
+  try {
+    return { value: await call() };
+  } catch (err) {
+    if (!isQueueableT3Error(err)) throw err;
+    return undefined;
+  }
 }

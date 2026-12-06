@@ -1,13 +1,24 @@
 import type {
   HierarchyMode,
-  RunSelectionSource,
   T3ModelSelection,
   T3ModelSelectionOption,
   T3RuntimeMode,
   T3WorkspaceStrategy,
 } from "@bitig/core";
+import type { LaunchSelection } from "./run-selection";
 
-export interface QueuedLaunchPayload {
+/** The thread ID a run holds until its queued launch is delivered. */
+const QUEUED_THREAD_PREFIX = "queued:";
+
+export function queuedThreadId(requestId: string): string {
+  return `${QUEUED_THREAD_PREFIX}${requestId}`;
+}
+
+export function isQueuedThreadId(threadId: string): boolean {
+  return threadId.startsWith(QUEUED_THREAD_PREFIX);
+}
+
+export interface QueuedLaunchPayload extends LaunchSelection {
   hostId?: string | undefined;
   t3ProjectId: string;
   title: string;
@@ -21,12 +32,6 @@ export interface QueuedLaunchPayload {
   explicitModel?: string | undefined;
   explicitOptions?: readonly T3ModelSelectionOption[] | undefined;
   explicitLevel?: string | undefined;
-  providerInstanceId?: string | undefined;
-  model?: string | undefined;
-  options?: readonly T3ModelSelectionOption[] | undefined;
-  modelSource?: RunSelectionSource | undefined;
-  levelKey?: string | undefined;
-  skippedReason?: string | undefined;
   runtimeMode?: T3RuntimeMode | undefined;
   settleThreadId?: string | undefined;
   parentTaskId?: string | undefined;

@@ -40,3 +40,12 @@ export function omitUndefined<T extends object>(values: T): { [K in keyof T]?: E
     [K in keyof T]?: Exclude<T[K], undefined>;
   };
 }
+
+/** Drops falsy fields, such as an empty branch name. */
+export function omitFalsy<T extends object>(
+  values: T,
+): { [K in keyof T]?: Exclude<T[K], undefined | null | false | "" | 0> } {
+  return Object.fromEntries(Object.entries(values).filter(([, value]) => Boolean(value))) as {
+    [K in keyof T]?: Exclude<T[K], undefined | null | false | "" | 0>;
+  };
+}

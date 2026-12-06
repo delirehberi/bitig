@@ -8,18 +8,22 @@ import {
 } from "@bitig/core";
 import { ignoreMissingT3Table } from "../provider-availability";
 import {
-  type AgentRunChildEndState,
   buildBatchChildHandbackItem,
   ensureParentChildRows,
   selectCurrentBatchChildren,
 } from "./child-batch";
 import { reconcileUmbrellaAfterChildNeedsHumanResolved } from "./child-needs-human";
-import { childPausedMidTask, ENDED_CHILD_RUN_STATES, FINISHED_TASK_STATUSES } from "./child-state";
-import { T3_BITIG_COMMENT_AUTHOR } from "./comment-forward";
+import {
+  type AgentRunChildEndState,
+  childPausedMidTask,
+  ENDED_CHILD_RUN_STATES,
+  FINISHED_TASK_STATUSES,
+} from "./child-state";
 import { createActiveT3McpClient } from "./connection";
 import { publishRun, publishRunChild, type T3ServiceDeps } from "./deps";
 import { resolveOriginatingTaskHostId } from "./originating-host";
 import { labelTask, syncParentWaitingSubagentState } from "./umbrella-parent";
+import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
 
 /**
  * Transitions `childTaskId` to `endState` in `agent_run_children` (and reconciles any siblings

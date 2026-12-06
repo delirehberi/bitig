@@ -1,5 +1,11 @@
-import { type ResolvedRunSelection, resolveRunSelection, type T3ModelSelectionOption } from "@bitig/core";
+import {
+  type ResolvedRunSelection,
+  resolveRunSelection,
+  type RunSelectionSource,
+  type T3ModelSelectionOption,
+} from "@bitig/core";
 import type { T3ServiceDeps } from "./deps";
+import { omitFalsy } from "../records";
 
 export async function resolveTaskLaunchRunSelection(
   deps: Pick<T3ServiceDeps, "store">,
@@ -39,4 +45,40 @@ export async function resolveTaskLaunchRunSelection(
     projectDefaultLevel: projectSettings?.defaultRunLevel,
     levels,
   });
+}
+
+/** The model a launch runs on and how it was chosen, in the shape a queued launch stores. */
+export interface LaunchSelection {
+  providerInstanceId?: string | undefined;
+  model?: string | undefined;
+  options?: readonly T3ModelSelectionOption[] | undefined;
+  modelSource?: RunSelectionSource | undefined;
+  levelKey?: string | undefined;
+  skippedReason?: string | undefined;
+}
+
+export function toLaunchSelection({ selection, source, levelKey, skippedReason }: ResolvedRunSelection): LaunchSelection {
+  return {
+    ...omitFalsy({
+      providerInstanceId: selection?.providerInstanceId.trim(),
+      model: selection?.model.trim(),
+    }),
+    options: selection?.options?.length ? [...selection.options] : undefined,
+    modelSource: source,
+    levelKey,
+    skippedReason,
+  };
+}
+
+/** The model columns of an agent run. A provider without a model is not stored. */
+export function launchSelectionColumns(selection: LaunchSelection) {
+  const { providerInstanceId, model, options, modelSource, levelKey, skippedReason } = selection;
+  return {
+    model,
+    providerInstanceId: model ? providerInstanceId : undefined,
+    modelOptions: options,
+    modelSource,
+    levelKey,
+    skippedReason,
+  };
 }

@@ -1,5 +1,6 @@
 import {
   type AgentRun,
+  type AgentRunChild,
   DEFAULT_MAX_PARALLEL_CHILDREN,
   type HierarchyMode,
   isActiveAgentRunState,
@@ -12,11 +13,11 @@ import {
   type Task,
   taskCode,
 } from "@bitig/core";
-import { childPausedMidTask, ENDED_CHILD_RUN_STATES, FINISHED_TASK_STATUSES } from "./child-state";
-import { makeValidationIssue, publishRunChild, type T3ServiceDeps } from "./deps";
+import { makeValidationIssue, publishRun, type T3ServiceDeps } from "./deps";
 import { resolveEffectiveHierarchyMode } from "./hierarchy";
+import { claimChildEnd, endedChildState } from "./child-state";
 
-interface UmbrellaParent {
+export interface UmbrellaParent {
   readonly task: Task;
   readonly run: AgentRun;
   /** Ticket code, or ID when the task has none. */
@@ -47,10 +48,54 @@ export async function syncParentWaitingSubagentState(
     childTaskId: firstRunning.childTaskId,
     now,
   });
-  if (waitingRun && deps.publishRealtime) {
-    await deps.publishRealtime({ type: "agent_run.updated", run: waitingRun }).catch(() => undefined);
-  }
+  await publishRun(deps, waitingRun);
   return waitingRun;
+}
+
+/** Mirrors a legacy `waitingForTaskId` of the umbrella run into `agent_run_children`. */
+async function listChildRows(deps: T3ServiceDeps, parentTaskId: string, now: number): Promise<AgentRunChild[]> {
+  const children = await deps.store.listAgentRunChildren(parentTaskId);
+  const parentRun = await deps.store.getAgentRunByTaskId(parentTaskId);
+  const waitingForTaskId = parentRun?.waitingForTaskId;
+  if (!waitingForTaskId || children.some((child) => child.childTaskId === waitingForTaskId)) {
+    return children;
+  }
+  const legacyChild = await deps.storage.getTask(waitingForTaskId);
+  if (!legacyChild) return children;
+  await deps.store.addAgentRunChild({
+    parentTaskId,
+    childTaskId: legacyChild.id,
+    state: "running",
+    startedAt: Date.parse(parentRun.updatedAt) || now,
+  });
+  return deps.store.listAgentRunChildren(parentTaskId);
+}
+
+/** The running child as a parallel-gate entry, or `undefined` after ending a stale row. */
+async function reconcileRunningChild(
+  deps: T3ServiceDeps,
+  row: AgentRunChild,
+  now: number,
+): Promise<RunningParallelTask | undefined> {
+  const [task, run] = await Promise.all([
+    deps.storage.getTask(row.childTaskId),
+    deps.store.getAgentRunByTaskId(row.childTaskId),
+  ]);
+  if (!task) {
+    await deps.store.removeAgentRunChild(row.parentTaskId, row.childTaskId);
+    return undefined;
+  }
+  const endState = endedChildState(task, run) ?? (run ? undefined : "stopped");
+  if (endState) {
+    await claimChildEnd(deps, row, { state: endState, run, now });
+    return undefined;
+  }
+  if (!run || !isActiveAgentRunState(run.state)) return undefined;
+  const [code, profile] = await Promise.all([
+    labelTask(deps.storage, task),
+    deps.store.getTaskRunProfile(task.id),
+  ]);
+  return { id: task.id, code, touches: profile?.touches, parallelSafe: profile?.parallelSafe };
 }
 
 /**
@@ -62,78 +107,11 @@ export async function listActiveRunningChildren(
   parentTaskId: string,
   now = Date.now(),
 ): Promise<RunningParallelTask[]> {
-  let children = await deps.store.listAgentRunChildren(parentTaskId);
-  const parentRun = await deps.store.getAgentRunByTaskId(parentTaskId);
-  if (
-    parentRun?.waitingForTaskId &&
-    !children.some((c) => c.childTaskId === parentRun.waitingForTaskId)
-  ) {
-    const legacyChild = await deps.storage.getTask(parentRun.waitingForTaskId);
-    if (legacyChild) {
-      await deps.store.addAgentRunChild({
-        parentTaskId,
-        childTaskId: legacyChild.id,
-        state: "running",
-        startedAt: Date.parse(parentRun.updatedAt) || now,
-      });
-      children = await deps.store.listAgentRunChildren(parentTaskId);
-    }
-  }
-
   const running: RunningParallelTask[] = [];
-  for (const row of children) {
+  for (const row of await listChildRows(deps, parentTaskId, now)) {
     if (row.state !== "running") continue;
-    const [childTask, childRun] = await Promise.all([
-      deps.storage.getTask(row.childTaskId),
-      deps.store.getAgentRunByTaskId(row.childTaskId),
-    ]);
-    if (!childTask) {
-      await deps.store.removeAgentRunChild(parentTaskId, row.childTaskId);
-      continue;
-    }
-    if (FINISHED_TASK_STATUSES.has(childTask.status)) {
-      const claimed = await deps.store.claimAgentRunChild(parentTaskId, row.childTaskId, {
-        state: "done",
-        branch: childRun?.branch ?? row.branch ?? null,
-        headSha: childRun?.headSha ?? row.headSha ?? null,
-        now,
-      });
-      await publishRunChild(deps, claimed);
-      continue;
-    }
-    if (childTask.needsHuman || childPausedMidTask(childTask, childRun)) {
-      const claimed = await deps.store.claimAgentRunChild(parentTaskId, row.childTaskId, {
-        state: "needs_human",
-        branch: childRun?.branch ?? row.branch ?? null,
-        headSha: childRun?.headSha ?? row.headSha ?? null,
-        now,
-      });
-      await publishRunChild(deps, claimed);
-      continue;
-    }
-    if (!childRun || ENDED_CHILD_RUN_STATES.has(childRun.state)) {
-      const claimed = await deps.store.claimAgentRunChild(parentTaskId, row.childTaskId, {
-        state: childRun?.state === "failed" ? "failed" : "stopped",
-        branch: childRun?.branch ?? row.branch ?? null,
-        headSha: childRun?.headSha ?? row.headSha ?? null,
-        now,
-      });
-      await publishRunChild(deps, claimed);
-      continue;
-    }
-    if (!isActiveAgentRunState(childRun.state)) {
-      continue;
-    }
-    const [code, profile] = await Promise.all([
-      labelTask(deps.storage, childTask),
-      deps.store.getTaskRunProfile(childTask.id),
-    ]);
-    running.push({
-      id: childTask.id,
-      code,
-      touches: profile?.touches,
-      parallelSafe: profile?.parallelSafe,
-    });
+    const child = await reconcileRunningChild(deps, row, now);
+    if (child) running.push(child);
   }
   return running;
 }
@@ -147,19 +125,18 @@ export async function listActiveRunningChildren(
 export async function assertChildLaunchParallelGate(
   deps: T3ServiceDeps,
   parent: UmbrellaParent,
-  child: Task,
-  childCode: string | undefined,
+  child: { readonly task: Task; readonly code: string | undefined },
   now: number,
 ): Promise<void> {
   const [running, projectSettings, profile] = await Promise.all([
     listActiveRunningChildren(deps, parent.task.id, now),
-    deps.store.getProjectRunSettings(child.projectId),
-    deps.store.getTaskRunProfile(child.id),
+    deps.store.getProjectRunSettings(child.task.projectId),
+    deps.store.getTaskRunProfile(child.task.id),
   ]);
   const candidate: ParallelBatchCandidate = {
-    id: child.id,
-    code: childCode ?? child.id,
-    pendingApproval: Boolean(child.pendingApproval),
+    id: child.task.id,
+    code: child.code ?? child.task.id,
+    pendingApproval: Boolean(child.task.pendingApproval),
     blockedBy: [],
     profile,
   };
@@ -179,14 +156,8 @@ export async function assertChildLaunchParallelGate(
 }
 
 export function getUmbrellaParentGitReadinessIssue(run: AgentRun, label: string): string | undefined {
-  const hasBranch = typeof run.branch === "string" && run.branch.trim().length > 0;
-  const hasHeadSha = typeof run.headSha === "string" && run.headSha.trim().length > 0;
-  const hasWorktreePath = typeof run.worktreePath === "string" && run.worktreePath.trim().length > 0;
-  if (!hasBranch || !hasHeadSha || !hasWorktreePath) {
-    const missing: string[] = [];
-    if (!hasBranch) missing.push("branch");
-    if (!hasHeadSha) missing.push("headSha");
-    if (!hasWorktreePath) missing.push("worktreePath");
+  const missing = (["branch", "headSha", "worktreePath"] as const).filter((field) => !run[field]?.trim());
+  if (missing.length > 0) {
     return `Umbrella task ${label} must report its git metadata (${missing.join(", ")}) via report_t3_git_metadata before starting child tasks, so each child worktree can branch from the umbrella's worktree.`;
   }
   if (run.dirty === true || run.uncommittedChanges === true) {

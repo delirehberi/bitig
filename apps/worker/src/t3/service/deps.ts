@@ -65,3 +65,8 @@ export async function publishRunChild(deps: T3ServiceDeps, child: AgentRunChild 
     await deps.publishRealtime({ type: "agent_run_child.updated", child }).catch(() => undefined);
   }
 }
+
+/** Epoch milliseconds from the injected clock, or the real one. */
+export function currentTime(deps: Pick<T3ServiceDeps, "now">): number {
+  return deps.now ? deps.now() : Date.now();
+}

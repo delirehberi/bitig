@@ -6,12 +6,8 @@ export {
   resolveActiveT3ConnectionAndClient,
   createActiveT3McpClient,
 } from "./connection";
-export {
-  launchTaskInT3,
-  startT3Thread,
-  type LaunchTaskInT3Options,
-  type LaunchTaskInT3Result,
-} from "./launch";
+export { launchTaskInT3, startT3Thread } from "./launch";
+export type { LaunchTaskInT3Options, LaunchTaskInT3Result } from "./launch-target";
 export { resolveTaskLaunchRunSelection } from "./run-selection";
 export { dispatchQueuedTaskT3Run, drainAllQueuedT3Runs } from "./queued-dispatch";
 export { reportTaskT3GitMetadata, reportChildMerge } from "./git-metadata";
@@ -25,12 +21,9 @@ export {
   listOrgProviderHealth,
   clearHostProviderHealth,
 } from "./failover";
-export {
-  T3_BITIG_COMMENT_AUTHOR,
-  buildT3CommentPrompt,
-  forwardCommentToT3Run,
-  type ForwardCommentToT3Options,
-} from "./comment-forward";
+export { T3_BITIG_COMMENT_AUTHOR, T3_MODEL_SWITCH_COMMENT_AUTHOR } from "./comment-author";
+export { buildT3CommentPrompt } from "./comment-prompt";
+export { forwardCommentToT3Run, type ForwardCommentToT3Options } from "./comment-forward";
 export { settleTaskT3Run, stopTaskT3Run } from "./run-actions";
 export { getUmbrellaChildrenStatus } from "./umbrella-children";
 export {
@@ -47,8 +40,8 @@ export {
   listT3ModelCapabilities,
   readCachedCapabilitiesForOrg,
 } from "./capabilities";
-export { T3_MODEL_SWITCH_COMMENT_AUTHOR } from "./model-switch";
-export { replyToTaskT3Run, type ReplyToTaskT3RunInput, type ReplyToTaskT3RunResult } from "./reply";
+export { replyToTaskT3Run } from "./reply";
+export type { ReplyToTaskT3RunInput, ReplyToTaskT3RunResult } from "./reply-target";
 export { settleProjectT3Thread, updateProjectT3Thread } from "./project-thread-update";
 export {
   launchProjectThreadInT3,
