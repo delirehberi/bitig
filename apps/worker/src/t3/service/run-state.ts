@@ -1,0 +1,99 @@
+import type { AgentRun, AgentRunState } from "@bitig/core";
+import { dispatchWorkQueuesForT3 } from "../../work-queue/dispatcher";
+import { ignoreMissingT3Table } from "../provider-availability";
+import { recordRunSummary } from "../run-milestones";
+import { handBackEndedChildRun } from "./child-handback";
+import { reconcileUmbrellaAfterChildNeedsHumanResolved } from "./child-needs-human";
+import { ENDED_CHILD_RUN_STATES } from "./child-state";
+import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
+import { currentTime, publishRun, type T3ServiceDeps } from "./deps";
+import { continueStoppedRun } from "./failover";
+
+/** Lets umbrella tasks wait on a child again after its session resumed from `needs_human`. */
+async function reconcileResumedChild(deps: T3ServiceDeps, run: AgentRun): Promise<void> {
+  try {
+    const parentRows = await ignoreMissingT3Table(deps.store.listAgentRunParentsForChild(run.taskId), []);
+    if (!parentRows.some((row) => row.state === "needs_human")) return;
+    await reconcileUmbrellaAfterChildNeedsHumanResolved(deps, run.taskId, {
+      actor: T3_BITIG_COMMENT_AUTHOR,
+      now: currentTime(deps),
+    });
+  } catch (error) {
+    console.error("reconciling umbrella after resumed child run failed", {
+      taskId: run.taskId,
+      error,
+    });
+  }
+}
+
+async function handBackIfEnded(deps: T3ServiceDeps, run: AgentRun, stopReason: string | undefined): Promise<void> {
+  if (!ENDED_CHILD_RUN_STATES.has(run.state)) return;
+  try {
+    await handBackEndedChildRun(deps, run, stopReason);
+  } catch (error) {
+    console.error("handing an ended child T3 session back to its umbrella task failed", {
+      taskId: run.taskId,
+      state: run.state,
+      error,
+    });
+  }
+}
+
+/**
+ * Runs after a run's stored state changed. A run that just stopped on a usage limit or a temporary
+ * provider error continues on another provider (#BIT-297) or pauses in `limited` (#BIT-299) and
+ * skips umbrella failed hand-back (#BIT-300). Otherwise, when a child session just failed or
+ * stopped, its umbrella session is told (#BIT-141). A failed handback is logged, never thrown, so
+ * reading live status or stopping a thread does not fail because of the umbrella task. Resolves to
+ * the run as stored afterwards.
+ */
+export async function afterRunStateChange(
+  deps: T3ServiceDeps,
+  previous: AgentRun,
+  updated: AgentRun,
+  options: { stopReason?: string | undefined; forceWorkQueueDispatch?: boolean | undefined } = {},
+): Promise<AgentRun> {
+  if (updated.pauseRequested) return updated;
+  if (updated.state === previous.state) {
+    if (options.forceWorkQueueDispatch) await dispatchWorkQueuesForT3(deps);
+    return updated;
+  }
+
+  const continued = await continueStoppedRun(deps, updated, options.stopReason);
+  if (continued) {
+    await dispatchWorkQueuesForT3(deps);
+    return continued;
+  }
+  await recordRunSummary(deps, updated);
+  if (updated.state === "working") await reconcileResumedChild(deps, updated);
+  await dispatchWorkQueuesForT3(deps);
+  await handBackIfEnded(deps, updated, options.stopReason);
+  return updated;
+}
+
+/** Stores and publishes a run state, without the follow-ups of `afterRunStateChange`. */
+export async function markRunState(
+  deps: T3ServiceDeps,
+  run: AgentRun,
+  state: AgentRunState,
+  now: number,
+): Promise<AgentRun> {
+  if (run.state === state) return run;
+  const updatedRun = (await deps.store.updateAgentRunState(run.taskId, { state, now })) ?? run;
+  if (updatedRun.state !== run.state) await publishRun(deps, updatedRun);
+  return updatedRun;
+}
+
+/** Stores a changed run state, publishes it and runs the follow-ups of the change. */
+export async function storeRunState(
+  deps: T3ServiceDeps,
+  run: AgentRun,
+  state: AgentRunState,
+  now: number,
+): Promise<void> {
+  if (state === run.state) return;
+  const updatedRun = await deps.store.updateAgentRunState(run.taskId, { state, now });
+  if (!updatedRun) return;
+  await publishRun(deps, updatedRun);
+  await afterRunStateChange(deps, run, updatedRun);
+}

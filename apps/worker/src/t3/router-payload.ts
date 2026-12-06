@@ -1,4 +1,5 @@
 import type { AiRouterApiStyle } from "@bitig/core";
+import { isRecord } from "./records";
 
 /**
  * Reading AI router responses (#BIT-187, #BIT-210), shared by the run-profile router and the
@@ -26,58 +27,43 @@ function unwrapJsonString(raw: string): unknown {
   return JSON.parse(candidate);
 }
 
+/** The `response` field of a Cloudflare result, parsed when it is JSON text. */
+function readResponseField(record: Record<string, unknown>): unknown {
+  return typeof record.response === "string" ? unwrapJsonString(record.response) : record.response;
+}
+
+function readCloudflareRunAnswer(record: Record<string, unknown>): unknown {
+  if (isRecord(record.result)) {
+    const response = readResponseField(record.result);
+    if (response !== undefined) return response;
+    if ("level" in record.result) return record.result;
+  }
+  return readResponseField(record);
+}
+
+/** The first message of an OpenAI `chat/completions` response. */
+function readChatAnswer(record: Record<string, unknown>): unknown {
+  const first: unknown = Array.isArray(record.choices) ? record.choices[0] : undefined;
+  const message = isRecord(first) ? first.message : undefined;
+  const content = isRecord(message) ? message.content : undefined;
+  if (typeof content === "string") return unwrapJsonString(content);
+  return isRecord(content) ? content : undefined;
+}
+
 /** The JSON answer inside a router response, for the chat-style API styles. Throws on unparseable JSON text. */
 export function extractRawRouterPayload(body: unknown, apiStyle: AiRouterApiStyle): unknown {
-  if (!body || typeof body !== "object") {
-    return undefined;
-  }
-  const record = body as Record<string, unknown>;
+  if (!isRecord(body)) return undefined;
 
   if (apiStyle === "cloudflare-run") {
-    if (record.success === false) {
-      return undefined;
-    }
-    const result = record.result;
-    if (result && typeof result === "object") {
-      const resultObj = result as Record<string, unknown>;
-      if ("response" in resultObj && resultObj.response !== undefined) {
-        return typeof resultObj.response === "string"
-          ? unwrapJsonString(resultObj.response)
-          : resultObj.response;
-      }
-      if ("level" in resultObj) {
-        return resultObj;
-      }
-    }
-    if ("response" in record && record.response !== undefined) {
-      return typeof record.response === "string"
-        ? unwrapJsonString(record.response)
-        : record.response;
-    }
+    if (body.success === false) return undefined;
+    const answer = readCloudflareRunAnswer(body);
+    if (answer !== undefined) return answer;
   }
 
   // OpenAI / chat/completions format (also supported as fallback)
-  if (Array.isArray(record.choices) && record.choices.length > 0) {
-    const first = record.choices[0] as Record<string, unknown> | undefined;
-    const message = first?.message as Record<string, unknown> | undefined;
-    const content = message?.content;
-    if (typeof content === "string") {
-      return unwrapJsonString(content);
-    }
-    if (content && typeof content === "object") {
-      return content;
-    }
-  }
+  const chatAnswer = readChatAnswer(body);
+  if (chatAnswer !== undefined) return chatAnswer;
 
   // Fallback to result.response if an OpenAI style setting was pointed at a CF wrapper
-  if (record.result && typeof record.result === "object") {
-    const resultObj = record.result as Record<string, unknown>;
-    if ("response" in resultObj && resultObj.response !== undefined) {
-      return typeof resultObj.response === "string"
-        ? unwrapJsonString(resultObj.response)
-        : resultObj.response;
-    }
-  }
-
-  return undefined;
+  return isRecord(body.result) ? readResponseField(body.result) : undefined;
 }

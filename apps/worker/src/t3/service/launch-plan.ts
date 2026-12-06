@@ -1,0 +1,151 @@
+import {
+  type AgentRun,
+  buildT3LaunchPrompt,
+  type BuildT3LaunchPromptInput,
+  defaultIdGenerator,
+  type Task,
+} from "@bitig/core";
+import type { T3McpClient } from "../client/client";
+import type { LaunchT3ThreadInput } from "../client/launch";
+import { applyProviderAvailability } from "../provider-availability";
+import type { T3ServiceDeps } from "./deps";
+import type { LaunchTarget, LaunchTaskInT3Options } from "./launch-target";
+import { loadPromptContext } from "./prompt-context";
+import {
+  type LaunchSelection,
+  launchSelectionColumns,
+  resolveTaskLaunchRunSelection,
+  toLaunchSelection,
+} from "./run-selection";
+import type { UmbrellaParent } from "./umbrella-parent";
+
+/** Everything a launch sends to T3 and stores on the run, resolved before anything is changed. */
+export interface LaunchPlan {
+  readonly target: LaunchTarget;
+  readonly options: LaunchTaskInT3Options;
+  readonly runId: string;
+  readonly actor: string;
+  readonly selection: LaunchSelection;
+  /** The thread without its model and request ID. */
+  readonly thread: Pick<
+    LaunchT3ThreadInput,
+    "title" | "prompt" | "workspaceStrategy" | "baseRef" | "branch" | "startFromOrigin"
+  >;
+  /** Whether a work queue reserved this launch. */
+  readonly queueReserved: boolean;
+  /** The idempotency key to send, given the task's current run. */
+  readonly clientRequestId: (existingRun: AgentRun | undefined) => string;
+}
+
+type LaunchPromptContext = Omit<BuildT3LaunchPromptInput, "gitMetadataRunId" | "childBranch">;
+
+/** Loads everything the prompt shows, except what a work queue reservation decides. */
+export async function loadLaunchPromptContext(
+  deps: T3ServiceDeps,
+  { task, project, code, parent }: LaunchTarget,
+): Promise<LaunchPromptContext> {
+  const [context, childProfile] = await Promise.all([
+    loadPromptContext(deps, task, project, parent && { taskId: parent.task.id, label: parent.label }),
+    parent ? deps.store.getTaskRunProfile(task.id) : undefined,
+  ]);
+  return {
+    ...context,
+    task,
+    taskCode: code,
+    projectName: project.name,
+    declaredTouches: childProfile?.touches,
+  };
+}
+
+/** Checked before a work queue slot is reserved, so a launch no provider can take holds no slot. */
+export async function resolveLaunchSelection(
+  deps: T3ServiceDeps,
+  target: LaunchTarget,
+  options: LaunchTaskInT3Options,
+  mcpClient: T3McpClient | undefined,
+): Promise<LaunchSelection> {
+  const { hostId, now } = target;
+  const { id: taskId, projectId } = target.task;
+  const { providerInstanceId, model, options: modelOptions, level } = options;
+  const resolved = await resolveTaskLaunchRunSelection(deps, {
+    taskId, projectId, hostId, providerInstanceId, model, options: modelOptions, level, now,
+  });
+  return toLaunchSelection(
+    await applyProviderAvailability(deps.store, {
+      hostId,
+      projectId,
+      resolved,
+      now,
+      loadCatalog: mcpClient && (() => mcpClient.listModelCapabilities()),
+    }),
+  );
+}
+
+/** A child's worktree starts from the umbrella's local branch or commit, not from origin (#BIT-190). */
+function umbrellaWorktree({ run }: UmbrellaParent) {
+  return { baseRef: run.branch ?? run.headSha ?? undefined, startFromOrigin: false };
+}
+
+export function planLaunch(
+  target: LaunchTarget,
+  options: LaunchTaskInT3Options,
+  resolved: {
+    readonly promptContext: LaunchPromptContext;
+    readonly selection: LaunchSelection;
+    readonly reservation: { readonly runId: string; readonly clientRequestId: string } | undefined;
+  },
+): LaunchPlan {
+  const { task, code, parent, workspaceStrategy } = target;
+  const { selection, reservation } = resolved;
+  const runId = reservation?.runId ?? defaultIdGenerator();
+  const branch = parent || reservation ? `bitig/${code ?? task.id}` : undefined;
+  const { title, prompt, clientRequestId } = buildT3LaunchPrompt({
+    ...resolved.promptContext,
+    gitMetadataRunId: runId,
+    childBranch: branch,
+  });
+  return {
+    target,
+    options,
+    runId,
+    actor: (options.actor?.trim() ?? "") || "t3",
+    selection,
+    thread: {
+      title,
+      prompt,
+      workspaceStrategy,
+      ...(parent ? umbrellaWorktree(parent) : {}),
+      branch,
+    },
+    queueReserved: reservation !== undefined,
+    clientRequestId: (existingRun) =>
+      reservation?.clientRequestId ??
+      options.clientRequestId ??
+      (existingRun ? `${clientRequestId}:${runId}` : clientRequestId),
+  };
+}
+
+/** The run columns every launch stores, whether it is sent now or queued. */
+export function launchRunColumns(plan: LaunchPlan) {
+  const { task, parent, hostId, t3ProjectId, workspaceStrategy, hierarchyMode, now } = plan.target;
+  return {
+    id: plan.runId,
+    taskId: task.id,
+    hostId,
+    t3ProjectId,
+    ...launchSelectionColumns(plan.selection),
+    workspaceStrategy,
+    parentTaskId: parent?.task.id,
+    hierarchyMode,
+    startedBy: plan.actor,
+    startedAt: now,
+    updatedAt: now,
+  };
+}
+
+export async function moveTaskToInProgress(deps: T3ServiceDeps, { target, actor }: LaunchPlan): Promise<Task> {
+  const { task } = target;
+  return task.status === "in_progress"
+    ? task
+    : deps.storage.updateTask(task.id, { status: "in_progress" }, { actor });
+}

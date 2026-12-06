@@ -1,4 +1,4 @@
-import { RunProfileConfidenceSchema, sortRunLevels, type AiRouterApiStyle, type RunLevel } from "@bitig/core";
+import { type AiRouterApiStyle, type RunLevel, RunProfileConfidenceSchema, sortRunLevels } from "@bitig/core";
 import type { RunProfileSuggestionFailure } from "./router";
 import { extractRawRouterPayload, isPlainRecord, resolveClefModelSelector } from "./router-payload";
 
@@ -74,9 +74,16 @@ function routerState(refs: ReadonlyMap<string, ModelLevelRouterModel>) {
   };
 }
 
+/** One model's level as the router sent it, not validated yet. */
+interface RouterAnswer {
+  readonly ref: unknown;
+  readonly level: unknown;
+  readonly confidence: unknown;
+}
+
 /** Collects one suggestion per known model with a known level and enough confidence; drops the rest. */
 function collectSuggestions(
-  answers: readonly { ref: unknown; level: unknown; confidence: unknown }[],
+  answers: readonly RouterAnswer[],
   refs: ReadonlyMap<string, ModelLevelRouterModel>,
   levelKeys: ReadonlySet<string>,
   minConfidence: number,
@@ -98,14 +105,9 @@ function collectSuggestions(
   return [...byRef.values()];
 }
 
-function prepareChatRequest(
-  apiStyle: AiRouterApiStyle,
-  routerModel: string,
-  refs: ReadonlyMap<string, ModelLevelRouterModel>,
-  levels: readonly RunLevel[],
-): PreparedModelLevelRequestResult {
-  const levelKeys = levels.map((level) => level.key);
-  const schema = {
+/** JSON schema of the chat answer: one assignment per model reference. */
+function chatAnswerSchema(refs: readonly string[], levelKeys: readonly string[]) {
+  return {
     type: "object",
     properties: {
       assignments: {
@@ -113,7 +115,7 @@ function prepareChatRequest(
         items: {
           type: "object",
           properties: {
-            ref: { type: "string", enum: [...refs.keys()] },
+            ref: { type: "string", enum: refs },
             level: { type: "string", enum: levelKeys },
             confidence: { type: "number", minimum: 0, maximum: 1 },
           },
@@ -125,6 +127,30 @@ function prepareChatRequest(
     required: ["assignments"],
     additionalProperties: false,
   };
+}
+
+/** The assignments of a chat answer, or `undefined` when the response does not hold any. */
+function readChatAnswers(json: unknown, apiStyle: AiRouterApiStyle): RouterAnswer[] | undefined {
+  let payload: unknown;
+  try {
+    payload = extractRawRouterPayload(json, apiStyle);
+  } catch {
+    return undefined;
+  }
+  if (!isPlainRecord(payload) || !Array.isArray(payload.assignments)) return undefined;
+  return payload.assignments
+    .filter(isPlainRecord)
+    .map(({ ref, level, confidence }) => ({ ref, level, confidence }));
+}
+
+function prepareChatRequest(
+  apiStyle: AiRouterApiStyle,
+  routerModel: string,
+  refs: ReadonlyMap<string, ModelLevelRouterModel>,
+  levels: readonly RunLevel[],
+): PreparedModelLevelRequestResult {
+  const levelKeys = levels.map((level) => level.key);
+  const schema = chatAnswerSchema([...refs.keys()], levelKeys);
   const rubric = levels.map((level, index) => `${String(index + 1)}. "${level.key}" — ${level.label}: ${level.description}`);
   const messages = [
     { role: "system", content: [SYSTEM_PROMPT, "", "Organisation Run Levels (in order):", ...rubric].join("\n") },
@@ -144,21 +170,10 @@ function prepareChatRequest(
     request: {
       body,
       parse: (json, minConfidence) => {
-        let payload: unknown;
-        try {
-          payload = extractRawRouterPayload(json, apiStyle);
-        } catch {
-          return { ok: false, failure: { reason: "bad_response_shape" } };
-        }
-        if (!isPlainRecord(payload) || !Array.isArray(payload.assignments)) {
-          return { ok: false, failure: { reason: "bad_response_shape" } };
-        }
-        const answers = payload.assignments.filter(isPlainRecord).map((item) => ({
-          ref: item.ref,
-          level: item.level,
-          confidence: item.confidence,
-        }));
-        return { ok: true, suggestions: collectSuggestions(answers, refs, allowed, minConfidence) };
+        const answers = readChatAnswers(json, apiStyle);
+        return answers
+          ? { ok: true, suggestions: collectSuggestions(answers, refs, allowed, minConfidence) }
+          : { ok: false, failure: { reason: "bad_response_shape" } };
       },
     },
   };

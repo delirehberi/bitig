@@ -1,4 +1,10 @@
-import { isActiveAgentRunState, type AgentRun, type RealtimeEvent, type RunActivity, type RunStuck } from "@bitig/core";
+import {
+  type AgentRun,
+  isActiveAgentRunState,
+  type RealtimeEvent,
+  type RunActivity,
+  type RunStuck,
+} from "@bitig/core";
 import type { ActivityReadout } from "./activity-read";
 import { StuckDetector } from "./stuck-detector";
 
@@ -19,6 +25,20 @@ interface TrackedRun {
   readonly alerted: Set<RunStuck["reason"]>;
 }
 
+function isPolledState(state: AgentRun["state"]): boolean {
+  return isActiveAgentRunState(state) && state !== "limited";
+}
+
+function isSameThread(left: AgentRun, right: AgentRun): boolean {
+  return left.threadId === right.threadId && left.hostId === right.hostId;
+}
+
+/** The activity T3 reported; one that continues keeps the start time it was first seen with. */
+function nextActivity({ key, activity }: TrackedRun, readout: ActivityReadout): RunActivity {
+  const startedAt = key === readout.key ? activity?.startedAt : undefined;
+  return { ...readout.activity, startedAt: startedAt ?? readout.activity.startedAt };
+}
+
 export class RunActivityPoller {
   private readonly runs = new Map<string, TrackedRun>();
   private readonly ended = new Map<string, { updatedAt: string; expiresAt: number }>();
@@ -34,23 +54,22 @@ export class RunActivityPoller {
     this.prune();
     const existing = this.runs.get(run.id);
     if (existing && Date.parse(run.updatedAt) < Date.parse(existing.run.updatedAt)) return;
-    if (!isActiveAgentRunState(run.state) || run.state === "limited") {
+    if (!isPolledState(run.state)) {
       if (existing) existing.run = run;
       this.finish(run.id);
       return;
     }
     const ended = this.ended.get(run.id);
     if (ended && Date.parse(run.updatedAt) <= Date.parse(ended.updatedAt)) return;
-    if (existing) {
-      if (run.threadId !== existing.run.threadId || run.hostId !== existing.run.hostId) {
-        this.finish(run.id);
-        this.ended.delete(run.id);
-        this.track(run);
-        return;
-      }
+    if (existing && isSameThread(existing.run, run)) {
       existing.run = run;
       return;
     }
+    this.finish(existing?.run.id);
+    this.start(run);
+  }
+
+  private start(run: AgentRun): void {
     if (this.runs.size >= MAX_TRACKED_RUNS) this.finish(this.runs.keys().next().value);
     this.ended.delete(run.id);
     this.runs.set(run.id, {
@@ -87,9 +106,8 @@ export class RunActivityPoller {
       }
       const now = this.deps.now();
       entry.expiresAt = now + ACTIVITY_TTL_MS;
-      const startedAt = entry.key === readout.key ? entry.activity?.startedAt : undefined;
+      entry.activity = nextActivity(entry, readout);
       entry.key = readout.key;
-      entry.activity = { ...readout.activity, startedAt: startedAt ?? readout.activity.startedAt };
       await this.detect(entry, readout, now);
       if (this.runs.get(entry.run.id) !== entry) return;
       if (now - entry.emittedAt < ACTIVITY_POLL_INTERVAL_MS) return;
