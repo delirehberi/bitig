@@ -1865,15 +1865,74 @@
       "count": 1
     }
   },
-  "packages/core/src/testing/index.ts": {
+  "packages/core/src/testing/contract/abort.ts": {
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "packages/core/src/testing/contract/attachments.ts": {
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "packages/core/src/testing/contract/checkpoints.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/core/src/testing/contract/comments.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/core/src/testing/contract/containment.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/core/src/testing/contract/dependencies.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/core/src/testing/contract/integrity.ts": {
     "complexity": {
       "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
+    }
+  },
+  "packages/core/src/testing/contract/interoperability.ts": {
     "max-lines-per-function": {
-      "count": 18
+      "count": 2
+    }
+  },
+  "packages/core/src/testing/contract/projects.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/core/src/testing/contract/task-completion.ts": {
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "packages/core/src/testing/contract/tasks-workflow.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/core/src/testing/contract/tasks.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/core/src/testing/contract/ticket-codes.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "packages/core/src/testing/contract/webhooks.ts": {
+    "max-lines-per-function": {
+      "count": 3
     }
   },
   "packages/mcp-tools/src/plan-tools.ts": {
