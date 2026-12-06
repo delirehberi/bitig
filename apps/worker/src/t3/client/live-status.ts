@@ -1,5 +1,6 @@
 import {
-  type T3AllowedMcpTool,
+  type AgentRunState,
+  deriveLiveAgentRunState,
   type T3GitMetadata,
   type T3PendingQuestion,
   T3PendingQuestionSchema,
@@ -7,6 +8,16 @@ import {
   type T3RunUsageReadout,
   type T3ThreadSummary,
 } from "@bitig/core";
+import { parseRecentRuns, parseThreadSummary, readRunUsageReadout } from "./thread-summary";
+import {
+  fetchActivityTail,
+  isTurnWithoutWork,
+  parseThreadStopReason,
+  parseTurnEntityNotFound,
+} from "./stop-reason";
+import type { T3CallTool } from "./session";
+import { parseThreadGitMetadata, readWorktreeBranch } from "./git-metadata";
+import { firstTextField, parseItems } from "../records";
 
 export interface T3PendingQuestionsReadout {
   pendingRequestIds: string[];
@@ -26,40 +37,99 @@ export interface T3LiveThreadReadout extends T3PendingQuestionsReadout {
   failedOnResume?: boolean | undefined;
 }
 
-export async function readPendingQuestionsFromListPayload(
-  callTool: (name: T3AllowedMcpTool, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
-  pendingListPayload: Record<string, unknown>,
-): Promise<T3PendingQuestionsReadout> {
-  const rawRequestIds: unknown[] = Array.isArray(pendingListPayload.requestIds)
-    ? pendingListPayload.requestIds
-    : [];
-  const pendingRequestIds = rawRequestIds.filter(
-    (id: unknown): id is string => typeof id === "string" && id.trim().length > 0,
+const LIVE_READ_LIMIT = 5;
+
+/** The thread's pending requests, and the questions of the first one. */
+export async function readPendingQuestions(callTool: T3CallTool, threadId: string): Promise<T3PendingQuestionsReadout> {
+  const listPayload = await callTool("t3_pending_request", {
+    action: "list",
+    threadId,
+  }).catch((): Record<string, unknown> => ({}));
+  const pendingRequestIds = parseItems(listPayload.requestIds, (id) =>
+    typeof id === "string" && id.trim().length > 0 ? id : undefined,
   );
+  const [requestId] = pendingRequestIds;
+  if (!requestId) return { pendingRequestIds, pendingQuestions: [] };
 
-  let pendingRequestId: string | undefined = pendingRequestIds[0];
-  const pendingQuestions: T3PendingQuestion[] = [];
-
-  if (pendingRequestId) {
-    const readPending = await callTool("t3_pending_request", {
-      action: "read",
-      requestId: pendingRequestId,
-    }).catch((): Record<string, unknown> => ({}));
-    if (typeof readPending.requestId === "string" && readPending.requestId.trim().length > 0) {
-      pendingRequestId = readPending.requestId.trim();
-    }
-    const rawQuestions: unknown[] = Array.isArray(readPending.questions) ? readPending.questions : [];
-    for (const q of rawQuestions) {
-      const parsed = T3PendingQuestionSchema.safeParse(q);
-      if (parsed.success) {
-        pendingQuestions.push(parsed.data);
-      }
-    }
-  }
-
+  const request = await callTool("t3_pending_request", {
+    action: "read",
+    requestId,
+  }).catch((): Record<string, unknown> => ({}));
   return {
     pendingRequestIds,
-    pendingQuestions,
-    ...(pendingRequestId ? { pendingRequestId } : {}),
+    pendingQuestions: parseItems(request.questions, (question) => T3PendingQuestionSchema.safeParse(question).data),
+    pendingRequestId: firstTextField(request, "requestId") ?? requestId,
+  };
+}
+
+interface TurnOutcome {
+  readonly stopReason?: string | undefined;
+  readonly failedOnResume?: boolean;
+  /** A turn T3 calls completed that ended on the provider's NOT_FOUND message is a failed run (#BIT-336). */
+  readonly completedWithError?: boolean;
+}
+
+/** How the latest turn ended; empty while the thread is still active. */
+async function readTurnOutcome(
+  callTool: T3CallTool,
+  threadId: string,
+  input: {
+    readonly liveState: AgentRunState;
+    readonly thread: T3ThreadSummary | undefined;
+    readonly recentRuns: readonly T3RunSummary[];
+    readonly fallbackItems: unknown;
+  },
+): Promise<TurnOutcome> {
+  const isFinished = input.liveState === "finished";
+  if (!isFinished && input.liveState !== "failed" && input.liveState !== "stopped") return {};
+  const tail = await fetchActivityTail(callTool, threadId, input.thread);
+  const stopReason = isFinished
+    ? parseTurnEntityNotFound(tail)
+    : (parseThreadStopReason(tail) ?? parseThreadStopReason(input.fallbackItems));
+  if (stopReason === undefined) return {};
+  return {
+    stopReason,
+    failedOnResume: input.recentRuns.length > 1 && isTurnWithoutWork(tail),
+    completedWithError: isFinished,
+  };
+}
+
+/** The branch comes from the worktree when the thread itself has none, e.g. on root-checkout threads. */
+function withWorktreeBranch(gitMetadata: T3GitMetadata, worktreeBranch: string | undefined): T3GitMetadata {
+  return typeof gitMetadata.branch === "string" || !worktreeBranch
+    ? gitMetadata
+    : { ...gitMetadata, branch: worktreeBranch };
+}
+
+export async function readThreadLiveStatus(callTool: T3CallTool, threadId: string): Promise<T3LiveThreadReadout> {
+  const [payload, pending, worktreeBranch] = await Promise.all([
+    callTool("t3_thread_read", {
+      threadId,
+      limit: LIVE_READ_LIMIT,
+      runLimit: LIVE_READ_LIMIT,
+    }),
+    readPendingQuestions(callTool, threadId),
+    readWorktreeBranch(callTool, threadId),
+  ]);
+
+  const thread = parseThreadSummary(payload.thread, payload.pendingBackgroundTasks);
+  const recentRuns = parseRecentRuns(payload.recentRuns);
+  const { stopReason, failedOnResume, completedWithError } = await readTurnOutcome(callTool, threadId, {
+    liveState: deriveLiveAgentRunState({ thread, recentRuns, pendingRequestIds: pending.pendingRequestIds }),
+    thread,
+    recentRuns,
+    fallbackItems: payload.items,
+  });
+  const failedStatus = completedWithError ? { status: "failed" } : {};
+  const runUsage = readRunUsageReadout(recentRuns[0]);
+
+  return {
+    gitMetadata: withWorktreeBranch(parseThreadGitMetadata(payload.thread), worktreeBranch),
+    ...(thread ? { thread: { ...thread, ...failedStatus } } : {}),
+    recentRuns: recentRuns.map((run, index) => (index === 0 ? { ...run, ...failedStatus } : run)),
+    ...(failedOnResume ? { failedOnResume } : {}),
+    ...pending,
+    ...(stopReason ? { stopReason } : {}),
+    ...(runUsage ? { runUsage } : {}),
   };
 }

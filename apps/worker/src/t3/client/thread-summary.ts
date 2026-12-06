@@ -5,6 +5,29 @@ import {
   type T3RunUsageReadout,
   type T3ThreadSummary,
 } from "@bitig/core";
+import {
+  firstTextField,
+  isRecord,
+  omitUndefined,
+  parseItems,
+  positionOrUndefined,
+  runIdOrUndefined,
+} from "../records";
+
+function parsePendingBackgroundTask(item: unknown): T3PendingBackgroundTask | undefined {
+  const record = typeof item === "string" ? { taskId: item } : item;
+  if (!isRecord(record)) return undefined;
+  const taskId = firstTextField(record, "taskId", "id");
+  if (!taskId || isPullRequestWatchBackgroundTaskId(taskId)) return undefined;
+  return {
+    taskId,
+    ...omitUndefined({
+      kind: firstTextField(record, "kind"),
+      description: firstTextField(record, "description"),
+      awaited: typeof record.awaited === "boolean" ? record.awaited : undefined,
+    }),
+  };
+}
 
 /**
  * Parses T3's `pendingBackgroundTasks` array, returning `undefined` when the field is absent or
@@ -12,75 +35,38 @@ import {
  * entries (`pull-request-watch:…`) that should not keep a run in `working`.
  */
 export function parsePendingBackgroundTasks(raw: unknown): T3PendingBackgroundTask[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const tasks: T3PendingBackgroundTask[] = [];
-  for (const item of raw) {
-    if (typeof item === "string") {
-      const taskId = item.trim();
-      if (!taskId || isPullRequestWatchBackgroundTaskId(taskId)) continue;
-      tasks.push({ taskId });
-      continue;
-    }
-    if (!item || typeof item !== "object") continue;
-    const rec = item as Record<string, unknown>;
-    const taskId =
-      typeof rec.taskId === "string" && rec.taskId.trim().length > 0
-        ? rec.taskId.trim()
-        : typeof rec.id === "string" && rec.id.trim().length > 0
-          ? rec.id.trim()
-          : "";
-    if (!taskId || isPullRequestWatchBackgroundTaskId(taskId)) continue;
-    tasks.push({
-      taskId,
-      ...(typeof rec.kind === "string" && rec.kind.trim().length > 0 ? { kind: rec.kind.trim() } : {}),
-      ...(typeof rec.description === "string" && rec.description.trim().length > 0
-        ? { description: rec.description.trim() }
-        : {}),
-      ...(typeof rec.awaited === "boolean" ? { awaited: rec.awaited } : {}),
-    });
-  }
-  return tasks;
+  return Array.isArray(raw) ? parseItems(raw, parsePendingBackgroundTask) : undefined;
 }
 
 export function parseThreadSummary(
   rawThread: unknown,
   fallbackPendingBackgroundTasks?: unknown,
 ): T3ThreadSummary | undefined {
-  if (!rawThread || typeof rawThread !== "object") return undefined;
-  const rec = rawThread as Record<string, unknown>;
-  const pendingBackgroundTasks =
-    parsePendingBackgroundTasks(rec.pendingBackgroundTasks) ??
-    parsePendingBackgroundTasks(fallbackPendingBackgroundTasks);
-  return {
-    ...(typeof rec.status === "string" ? { status: rec.status } : {}),
-    ...(typeof rec.pendingRequestCount === "number"
-      ? { pendingRequestCount: rec.pendingRequestCount }
-      : {}),
-    ...(typeof rec.activeRunId === "string" || rec.activeRunId === null
-      ? { activeRunId: rec.activeRunId }
-      : {}),
-    ...(typeof rec.itemCount === "number" && Number.isInteger(rec.itemCount) && rec.itemCount >= 0
-      ? { itemCount: rec.itemCount }
-      : {}),
-    ...(pendingBackgroundTasks !== undefined ? { pendingBackgroundTasks } : {}),
-  };
+  if (!isRecord(rawThread)) return undefined;
+  const { status, pendingRequestCount, activeRunId, itemCount, pendingBackgroundTasks } = rawThread;
+  return omitUndefined({
+    status: typeof status === "string" ? status : undefined,
+    pendingRequestCount: typeof pendingRequestCount === "number" ? pendingRequestCount : undefined,
+    activeRunId: runIdOrUndefined(activeRunId),
+    itemCount: positionOrUndefined(itemCount),
+    pendingBackgroundTasks:
+      parsePendingBackgroundTasks(pendingBackgroundTasks) ??
+      parsePendingBackgroundTasks(fallbackPendingBackgroundTasks),
+  });
 }
 
 export function parseRecentRuns(rawRuns: unknown): T3RunSummary[] {
-  if (!Array.isArray(rawRuns)) return [];
-  const recentRuns: T3RunSummary[] = [];
-  for (const item of rawRuns) {
-    if (item && typeof item === "object") {
-      const rec = item as Record<string, unknown>;
-      recentRuns.push({
-        ...(typeof rec.status === "string" ? { status: rec.status } : {}),
-        ...(typeof rec.state === "string" ? { state: rec.state } : {}),
-        ...(typeof rec.startedAt === "string" ? { startedAt: rec.startedAt } : {}),
-        ...(typeof rec.completedAt === "string" ? { completedAt: rec.completedAt } : {}),
-      });
-    }
-  }
-  return recentRuns;
+  const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
+  return parseItems(rawRuns, (run) =>
+    isRecord(run)
+      ? omitUndefined({
+          status: text(run.status),
+          state: text(run.state),
+          startedAt: text(run.startedAt),
+          completedAt: text(run.completedAt),
+        })
+      : undefined,
+  );
 }
 
 /**

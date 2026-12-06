@@ -1,28 +1,45 @@
-import {
-  isProviderEntityNotFoundMessage,
-  T3_STOP_REASON_MAX,
-  type T3AllowedMcpTool,
-  type T3ThreadSummary,
-} from "@bitig/core";
+import { isProviderEntityNotFoundMessage, T3_STOP_REASON_MAX, type T3ThreadSummary } from "@bitig/core";
+import { parseThreadSummary } from "./thread-summary";
+import type { T3CallTool } from "./session";
+import { firstStringField, positionOrUndefined } from "../records";
 
 export const STOP_REASON_TAIL_WINDOW = 30;
 const STOP_REASON_MAX_PAGES = 5;
+const ASSISTANT_REASON_MAX = 300;
 
+function truncateStopReason(reason: string): string {
+  return reason.length <= T3_STOP_REASON_MAX
+    ? reason
+    : `${reason.slice(0, T3_STOP_REASON_MAX - 1).trimEnd()}…`;
+}
+
+/** Joins an item's title and text, unless one repeats the start of the other. */
 function formatStopItemReason(rec: Record<string, unknown>): string | undefined {
-  const title = typeof rec.title === "string" ? rec.title.trim() : "";
-  const text = typeof rec.text === "string" ? rec.text.trim() : "";
-  if (!title && !text) return undefined;
-  const combined =
-    !title || text === title || text.startsWith(title)
-      ? text || title
-      : !text || title.startsWith(text)
-        ? title
-        : `${title}: ${text}`;
+  const title = firstStringField(rec, "title") ?? "";
+  const text = firstStringField(rec, "text") ?? "";
+  let combined = `${title}: ${text}`;
+  if (text.startsWith(title)) combined = text;
+  else if (title.startsWith(text)) combined = title;
   const singleLine = combined.replace(/\s+/g, " ").trim();
-  if (!singleLine) return undefined;
-  return singleLine.length <= T3_STOP_REASON_MAX
-    ? singleLine
-    : `${singleLine.slice(0, T3_STOP_REASON_MAX - 1).trimEnd()}\u2026`;
+  return singleLine ? truncateStopReason(singleLine) : undefined;
+}
+
+/** A final assistant message counts as the reason only when it is short. */
+function shortAssistantText(rec: Record<string, unknown>): string | undefined {
+  const text = firstStringField(rec, "text") ?? "";
+  return text.length > 0 && text.length <= ASSISTANT_REASON_MAX ? text.replace(/\s+/g, " ") : undefined;
+}
+
+/** The reason from the last item of `type` that has one. */
+function lastReasonOf(
+  items: readonly Record<string, unknown>[],
+  type: string,
+  format: (rec: Record<string, unknown>) => string | undefined,
+): string | undefined {
+  return items
+    .filter((rec) => rec.type === type)
+    .map(format)
+    .findLast((reason) => reason !== undefined);
 }
 
 /** Items that only report how a turn ended; any other item after the user message means the turn did work. */
@@ -59,6 +76,18 @@ export function parseTurnEntityNotFound(rawItems: unknown): string | undefined {
 }
 
 /**
+ * Whether a turn started in this tail and only holds items that report how it ended, so it failed
+ * before doing any work.
+ */
+export function isTurnWithoutWork(rawItems: unknown): boolean {
+  const turn = latestTurnOf(rawItems);
+  return (
+    turn.startsWithUserMessage &&
+    turn.items.every((record) => typeof record.type === "string" && TURN_OUTCOME_ITEM_TYPES.has(record.type))
+  );
+}
+
+/**
  * Extracts why a T3 thread stopped or failed from `t3_thread_read` `items[]` (#BIT-132).
  * Scans the latest turn (after the last `user_message`) for `error` or `system_notice` items
  * (such as model usage limits, credit exhaustion, or terminal runtime errors) and falls back
@@ -66,47 +95,22 @@ export function parseTurnEntityNotFound(rawItems: unknown): string | undefined {
  */
 export function parseThreadStopReason(rawItems: unknown): string | undefined {
   const latestTurn = latestTurnOf(rawItems).items;
-
-  let errorReason: string | undefined;
-  let noticeReason: string | undefined;
-  let assistantReason: string | undefined;
-
-  for (const rec of latestTurn) {
-    const type = typeof rec.type === "string" ? rec.type : "";
-    if (type === "error") {
-      const formatted = formatStopItemReason(rec);
-      if (formatted) errorReason = formatted;
-    } else if (type === "system_notice") {
-      const formatted = formatStopItemReason(rec);
-      if (formatted) noticeReason = formatted;
-    } else if (type === "assistant_message") {
-      const text = typeof rec.text === "string" ? rec.text.trim() : "";
-      if (text.length > 0 && text.length <= 300) {
-        assistantReason = text.replace(/\s+/g, " ");
-      }
-    }
-  }
-
+  const errorReason = lastReasonOf(latestTurn, "error", formatStopItemReason);
+  const noticeReason = lastReasonOf(latestTurn, "system_notice", formatStopItemReason);
   if (errorReason && noticeReason && !errorReason.includes(noticeReason) && !noticeReason.includes(errorReason)) {
-    const combined = `${errorReason} \u2014 ${noticeReason}`;
-    return combined.length <= T3_STOP_REASON_MAX
-      ? combined
-      : `${combined.slice(0, T3_STOP_REASON_MAX - 1).trimEnd()}\u2026`;
+    return truncateStopReason(`${errorReason} — ${noticeReason}`);
   }
-  return errorReason ?? noticeReason ?? assistantReason;
+  return errorReason ?? noticeReason ?? lastReasonOf(latestTurn, "assistant_message", shortAssistantText);
 }
 
 /** The end of a thread's activity timeline; empty when it cannot be read. */
 export async function fetchActivityTail(
-  callTool: (name: T3AllowedMcpTool, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
+  callTool: T3CallTool,
   threadId: string,
   threadSummary: T3ThreadSummary | undefined,
 ): Promise<unknown[]> {
-  const itemCount = threadSummary?.itemCount;
-  let cursor =
-    typeof itemCount === "number" && itemCount > STOP_REASON_TAIL_WINDOW
-      ? Math.max(0, itemCount - STOP_REASON_TAIL_WINDOW - 1)
-      : undefined;
+  const itemCount = threadSummary?.itemCount ?? 0;
+  let cursor = itemCount > STOP_REASON_TAIL_WINDOW ? itemCount - STOP_REASON_TAIL_WINDOW - 1 : undefined;
   const collected: unknown[] = [];
 
   for (let page = 0; page < STOP_REASON_MAX_PAGES; page++) {
@@ -117,32 +121,38 @@ export async function fetchActivityTail(
       runLimit: 1,
       ...(cursor !== undefined ? { afterPosition: cursor } : {}),
     }).catch((): Record<string, unknown> => ({}));
+    collected.push(...(Array.isArray(payload.items) ? (payload.items as unknown[]) : []));
 
-    const pageItems: unknown[] = Array.isArray(payload.items) ? (payload.items as unknown[]) : [];
-    collected.push(...pageItems);
-
-    const nextPos =
-      typeof payload.nextPosition === "number" &&
-      Number.isInteger(payload.nextPosition) &&
-      payload.nextPosition >= 0
-        ? payload.nextPosition
-        : undefined;
-    const advanced = nextPos !== undefined && nextPos !== cursor;
-    cursor = nextPos;
-    if (payload.hasMore !== true || !advanced) {
+    const nextPosition = positionOrUndefined(payload.nextPosition);
+    if (payload.hasMore !== true || nextPosition === undefined || nextPosition === cursor) {
       break;
     }
+    cursor = nextPosition;
   }
 
   return collected;
 }
 
 export async function fetchStopReasonFromActivity(
-  callTool: (name: T3AllowedMcpTool, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
+  callTool: T3CallTool,
   threadId: string,
   threadSummary: T3ThreadSummary | undefined,
   fallbackItems: unknown,
 ): Promise<string | undefined> {
   const tail = await fetchActivityTail(callTool, threadId, threadSummary);
   return parseThreadStopReason(tail) ?? parseThreadStopReason(fallbackItems);
+}
+
+/** Why a failed or stopped thread ended (#BIT-132), read from the end of its activity timeline. */
+export async function readThreadStopReason(callTool: T3CallTool, threadId: string): Promise<string | undefined> {
+  const payload = await callTool("t3_thread_read", {
+    threadId,
+    view: "activity",
+    limit: STOP_REASON_TAIL_WINDOW,
+    runLimit: 1,
+  });
+  const thread = parseThreadSummary(payload.thread, payload.pendingBackgroundTasks);
+  return (thread?.itemCount ?? 0) > STOP_REASON_TAIL_WINDOW
+    ? fetchStopReasonFromActivity(callTool, threadId, thread, payload.items)
+    : parseThreadStopReason(payload.items);
 }

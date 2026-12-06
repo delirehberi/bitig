@@ -98,94 +98,83 @@ export function resolveT3OAuthScope(resourceMetadata: unknown, authServerMetadat
   return DEFAULT_OAUTH_SCOPE;
 }
 
-export async function startT3OAuthFlow(input: {
-  mcpUrl: string;
-  redirectUri: string;
-  clientName?: string | undefined;
-  fetchFn?: typeof fetch | undefined;
-}): Promise<StartOAuthFlowResult> {
-  const fetchFn = input.fetchFn ?? fetch;
-  const { mcpUrl, origin } = normalizeT3McpUrl(input.mcpUrl);
+interface OAuthDiscovery {
+  readonly scope: string;
+  readonly endpoints: z.output<typeof AuthorizationServerMetadataSchema>;
+}
 
-  let authServerOrigin = origin;
-  let resourceMetadata: unknown = null;
-  const resourceMetaResponse = await fetchFn(new URL("/.well-known/oauth-protected-resource", origin), {
+function assertNotBlockedByCloudflareAccess(response: Response): void {
+  if (!isCloudflareAccessLoginRedirect(response)) return;
+  throw new T3OAuthError(
+    "cloudflare_access_blocked",
+    "Cloudflare Access blocked the request to T3. Verify your Service Auth policy allows the Worker's CF-Access-Client-Id / CF-Access-Client-Secret.",
+  );
+}
+
+/** Reads the host's protected-resource metadata, which is optional and can name another authorization server. */
+async function discoverProtectedResource(
+  fetchFn: typeof fetch,
+  origin: string,
+): Promise<{ metadata: unknown; authServerOrigin: string }> {
+  const response = await fetchFn(new URL("/.well-known/oauth-protected-resource", origin), {
     headers: { Accept: "application/json" },
     redirect: "manual",
   }).catch((err: unknown) => {
     throw new T3OAuthError("unreachable_host", `Could not reach T3 host at ${origin}: ${String(err)}`);
   });
+  assertNotBlockedByCloudflareAccess(response);
+  if (!response.ok) return { metadata: null, authServerOrigin: origin };
 
-  if (isCloudflareAccessLoginRedirect(resourceMetaResponse)) {
-    throw new T3OAuthError(
-      "cloudflare_access_blocked",
-      "Cloudflare Access blocked the request to T3. Verify your Service Auth policy allows the Worker's CF-Access-Client-Id / CF-Access-Client-Secret.",
-    );
-  }
+  const metadata: unknown = await response.json().catch(() => ({}));
+  const firstServer = ProtectedResourceMetadataSchema.safeParse(metadata).data?.authorization_servers?.[0];
+  return {
+    metadata,
+    authServerOrigin: firstServer ? assertHttpsOrLoopbackUrl(firstServer, "authorization_server").origin : origin,
+  };
+}
 
-  if (resourceMetaResponse.ok) {
-    const rawMeta: unknown = await resourceMetaResponse.json().catch(() => ({}));
-    resourceMetadata = rawMeta;
-    const parsedMeta = ProtectedResourceMetadataSchema.safeParse(rawMeta);
-    const firstServer = parsedMeta.success ? parsedMeta.data.authorization_servers?.[0] : undefined;
-    if (firstServer) {
-      authServerOrigin = assertHttpsOrLoopbackUrl(firstServer, "authorization_server").origin;
-    }
-  }
-
-  const authMetaResponse = await fetchFn(
-    new URL("/.well-known/oauth-authorization-server", authServerOrigin),
-    {
-      headers: { Accept: "application/json" },
-      redirect: "manual",
-    },
-  ).catch((err: unknown) => {
+async function discoverOAuthServer(fetchFn: typeof fetch, origin: string): Promise<OAuthDiscovery> {
+  const { metadata: resourceMetadata, authServerOrigin } = await discoverProtectedResource(fetchFn, origin);
+  const response = await fetchFn(new URL("/.well-known/oauth-authorization-server", authServerOrigin), {
+    headers: { Accept: "application/json" },
+    redirect: "manual",
+  }).catch((err: unknown) => {
     throw new T3OAuthError(
       "discovery_failed",
       `Failed to fetch OAuth metadata from ${authServerOrigin}: ${String(err)}`,
     );
   });
-
-  if (isCloudflareAccessLoginRedirect(authMetaResponse)) {
-    throw new T3OAuthError(
-      "cloudflare_access_blocked",
-      "Cloudflare Access blocked the request to T3. Verify your Service Auth policy allows the Worker's CF-Access-Client-Id / CF-Access-Client-Secret.",
-    );
+  assertNotBlockedByCloudflareAccess(response);
+  if (!response.ok) {
+    throw new T3OAuthError("discovery_failed", `OAuth metadata discovery returned HTTP ${String(response.status)}`);
   }
 
-  if (!authMetaResponse.ok) {
-    throw new T3OAuthError(
-      "discovery_failed",
-      `OAuth metadata discovery returned HTTP ${String(authMetaResponse.status)}`,
-    );
-  }
-
-  const authMetaJson: unknown = await authMetaResponse.json().catch(() => null);
-  const parsedAuthMeta = AuthorizationServerMetadataSchema.safeParse(authMetaJson);
-  if (!parsedAuthMeta.success) {
+  const metadata: unknown = await response.json().catch(() => null);
+  const parsed = AuthorizationServerMetadataSchema.safeParse(metadata);
+  if (!parsed.success) {
     throw new T3OAuthError("invalid_metadata", "T3 OAuth server returned invalid metadata");
   }
+  for (const key of ["authorization_endpoint", "token_endpoint", "registration_endpoint"] as const) {
+    assertHttpsOrLoopbackUrl(parsed.data[key], key);
+  }
+  return { scope: resolveT3OAuthScope(resourceMetadata, metadata), endpoints: parsed.data };
+}
 
-  const {
-    issuer,
-    authorization_endpoint: authorizationEndpoint,
-    token_endpoint: tokenEndpoint,
-    registration_endpoint: registrationEndpoint,
-  } = parsedAuthMeta.data;
-
-  assertHttpsOrLoopbackUrl(authorizationEndpoint, "authorization_endpoint");
-  assertHttpsOrLoopbackUrl(tokenEndpoint, "token_endpoint");
-  assertHttpsOrLoopbackUrl(registrationEndpoint, "registration_endpoint");
-
-  const registerResponse = await fetchFn(registrationEndpoint, {
+/** Registers Bitig as a public OAuth client and returns its client ID. */
+async function registerOAuthClient(
+  fetchFn: typeof fetch,
+  registrationEndpoint: string,
+  client: { readonly name: string; readonly redirectUri: string },
+): Promise<string> {
+  const response = await fetchFn(registrationEndpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
     },
     body: JSON.stringify({
-      client_name: input.clientName ?? BITIG_OAUTH_CLIENT_NAME,
-      redirect_uris: [input.redirectUri],
+      client_name: client.name,
+      redirect_uris: [client.redirectUri],
       grant_types: ["authorization_code"],
       response_types: ["code"],
       token_endpoint_auth_method: "none",
@@ -193,42 +182,56 @@ export async function startT3OAuthFlow(input: {
   }).catch((err: unknown) => {
     throw new T3OAuthError("registration_failed", `Dynamic client registration failed: ${String(err)}`);
   });
-
-  if (!registerResponse.ok) {
+  if (!response.ok) {
     throw new T3OAuthError(
       "registration_failed",
-      `Dynamic client registration returned HTTP ${String(registerResponse.status)}`,
+      `Dynamic client registration returned HTTP ${String(response.status)}`,
     );
   }
 
-  const registrationJson: unknown = await registerResponse.json().catch(() => null);
-  const parsedRegistration = ClientRegistrationResponseSchema.safeParse(registrationJson);
-  if (!parsedRegistration.success) {
+  const parsed = ClientRegistrationResponseSchema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success) {
     throw new T3OAuthError("registration_failed", "T3 registration endpoint did not return a client_id");
   }
+  return parsed.data.client_id;
+}
+
+export async function startT3OAuthFlow(input: {
+  mcpUrl: string;
+  redirectUri: string;
+  clientName?: string | undefined;
+  fetchFn?: typeof fetch | undefined;
+}): Promise<StartOAuthFlowResult> {
+  const { redirectUri, clientName = BITIG_OAUTH_CLIENT_NAME, fetchFn = fetch } = input;
+  const { mcpUrl, origin } = normalizeT3McpUrl(input.mcpUrl);
+  const { scope, endpoints } = await discoverOAuthServer(fetchFn, origin);
+  const clientId = await registerOAuthClient(fetchFn, endpoints.registration_endpoint, {
+    name: clientName,
+    redirectUri,
+  });
 
   const { codeVerifier, codeChallenge } = await generatePkcePair();
   const state = generateOauthState();
 
-  const authUrl = new URL(authorizationEndpoint);
+  const authUrl = new URL(endpoints.authorization_endpoint);
   authUrl.searchParams.set("response_type", "code");
-  authUrl.searchParams.set("client_id", parsedRegistration.data.client_id);
-  authUrl.searchParams.set("redirect_uri", input.redirectUri);
+  authUrl.searchParams.set("client_id", clientId);
+  authUrl.searchParams.set("redirect_uri", redirectUri);
   authUrl.searchParams.set("state", state);
   authUrl.searchParams.set("code_challenge", codeChallenge);
   authUrl.searchParams.set("code_challenge_method", "S256");
   authUrl.searchParams.set("resource", mcpUrl);
-  authUrl.searchParams.set("scope", resolveT3OAuthScope(resourceMetadata, authMetaJson));
+  authUrl.searchParams.set("scope", scope);
 
   return {
     authorizationUrl: authUrl.toString(),
     state,
     mcpUrl,
-    issuer,
-    tokenEndpoint,
-    clientId: parsedRegistration.data.client_id,
+    issuer: endpoints.issuer,
+    tokenEndpoint: endpoints.token_endpoint,
+    clientId,
     codeVerifier,
-    redirectUri: input.redirectUri,
+    redirectUri,
   };
 }
 
