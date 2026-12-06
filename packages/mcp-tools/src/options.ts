@@ -21,7 +21,7 @@ import type {
 } from "@bitig/core";
 import type { RecordRunMilestones, ReportChecks, RequestApproval } from "./run-tools";
 
-export interface StartT3ThreadToolInput {
+interface StartT3ThreadToolInput {
   readonly taskId: string;
   readonly workspaceStrategy?: T3WorkspaceStrategy | undefined;
   readonly providerInstanceId?: string | undefined;
@@ -33,19 +33,19 @@ export interface StartT3ThreadToolInput {
   readonly parentTaskId?: string | undefined;
 }
 
-export interface StartT3ThreadToolResult {
+interface StartT3ThreadToolResult {
   readonly run: AgentRun;
   readonly task: Task;
   readonly code?: string | undefined;
 }
 
-export interface StartReadyChildrenToolInput {
+interface StartReadyChildrenToolInput {
   readonly parentTaskId: string;
   readonly max?: number | undefined;
   readonly actor?: string | undefined;
 }
 
-export interface StartReadyChildrenStartedItem {
+interface StartReadyChildrenStartedItem {
   readonly taskId: string;
   readonly code?: string | undefined;
   readonly title: string;
@@ -59,7 +59,7 @@ export interface StartReadyChildrenStartedItem {
   readonly level?: string | undefined;
 }
 
-export interface StartReadyChildrenSkippedItem {
+interface StartReadyChildrenSkippedItem {
   readonly taskId: string;
   readonly code?: string | undefined;
   readonly title: string;
@@ -70,12 +70,12 @@ export interface StartReadyChildrenSkippedItem {
   readonly overlappingPath?: string | undefined;
 }
 
-export interface StartReadyChildrenToolResult {
+interface StartReadyChildrenToolResult {
   readonly started: readonly StartReadyChildrenStartedItem[];
   readonly skipped: readonly StartReadyChildrenSkippedItem[];
 }
 
-export interface RegisterProjectHostFolderToolInput {
+interface RegisterProjectHostFolderToolInput {
   readonly projectId: string;
   readonly workspaceRoot: string;
   readonly hostId?: string | undefined;
@@ -86,16 +86,16 @@ export interface RegisterProjectHostFolderToolResult {
   readonly created: boolean;
 }
 
-export interface UnregisterProjectHostFolderToolInput {
+interface UnregisterProjectHostFolderToolInput {
   readonly projectId: string;
   readonly force?: boolean | undefined;
 }
 
-export interface UnregisterProjectHostFolderToolResult {
+interface UnregisterProjectHostFolderToolResult {
   readonly unregistered: boolean;
 }
 
-export interface SaveMcpTaskRunProfileInput {
+interface SaveMcpTaskRunProfileInput {
   readonly taskId: string;
   readonly level?: string | null | undefined;
   readonly effort?: string | null | undefined;
@@ -107,7 +107,7 @@ export interface SaveMcpTaskRunProfileInput {
   readonly actor?: string | undefined;
 }
 
-export interface McpRunProfileSuggestion {
+interface McpRunProfileSuggestion {
   readonly level: RunLevelKey;
   readonly effort?: string | undefined;
   readonly touches: readonly string[];
@@ -117,10 +117,10 @@ export interface McpRunProfileSuggestion {
 }
 
 /** Why the router gave no suggestion (#BIT-208). Mirrors the worker's `RunProfileSuggestionFailure`. */
-export type McpRunProfileSuggestionFailure =
+type McpRunProfileSuggestionFailure =
   | { readonly reason: string; readonly status?: number; readonly field?: string; readonly confidence?: number };
 
-export interface SuggestMcpTaskRunProfileResult {
+interface SuggestMcpTaskRunProfileResult {
   readonly profile: TaskRunProfile | null;
   readonly resolved: ResolvedRunSelection;
   readonly suggestion: McpRunProfileSuggestion | null;
@@ -131,19 +131,19 @@ export interface SuggestMcpTaskRunProfileResult {
 }
 
 /** Input for `plan_work_queue`. Returns the plan preview with no writes (#BIT-204). */
-export interface PlanWorkQueueToolInput {
+interface PlanWorkQueueToolInput {
   readonly prompt: string;
   readonly items?: readonly string[] | undefined;
 }
 
 /** Input for `queue_tasks`. The worker attributes the queue to the caller and never approves tasks (#BIT-204). */
-export interface QueueWorkTasksToolInput {
+interface QueueWorkTasksToolInput {
   readonly prompt: string;
   readonly items: readonly string[];
 }
 
 /** Input for `list_work_queues` (#BIT-204). */
-export interface ListWorkQueuesToolInput {
+interface ListWorkQueuesToolInput {
   readonly includeClosed: boolean;
 }
 

@@ -30,7 +30,7 @@ export const KEY_DESCRIPTION =
 export const WEBHOOK_MAPPING_DESCRIPTION =
   "Optional JSON dot-path mappings from incoming payload fields to task fields, e.g. { title: 'issue.fields.summary', description: 'issue.fields.description', priority: 'issue.fields.priority.name', labels: 'issue.fields.labels' }.";
 
-export const RUN_PROFILE_DESCRIPTION =
+const RUN_PROFILE_DESCRIPTION =
   "Optional run profile for the task: { level, effort, touches, parallelSafe, reason }. Stored with source 'agent' and never overwrites a profile set manually by a person.";
 
 export const AgentRunProfileInputSchema = z

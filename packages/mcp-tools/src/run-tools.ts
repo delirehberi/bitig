@@ -14,7 +14,7 @@ import { formatErrorResult, formatSuccessResult } from "./errors";
 export type RecordRunMilestones = (taskId: string, details: readonly RunMilestoneDetail[]) => Promise<void>;
 export type ReportChecks = (input: ReportChecksInput, signal: AbortSignal) => Promise<RunMilestone>;
 
-export interface RequestedApproval {
+interface RequestedApproval {
   readonly approvalId: string;
   readonly status: "pending";
   readonly milestone: RunMilestone;
