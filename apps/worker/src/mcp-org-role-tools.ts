@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { formatErrorResult, formatSuccessResult } from "@bitig/mcp-tools";
 import { D1OrgRoleStore } from "@bitig/storage-d1";
-import type { AppEnv } from "./index";
+import type { AppEnv } from "./app-env";
 import { listOrgRoles } from "./org-roles";
 
 export function registerOrgRoleTools(server: McpServer, context: Context<AppEnv>): void {

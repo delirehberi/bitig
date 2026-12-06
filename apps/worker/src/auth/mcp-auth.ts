@@ -4,6 +4,8 @@ import type { Context, MiddlewareHandler, Next } from "hono";
 import { ACCESS_TOKEN_PREFIX, sha256Hex } from "../auth-crypto";
 import { ensureBootstrap } from "../bootstrap";
 import type { AppEnv } from "../index";
+import { authenticateMcpRun } from "../mcp-run-auth";
+import { MCP_RUN_TOKEN_PREFIX } from "../mcp-run-token";
 import { MANAGED_MCP_TOKEN_PATTERN } from "../mcp-token-crypto";
 import { recordAuthFailure } from "../rate-limit";
 import { BEARER_PREFIX } from "./api-principal";
@@ -64,6 +66,14 @@ async function authenticateAccessToken(c: Context<AppEnv>, next: Next, token: st
   return next();
 }
 
+/** A token minted for one agent run (#BIT-232): editor access, and only while that run is active. */
+async function authenticateRunToken(c: Context<AppEnv>, next: Next, token: string) {
+  const orgId = await authenticateMcpRun(c, token);
+  if (!orgId) return unauthorized(c);
+  configureScopedStorage(c, { orgRole: "editor", isMcp: true }, orgId);
+  return next();
+}
+
 async function attachBootstrapUser(c: Context<AppEnv>): Promise<void> {
   try {
     await ensureBootstrap(c.env.DB, c.get("config"));
@@ -100,6 +110,7 @@ export function bearerAuth(): MiddlewareHandler<AppEnv> {
 
     const token = authHeader.startsWith(BEARER_PREFIX) ? authHeader.slice(BEARER_PREFIX.length).trim() : "";
     if (!token) return rejectCredentials(c);
+    if (token.startsWith(MCP_RUN_TOKEN_PREFIX)) return authenticateRunToken(c, next, token);
 
     return token.startsWith(ACCESS_TOKEN_PREFIX)
       ? authenticateAccessToken(c, next, token)

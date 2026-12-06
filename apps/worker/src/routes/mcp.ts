@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { BITIG_SERVER_INSTRUCTIONS, registerBitigTools } from "@bitig/mcp-tools";
 import { registerOrgRoleTools } from "../mcp-org-role-tools";
+import { authorizeMcpToolRequest } from "../mcp-tool-authorization";
 import type { AppEnv } from "../index";
 import type { McpRequest } from "./mcp/context";
 import { hierarchyHooks, projectHooks, taskEventHooks } from "./mcp/project-hooks";
@@ -41,6 +42,8 @@ function createServer(c: Context<AppEnv>): McpServer {
 }
 
 export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
+  const rejected = await authorizeMcpToolRequest(c);
+  if (rejected) return rejected;
   const server = createServer(c);
 
   // Stateless mode: session management is disabled when sessionIdGenerator is omitted

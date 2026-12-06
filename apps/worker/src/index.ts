@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import type { HierarchyMode, OrganisationRole, StorageMode, StorageProvider, User } from "@bitig/core";
+import type { HierarchyMode, StorageMode, StorageProvider } from "@bitig/core";
+import type { AppEnv } from "./app-env";
 import { registerApiRoutes } from "./app/api-routes";
 import { requestContext } from "./app/context";
 import { registerErrorHandlers } from "./app/errors";
@@ -12,22 +13,7 @@ import type { Mailer } from "./mailer";
 import type { NostrProfileFetcher } from "./nostr-profile";
 import { runScheduledFeedbackCleanup } from "./routes/feedback";
 
-export interface AppEnv {
-  Bindings: Env;
-  Variables: {
-    config: AppConfig;
-    storage: StorageProvider;
-    customStorageFactory: boolean;
-    t3Fetch: typeof fetch | undefined;
-    mailer: Mailer;
-    nostrProfileFetcher: NostrProfileFetcher;
-    user: User | undefined;
-    sessionId: string | undefined;
-    orgId: string | undefined;
-    orgRole: OrganisationRole | undefined;
-    feedbackAllowedOrigins: string[] | undefined;
-  };
-}
+export type { AppEnv } from "./app-env";
 
 export interface HealthResponse {
   status: "ok";

@@ -1,20 +1,12 @@
 import { DEFAULT_ORGANISATION_ID, type McpTokenTransport } from "@bitig/core";
 import { McpTokenStore } from "@bitig/storage-d1";
+import { timingSafeEqualString } from "../auth-crypto";
 import { digestMcpToken, MANAGED_MCP_TOKEN_PATTERN } from "../mcp-token-crypto";
 
 interface TokenLookup {
   readonly token: string;
   readonly legacyToken: string;
   readonly transport: McpTokenTransport;
-}
-
-async function timingSafeEqualString(a: string, b: string): Promise<boolean> {
-  const encoder = new TextEncoder();
-  const [aHash, bHash] = await Promise.all([
-    crypto.subtle.digest("SHA-256", encoder.encode(a)),
-    crypto.subtle.digest("SHA-256", encoder.encode(b)),
-  ]);
-  return crypto.subtle.timingSafeEqual(aHash, bHash);
 }
 
 async function resolveLegacyOrManagedMcpTokenOrgId(
