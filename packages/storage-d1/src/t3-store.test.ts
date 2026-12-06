@@ -14,6 +14,7 @@ import approvalGatesMigration from "../migrations/0035_approval_gates.sql?raw";
 import projectThreadModeMigration from "../migrations/0037_project_t3_thread_mode.sql?raw";
 import projectThreadManagementMigration from "../migrations/0038_project_t3_thread_management.sql?raw";
 import distillationMigration from "../migrations/0040_project_thread_distillation.sql?raw";
+import globalConversationsMigration from "../migrations/0041_global_conversations.sql?raw";
 import { DEFAULT_ORGANISATION_ID, defaultIdGenerator } from "@bitig/core";
 import { T3_REQUEST_LEASE_MS } from "./t3-request-store";
 import { T3D1Store, type SaveProjectT3ThreadInput } from "./t3-store";
@@ -32,6 +33,7 @@ const SETUP = [
   "DROP TABLE IF EXISTS `run_levels`",
   "DROP TABLE IF EXISTS `project_decision_notes`",
   "DROP TABLE IF EXISTS `project_t3_threads`",
+  "DROP TABLE IF EXISTS `t3_idea_workspaces`",
   "DROP TABLE IF EXISTS `tasks`",
   "DROP TABLE IF EXISTS `projects`",
   "CREATE TABLE `projects` (`id` text PRIMARY KEY NOT NULL, `org_id` text DEFAULT '01a10000-0000-7000-8000-000000000001' NOT NULL, `name` text NOT NULL)",
@@ -76,7 +78,7 @@ describe("T3D1Store project threads (BIT-127)", () => {
     for (const statement of projectThreadManagementMigration.split("--> statement-breakpoint")) {
       await env.DB.prepare(statement.trim()).run();
     }
-    for (const statement of distillationMigration.split("--> statement-breakpoint")) {
+    for (const statement of [distillationMigration, globalConversationsMigration].flatMap((sql) => sql.split("--> statement-breakpoint"))) {
       await env.DB.prepare(statement.trim()).run();
     }
     await env.DB.prepare("INSERT INTO projects (id, name) VALUES (?, ?), (?, ?)")
@@ -182,6 +184,32 @@ describe("T3D1Store project threads (BIT-127)", () => {
     expect(await foreign.deleteProjectThread(PROJECT_ID, "thread-1", "host-1")).toBe(false);
     expect(await foreign.updateProjectThreadModel(PROJECT_ID, "thread-1", { hostId: "host-1", selection: { providerInstanceId: "other", model: "other" } })).toBeUndefined();
     expect(await store.getProjectThread(PROJECT_ID, "thread-1", "host-1")).toBeDefined();
+  });
+
+  it("keeps conversations without a project per organisation until one is assigned a project (BIT-277)", async () => {
+    const store = new T3D1Store(env.DB);
+    const idea = await store.saveProjectThread(threadInput({ projectId: null, threadId: "idea", mode: "planning" }));
+    expect(idea).not.toHaveProperty("projectId");
+
+    expect((await store.listProjectThreads(null)).map((t) => t.threadId)).toEqual(["idea"]);
+    expect((await store.listProjectThreads()).map((t) => t.threadId)).toEqual(["idea"]);
+    expect(await store.listProjectThreads(PROJECT_ID)).toEqual([]);
+    expect(await store.getProjectThread(PROJECT_ID, "idea")).toBeUndefined();
+
+    const foreign = new T3D1Store(env.DB, defaultIdGenerator());
+    expect(await foreign.listProjectThreads(null)).toEqual([]);
+    expect(await foreign.getProjectThread(null, "idea", "host-1")).toBeUndefined();
+
+    const proposal = { name: "Habits", kind: "personal" as const, description: "", tasks: [] };
+    await store.updateProjectThread(null, "idea", { projectProposal: proposal });
+    expect((await store.getProjectThread(null, "idea"))?.projectProposal).toEqual(proposal);
+
+    const assigned = await store.assignThreadProject(idea.id, PROJECT_ID, LATER);
+    expect(assigned).toMatchObject({ id: idea.id, projectId: PROJECT_ID });
+    expect(assigned).not.toHaveProperty("projectProposal");
+    expect(await store.listProjectThreads(null)).toEqual([]);
+    expect((await store.listProjectThreads(PROJECT_ID)).map((t) => t.threadId)).toEqual(["idea"]);
+    expect(await store.assignThreadProject(idea.id, OTHER_PROJECT_ID, LATER)).toBeUndefined();
   });
 
   it("scopes threads to their project and lists newest first", async () => {
@@ -322,6 +350,7 @@ const AGENT_RUN_SETUP = [
   "DROP TABLE IF EXISTS `agent_runs`",
   "DROP TABLE IF EXISTS `project_decision_notes`",
   "DROP TABLE IF EXISTS `project_t3_threads`",
+  "DROP TABLE IF EXISTS `t3_idea_workspaces`",
   "DROP TABLE IF EXISTS `t3_project_mappings`",
   "DROP TABLE IF EXISTS `t3_oauth_states`",
   "DROP TABLE IF EXISTS `t3_connections`",
@@ -420,7 +449,7 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration, globalConversationsMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -960,7 +989,7 @@ describe("T3D1Store multi-host persistence and migration (BIT-147)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration, globalConversationsMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
@@ -1191,7 +1220,7 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }
-    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
+    for (const statement of [usageMigration, runControlsMigration, approvalGatesMigration, projectThreadModeMigration, projectThreadManagementMigration, distillationMigration, globalConversationsMigration].flatMap((migration) => migration.split("--> statement-breakpoint"))) {
       const trimmed = statement.trim();
       if (trimmed) await env.DB.prepare(trimmed).run();
     }

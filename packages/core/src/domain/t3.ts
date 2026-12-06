@@ -14,6 +14,7 @@ import { PendingApprovalSchema, formatApprovalGatesSection, type ApprovalGate } 
 import { blockingTasks } from "./dependencies";
 import { compareTasks } from "./entities";
 import { BitigError, ERROR_CODES, ValidationError } from "./errors";
+import { ProjectProposalSchema } from "./project-proposal";
 import { isPendingFeedbackTask } from "./feedback";
 import { HOST_PROJECTS_ROOT_CONTAINER, HOST_PROJECTS_ROOT_USER, HostFolderPathSchema } from "./host-folder";
 import { withTaskCodes, type TaskWithCode } from "./ticket-codes";
@@ -817,7 +818,8 @@ export const PROJECT_T3_SHORT_TITLE_MAX_CHARS = 60;
 /** A T3 thread Bitig started for a project without a task (#BIT-127). */
 export const ProjectT3ThreadSchema = z.strictObject({
   id: IdSchema,
-  projectId: IdSchema,
+  /** Absent for a conversation without a project, which runs in the ideas workspace (#BIT-277). */
+  projectId: IdSchema.exactOptional(),
   hostId: T3HostIdSchema.exactOptional(),
   t3ProjectId: z.string().trim().min(1).max(200),
   threadId: z.string().trim().min(1).max(256),
@@ -842,6 +844,10 @@ export const ProjectT3ThreadSchema = z.strictObject({
   distillRequestedAt: TimestampSchema.exactOptional(),
   /** Archive the conversation once its pending Distill reply arrives (#BIT-276). */
   distillArchiveRequested: z.boolean().exactOptional(),
+  /** The project drafted from a conversation without one, waiting for a person to confirm it (#BIT-277). */
+  projectProposal: ProjectProposalSchema.exactOptional(),
+  /** Set while a project draft request waits for the agent's reply (#BIT-277). */
+  proposalRequestedAt: TimestampSchema.exactOptional(),
   startedAt: TimestampSchema,
   updatedAt: TimestampSchema,
 });
@@ -861,6 +867,34 @@ export const StartProjectT3ThreadInputSchema = z.strictObject({
 });
 
 export type StartProjectT3ThreadInput = z.input<typeof StartProjectT3ThreadInputSchema>;
+
+/** The T3 project that conversations without a Bitig project run in (#BIT-277). */
+export const T3IdeasWorkspaceSchema = z.strictObject({
+  hostId: T3HostIdSchema,
+  t3ProjectId: z.string().trim().min(1).max(200),
+  t3ProjectTitle: z.string().trim().min(1).max(200),
+  updatedAt: TimestampSchema,
+});
+
+export type T3IdeasWorkspace = z.output<typeof T3IdeasWorkspaceSchema>;
+
+export const UpsertT3IdeasWorkspaceInputSchema = T3IdeasWorkspaceSchema.omit({ updatedAt: true });
+
+export type UpsertT3IdeasWorkspaceInput = z.input<typeof UpsertT3IdeasWorkspaceInputSchema>;
+
+/** Starts a conversation without a project; it is always a planning conversation (#BIT-277). */
+export const StartIdeaT3ThreadInputSchema = z.strictObject({
+  prompt: z.string().trim().min(1).max(PROJECT_T3_PROMPT_MAX),
+  modelSelection: T3ModelSelectionSchema.exactOptional(),
+});
+
+export type StartIdeaT3ThreadInput = z.input<typeof StartIdeaT3ThreadInputSchema>;
+
+export interface IdeaT3ThreadsResponse {
+  readonly threads: ProjectT3Thread[];
+  /** Projects that have at least one conversation, including projects without a T3 mapping. */
+  readonly projectIds: string[];
+}
 
 /** Renames, pins/unpins, or archives/unarchives a project conversation (#BIT-273). */
 export const UpdateProjectT3ThreadInputSchema = z
@@ -1222,6 +1256,26 @@ export function buildProjectT3LaunchPrompt(input: {
   ].join("\n");
 }
 
+const IDEA_PLANNING_HEADER_LINE = "Planning conversation without a Bitig project.";
+const IDEA_PLANNING_INSTRUCTIONS =
+  "Answer as a planning partner for a new idea: ask questions, compare options and shape the scope. Never edit files " +
+  "or run destructive commands. There is no Bitig project yet, so do not create, update, or complete Bitig tasks " +
+  "until the person has created a project from this conversation.";
+
+/** The first prompt of a conversation without a project (#BIT-277). */
+export function buildIdeaT3LaunchPrompt(input: { readonly prompt: string; readonly conversationId: string }): string {
+  return [
+    IDEA_PLANNING_HEADER_LINE,
+    IDEA_PLANNING_INSTRUCTIONS,
+    `This Bitig conversation id is ${input.conversationId}. Once a project exists, pass it as \`sourceThreadId\` every time you call \`add_task\`.`,
+    "",
+    input.prompt.trim(),
+  ].join("\n");
+}
+
+const IDEA_LAUNCH_PROMPT_HEADER_PATTERN =
+  /^Planning conversation without a Bitig project\.\n[^\n]+\nThis Bitig conversation id is [^\n]+\n\n/;
+
 /** The line put before a follow-up after a project thread switches models. */
 export function buildProjectT3ModelSwitchNotice(to: string): string {
   return `The thread switched to ${to}. Continue from the conversation so far.`;
@@ -1266,6 +1320,7 @@ export function stripProjectT3PromptHeader(text: string): string {
       .replace(PROJECT_MODEL_SWITCH_NOTICE_PATTERN, "");
   }
   return text
+    .replace(IDEA_LAUNCH_PROMPT_HEADER_PATTERN, "")
     .replace(PROJECT_LAUNCH_PROMPT_HEADER_PATTERN, "")
     .replace(PROJECT_MODEL_SWITCH_NOTICE_PATTERN, "");
 }

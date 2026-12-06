@@ -50,19 +50,20 @@ export function buildDistillFollowUp(input: { conversationId: string; requestedA
 const FENCED_RESULT_PATTERN = new RegExp("```" + DISTILL_RESULT_FENCE_LANGUAGE + "\\s*([\\s\\S]*?)```", "gu");
 
 /**
- * Finds the distillation reply for a pending request among the thread's messages. Returns
- * `undefined` until the agent has replied, or when no block echoes this request's timestamp.
+ * Finds the fenced JSON reply to a pending request among the thread's messages. Returns `undefined`
+ * until the agent has replied, or when no block matching `schema` echoes this request's timestamp.
  */
-export function extractDistillResult(
+export function findFencedReply<Result extends { readonly requestedAt: string }>(
   messages: readonly T3ThreadMessage[],
   requestedAt: string,
-): DistillResult | undefined {
+  schema: z.ZodType<Result>,
+): Result | undefined {
   for (const message of messages) {
     if (message.role !== "assistant") continue;
     for (const match of message.text.matchAll(FENCED_RESULT_PATTERN)) {
       const body = match[1];
       if (body === undefined) continue;
-      const parsed = parseDistillJson(body);
+      const parsed = parseReplyJson(body, schema);
       if (parsed?.requestedAt === requestedAt) {
         return parsed;
       }
@@ -71,14 +72,22 @@ export function extractDistillResult(
   return undefined;
 }
 
-function parseDistillJson(body: string): DistillResult | undefined {
+/** Finds the distillation reply for a pending request. */
+export function extractDistillResult(
+  messages: readonly T3ThreadMessage[],
+  requestedAt: string,
+): DistillResult | undefined {
+  return findFencedReply(messages, requestedAt, DistillResultSchema);
+}
+
+function parseReplyJson<Result>(body: string, schema: z.ZodType<Result>): Result | undefined {
   let raw: unknown;
   try {
     raw = JSON.parse(body);
   } catch {
-    // A fenced block that is not JSON is ordinary prose or code, not a distillation reply.
+    // A fenced block that is not JSON is ordinary prose or code, not a reply to a request.
     return undefined;
   }
-  const result = DistillResultSchema.safeParse(raw);
+  const result = schema.safeParse(raw);
   return result.success ? result.data : undefined;
 }

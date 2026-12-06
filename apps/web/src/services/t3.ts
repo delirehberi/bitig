@@ -2,8 +2,11 @@ import type {
   AgentRun,
   AgentRunState,
   Comment,
+  CreateProjectFromConversationInput,
   HostFolderCheckResult,
+  IdeaT3ThreadsResponse,
   ParallelSkipReason,
+  Project,
   ProjectT3Thread,
   ProjectT3ThreadMessagesResponse,
   ProjectT3ThreadsResponse,
@@ -11,12 +14,14 @@ import type {
   DistillProjectT3ThreadInput,
   ReplyToT3RunInput,
   SendProjectT3MessageInput,
+  StartIdeaT3ThreadInput,
   StartProjectT3ThreadInput,
   StartT3ThreadInput,
   StartUmbrellaReadyChildrenInput,
   StopUmbrellaChildrenResponse,
   T3ConnectionStatus,
   T3HostConnectionStatus,
+  T3IdeasWorkspace,
   T3ModelCapability,
   T3ModelSelection,
   T3ProjectMapping,
@@ -31,6 +36,7 @@ import type {
   UmbrellaChildrenStatusResponse,
   UpdateProjectT3ThreadInput,
   UpdateT3HostInput,
+  UpsertT3IdeasWorkspaceInput,
 } from "@bitig/core";
 
 const BASE_HEADERS = {
@@ -529,8 +535,121 @@ export async function replyToTaskT3Run(taskId: string, input: ReplyToT3RunInput)
   return (await response.json()) as ReplyToTaskT3RunResult;
 }
 
-function projectThreadsPath(projectId: string): string {
-  return `/api/t3/projects/${encodeURIComponent(projectId)}/threads`;
+/** Conversations without a project live under `/api/t3/threads` (#BIT-277). */
+function projectThreadsPath(projectId: string | undefined): string {
+  return projectId === undefined ? "/api/t3/threads" : `/api/t3/projects/${encodeURIComponent(projectId)}/threads`;
+}
+
+/** Lists the conversations without a project, and which projects have conversations at all (#BIT-277). */
+export async function fetchIdeaT3Threads(signal?: AbortSignal): Promise<IdeaT3ThreadsResponse> {
+  const response = await fetch(`${projectThreadsPath(undefined)}?includeArchived=true`, {
+    headers: baseHeaders(),
+    credentials: "same-origin",
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not load conversations"));
+  }
+  const body = (await response.json()) as Partial<IdeaT3ThreadsResponse> | null;
+  return {
+    threads: Array.isArray(body?.threads) ? body.threads : [],
+    projectIds: Array.isArray(body?.projectIds) ? body.projectIds : [],
+  };
+}
+
+/** Starts a planning conversation without a project in the organisation's ideas workspace (#BIT-277). */
+export async function startIdeaT3Thread(input: StartIdeaT3ThreadInput, signal?: AbortSignal): Promise<ProjectT3Thread> {
+  const response = await fetch(projectThreadsPath(undefined), {
+    method: "POST",
+    headers: { ...baseHeaders(), "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify(input),
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not start the conversation"));
+  }
+  return (await response.json()) as ProjectT3Thread;
+}
+
+function hostQueryFor(hostId: string | undefined): string {
+  return hostId ? `?hostId=${encodeURIComponent(hostId)}` : "";
+}
+
+/** Asks the agent of a conversation without a project to draft a project from it (#BIT-277). */
+export async function requestProjectDraft(threadId: string, hostId?: string, signal?: AbortSignal): Promise<ProjectT3Thread> {
+  const response = await fetch(`${projectThreadsPath(undefined)}/${encodeURIComponent(threadId)}/project-draft${hostQueryFor(hostId)}`, {
+    method: "POST",
+    headers: baseHeaders(),
+    credentials: "same-origin",
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not ask for a project draft"));
+  }
+  return (await response.json()) as ProjectT3Thread;
+}
+
+export interface ProjectFromConversation {
+  readonly project: Project;
+  readonly thread: ProjectT3Thread;
+}
+
+/** Creates the confirmed project, its first draft tasks, and moves the conversation into it (#BIT-277). */
+export async function createProjectFromConversation(
+  threadId: string,
+  input: CreateProjectFromConversationInput,
+  hostId?: string,
+  signal?: AbortSignal,
+): Promise<ProjectFromConversation> {
+  const response = await fetch(`${projectThreadsPath(undefined)}/${encodeURIComponent(threadId)}/project${hostQueryFor(hostId)}`, {
+    method: "POST",
+    headers: { ...baseHeaders(), "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify(input),
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not create the project"));
+  }
+  return (await response.json()) as ProjectFromConversation;
+}
+
+export async function fetchT3IdeasWorkspace(signal?: AbortSignal): Promise<T3IdeasWorkspace | null> {
+  const response = await fetch("/api/t3/ideas-workspace", {
+    headers: baseHeaders(),
+    credentials: "same-origin",
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not load the ideas workspace"));
+  }
+  const body = (await response.json()) as { workspace?: T3IdeasWorkspace | null } | null;
+  return body?.workspace ?? null;
+}
+
+export async function saveT3IdeasWorkspace(input: UpsertT3IdeasWorkspaceInput): Promise<T3IdeasWorkspace> {
+  const response = await fetch("/api/t3/ideas-workspace", {
+    method: "PUT",
+    headers: { ...baseHeaders(), "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not save the ideas workspace"));
+  }
+  return (await response.json()) as T3IdeasWorkspace;
+}
+
+export async function deleteT3IdeasWorkspace(): Promise<void> {
+  const response = await fetch("/api/t3/ideas-workspace", {
+    method: "DELETE",
+    headers: baseHeaders(),
+    credentials: "same-origin",
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not remove the ideas workspace"));
+  }
 }
 
 /** Lists the project's Bitig-started T3 threads (#BIT-127, #BIT-273), with optional archived conversations. */
@@ -573,7 +692,7 @@ export async function startProjectT3Thread(
 
 /** Renames, pins/unpins, or archives/unarchives a project conversation (#BIT-273). */
 export async function updateProjectT3Thread(
-  projectId: string,
+  projectId: string | undefined,
   threadId: string,
   input: UpdateProjectT3ThreadInput,
   signal?: AbortSignal,
@@ -595,7 +714,7 @@ export async function updateProjectT3Thread(
 
 /** Settles a project thread on its host and removes it from Bitig's open list. */
 export async function settleProjectT3Thread(
-  projectId: string,
+  projectId: string | undefined,
   threadId: string,
   signal?: AbortSignal,
   hostId?: string,
@@ -617,7 +736,7 @@ export async function settleProjectT3Thread(
  * differs (#BIT-127). A 409 means the thread is mid-turn.
  */
 export async function sendProjectT3Message(
-  projectId: string,
+  projectId: string | undefined,
   threadId: string,
   input: SendProjectT3MessageInput,
   signal?: AbortSignal,
@@ -642,7 +761,7 @@ export async function sendProjectT3Message(
  * `archive`, the thread is archived once the reply arrives (#BIT-276).
  */
 export async function distillProjectT3Thread(
-  projectId: string,
+  projectId: string | undefined,
   threadId: string,
   input: DistillProjectT3ThreadInput,
   signal?: AbortSignal,
@@ -667,7 +786,7 @@ export async function distillProjectT3Thread(
  * `afterPosition` (exclusive). Also returns the thread's reconciled live state.
  */
 export async function fetchProjectT3ThreadMessages(
-  projectId: string,
+  projectId: string | undefined,
   threadId: string,
   options: { readonly afterPosition?: number | undefined; readonly signal?: AbortSignal | undefined; readonly hostId?: string | undefined } = {},
 ): Promise<ProjectT3ThreadMessagesResponse> {

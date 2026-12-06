@@ -51,8 +51,8 @@ export function hostHasFreeSlotCondition(input: HostFreeSlotInput): SQL {
           OR (r.state = 'limited' AND r.resume_at > ${now} AND json_extract(r.provider_history, '$[#-1].leasing') = 1)
         ))
     + (SELECT COUNT(*) FROM project_t3_threads r
-      JOIN projects p ON p.id = r.project_id
-      WHERE p.org_id = ${orgId}
+      LEFT JOIN projects p ON p.id = r.project_id
+      WHERE COALESCE(p.org_id, r.org_id) = ${orgId}
         AND COALESCE(r.host_id, ${hostId}) = ${hostId}
         AND r.state IN ('queued','working','waiting_for_approval','offline'))
   ) < COALESCE(

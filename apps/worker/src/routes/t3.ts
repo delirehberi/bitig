@@ -6,6 +6,7 @@ import {
   MAX_PARALLEL_CHILDREN_MAX,
   MAX_PARALLEL_CHILDREN_MIN,
   NotFoundError,
+  ProjectProposalSchema,
   RegisterHostFolderInputSchema,
   ReplyToT3RunInputSchema,
   RespondT3PendingRequestInputSchema,
@@ -16,6 +17,7 @@ import {
   RunProfileReasonSchema,
   RunProfileTouchesSchema,
   SendProjectT3MessageInputSchema,
+  StartIdeaT3ThreadInputSchema,
   StartProjectT3ThreadInputSchema,
   StartT3ThreadInputSchema,
   StartUmbrellaReadyChildrenInputSchema,
@@ -24,6 +26,7 @@ import {
   T3WorkspaceBusyError,
   UpdateProjectT3ThreadInputSchema,
   UpdateT3HostInputSchema,
+  UpsertT3IdeasWorkspaceInputSchema,
   UpsertT3ProjectMappingInputSchema,
   ValidationError,
   computeT3HostConnectionStatus,
@@ -56,7 +59,10 @@ import {
   getT3ConnectionStatus,
   getTaskT3RunLiveStatus,
   getUmbrellaChildrenStatus,
+  createProjectFromConversation,
+  launchIdeaThreadInT3,
   launchProjectThreadInT3,
+  requestProjectDraft,
   launchTaskInT3,
   listOrgProviderHealth,
   listProjectT3ThreadsLive,
@@ -318,7 +324,109 @@ async function disconnectHost(c: Context<AppEnv>, hostId?: string): Promise<Resp
   return c.body(null, HTTP_NO_CONTENT);
 }
 
+function readIncludeArchivedQuery(raw: string | undefined): boolean {
+  const value = raw?.trim().toLowerCase();
+  return value === "true" || value === "1";
+}
+
+function readActor(c: Context<AppEnv>): string {
+  return c.req.header("X-Bitig-Actor") ?? c.req.header("X-Bitig-Agent") ?? "you";
+}
+
+/**
+ * Routes on one conversation, mounted for project threads and for conversations without a project
+ * (#BIT-277); a missing `:projectId` selects the latter.
+ */
+const conversationRouter = new Hono<AppEnv>()
+  .patch(
+    "/:threadId",
+    zValidator("json", UpdateProjectT3ThreadInputSchema, (result, c) => {
+      if (!result.success) {
+        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
+      }
+      return undefined;
+    }),
+    async (c) => {
+      const input = c.req.valid("json");
+      try {
+        const thread = await updateProjectT3Thread(
+          buildServiceDeps(c),
+          c.req.param("projectId") ?? null,
+          c.req.param("threadId"),
+          input,
+          readHostIdQuery(c.req.query("hostId")),
+        );
+        return c.json(thread);
+      } catch (err) {
+        return handleT3RouteError(err, c);
+      }
+    },
+  )
+  .post("/:threadId/settle", async (c) => {
+    try {
+      await settleProjectT3Thread(buildServiceDeps(c), c.req.param("projectId") ?? null, c.req.param("threadId"), readHostIdQuery(c.req.query("hostId")));
+      return c.body(null, HTTP_NO_CONTENT);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
+  .get("/:threadId/messages", async (c) => {
+    const rawAfter = c.req.query("after")?.trim();
+    let afterPosition: number | undefined;
+    if (rawAfter !== undefined && rawAfter !== "") {
+      if (!/^\d+$/u.test(rawAfter)) {
+        return c.json(
+          { error: "validation_error", message: "Query parameter 'after' must be a non-negative integer" },
+          HTTP_BAD_REQUEST,
+        );
+      }
+      afterPosition = Number(rawAfter);
+      if (!Number.isSafeInteger(afterPosition)) {
+        return c.json(
+          { error: "validation_error", message: "Query parameter 'after' must be a non-negative integer" },
+          HTTP_BAD_REQUEST,
+        );
+      }
+    }
+    try {
+      const result = await readProjectT3ThreadMessages(
+        buildServiceDeps(c),
+        c.req.param("projectId") ?? null,
+        c.req.param("threadId"),
+        { hostId: readHostIdQuery(c.req.query("hostId")), ...(afterPosition !== undefined ? { afterPosition } : {}) },
+      );
+      return c.json(result);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
+  .post(
+    "/:threadId/messages",
+    zValidator("json", SendProjectT3MessageInputSchema, (result, c) => {
+      if (!result.success) {
+        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
+      }
+      return undefined;
+    }),
+    async (c) => {
+      const input = c.req.valid("json");
+      try {
+        const thread = await sendProjectT3Message(
+          buildServiceDeps(c),
+          c.req.param("projectId") ?? null,
+          c.req.param("threadId"),
+          { body: input.body, modelSelection: input.modelSelection, hostId: readHostIdQuery(c.req.query("hostId")) },
+        );
+        return c.json(thread, HTTP_CREATED);
+      } catch (err) {
+        return handleT3RouteError(err, c);
+      }
+    },
+  );
+
 export const t3ApiRouter = new Hono<AppEnv>()
+  .route("/threads", conversationRouter)
+  .route("/projects/:projectId/threads", conversationRouter)
   .get("/hosts", async (c) => {
     const store = new T3D1Store(c.env.DB, c.get("orgId"));
     const hosts = await listT3HostConnectionStatuses(store);
@@ -609,11 +717,104 @@ export const t3ApiRouter = new Hono<AppEnv>()
     await store.deleteProjectMapping(projectId);
     return c.body(null, HTTP_NO_CONTENT);
   })
+  // The T3 project that conversations without a Bitig project run in (#BIT-277).
+  .get("/ideas-workspace", async (c) => {
+    const store = new T3D1Store(c.env.DB, c.get("orgId"));
+    return c.json({ workspace: (await store.getIdeasWorkspace()) ?? null });
+  })
+  .put(
+    "/ideas-workspace",
+    zValidator("json", UpsertT3IdeasWorkspaceInputSchema, (result, c) => {
+      if (!result.success) {
+        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
+      }
+      return undefined;
+    }),
+    async (c) => {
+      requireOrgOwner(c);
+      const store = new T3D1Store(c.env.DB, c.get("orgId"));
+      return c.json(await store.saveIdeasWorkspace(c.req.valid("json")));
+    },
+  )
+  .delete("/ideas-workspace", async (c) => {
+    requireOrgOwner(c);
+    await new T3D1Store(c.env.DB, c.get("orgId")).deleteIdeasWorkspace();
+    return c.body(null, HTTP_NO_CONTENT);
+  })
+  // Conversations without a project (#BIT-277). The `/threads/:threadId...` routes below share their
+  // handlers with the project threads; a missing `:projectId` selects these.
+  .get("/threads", async (c) => {
+    const store = new T3D1Store(c.env.DB, c.get("orgId"));
+    const includeArchived = readIncludeArchivedQuery(c.req.query("includeArchived"));
+    try {
+      const [result, allThreads] = await Promise.all([
+        listProjectT3ThreadsLive(buildServiceDeps(c), null, { includeArchived }),
+        store.listProjectThreads(undefined, { includeArchived: true }),
+      ]);
+      const projectIds = new Set(allThreads.flatMap((thread) => (thread.projectId ? [thread.projectId] : [])));
+      return c.json({ ...result, projectIds: [...projectIds] });
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
+  .post(
+    "/threads",
+    zValidator("json", StartIdeaT3ThreadInputSchema, (result, c) => {
+      if (!result.success) {
+        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
+      }
+      return undefined;
+    }),
+    async (c) => {
+      const input = c.req.valid("json");
+      try {
+        const thread = await launchIdeaThreadInT3(buildServiceDeps(c), {
+          prompt: input.prompt,
+          modelSelection: input.modelSelection,
+          actor: readActor(c),
+        });
+        return c.json(thread, HTTP_CREATED);
+      } catch (err) {
+        return handleT3RouteError(err, c);
+      }
+    },
+  )
+  .post("/threads/:threadId/project-draft", async (c) => {
+    try {
+      const thread = await requestProjectDraft(
+        buildServiceDeps(c),
+        c.req.param("threadId"),
+        readHostIdQuery(c.req.query("hostId")),
+      );
+      return c.json(thread);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
+  .post(
+    "/threads/:threadId/project",
+    zValidator("json", ProjectProposalSchema, (result, c) => {
+      if (!result.success) {
+        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
+      }
+      return undefined;
+    }),
+    async (c) => {
+      try {
+        const created = await createProjectFromConversation(buildServiceDeps(c), c.req.param("threadId"), {
+          proposal: c.req.valid("json"),
+          hostId: readHostIdQuery(c.req.query("hostId")),
+        });
+        return c.json(created, HTTP_CREATED);
+      } catch (err) {
+        return handleT3RouteError(err, c);
+      }
+    },
+  )
   // Project-level threads without a task (#BIT-127). `:projectId` is the Bitig project ID; the
   // sibling `GET /projects` lists the remote T3 projects instead.
   .get("/projects/:projectId/threads", async (c) => {
-    const rawIncludeArchived = c.req.query("includeArchived")?.trim().toLowerCase();
-    const includeArchived = rawIncludeArchived === "true" || rawIncludeArchived === "1";
+    const includeArchived = readIncludeArchivedQuery(c.req.query("includeArchived"));
     try {
       const result = await listProjectT3ThreadsLive(
         buildServiceDeps(c),
@@ -635,7 +836,7 @@ export const t3ApiRouter = new Hono<AppEnv>()
     }),
     async (c) => {
       const input = c.req.valid("json");
-      const actor = c.req.header("X-Bitig-Actor") ?? c.req.header("X-Bitig-Agent") ?? "you";
+      const actor = readActor(c);
       try {
         const thread = await launchProjectThreadInT3(buildServiceDeps(c), {
           projectId: c.req.param("projectId"),
@@ -646,30 +847,6 @@ export const t3ApiRouter = new Hono<AppEnv>()
           actor,
         });
         return c.json(thread, HTTP_CREATED);
-      } catch (err) {
-        return handleT3RouteError(err, c);
-      }
-    },
-  )
-  .patch(
-    "/projects/:projectId/threads/:threadId",
-    zValidator("json", UpdateProjectT3ThreadInputSchema, (result, c) => {
-      if (!result.success) {
-        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
-      }
-      return undefined;
-    }),
-    async (c) => {
-      const input = c.req.valid("json");
-      try {
-        const thread = await updateProjectT3Thread(
-          buildServiceDeps(c),
-          c.req.param("projectId"),
-          c.req.param("threadId"),
-          input,
-          readHostIdQuery(c.req.query("hostId")),
-        );
-        return c.json(thread);
       } catch (err) {
         return handleT3RouteError(err, c);
       }
@@ -691,67 +868,6 @@ export const t3ApiRouter = new Hono<AppEnv>()
           archive: input.archive,
         });
         return c.json(thread);
-      } catch (err) {
-        return handleT3RouteError(err, c);
-      }
-    },
-  )
-  .post("/projects/:projectId/threads/:threadId/settle", async (c) => {
-    try {
-      await settleProjectT3Thread(buildServiceDeps(c), c.req.param("projectId"), c.req.param("threadId"), readHostIdQuery(c.req.query("hostId")));
-      return c.body(null, HTTP_NO_CONTENT);
-    } catch (err) {
-      return handleT3RouteError(err, c);
-    }
-  })
-  .get("/projects/:projectId/threads/:threadId/messages", async (c) => {
-    const rawAfter = c.req.query("after")?.trim();
-    let afterPosition: number | undefined;
-    if (rawAfter !== undefined && rawAfter !== "") {
-      if (!/^\d+$/u.test(rawAfter)) {
-        return c.json(
-          { error: "validation_error", message: "Query parameter 'after' must be a non-negative integer" },
-          HTTP_BAD_REQUEST,
-        );
-      }
-      afterPosition = Number(rawAfter);
-      if (!Number.isSafeInteger(afterPosition)) {
-        return c.json(
-          { error: "validation_error", message: "Query parameter 'after' must be a non-negative integer" },
-          HTTP_BAD_REQUEST,
-        );
-      }
-    }
-    try {
-      const result = await readProjectT3ThreadMessages(
-        buildServiceDeps(c),
-        c.req.param("projectId"),
-        c.req.param("threadId"),
-        { hostId: readHostIdQuery(c.req.query("hostId")), ...(afterPosition !== undefined ? { afterPosition } : {}) },
-      );
-      return c.json(result);
-    } catch (err) {
-      return handleT3RouteError(err, c);
-    }
-  })
-  .post(
-    "/projects/:projectId/threads/:threadId/messages",
-    zValidator("json", SendProjectT3MessageInputSchema, (result, c) => {
-      if (!result.success) {
-        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
-      }
-      return undefined;
-    }),
-    async (c) => {
-      const input = c.req.valid("json");
-      try {
-        const thread = await sendProjectT3Message(
-          buildServiceDeps(c),
-          c.req.param("projectId"),
-          c.req.param("threadId"),
-          { body: input.body, modelSelection: input.modelSelection, hostId: readHostIdQuery(c.req.query("hostId")) },
-        );
-        return c.json(thread, HTTP_CREATED);
       } catch (err) {
         return handleT3RouteError(err, c);
       }

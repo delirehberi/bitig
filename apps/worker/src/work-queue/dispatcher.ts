@@ -218,8 +218,8 @@ export async function reserveWorkQueueLaunch(deps: T3ServiceDeps, taskId: string
     WHERE (SELECT state FROM work_queues WHERE id = ? AND org_id = ?) = 'active'
       AND (SELECT COUNT(*) FROM agent_runs r JOIN tasks t ON t.id = r.task_id JOIN projects p ON p.id = t.project_id
         WHERE p.org_id = ? AND COALESCE(r.host_id, ?) = ? AND ${HOST_SLOT_AGENT_RUN_PREDICATE_SQL} AND r.task_id <> ?)
-      + (SELECT COUNT(*) FROM project_t3_threads r JOIN projects p ON p.id = r.project_id
-        WHERE p.org_id = ? AND COALESCE(r.host_id, ?) = ? AND r.state IN ${HOST_CAP_STATES_SQL}) < ?
+      + (SELECT COUNT(*) FROM project_t3_threads r LEFT JOIN projects p ON p.id = r.project_id
+        WHERE COALESCE(p.org_id, r.org_id) = ? AND COALESCE(r.host_id, ?) = ? AND r.state IN ${HOST_CAP_STATES_SQL}) < ?
     ON CONFLICT(task_id) DO UPDATE SET id = excluded.id, host_id = excluded.host_id,
       t3_project_id = excluded.t3_project_id, thread_id = excluded.thread_id, state = 'queued',
       started_at = excluded.started_at, updated_at = excluded.updated_at

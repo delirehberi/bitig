@@ -28,11 +28,19 @@ const HTTP_URL_PATTERN = /^https?:\/\//i;
 /** Last-seen timestamp (ISO) per Bitig thread ID, kept in this browser only. */
 export type ConversationSeenMap = Readonly<Record<string, string>>;
 
-/** A conversation with the project it belongs to. */
+/** A conversation with the project it belongs to; none for an idea that has no project yet (#BIT-277). */
 export interface ConversationRow {
   readonly thread: ProjectT3Thread;
+  readonly project: Project | undefined;
+}
+
+/** A conversation that belongs to a project. */
+export interface ProjectConversationRow extends ConversationRow {
   readonly project: Project;
 }
+
+/** The project filter value that selects conversations without a project (#BIT-277). */
+export const NO_PROJECT_FILTER = "none";
 
 /** Task details carried from the task page into a new planning conversation (#BIT-274). */
 export interface ConversationTaskSeed {
@@ -125,17 +133,17 @@ export function recentConversationRows(
   threads: readonly ProjectT3Thread[],
   projects: readonly Project[],
   limit = RECENT_CONVERSATIONS_LIMIT,
-): ConversationRow[] {
+): ProjectConversationRow[] {
   const projectsById = new Map(projects.map((project) => [project.id, project]));
   return [...threads]
-    .filter((thread) => !thread.archivedAt && projectsById.has(thread.projectId))
+    .filter((thread) => !thread.archivedAt && thread.projectId !== undefined && projectsById.has(thread.projectId))
     .sort((a, b) => {
       const updatedDiff = Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
       return updatedDiff !== 0 ? updatedDiff : b.id.localeCompare(a.id);
     })
     .slice(0, limit)
     .flatMap((thread) => {
-      const project = projectsById.get(thread.projectId);
+      const project = thread.projectId === undefined ? undefined : projectsById.get(thread.projectId);
       return project ? [{ thread, project }] : [];
     });
 }
@@ -200,7 +208,7 @@ export function filterConversationRows(
     if (filters.showArchived ? !isArchived : isArchived) {
       return false;
     }
-    if (filters.projectId !== "all" && project.id !== filters.projectId) {
+    if (filters.projectId !== "all" && (project?.id ?? NO_PROJECT_FILTER) !== filters.projectId) {
       return false;
     }
     const mode = thread.mode ?? "work";
@@ -231,6 +239,13 @@ export function findProjectByRouteKey(projects: readonly Project[], routeKey: st
 function normalizeTaskRefKey(ref: string): string {
   const trimmed = ref.trim();
   return TICKET_CODE_PATTERN.test(trimmed) ? trimmed.toUpperCase() : trimmed;
+}
+
+/** The conversation's page: under its project, or under `/conversations` while it has none (#BIT-277). */
+export function conversationHref(row: ConversationRow): string {
+  return row.project
+    ? hrefFor({ name: "project_conversations", projectKey: projectRouteKey(row.project), threadId: row.thread.id })
+    : hrefFor({ name: "conversations", threadId: row.thread.id });
 }
 
 /** Builds an in-app href that opens the new planning conversation composer (#BIT-274). */

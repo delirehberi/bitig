@@ -16,6 +16,7 @@ import { ConversationComposer } from "./ConversationComposer";
 import { ConversationHeader } from "./ConversationHeader";
 import { ConversationMessages } from "./ConversationMessages";
 import { ConversationSummary } from "./ConversationSummary";
+import { ProjectDraftPanel } from "./ProjectDraftPanel";
 import { errorMessage, safeHttpUrl } from "./conversation-model";
 import { useConversationMessages } from "./useConversationMessages";
 
@@ -24,14 +25,17 @@ const AGENT_BUSY_STATES: readonly ProjectT3Thread["state"][] = ["queued", "worki
 
 export interface ConversationViewProps {
   readonly thread: ProjectT3Thread;
-  readonly project: Project;
+  /** Absent for a conversation without a project (#BIT-277). */
+  readonly project: Project | undefined;
   /** Tasks drafted in this conversation, and how one turn's drafts are shown. */
   readonly tasks: readonly Task[];
   readonly renderTaskGroup: (tasks: readonly Task[]) => ReactNode;
   readonly capabilities: readonly T3ModelCapability[];
   readonly onThreadUpdated: (thread: ProjectT3Thread) => void;
   readonly onUpdateThread: (patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>;
-  readonly onDistill: (archive: boolean) => Promise<ProjectT3Thread>;
+  readonly onDistill: ((archive: boolean) => Promise<ProjectT3Thread>) | undefined;
+  /** Called when the project drafted from this conversation was created (#BIT-277). */
+  readonly onProjectCreated: (created: { readonly project: Project; readonly thread: ProjectT3Thread }) => void | Promise<void>;
   readonly onMessagesChange?: ((threadId: string, messages: readonly T3ThreadMessage[]) => void) | undefined;
   /** Returns to the conversation list on phones, where the list and the conversation are separate screens. */
   readonly onBack: () => void;
@@ -53,6 +57,7 @@ export function ConversationView({
   onThreadUpdated,
   onUpdateThread,
   onDistill,
+  onProjectCreated,
   onMessagesChange,
   onBack,
   isRailOpen,
@@ -132,6 +137,10 @@ export function ConversationView({
       />
 
       <ConversationSummary thread={thread} />
+
+      {thread.projectId === undefined && (
+        <ProjectDraftPanel thread={thread} onThreadUpdated={onThreadUpdated} onProjectCreated={onProjectCreated} />
+      )}
 
       {hasStopReason && (
         <div

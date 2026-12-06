@@ -4,33 +4,40 @@ import { fetchT3Capabilities } from "../../services/t3";
 
 const NO_CAPABILITIES: readonly T3ModelCapability[] = [];
 
-interface CapabilitiesForProject {
-  readonly projectId: string;
+/** Whose host to ask: a project's, or a host directly for a conversation without a project (#BIT-277). */
+export type CapabilitiesTarget = { readonly projectId: string } | { readonly hostId: string };
+
+interface LoadedCapabilities {
+  readonly key: string;
   readonly capabilities: readonly T3ModelCapability[];
 }
 
 /**
- * Models the project's T3 host offers. The picker stays hidden when they cannot be read, so a failed
+ * Models the T3 host offers. The picker stays hidden when they cannot be read, so a failed
  * lookup falls back to the thread's current model instead of blocking the conversation.
  */
-export function useT3Capabilities(projectId: string | undefined): readonly T3ModelCapability[] {
-  const [loaded, setLoaded] = useState<CapabilitiesForProject | null>(null);
+export function useT3Capabilities(target: CapabilitiesTarget | undefined): readonly T3ModelCapability[] {
+  const [loaded, setLoaded] = useState<LoadedCapabilities | null>(null);
+  const projectId = target && "projectId" in target ? target.projectId : undefined;
+  const hostId = target && "hostId" in target ? target.hostId : undefined;
+  const key = projectId !== undefined ? `project:${projectId}` : hostId !== undefined ? `host:${hostId}` : undefined;
 
   useEffect(() => {
-    if (projectId === undefined) return;
+    if (key === undefined) return;
     const controller = new AbortController();
-    fetchT3Capabilities(controller.signal, { projectId }).then(
+    const context = projectId !== undefined ? { projectId } : hostId !== undefined ? { hostId } : undefined;
+    fetchT3Capabilities(controller.signal, context).then(
       (capabilities) => {
-        if (!controller.signal.aborted) setLoaded({ projectId, capabilities });
+        if (!controller.signal.aborted) setLoaded({ key, capabilities });
       },
       () => {
-        if (!controller.signal.aborted) setLoaded({ projectId, capabilities: NO_CAPABILITIES });
+        if (!controller.signal.aborted) setLoaded({ key, capabilities: NO_CAPABILITIES });
       },
     );
     return () => {
       controller.abort();
     };
-  }, [projectId]);
+  }, [key, projectId, hostId]);
 
-  return loaded !== null && loaded.projectId === projectId ? loaded.capabilities : NO_CAPABILITIES;
+  return loaded !== null && loaded.key === key ? loaded.capabilities : NO_CAPABILITIES;
 }

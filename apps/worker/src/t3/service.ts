@@ -20,6 +20,7 @@ import {
   buildMentionIndex,
   buildProjectT3LaunchPrompt,
   buildProjectT3ModelSwitchNotice,
+  buildIdeaT3LaunchPrompt,
   buildProjectT3ThreadTitle,
   buildT3LaunchPrompt,
   buildT3ModelSwitchComment,
@@ -68,6 +69,7 @@ import {
   type ParallelBatchCandidate,
   type ParallelSkipReason,
   type Project,
+  type ProjectProposal,
   type ProjectT3Thread,
   type ProjectT3ThreadMessagesResponse,
   type ProjectT3ThreadMode,
@@ -114,6 +116,7 @@ import {
 import { loadActiveApprovalGates } from "./approvals";
 import { recordRunMilestones, recordRunSummary } from "./run-milestones";
 import { buildDistillFollowUp, extractDistillResult } from "./distill";
+import { buildProjectDraftFollowUp, extractProjectDraft } from "./project-draft";
 import type { SaveRunLevelsInput, T3ConnectionRecord, T3D1Store } from "@bitig/storage-d1";
 import { T3McpClient, T3McpError } from "./client";
 import { decryptT3Token } from "./crypto";
@@ -519,10 +522,10 @@ async function resolveOriginatingTaskHostId(
 
 async function resolveOriginatingProjectThreadHostId(
   deps: T3ServiceDeps,
-  projectId: string,
+  projectId: string | null,
   existingThread: ProjectT3Thread,
 ): Promise<string | undefined> {
-  await requireProject(deps.storage, projectId);
+  await requireThreadProject(deps.storage, projectId);
   return requireRecordedHostId(existingThread.hostId);
 }
 
@@ -4888,9 +4891,16 @@ async function requireProject(storage: StorageProvider, projectId: string): Prom
   return project;
 }
 
+/** A conversation's project must exist; `null` is a conversation without one (#BIT-277). */
+async function requireThreadProject(storage: StorageProvider, projectId: string | null): Promise<void> {
+  if (projectId !== null) {
+    await requireProject(storage, projectId);
+  }
+}
+
 async function settleProjectThreadOnHost(
   deps: T3ServiceDeps,
-  projectId: string,
+  projectId: string | null,
   existing: ProjectT3Thread,
   now: number,
 ): Promise<{ readonly targetHostId: string | undefined; readonly state: AgentRunState }> {
@@ -4931,11 +4941,11 @@ async function settleProjectThreadOnHost(
 /** Settle on the originating host before removing the project record, so failures remain retryable. */
 export async function settleProjectT3Thread(
   deps: T3ServiceDeps,
-  projectId: string,
+  projectId: string | null,
   threadId: string,
   hostId?: string,
 ): Promise<void> {
-  await requireProject(deps.storage, projectId);
+  await requireThreadProject(deps.storage, projectId);
   const existing = await deps.store.getProjectThread(projectId, threadId, hostId);
   if (!existing) throw new NotFoundError("t3_thread", threadId);
 
@@ -4951,12 +4961,12 @@ export async function settleProjectT3Thread(
  */
 export async function updateProjectT3Thread(
   deps: T3ServiceDeps,
-  projectId: string,
+  projectId: string | null,
   threadId: string,
   input: UpdateProjectT3ThreadInput,
   hostId?: string,
 ): Promise<ProjectT3Thread> {
-  await requireProject(deps.storage, projectId);
+  await requireThreadProject(deps.storage, projectId);
   const existing = await deps.store.getProjectThread(projectId, threadId, hostId);
   if (!existing) {
     throw new NotFoundError("t3_thread", threadId);
@@ -5091,6 +5101,162 @@ export async function launchProjectThreadInT3(
   });
 }
 
+export interface LaunchIdeaThreadInT3Options {
+  prompt: string;
+  modelSelection?: T3ModelSelection | undefined;
+  actor?: string | undefined;
+}
+
+/**
+ * Starts a conversation without a project (#BIT-277): always a planning thread in the root of the
+ * organisation's ideas workspace.
+ */
+export async function launchIdeaThreadInT3(
+  deps: T3ServiceDeps,
+  options: LaunchIdeaThreadInT3Options,
+): Promise<ProjectT3Thread> {
+  const now = deps.now ? deps.now() : Date.now();
+  const workspace = await deps.store.getIdeasWorkspace();
+  if (!workspace) {
+    makeValidationIssue("ideasWorkspace", "No ideas workspace is configured. Choose one in Settings first.");
+  }
+  const { client: mcpClient } = await resolveActiveT3ConnectionAndClient({
+    store: deps.store,
+    encryptionKey: deps.encryptionKey,
+    hostId: workspace.hostId,
+    fetchFn: deps.fetchFn,
+    now,
+  });
+
+  const id = defaultIdGenerator();
+  const title = buildProjectT3ThreadTitle(options.prompt);
+  const selection = options.modelSelection;
+  const launched = await mcpClient.launchThread({
+    projectId: workspace.t3ProjectId,
+    title,
+    prompt: buildIdeaT3LaunchPrompt({ prompt: options.prompt, conversationId: id }),
+    clientRequestId: id,
+    workspaceStrategy: "root",
+    providerInstanceId: selection?.providerInstanceId,
+    model: selection?.model,
+    options: selection?.options,
+    interactionMode: "plan",
+  });
+
+  const actor = (options.actor?.trim() ?? "") || "t3";
+  return deps.store.saveProjectThread({
+    id,
+    projectId: null,
+    hostId: workspace.hostId,
+    t3ProjectId: workspace.t3ProjectId,
+    threadId: launched.threadId,
+    title,
+    link: launched.link,
+    state: "working",
+    selection,
+    workspaceStrategy: "root",
+    mode: "planning",
+    startedBy: actor,
+    startedAt: now,
+    updatedAt: now,
+  });
+}
+
+/**
+ * Asks the agent of a conversation without a project to draft one (#BIT-277). The reply is captured
+ * when messages are read. A conversation that already awaits a draft is returned unchanged.
+ */
+export async function requestProjectDraft(
+  deps: T3ServiceDeps,
+  threadId: string,
+  hostId?: string,
+): Promise<ProjectT3Thread> {
+  const existing = await deps.store.getProjectThread(null, threadId, hostId);
+  if (!existing) {
+    throw new NotFoundError("t3_thread", threadId);
+  }
+  if (existing.proposalRequestedAt !== undefined) {
+    return existing;
+  }
+
+  const now = deps.now ? deps.now() : Date.now();
+  await deps.store.updateProjectThread(null, existing.threadId, { hostId: existing.hostId, proposalRequestedAt: now });
+  try {
+    return await sendProjectT3Message(deps, null, threadId, {
+      body: buildProjectDraftFollowUp(toTimestamp(new Date(now))),
+      hostId,
+    });
+  } catch (err) {
+    await deps.store.updateProjectThread(null, existing.threadId, { hostId: existing.hostId, proposalRequestedAt: null });
+    throw err;
+  }
+}
+
+async function captureProjectDraft(
+  deps: T3ServiceDeps,
+  thread: ProjectT3Thread,
+  messages: readonly T3ThreadMessage[],
+): Promise<ProjectT3Thread> {
+  if (thread.proposalRequestedAt === undefined) {
+    return thread;
+  }
+  const draft = extractProjectDraft(messages, thread.proposalRequestedAt);
+  if (!draft) {
+    return thread;
+  }
+  return (
+    (await deps.store.updateProjectThread(null, thread.threadId, {
+      hostId: thread.hostId,
+      projectProposal: draft,
+      proposalRequestedAt: null,
+      updatedAt: deps.now ? deps.now() : Date.now(),
+    })) ?? thread
+  );
+}
+
+export interface CreateProjectFromConversationOptions {
+  readonly proposal: ProjectProposal;
+  readonly hostId?: string | undefined;
+  readonly actor?: string | undefined;
+}
+
+/**
+ * Creates the project a person confirmed from a conversation without one, adds its first tasks as
+ * drafts waiting for approval, and moves the conversation into the project (#BIT-277). A failure
+ * removes the new project again, so a retry starts clean.
+ */
+export async function createProjectFromConversation(
+  deps: T3ServiceDeps,
+  threadId: string,
+  options: CreateProjectFromConversationOptions,
+): Promise<{ readonly project: Project; readonly thread: ProjectT3Thread }> {
+  const existing = await deps.store.getProjectThread(null, threadId, options.hostId);
+  if (!existing) {
+    throw new NotFoundError("t3_thread", threadId);
+  }
+  const { tasks, ...projectInput } = options.proposal;
+  const project = await deps.storage.createProject(projectInput);
+  try {
+    for (const [index, task] of tasks.entries()) {
+      await deps.storage.saveTask({
+        ...task,
+        projectId: project.id,
+        order: index,
+        pendingApproval: true,
+        sourceThreadId: existing.id,
+      });
+    }
+    const thread = await deps.store.assignThreadProject(existing.id, project.id, deps.now ? deps.now() : Date.now());
+    if (!thread) {
+      throw new NotFoundError("t3_thread", threadId);
+    }
+    return { project, thread };
+  } catch (err) {
+    await deps.storage.deleteProject(project.id);
+    throw err;
+  }
+}
+
 export interface SendProjectT3MessageOptions {
   hostId?: string | undefined;
   body: string;
@@ -5104,11 +5270,11 @@ export interface SendProjectT3MessageOptions {
  */
 export async function sendProjectT3Message(
   deps: T3ServiceDeps,
-  projectId: string,
+  projectId: string | null,
   threadId: string,
   options: SendProjectT3MessageOptions,
 ): Promise<ProjectT3Thread> {
-  await requireProject(deps.storage, projectId);
+  await requireThreadProject(deps.storage, projectId);
   const existing = await deps.store.getProjectThread(projectId, threadId, options.hostId);
   if (!existing) {
     throw new NotFoundError("t3_thread", threadId);
@@ -5250,10 +5416,10 @@ async function captureDistillResult(
  */
 export async function listProjectT3ThreadsLive(
   deps: T3ServiceDeps,
-  projectId: string,
+  projectId: string | null,
   options?: ListProjectT3ThreadsOptions,
 ): Promise<ProjectT3ThreadsResponse> {
-  await requireProject(deps.storage, projectId);
+  await requireThreadProject(deps.storage, projectId);
   const stored = await deps.store.listProjectThreads(
     projectId,
     options?.includeArchived ? { includeArchived: true } : undefined,
@@ -5358,11 +5524,11 @@ export interface ReadProjectT3ThreadMessagesOptions {
  */
 export async function readProjectT3ThreadMessages(
   deps: T3ServiceDeps,
-  projectId: string,
+  projectId: string | null,
   threadId: string,
   options: ReadProjectT3ThreadMessagesOptions = {},
 ): Promise<ProjectT3ThreadMessagesResponse> {
-  await requireProject(deps.storage, projectId);
+  await requireThreadProject(deps.storage, projectId);
   const existing = await deps.store.getProjectThread(projectId, threadId, options.hostId);
   if (!existing) {
     throw new NotFoundError("t3_thread", threadId);
@@ -5423,7 +5589,10 @@ export async function readProjectT3ThreadMessages(
     }
   }
 
-  thread = await captureDistillResult(deps, projectId, thread, readout.messages, targetHostId);
+  thread =
+    projectId === null
+      ? await captureProjectDraft(deps, thread, readout.messages)
+      : await captureDistillResult(deps, projectId, thread, readout.messages, targetHostId);
 
   const threadWithReason =
     readout.stopReason && (thread.state === "failed" || thread.state === "stopped")

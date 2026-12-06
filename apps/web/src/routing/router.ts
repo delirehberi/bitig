@@ -27,8 +27,8 @@ export type Route =
       readonly taskRef?: string;
     }
   | { readonly name: "webhooks"; readonly projectId?: string; readonly taskRef?: string }
-  /** Conversations across all projects at `/conversations` (#BIT-272). */
-  | { readonly name: "conversations"; readonly taskRef?: string }
+  /** Conversations across all projects at `/conversations/:threadId?`; a thread without a project opens here (#BIT-272, #BIT-277). */
+  | { readonly name: "conversations"; readonly threadId?: string; readonly taskRef?: string }
   /**
    * Conversations of one project at `/projects/:key/conversations/:threadId?`; the thread is the
    * Bitig thread ID, and the project is matched by its key (or its ID when it has no key).
@@ -75,6 +75,7 @@ export const APP_PATH = "/app";
 const REPORTS_PATH = "/reports";
 const CONVERSATIONS_PATH = "/conversations";
 /** `/projects/:key/conversations/:threadId?`, with the project key or ID and the thread ID as segments. */
+const ALL_CONVERSATIONS_PATTERN = /^\/conversations\/([^/]+)$/;
 const PROJECT_CONVERSATIONS_PATTERN = /^\/projects\/([^/]+)\/conversations(?:\/([^/]+))?$/;
 
 /** The route variants that render the Conversations screen (#BIT-272). */
@@ -132,6 +133,14 @@ export function parseRoute(pathname: string, search: string): Route {
         ...(threadId ? { threadId } : {}),
         ...task,
       };
+    }
+  }
+
+  const allConversationsMatch = ALL_CONVERSATIONS_PATTERN.exec(trimmed);
+  if (allConversationsMatch) {
+    const threadId = decodeSegment(allConversationsMatch[1] ?? "");
+    if (threadId) {
+      return { name: "conversations", threadId, ...task };
     }
   }
 
@@ -299,7 +308,7 @@ export function hrefFor(route: Route): string {
     case "conversations": {
       const params = new URLSearchParams();
       if (route.taskRef) params.set(TASK_PARAM, route.taskRef);
-      return withQuery(CONVERSATIONS_PATH, params);
+      return withQuery(route.threadId ? `${CONVERSATIONS_PATH}/${encodeURIComponent(route.threadId)}` : CONVERSATIONS_PATH, params);
     }
     case "project_conversations": {
       const params = new URLSearchParams();

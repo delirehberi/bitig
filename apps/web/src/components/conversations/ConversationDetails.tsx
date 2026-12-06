@@ -9,7 +9,7 @@ import { ConversationTaskList } from "./ConversationTaskList";
 const SECTION_HEADING_CLASSES = "m-0 text-2xs font-semibold uppercase tracking-wider text-ink-3";
 
 export interface ConversationDetailsProps {
-  readonly project: Project;
+  readonly project: Project | undefined;
   readonly thread?: ProjectT3Thread | undefined;
   readonly link: string | undefined;
   readonly linkedTasks?: readonly ConversationLinkedTask[] | undefined;
@@ -32,9 +32,15 @@ export function ConversationDetails({ project, thread, link, linkedTasks = [], d
         <h3 id="conversation-details-project" className={SECTION_HEADING_CLASSES}>
           Project
         </h3>
-        <p className="m-0 font-semibold text-ink">{project.name}</p>
-        {project.key && <p className="m-0 font-mono text-xs text-ink-3">{project.key}</p>}
-        {project.description && <p className="m-0 text-xs text-ink-3">{project.description}</p>}
+        {project ? (
+          <>
+            <p className="m-0 font-semibold text-ink">{project.name}</p>
+            {project.key && <p className="m-0 font-mono text-xs text-ink-3">{project.key}</p>}
+            {project.description && <p className="m-0 text-xs text-ink-3">{project.description}</p>}
+          </>
+        ) : (
+          <p className="m-0 text-xs text-ink-3">No project yet. Draft one from this conversation when the idea is ready.</p>
+        )}
       </section>
 
       {thread && (

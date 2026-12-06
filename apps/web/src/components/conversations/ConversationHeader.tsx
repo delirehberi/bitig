@@ -6,7 +6,8 @@ import { ConversationTitle } from "./ConversationTitle";
 import { useThreadManagement } from "./useThreadManagement";
 
 export interface ConversationHeaderProps extends Omit<ConversationHeaderActionsProps, "management"> {
-  readonly project: Project;
+  /** Absent for a conversation without a project (#BIT-277). */
+  readonly project: Project | undefined;
   readonly onUpdateThread: (patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>;
   /** Returns to the conversation list on phones, where the list and the conversation are separate screens. */
   readonly onBack: () => void;
@@ -34,7 +35,7 @@ export function ConversationHeader({ project, onUpdateThread, onBack, ...actions
             <ConversationTitle thread={thread} management={management} />
             <div className="flex flex-wrap items-center gap-1.5 text-2xs text-ink-3">
               <span className="rounded-xs border border-rule bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2">
-                {project.key ?? project.name}
+                {project ? (project.key ?? project.name) : "No project"}
               </span>
               {isArchived && (
                 <span className="rounded-xs border border-rule bg-paper-2 px-1.5 py-0.5 text-ink-3">

@@ -12,11 +12,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TaskMentionsContext } from "../../domain/task-mentions";
 import type { ConversationsRoute } from "../../routing/router";
 import {
+  fetchIdeaT3Threads,
   fetchProjectT3ThreadMessages,
   fetchProjectT3Threads,
   fetchT3Capabilities,
   fetchT3Connection,
   fetchT3Hosts,
+  fetchT3IdeasWorkspace,
   fetchT3ProjectMappings,
   sendProjectT3Message,
   startProjectT3Thread,
@@ -31,11 +33,13 @@ vi.mock("../../services/t3", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     T3ApiError: actual.T3ApiError,
+    fetchIdeaT3Threads: vi.fn(),
     fetchProjectT3ThreadMessages: vi.fn(),
     fetchProjectT3Threads: vi.fn(),
     fetchT3Capabilities: vi.fn(),
     fetchT3Connection: vi.fn(),
     fetchT3Hosts: vi.fn(),
+    fetchT3IdeasWorkspace: vi.fn(),
     fetchT3ProjectMappings: vi.fn(),
     sendProjectT3Message: vi.fn(),
     startProjectT3Thread: vi.fn(),
@@ -100,6 +104,8 @@ function makeThread(overrides: Partial<ProjectT3Thread> = {}): ProjectT3Thread {
 function mockReady(threads: ProjectT3Thread[] = [], projects: Project[] = [PROJECT]): void {
   vi.mocked(fetchT3Connection).mockResolvedValue(CONNECTED);
   vi.mocked(fetchT3Hosts).mockResolvedValue([]);
+  vi.mocked(fetchT3IdeasWorkspace).mockResolvedValue(null);
+  vi.mocked(fetchIdeaT3Threads).mockResolvedValue({ threads: [], projectIds: [] });
   vi.mocked(fetchT3ProjectMappings).mockResolvedValue(
     projects.map((project) => ({
       projectId: project.id,
@@ -114,6 +120,8 @@ function mockReady(threads: ProjectT3Thread[] = [], projects: Project[] = [PROJE
   );
 }
 
+const NO_RELOAD = () => Promise.resolve();
+
 const NO_TASKS = {
   tasks: [],
   updateTask: () => Promise.reject(new Error("no tasks in this test")),
@@ -121,7 +129,7 @@ const NO_TASKS = {
 };
 
 function renderPage(route: ConversationsRoute, projects: Project[] = [PROJECT]) {
-  return render(<ConversationsPage route={route} projects={projects} isProjectsLoading={false} taskSource={NO_TASKS} />);
+  return render(<ConversationsPage route={route} projects={projects} isProjectsLoading={false} taskSource={NO_TASKS} onProjectsChanged={NO_RELOAD} />);
 }
 
 const THREAD_ROUTE: ConversationsRoute = { name: "project_conversations", projectKey: "BIT", threadId: THREAD_ID };
@@ -214,7 +222,7 @@ describe("ConversationsPage (BIT-272)", () => {
       <ConversationsPage
         route={{ name: "project_conversations", projectKey: "BIT", threadId: created.id }}
         projects={[PROJECT]}
-        isProjectsLoading={false} taskSource={NO_TASKS}
+        isProjectsLoading={false} taskSource={NO_TASKS} onProjectsChanged={NO_RELOAD}
       />,
     );
     expect(await screen.findByText("Here is a plan.")).toBeInTheDocument();
@@ -463,7 +471,7 @@ describe("ConversationsPage (BIT-272)", () => {
       <ConversationsPage
         route={{ name: "project_conversations", projectKey: "BIT", threadId: past.id }}
         projects={[PROJECT]}
-        isProjectsLoading={false} taskSource={NO_TASKS}
+        isProjectsLoading={false} taskSource={NO_TASKS} onProjectsChanged={NO_RELOAD}
       />,
     );
     expect(await screen.findByText("Let us plan the milestone")).toBeInTheDocument();
@@ -486,13 +494,13 @@ describe("ConversationsPage (BIT-272)", () => {
       <ConversationsPage
         route={{ name: "project_conversations", projectKey: "BIT", threadId: THREAD_ID }}
         projects={[PROJECT]}
-        isProjectsLoading={false} taskSource={NO_TASKS}
+        isProjectsLoading={false} taskSource={NO_TASKS} onProjectsChanged={NO_RELOAD}
       />,
     );
     expect(await screen.findByText("New findings.")).toBeInTheDocument();
     expect(localStorage.getItem(CONVERSATION_SEEN_STORAGE_KEY)).toContain(LATER);
 
-    rerender(<ConversationsPage route={ALL_ROUTE} projects={[PROJECT]} isProjectsLoading={false} taskSource={NO_TASKS} />);
+    rerender(<ConversationsPage route={ALL_ROUTE} projects={[PROJECT]} isProjectsLoading={false} taskSource={NO_TASKS} onProjectsChanged={NO_RELOAD} />);
     expect(await screen.findByRole("list", { name: "Conversation list" })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "Unread" })).not.toBeInTheDocument();
   });
@@ -580,7 +588,7 @@ describe("ConversationsPage (BIT-272)", () => {
       <ConversationsPage
         route={{ name: "project_conversations", projectKey: "BIT", threadId: older.id }}
         projects={[PROJECT]}
-        isProjectsLoading={false} taskSource={NO_TASKS}
+        isProjectsLoading={false} taskSource={NO_TASKS} onProjectsChanged={NO_RELOAD}
       />,
     );
     expect(await screen.findByRole("heading", { name: "Q4 architecture plan" })).toBeInTheDocument();
@@ -596,7 +604,7 @@ describe("ConversationsPage (BIT-272)", () => {
     expect(await screen.findByRole("heading", { name: "Final Q4 architecture" })).toBeInTheDocument();
 
     // 4. Archive hides it from the default list and surfaces it under the Archived filter
-    rerender(<ConversationsPage route={ALL_ROUTE} projects={[PROJECT]} isProjectsLoading={false} taskSource={NO_TASKS} />);
+    rerender(<ConversationsPage route={ALL_ROUTE} projects={[PROJECT]} isProjectsLoading={false} taskSource={NO_TASKS} onProjectsChanged={NO_RELOAD} />);
     const archivedOlder: ProjectT3Thread = {
       ...older,
       title: "Final Q4 architecture",
@@ -769,7 +777,7 @@ describe("ConversationsPage (BIT-272)", () => {
         <ConversationsPage
           route={{ name: "project_conversations", projectKey: "BIT" }}
           projects={[PROJECT]}
-          isProjectsLoading={false} taskSource={NO_TASKS}
+          isProjectsLoading={false} taskSource={NO_TASKS} onProjectsChanged={NO_RELOAD}
         />
       </TaskMentionsContext.Provider>,
     );
@@ -804,7 +812,7 @@ describe("ConversationsPage (BIT-272)", () => {
         <ConversationsPage
           route={{ name: "project_conversations", projectKey: "BIT", threadId: created.id }}
           projects={[PROJECT]}
-          isProjectsLoading={false} taskSource={NO_TASKS}
+          isProjectsLoading={false} taskSource={NO_TASKS} onProjectsChanged={NO_RELOAD}
         />
       </TaskMentionsContext.Provider>,
     );

@@ -6,13 +6,15 @@ import {
   type ProjectT3Thread,
   type T3ModelSelection,
 } from "@bitig/core";
-import { startProjectT3Thread } from "../../services/t3";
+import { startIdeaT3Thread, startProjectT3Thread } from "../../services/t3";
 import { T3ModelPicker } from "../tasks/T3ModelPicker";
 import { ConversationComposer } from "./ConversationComposer";
 import { errorMessage } from "./conversation-model";
 import { useT3Capabilities } from "./useT3Capabilities";
 
 const RAIL_ICON_SIZE = 12;
+/** The project picker value for a conversation without a project (#BIT-277). */
+const NO_PROJECT_VALUE = "";
 
 export interface NewConversationPanelProps {
   readonly projects: readonly Project[];
@@ -21,6 +23,8 @@ export interface NewConversationPanelProps {
   /** Pre-filled first message, e.g. task code and description from "Discuss this task" (#BIT-274). */
   readonly initialDraft?: string | undefined;
   readonly readyProjectIds: ReadonlySet<string>;
+  /** The host conversations without a project run on; `undefined` while no ideas workspace is usable (#BIT-277). */
+  readonly ideasHostId: string | undefined;
   readonly onCreated: (thread: ProjectT3Thread, prompt: string) => void;
   readonly onBack: () => void;
   readonly onProjectChange?: ((project: Project | undefined) => void) | undefined;
@@ -39,6 +43,7 @@ export function NewConversationPanel({
   defaultProjectId,
   initialDraft = "",
   readyProjectIds,
+  ideasHostId,
   onCreated,
   onBack,
   onProjectChange,
@@ -53,23 +58,32 @@ export function NewConversationPanel({
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const projectId = chosenProjectId ?? defaultProjectId ?? projects[0]?.id;
+  const projectId = chosenProjectId ?? defaultProjectId ?? projects[0]?.id ?? NO_PROJECT_VALUE;
   const project = projects.find((item) => item.id === projectId);
-  const isReady = project !== undefined && readyProjectIds.has(project.id);
-  const capabilities = useT3Capabilities(isReady ? projectId : undefined);
+  const isIdea = projectId === NO_PROJECT_VALUE;
+  const isReady = isIdea ? ideasHostId !== undefined : project !== undefined && readyProjectIds.has(project.id);
+  const capabilitiesTarget = !isReady
+    ? undefined
+    : isIdea && ideasHostId !== undefined
+      ? { hostId: ideasHostId }
+      : { projectId };
+  const capabilities = useT3Capabilities(capabilitiesTarget);
 
   async function start() {
     const prompt = draft.trim();
-    if (prompt === "" || isSending || !project || !isReady) return;
+    if (prompt === "" || isSending || !isReady) return;
     setIsSending(true);
     setError(null);
     try {
-      const thread = await startProjectT3Thread(project.id, {
-        prompt,
-        mode: "planning",
-        workspaceStrategy: DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY,
-        ...(selection ? { modelSelection: selection } : {}),
-      });
+      const modelSelection = selection ? { modelSelection: selection } : {};
+      const thread = isIdea
+        ? await startIdeaT3Thread({ prompt, ...modelSelection })
+        : await startProjectT3Thread(projectId, {
+            prompt,
+            mode: "planning",
+            workspaceStrategy: DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY,
+            ...modelSelection,
+          });
       onCreated(thread, prompt);
     } catch (err: unknown) {
       setError(errorMessage(err, "Could not start the conversation."));
@@ -79,10 +93,10 @@ export function NewConversationPanel({
   }
 
   let notice: string | undefined;
-  if (project && !isReady) {
+  if (isIdea && !isReady) {
+    notice = "Ask an organisation owner to choose an ideas workspace in Settings to start a conversation without a project.";
+  } else if (project && !isReady) {
     notice = `Map "${project.name}" to a T3 project in Settings to start a conversation.`;
-  } else if (projects.length === 0) {
-    notice = "Create a project first, then start a conversation about it.";
   }
 
   return (
@@ -134,8 +148,9 @@ export function NewConversationPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
         <p className="m-0 max-w-prose text-sm text-ink-2">
-          The agent reads the project and helps you plan it. It does not edit files, and any tasks it drafts wait for your
-          approval in Bitig.
+          {isIdea
+            ? "The agent helps you think an idea through. When it is ready, ask it to draft a project with its first tasks."
+            : "The agent reads the project and helps you plan it. It does not edit files, and any tasks it drafts wait for your approval in Bitig."}
         </p>
       </div>
 
@@ -150,7 +165,7 @@ export function NewConversationPanel({
         }}
         submitLabel="Start conversation"
         isSubmitting={isSending}
-        submitDisabled={draft.trim() === "" || !project || !isReady}
+        submitDisabled={draft.trim() === "" || !isReady}
         error={error}
         notice={notice}
         leading={
@@ -160,8 +175,8 @@ export function NewConversationPanel({
             </label>
             <select
               id="new-conversation-project"
-              value={projectId ?? ""}
-              disabled={isSending || projects.length === 0}
+              value={projectId}
+              disabled={isSending}
               onChange={(event) => {
                 const nextId = event.target.value;
                 setChosenProjectId(nextId);
@@ -170,6 +185,7 @@ export function NewConversationPanel({
               }}
               className="w-full max-w-sm rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm text-ink focus-visible:outline-focus"
             >
+              <option value={NO_PROJECT_VALUE}>No project (just an idea)</option>
               {projects.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.key ? `${item.key} · ${item.name}` : item.name}

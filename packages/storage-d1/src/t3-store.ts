@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lt, notInArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, notInArray, or, type SQL } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { D1RunControlStore } from "./run-control-store";
 import {
@@ -19,6 +19,10 @@ import {
   ProjectBusyError,
   ProjectRunSettingsSchema,
   ProjectT3ThreadSchema,
+  T3IdeasWorkspaceSchema,
+  type ProjectProposal,
+  type T3IdeasWorkspace,
+  type UpsertT3IdeasWorkspaceInput,
   RunLevelDescriptionSchema,
   RunLevelKeySchema,
   RunLevelLabelSchema,
@@ -85,6 +89,7 @@ import {
   projects,
   projectDecisionNotes,
   projectT3Threads,
+  t3IdeaWorkspaces,
   runLevelModels,
   runLevels,
   t3Connections,
@@ -308,7 +313,8 @@ function toAgentRun(row: AgentRunRecord): AgentRun {
 
 export interface SaveProjectT3ThreadInput {
   id: string;
-  projectId: string;
+  /** Null saves a conversation without a project (#BIT-277). */
+  projectId: string | null;
   hostId?: string | undefined;
   t3ProjectId: string;
   threadId: string;
@@ -336,6 +342,8 @@ export interface UpdateProjectT3ThreadPatch {
   readonly distilledAt?: number | null | undefined;
   readonly distillRequestedAt?: number | null | undefined;
   readonly distillArchiveRequested?: boolean | undefined;
+  readonly projectProposal?: ProjectProposal | undefined;
+  readonly proposalRequestedAt?: number | null | undefined;
   readonly state?: AgentRunState | undefined;
   readonly link?: string | undefined;
   readonly updatedAt?: number | undefined;
@@ -349,7 +357,7 @@ function toProjectT3Thread(row: ProjectT3ThreadRecord): ProjectT3Thread {
   const modelOptions = parseModelOptions(row.modelOptions);
   return ProjectT3ThreadSchema.parse({
     id: row.id,
-    projectId: row.projectId,
+    ...(row.projectId != null ? { projectId: row.projectId } : {}),
     ...(row.hostId != null ? { hostId: row.hostId } : {}),
     t3ProjectId: row.t3ProjectId,
     threadId: row.threadId,
@@ -371,6 +379,10 @@ function toProjectT3Thread(row: ProjectT3ThreadRecord): ProjectT3Thread {
       ? { distillRequestedAt: toTimestamp(new Date(row.distillRequestedAt)) }
       : {}),
     ...(row.distillArchiveRequested ? { distillArchiveRequested: true } : {}),
+    ...(row.projectProposal != null ? { projectProposal: row.projectProposal } : {}),
+    ...(row.proposalRequestedAt != null
+      ? { proposalRequestedAt: toTimestamp(new Date(row.proposalRequestedAt)) }
+      : {}),
     startedAt: toTimestamp(new Date(row.startedAt)),
     updatedAt: toTimestamp(new Date(row.updatedAt)),
   });
@@ -1164,56 +1176,54 @@ export class T3D1Store {
     return row ? toAgentRun(row) : undefined;
   }
 
+  /** Conversations without a project that belong to this organisation (#BIT-277). */
+  private globalThreadCondition(): SQL | undefined {
+    return and(isNull(projectT3Threads.projectId), eq(projectT3Threads.orgId, this.orgId));
+  }
+
   /**
-   * Project-level threads (#BIT-127, #BIT-273), pinned first then newest first. Archived threads are
-   * omitted by default and included when `options.includeArchived` is `true`.
+   * Project-level threads (#BIT-127, #BIT-273), pinned first then newest first. `projectId` selects one
+   * project, `null` the conversations without a project (#BIT-277), and `undefined` both. Archived
+   * threads are omitted by default and included when `options.includeArchived` is `true`.
    */
   async listProjectThreads(
-    projectId?: string,
+    projectId?: string | null,
     options?: { readonly includeArchived?: boolean | undefined },
   ): Promise<ProjectT3Thread[]> {
     if (projectId && !(await this.canAccessProject(projectId))) return [];
     const archivedFilter = options?.includeArchived ? undefined : isNull(projectT3Threads.archivedAt);
-    const order = [
-      desc(projectT3Threads.pinnedAt),
-      desc(projectT3Threads.startedAt),
-      desc(projectT3Threads.id),
-    ] as const;
-    if (projectId !== undefined) {
-      const rows = await this.db
-        .select()
-        .from(projectT3Threads)
-        .where(and(eq(projectT3Threads.projectId, projectId), archivedFilter))
-        .orderBy(...order);
-      return rows.map(toProjectT3Thread);
+    let scope: SQL | undefined;
+    if (projectId === null) {
+      scope = this.globalThreadCondition();
+    } else if (projectId !== undefined) {
+      scope = eq(projectT3Threads.projectId, projectId);
+    } else if (this.explicitOrgScope) {
+      const orgProjectIds = this.db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(eq(projects.orgId, this.orgId));
+      scope = or(inArray(projectT3Threads.projectId, orgProjectIds), this.globalThreadCondition());
     }
-    if (!this.explicitOrgScope) {
-      const rows = await this.db
-        .select()
-        .from(projectT3Threads)
-        .where(archivedFilter)
-        .orderBy(...order);
-      return rows.map(toProjectT3Thread);
-    }
-    const orgProjectIds = this.db
-      .select({ id: projects.id })
-      .from(projects)
-      .where(eq(projects.orgId, this.orgId));
     const rows = await this.db
       .select()
       .from(projectT3Threads)
-      .where(and(inArray(projectT3Threads.projectId, orgProjectIds), archivedFilter))
-      .orderBy(...order);
+      .where(and(scope, archivedFilter))
+      .orderBy(desc(projectT3Threads.pinnedAt), desc(projectT3Threads.startedAt), desc(projectT3Threads.id));
     return rows.map(toProjectT3Thread);
   }
 
-  /** The project's thread with this T3 thread ID; `undefined` when it belongs to another project. */
-  async getProjectThread(projectId: string, threadId: string, hostId?: string): Promise<ProjectT3Thread | undefined> {
-    if (!(await this.canAccessProject(projectId))) return undefined;
+  /**
+   * The thread with this T3 thread ID in one project, or among the conversations without a project
+   * when `projectId` is `null`; `undefined` when it belongs elsewhere.
+   */
+  async getProjectThread(projectId: string | null, threadId: string, hostId?: string): Promise<ProjectT3Thread | undefined> {
+    if (projectId !== null && !(await this.canAccessProject(projectId))) return undefined;
     const rows = await this.db
       .select()
       .from(projectT3Threads)
-      .where(and(eq(projectT3Threads.projectId, projectId), eq(projectT3Threads.threadId, threadId),
+      .where(and(
+        projectId === null ? this.globalThreadCondition() : eq(projectT3Threads.projectId, projectId),
+        eq(projectT3Threads.threadId, threadId),
         hostId === undefined ? undefined : eq(projectT3Threads.hostId, hostId)))
       .orderBy(desc(projectT3Threads.startedAt), desc(projectT3Threads.id))
       .limit(2);
@@ -1224,7 +1234,53 @@ export class T3D1Store {
     return row ? toProjectT3Thread(row) : undefined;
   }
 
-  async deleteProjectThread(projectId: string, threadId: string, hostId?: string): Promise<boolean> {
+  /**
+   * Links a conversation without a project to the project created from it (#BIT-277). Returns
+   * `undefined` when it already has one, so two confirmations cannot both claim it.
+   */
+  async assignThreadProject(id: string, projectId: string, now: number): Promise<ProjectT3Thread | undefined> {
+    if (!(await this.canAccessProject(projectId))) throw new NotFoundError("project", projectId);
+    const rows = await this.db
+      .update(projectT3Threads)
+      .set({ projectId, orgId: null, projectProposal: null, proposalRequestedAt: null, updatedAt: now })
+      .where(and(eq(projectT3Threads.id, id), this.globalThreadCondition()))
+      .returning();
+    const row = rows[0];
+    return row ? toProjectT3Thread(row) : undefined;
+  }
+
+  async getIdeasWorkspace(): Promise<T3IdeasWorkspace | undefined> {
+    const rows = await this.db.select().from(t3IdeaWorkspaces).where(eq(t3IdeaWorkspaces.orgId, this.orgId)).limit(1);
+    const row = rows[0];
+    if (!row) return undefined;
+    return T3IdeasWorkspaceSchema.parse({
+      hostId: row.hostId,
+      t3ProjectId: row.t3ProjectId,
+      t3ProjectTitle: row.t3ProjectTitle,
+      updatedAt: toTimestamp(new Date(row.updatedAt)),
+    });
+  }
+
+  async saveIdeasWorkspace(input: UpsertT3IdeasWorkspaceInput, now = Date.now()): Promise<T3IdeasWorkspace> {
+    if (!(await this.getConnection(input.hostId))) throw new NotFoundError("t3_host", input.hostId);
+    const values = {
+      hostId: input.hostId,
+      t3ProjectId: input.t3ProjectId,
+      t3ProjectTitle: input.t3ProjectTitle,
+      updatedAt: now,
+    };
+    await this.db
+      .insert(t3IdeaWorkspaces)
+      .values({ orgId: this.orgId, ...values })
+      .onConflictDoUpdate({ target: t3IdeaWorkspaces.orgId, set: values });
+    return T3IdeasWorkspaceSchema.parse({ ...input, updatedAt: toTimestamp(new Date(now)) });
+  }
+
+  async deleteIdeasWorkspace(): Promise<void> {
+    await this.db.delete(t3IdeaWorkspaces).where(eq(t3IdeaWorkspaces.orgId, this.orgId));
+  }
+
+  async deleteProjectThread(projectId: string | null, threadId: string, hostId?: string): Promise<boolean> {
     const existing = await this.getProjectThread(projectId, threadId, hostId);
     if (!existing) return false;
     const deleted = await this.db
@@ -1235,11 +1291,14 @@ export class T3D1Store {
   }
 
   async saveProjectThread(input: SaveProjectT3ThreadInput): Promise<ProjectT3Thread> {
-    if (!(await this.canAccessProject(input.projectId))) throw new NotFoundError("project", input.projectId);
+    if (input.projectId !== null && !(await this.canAccessProject(input.projectId))) {
+      throw new NotFoundError("project", input.projectId);
+    }
     const hostId = input.hostId ?? (await this.getConnection())?.id;
     const record: ProjectT3ThreadRecord = {
       id: input.id,
       projectId: input.projectId,
+      orgId: input.projectId === null ? this.orgId : null,
       hostId: hostId ?? null,
       t3ProjectId: input.t3ProjectId,
       threadId: input.threadId,
@@ -1259,6 +1318,8 @@ export class T3D1Store {
       distilledAt: null,
       distillRequestedAt: null,
       distillArchiveRequested: null,
+      projectProposal: null,
+      proposalRequestedAt: null,
       startedAt: input.startedAt,
       updatedAt: input.updatedAt,
     };
@@ -1267,7 +1328,7 @@ export class T3D1Store {
   }
 
   async updateProjectThread(
-    projectId: string,
+    projectId: string | null,
     threadId: string,
     patch: UpdateProjectT3ThreadPatch,
   ): Promise<ProjectT3Thread | undefined> {
@@ -1286,6 +1347,8 @@ export class T3D1Store {
       ...(patch.distillArchiveRequested !== undefined
         ? { distillArchiveRequested: patch.distillArchiveRequested }
         : {}),
+      ...(patch.projectProposal !== undefined ? { projectProposal: patch.projectProposal } : {}),
+      ...(patch.proposalRequestedAt !== undefined ? { proposalRequestedAt: patch.proposalRequestedAt } : {}),
       ...(patch.state !== undefined ? { state: patch.state } : {}),
       ...(patch.link !== undefined ? { link: patch.link } : {}),
       ...(patch.updatedAt !== undefined ? { updatedAt: patch.updatedAt } : {}),
@@ -1326,7 +1389,7 @@ export class T3D1Store {
   }
 
   async updateProjectThreadState(
-    projectId: string,
+    projectId: string | null,
     threadId: string,
     patch: {
       state: AgentRunState;
@@ -1346,7 +1409,7 @@ export class T3D1Store {
   }
 
   async updateProjectThreadModel(
-    projectId: string,
+    projectId: string | null,
     threadId: string,
     patch: { selection: T3ModelSelection; now?: number; hostId?: string | undefined },
   ): Promise<ProjectT3Thread | undefined> {

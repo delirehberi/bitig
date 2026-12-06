@@ -22,9 +22,9 @@ import {
   filterConversationRows,
   findProjectByRouteKey,
   markConversationSeen,
+  conversationHref,
   newConversationHref,
   parseConversationLaunchParams,
-  projectRouteKey,
   readConversationSeen,
   readConversationTaskSeed,
   recordConversationLinkedTasks,
@@ -48,6 +48,8 @@ export interface ConversationsPageProps {
   readonly projects: readonly Project[];
   readonly isProjectsLoading: boolean;
   readonly taskSource: ConversationTaskSource;
+  /** Reloads the projects after one was created from a conversation (#BIT-277). */
+  readonly onProjectsChanged: () => Promise<void>;
 }
 
 /** Path of the list the route shows: all projects, or one project's conversations. */
@@ -76,14 +78,14 @@ function initialDraftFor(discussRef: string | undefined, resolveMention: Mention
  * collapsible details rail. On phones the list and the conversation are separate screens, and the
  * details rail becomes a sheet.
  */
-export function ConversationsPage({ route, projects, isProjectsLoading, taskSource }: ConversationsPageProps) {
+export function ConversationsPage({ route, projects, isProjectsLoading, taskSource, onProjectsChanged }: ConversationsPageProps) {
   const locationHref = useLocationHref();
   const launch = parseConversationLaunchParams(locationHref);
   const resolveMention = useContext(TaskMentionsContext);
 
   const scopedProject =
     route.name === "project_conversations" ? findProjectByRouteKey(projects, route.projectKey) : undefined;
-  const threadId = route.name === "project_conversations" ? route.threadId : undefined;
+  const threadId = route.threadId;
   const threads = useConversationThreads(route.name === "project_conversations" ? (scopedProject ? [scopedProject] : []) : projects);
   const [isComposing, setIsComposing] = useState(false);
   const [isRailOpen, setIsRailOpen] = useState(true);
@@ -104,14 +106,25 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
       : filters;
 
   const projectsById = new Map(projects.map((project) => [project.id, project]));
-  const allRows: ConversationRow[] = sortConversations(threads.threads).flatMap((thread) => {
+  const allRows: ConversationRow[] = sortConversations(threads.threads).flatMap((thread): ConversationRow[] => {
+    if (thread.projectId === undefined) {
+      // Conversations without a project belong to the all-projects list only (#BIT-277).
+      return route.name === "conversations" ? [{ thread, project: undefined }] : [];
+    }
     const project = projectsById.get(thread.projectId);
     return project ? [{ thread, project }] : [];
   });
   const rows = filterConversationRows(allRows, effectiveFilters);
   const activeRow = threadId ? allRows.find((row) => row.thread.id === threadId) : undefined;
   const activeThread = activeRow?.thread;
-  const capabilities = useT3Capabilities(activeThread?.projectId);
+  const activeProjectId = activeThread?.projectId;
+  const capabilitiesTarget =
+    activeProjectId !== undefined && threads.readyProjectIds.has(activeProjectId)
+      ? { projectId: activeProjectId }
+      : activeThread?.hostId !== undefined
+        ? { hostId: activeThread.hostId }
+        : undefined;
+  const capabilities = useT3Capabilities(capabilitiesTarget);
   const activeLink = safeHttpUrl(activeThread?.link);
 
   const handleMessagesChange = useCallback(
@@ -136,10 +149,9 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
   const listHref = listHrefFor(route);
 
   const panelKey = `${scopedProject?.id ?? "all"}:${launch.discussRef ?? ""}`;
+  // A person's choice wins even when it is "no project" (#BIT-277).
   const composingProject =
-    (composingProjectState?.panelKey === panelKey ? composingProjectState.project : undefined) ??
-    scopedProject ??
-    projects[0];
+    composingProjectState?.panelKey === panelKey ? composingProjectState.project : (scopedProject ?? projects[0]);
 
   const initialDraft = initialDraftFor(launch.discussRef, resolveMention);
 
@@ -185,11 +197,18 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
     const mentionedCodes = extractTaskMentions(prompt).map((item) => item.code);
     const linkedRefs = launch.discussRef ? [launch.discussRef, ...mentionedCodes] : mentionedCodes;
     recordConversationLinkedTasks(thread.id, linkedRefs);
-    const project = projectsById.get(thread.projectId);
+    const project = thread.projectId === undefined ? undefined : projectsById.get(thread.projectId);
     threads.upsertThread(thread);
     setIsComposing(false);
-    if (!project) return;
-    navigate(hrefFor({ name: "project_conversations", projectKey: projectRouteKey(project), threadId: thread.id }));
+    if (thread.projectId !== undefined && !project) return;
+    navigate(conversationHref({ thread, project }));
+  }
+
+  async function handleProjectCreated({ project, thread }: { readonly project: Project; readonly thread: ProjectT3Thread }) {
+    // The tasks were drafted on the server, so projects and tasks reload before the conversation moves.
+    await Promise.all([onProjectsChanged(), taskSource.resyncTasks()]);
+    threads.upsertThread(thread);
+    navigate(conversationHref({ thread, project }));
   }
 
   async function handleUpdateThread(
@@ -197,7 +216,7 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
     patch: UpdateProjectT3ThreadInput,
   ): Promise<ProjectT3Thread> {
     const updated = await updateProjectT3Thread(
-      row.project.id,
+      row.project?.id,
       row.thread.threadId,
       patch,
       undefined,
@@ -212,7 +231,7 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
 
   async function handleDistillThread(row: ConversationRow, archive: boolean): Promise<ProjectT3Thread> {
     const updated = await distillProjectT3Thread(
-      row.project.id,
+      row.project?.id,
       row.thread.threadId,
       { archive },
       undefined,
@@ -230,7 +249,7 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
     emptyMessage = "Connect a T3 Code host in Settings to see conversations.";
   } else if (route.name === "project_conversations" && scopedProject && !scopedProjectReady) {
     emptyMessage = `Map "${scopedProject.name}" to a T3 project in Settings to start conversations.`;
-  } else if (!threads.isLoading && threads.readyProjectIds.size === 0) {
+  } else if (!threads.isLoading && threads.readyProjectIds.size === 0 && threads.ideasHostId === undefined) {
     emptyMessage = "Map a project to a T3 project in Settings to start conversations.";
   }
 
@@ -270,6 +289,7 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
           defaultProjectId={scopedProject?.id}
           initialDraft={initialDraft}
           readyProjectIds={threads.readyProjectIds}
+          ideasHostId={threads.ideasHostId}
           onCreated={handleCreated}
           onBack={goToList}
           onProjectChange={(nextProject) => {
@@ -307,7 +327,8 @@ export function ConversationsPage({ route, projects, isProjectsLoading, taskSour
           capabilities={capabilities}
           onThreadUpdated={threads.upsertThread}
           onUpdateThread={(patch) => handleUpdateThread(activeRow, patch)}
-          onDistill={(archive) => handleDistillThread(activeRow, archive)}
+          onDistill={activeRow.project ? (archive) => handleDistillThread(activeRow, archive) : undefined}
+          onProjectCreated={handleProjectCreated}
           onMessagesChange={handleMessagesChange}
           onBack={goToList}
           isRailOpen={isRailOpen}

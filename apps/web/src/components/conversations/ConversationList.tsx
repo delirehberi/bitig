@@ -8,14 +8,14 @@ import {
 } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { Link } from "../../routing/Link";
-import { hrefFor } from "../../routing/router";
 import { STATE_BADGE_CLASSES, STATE_LABELS } from "../tasks/t3-run-state";
 import {
   DEFAULT_CONVERSATION_FILTERS,
+  conversationHref,
   errorMessage,
   hasNonDefaultConversationFilters,
   isConversationUnread,
-  projectRouteKey,
+  NO_PROJECT_FILTER,
   type ConversationFilters,
   type ConversationModeFilter,
   type ConversationRow,
@@ -173,7 +173,7 @@ export function ConversationList({
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
-          {showProjectChip && projects.length > 0 && (
+          {showProjectChip && (
             <select
               aria-label="Filter by project"
               value={filters.projectId}
@@ -183,6 +183,7 @@ export function ConversationList({
               className="max-w-full rounded-md border border-rule bg-paper px-1.5 py-1 text-2xs text-ink-2"
             >
               <option value="all">All projects</option>
+              <option value={NO_PROJECT_FILTER}>No project</option>
               {projects.map((project) => (
                 <option key={project.id} value={project.id}>
                   {project.name}
@@ -321,11 +322,7 @@ export function ConversationList({
                 ) : (
                   <div className="flex items-start justify-between gap-1.5">
                     <Link
-                      href={hrefFor({
-                        name: "project_conversations",
-                        projectKey: projectRouteKey(project),
-                        threadId: thread.id,
-                      })}
+                      href={conversationHref(row)}
                       aria-current={isActive ? "page" : undefined}
                       onClick={onSelect}
                       className="flex min-w-0 flex-1 flex-col gap-1.5"
@@ -353,7 +350,7 @@ export function ConversationList({
                       <span className="flex flex-wrap items-center gap-1.5 text-2xs text-ink-3">
                         {showProjectChip && (
                           <span className="rounded-xs border border-rule bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2">
-                            {project.key ?? project.name}
+                            {project ? (project.key ?? project.name) : "No project"}
                           </span>
                         )}
                         {thread.mode === "planning" && (

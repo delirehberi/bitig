@@ -1,11 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  fetchIdeaT3Threads,
   fetchProjectT3ThreadMessages,
   fetchProjectT3Threads,
   fetchT3Capabilities,
   fetchT3Connection,
   fetchT3Hosts,
+  fetchT3IdeasWorkspace,
   fetchT3ProjectMappings,
 } from "../../services/t3";
 import { MemoryStorage } from "../../test/notification-fixtures";
@@ -14,13 +16,17 @@ import { draft, message, PROJECT, THREAD } from "./helpers/drafts";
 
 vi.mock("../../services/t3", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  fetchIdeaT3Threads: vi.fn(),
   fetchProjectT3ThreadMessages: vi.fn(),
   fetchProjectT3Threads: vi.fn(),
   fetchT3Capabilities: vi.fn(),
   fetchT3Connection: vi.fn(),
   fetchT3Hosts: vi.fn(),
+  fetchT3IdeasWorkspace: vi.fn(),
   fetchT3ProjectMappings: vi.fn(),
 }));
+
+const NO_RELOAD = () => Promise.resolve();
 
 describe("ConversationsPage drafted tasks (BIT-275)", () => {
   beforeEach(() => {
@@ -28,6 +34,8 @@ describe("ConversationsPage drafted tasks (BIT-275)", () => {
     window.history.replaceState(null, "", "/conversations");
     vi.mocked(fetchT3Connection).mockResolvedValue({ connected: true });
     vi.mocked(fetchT3Hosts).mockResolvedValue([]);
+    vi.mocked(fetchT3IdeasWorkspace).mockResolvedValue(null);
+    vi.mocked(fetchIdeaT3Threads).mockResolvedValue({ threads: [], projectIds: [] });
     vi.mocked(fetchT3Capabilities).mockResolvedValue([]);
     vi.mocked(fetchT3ProjectMappings).mockResolvedValue([
       { projectId: PROJECT.id, t3ProjectId: THREAD.t3ProjectId, t3ProjectTitle: PROJECT.name, updatedAt: THREAD.updatedAt },
@@ -58,6 +66,7 @@ describe("ConversationsPage drafted tasks (BIT-275)", () => {
         projects={[PROJECT]}
         isProjectsLoading={false}
         taskSource={taskSource}
+        onProjectsChanged={NO_RELOAD}
       />,
     );
 

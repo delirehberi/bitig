@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FolderGit2,
   Link2,
+  MessageSquarePlus,
   Pencil,
   RefreshCw,
   Save,
@@ -25,20 +26,24 @@ import {
   type T3ConnectionStatus,
   type T3HostConnectionStatus,
   type T3HostKind,
+  type T3IdeasWorkspace,
   type T3ProjectMapping,
   type T3RemoteProject,
 } from "@bitig/core";
 import { useOptionalAuth } from "../../auth/useAuth";
 import {
   clearT3ProviderHealth,
+  deleteT3IdeasWorkspace,
   deleteT3ProjectMapping,
   disconnectT3,
   disconnectT3Host,
   fetchT3Connection,
   fetchT3Hosts,
+  fetchT3IdeasWorkspace,
   fetchT3ProjectMappings,
   fetchT3ProviderHealth,
   fetchT3RemoteProjects,
+  saveT3IdeasWorkspace,
   saveT3ProjectMapping,
   startT3OAuth,
   updateT3Host,
@@ -427,6 +432,9 @@ function HostCard({
   );
 }
 
+/** `savingProjectId` value while the ideas workspace is being saved, so its select disables itself. */
+const IDEAS_WORKSPACE_SAVING_KEY = "ideas-workspace";
+
 function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
   const auth = useOptionalAuth();
   const effectiveRole: OrganisationRole = role ?? auth?.currentRole ?? "owner";
@@ -440,6 +448,7 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
   const [projectsRootEdited, setProjectsRootEdited] = useState(false);
 
   const [mappings, setMappings] = useState<T3ProjectMapping[]>([]);
+  const [ideasWorkspace, setIdeasWorkspace] = useState<T3IdeasWorkspace | null>(null);
   const [providerHealth, setProviderHealth] = useState<ProviderHealthEntry[]>([]);
   const [clearingHealthKey, setClearingHealthKey] = useState<string | null>(null);
   const [remoteProjectsByHost, setRemoteProjectsByHost] = useState<Record<string, T3RemoteProject[]>>({});
@@ -496,8 +505,9 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
       fetchT3Hosts(controller.signal).catch((): T3HostConnectionStatus[] => []),
       fetchT3ProjectMappings(controller.signal),
       fetchT3ProviderHealth(controller.signal).catch((): ProviderHealthEntry[] => []),
+      fetchT3IdeasWorkspace(controller.signal),
     ])
-      .then(async ([loadedHosts, currentMappings, healthEntries]) => {
+      .then(async ([loadedHosts, currentMappings, healthEntries, loadedIdeasWorkspace]) => {
         let resolvedHosts = loadedHosts;
         if (resolvedHosts.length === 0) {
           const fallbackConn = await fetchT3Connection(controller.signal).catch(
@@ -511,6 +521,7 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
         if (controller.signal.aborted) return;
         setHosts(resolvedHosts);
         setMappings(currentMappings);
+        setIdeasWorkspace(loadedIdeasWorkspace);
         setProviderHealth(healthEntries);
         if (isOwner && resolvedHosts.length > 0) {
           await loadRemoteProjectsForHosts(resolvedHosts, controller.signal);
@@ -671,6 +682,34 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
     }
   }
 
+  async function handleIdeasWorkspaceChange(encodedSelection: string) {
+    setSavingProjectId(IDEAS_WORKSPACE_SAVING_KEY);
+    setError(null);
+    try {
+      if (!encodedSelection) {
+        await deleteT3IdeasWorkspace();
+        setIdeasWorkspace(null);
+        return;
+      }
+      const separatorIdx = encodedSelection.indexOf("::");
+      const selectedHostId = encodedSelection.slice(0, separatorIdx);
+      const selectedT3ProjectId = encodedSelection.slice(separatorIdx + 2);
+      const remote = (remoteProjectsByHost[selectedHostId] ?? []).find((p) => p.id === selectedT3ProjectId);
+      setIdeasWorkspace(
+        await saveT3IdeasWorkspace({
+          hostId: selectedHostId,
+          t3ProjectId: selectedT3ProjectId,
+          t3ProjectTitle: remote?.displayName ?? remote?.title ?? selectedT3ProjectId,
+        }),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the ideas workspace.");
+    } finally {
+      setSavingProjectId(null);
+    }
+  }
+
+  const ideasWorkspaceValue = ideasWorkspace ? `${ideasWorkspace.hostId}::${ideasWorkspace.t3ProjectId}` : "";
   const activeProjects = projects.filter((project) => !project.archived);
   const hasConnectedHost = hosts.length > 0;
   const hasUsableHost = hosts.some((h) => !h.expired);
@@ -1110,6 +1149,54 @@ function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
             })}
           </div>
         )}
+      </section>
+
+      <section
+        aria-labelledby="t3-ideas-heading"
+        className="flex flex-col gap-3 rounded-lg border border-rule bg-paper p-6 shadow-xs"
+      >
+        <div className="flex flex-col gap-1">
+          <h2 id="t3-ideas-heading" className="m-0 flex items-center gap-2 font-display text-lg font-bold text-ink">
+            <MessageSquarePlus size={18} aria-hidden="true" className="text-accent-ink" />
+            Ideas workspace
+          </h2>
+          <p className="m-0 text-xs text-ink-2">
+            Conversations without a project run in this T3 project, in planning mode. Pick an empty folder such
+            as <code className="font-mono">bitig-ideas</code> so the agent has nothing to change. A project created
+            from an idea is not mapped to it.
+          </p>
+        </div>
+        <select
+          aria-label="Ideas workspace"
+          value={ideasWorkspaceValue}
+          disabled={savingProjectId === IDEAS_WORKSPACE_SAVING_KEY || !hasUsableHost}
+          onChange={(e) => {
+            void handleIdeasWorkspaceChange(e.target.value);
+          }}
+          className="max-w-md rounded-md border border-rule bg-paper px-3 py-1.5 text-xs text-ink focus-visible:outline-focus disabled:opacity-50"
+        >
+          <option value="">Not set</option>
+          {ideasWorkspace &&
+            !hosts.some((h) => (remoteProjectsByHost[h.id] ?? []).some((rp) => rp.id === ideasWorkspace.t3ProjectId)) && (
+              <option value={ideasWorkspaceValue}>
+                {ideasWorkspace.t3ProjectTitle} ({ideasWorkspace.t3ProjectId})
+              </option>
+            )}
+          {hosts.map((host) => {
+            const hostProjects = remoteProjectsByHost[host.id] ?? [];
+            if (hostProjects.length === 0) return null;
+            return (
+              <optgroup key={host.id} label={hostDisplayName(host)}>
+                {hostProjects.map((remote) => (
+                  <option key={`${host.id}::${remote.id}`} value={`${host.id}::${remote.id}`}>
+                    {remote.displayName ?? remote.title}
+                    {remote.workspaceRoot ? ` \u2014 ${remote.workspaceRoot}` : ""}
+                  </option>
+                ))}
+              </optgroup>
+            );
+          })}
+        </select>
       </section>
 
       <ProviderHealthSection

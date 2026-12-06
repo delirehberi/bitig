@@ -37,6 +37,7 @@ import {
   type ProjectKind,
   type ProjectResource,
   type ProjectT3ThreadMode,
+  type ProjectProposal,
   type ProjectT3ThreadTitleSource,
   type ProviderHealthStatus,
   type ProviderHealthUntilSource,
@@ -521,9 +522,10 @@ export const projectT3Threads = sqliteTable(
   "project_t3_threads",
   {
     id: text("id").primaryKey(),
-    projectId: text("project_id")
-      .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
+    /** Null for a conversation without a project (#BIT-277); `orgId` scopes it instead. */
+    projectId: text("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    /** Set only while `projectId` is null; otherwise the project's organisation applies. */
+    orgId: text("org_id"),
     hostId: text("host_id"),
     t3ProjectId: text("t3_project_id").notNull(),
     threadId: text("thread_id").notNull(),
@@ -550,6 +552,10 @@ export const projectT3Threads = sqliteTable(
     distillRequestedAt: integer("distill_requested_at"),
     /** Archive the conversation once its pending distillation is captured (#BIT-276). */
     distillArchiveRequested: integer("distill_archive_requested", { mode: "boolean" }),
+    /** The project drafted from a conversation without one (#BIT-277). */
+    projectProposal: text("project_proposal", { mode: "json" }).$type<ProjectProposal>(),
+    /** Set while a project draft request is waiting for the agent's reply (#BIT-277). */
+    proposalRequestedAt: integer("proposal_requested_at"),
     startedAt: integer("started_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -559,6 +565,15 @@ export const projectT3Threads = sqliteTable(
     index("project_t3_threads_project_id_idx").on(table.projectId),
   ],
 );
+
+/** The T3 project each organisation runs conversations without a project in (#BIT-277). */
+export const t3IdeaWorkspaces = sqliteTable("t3_idea_workspaces", {
+  orgId: text("org_id").primaryKey(),
+  hostId: text("host_id").notNull(),
+  t3ProjectId: text("t3_project_id").notNull(),
+  t3ProjectTitle: text("t3_project_title").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
 
 /** Decisions distilled from a conversation, injected into new planning conversations (#BIT-276). */
 export const projectDecisionNotes = sqliteTable(

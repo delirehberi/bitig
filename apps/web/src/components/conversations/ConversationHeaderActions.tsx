@@ -12,8 +12,11 @@ export interface ConversationHeaderActionsProps {
   readonly isRailOpen: boolean;
   readonly onToggleRail: () => void;
   readonly onOpenDetails: () => void;
-  /** Sends the Distill follow-up, archiving once its reply arrives when `archive` is set (#BIT-276). */
-  readonly onDistill: (archive: boolean) => Promise<ProjectT3Thread>;
+  /**
+   * Sends the Distill follow-up, archiving once its reply arrives when `archive` is set (#BIT-276).
+   * Absent for a conversation without a project, which has no tasks to draft into (#BIT-277).
+   */
+  readonly onDistill: ((archive: boolean) => Promise<ProjectT3Thread>) | undefined;
 }
 
 /** State badge, distill, pin, archive, T3 link and details toggles of the open conversation. */
@@ -30,7 +33,7 @@ export function ConversationHeaderActions({
   const isArchived = Boolean(thread.archivedAt);
   const isDistilling = thread.distillRequestedAt !== undefined;
   const isAgentBusy = thread.state === "queued" || thread.state === "working";
-  const canDistill = !isArchived && !isDistilling && !isAgentBusy && thread.state !== "offline";
+  const canDistill = onDistill !== undefined && !isArchived && !isDistilling && !isAgentBusy && thread.state !== "offline";
 
   function togglePin() {
     return management.update({ pinned: !isPinned }, "Could not update conversation pin.");
@@ -41,7 +44,7 @@ export function ConversationHeaderActions({
   }
 
   function distill(archive: boolean) {
-    return management.run(() => onDistill(archive), "Could not distill conversation.");
+    return management.run(() => onDistill?.(archive) ?? Promise.reject(new Error("Distill is not available")), "Could not distill conversation.");
   }
 
   return (

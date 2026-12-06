@@ -236,7 +236,8 @@ const STATEMENTS = [
   "CREATE INDEX `t3_run_requests_pending_idx` ON `t3_run_requests` (`org_id`, `task_id`, `state`, `sequence`)",
   `CREATE TABLE \`project_t3_threads\` (
     \`id\` text PRIMARY KEY NOT NULL,
-    \`project_id\` text NOT NULL,
+    \`project_id\` text,
+    \`org_id\` text,
     \`host_id\` text,
     \`t3_project_id\` text NOT NULL,
     \`thread_id\` text NOT NULL,

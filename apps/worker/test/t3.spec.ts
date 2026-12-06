@@ -75,6 +75,7 @@ const STATEMENTS = [
   "DROP TABLE IF EXISTS `t3_run_requests`",
   "DROP TABLE IF EXISTS `project_decision_notes`",
   "DROP TABLE IF EXISTS `project_t3_threads`",
+  "DROP TABLE IF EXISTS `t3_idea_workspaces`",
   "DROP TABLE IF EXISTS `run_milestones`",
   "DROP TABLE IF EXISTS `agent_runs`",
   "DROP TABLE IF EXISTS `t3_project_mappings`",
@@ -290,7 +291,8 @@ const STATEMENTS = [
   "CREATE INDEX `t3_run_requests_pending_idx` ON `t3_run_requests` (`org_id`, `task_id`, `state`, `sequence`)",
   `CREATE TABLE \`project_t3_threads\` (
     \`id\` text PRIMARY KEY NOT NULL,
-    \`project_id\` text NOT NULL,
+    \`project_id\` text,
+    \`org_id\` text,
     \`host_id\` text,
     \`t3_project_id\` text NOT NULL,
     \`thread_id\` text NOT NULL,
@@ -310,10 +312,13 @@ const STATEMENTS = [
     \`distilled_at\` integer,
     \`distill_requested_at\` integer,
     \`distill_archive_requested\` integer,
+    \`project_proposal\` text,
+    \`proposal_requested_at\` integer,
     \`started_at\` integer NOT NULL,
     \`updated_at\` integer NOT NULL,
     FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`) ON UPDATE no action ON DELETE cascade
   )`,
+  "CREATE TABLE `t3_idea_workspaces` (`org_id` text PRIMARY KEY NOT NULL, `host_id` text NOT NULL, `t3_project_id` text NOT NULL, `t3_project_title` text NOT NULL, `updated_at` integer NOT NULL)",
   "CREATE UNIQUE INDEX `project_t3_threads_host_thread_idx` ON `project_t3_threads` (`host_id`, `thread_id`)",
   "CREATE INDEX `project_t3_threads_project_id_idx` ON `project_t3_threads` (`project_id`)",
   "CREATE INDEX `project_t3_threads_host_id_idx` ON `project_t3_threads` (`host_id`)",
@@ -3791,6 +3796,95 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     const workLaunchCall = mockState.toolCalls.filter((c) => c.name === "t3_thread_launch").at(-1);
     expect(String(workLaunchCall?.arguments.message)).not.toContain("<bitig-project-context>");
     expect(extractProjectT3PlanningContext(String(workLaunchCall?.arguments.message))).toBeUndefined();
+  });
+
+  it("takes an idea from a conversation without a project to a new project with draft tasks (BIT-277)", async () => {
+    await connectT3Host();
+    const json = { "Content-Type": "application/json" };
+    const [host] = (await (await request("/api/t3/hosts")).json<{ hosts: T3HostConnectionStatus[] }>()).hosts;
+    if (!host) throw new Error("Expected a connected host");
+
+    // Without an ideas workspace the conversation cannot start
+    const startIdea = (prompt: string) =>
+      request("/api/t3/threads", { method: "POST", headers: json, body: JSON.stringify({ prompt }) });
+    expect((await startIdea("A habit tracker")).status).toBe(400);
+
+    expect(
+      (
+        await request("/api/t3/ideas-workspace", {
+          method: "PUT",
+          headers: json,
+          body: JSON.stringify({ hostId: host.id, t3ProjectId: "t3-ideas", t3ProjectTitle: "bitig-ideas" }),
+        })
+      ).status,
+    ).toBe(200);
+
+    mockState.launchThreadId = "thread-idea-1";
+    const startRes = await startIdea("A habit tracker");
+    expect(startRes.status).toBe(201);
+    const idea = await startRes.json<ProjectT3Thread>();
+    expect(idea).toMatchObject({ threadId: "thread-idea-1", mode: "planning", workspaceStrategy: "root", state: "working" });
+    expect(idea.projectId).toBeUndefined();
+    const launch = mockState.toolCalls.filter((c) => c.name === "t3_thread_launch").at(-1);
+    expect(launch?.arguments).toMatchObject({ projectId: "t3-ideas", interactionMode: "plan", clientRequestId: idea.id });
+    expect(stripProjectT3PromptHeader(String(launch?.arguments.message))).toBe("A habit tracker");
+
+    const listed = await (await request("/api/t3/threads")).json<{ threads: ProjectT3Thread[]; projectIds: string[] }>();
+    expect(listed.threads.map((thread) => thread.id)).toEqual([idea.id]);
+
+    // The agent's reply to the draft request becomes a proposal on the conversation
+    const draftRes = await request("/api/t3/threads/thread-idea-1/project-draft", { method: "POST" });
+    expect(draftRes.status).toBe(200);
+    const requestedAt = (await draftRes.json<ProjectT3Thread>()).proposalRequestedAt;
+    if (!requestedAt) throw new Error("Expected a pending draft request");
+    const proposal = {
+      name: "Habit Tracker",
+      key: "HAB",
+      kind: "personal",
+      description: "Track daily habits.",
+      tasks: [{ title: "Sketch the data model", description: "Habits and check-ins.", priority: "high" }, { title: "Build the daily view", description: "" }],
+    };
+    mockState.threadStatus = "completed";
+    mockState.activeRunId = null;
+    mockState.recentRunStatus = "completed";
+    mockState.threadItems = [
+      { position: 0, type: "assistant_message", text: `Here you go.\n\n\`\`\`json\n${JSON.stringify({ requestedAt, ...proposal })}\n\`\`\``, status: "completed" },
+    ];
+    const read = await (await request("/api/t3/threads/thread-idea-1/messages")).json<ProjectT3ThreadMessagesResponse>();
+    expect(read.thread.projectProposal).toEqual(proposal);
+    expect(read.thread.proposalRequestedAt).toBeUndefined();
+
+    // Confirming creates the project, its pending-approval tasks, and moves the conversation
+    const createRes = await request("/api/t3/threads/thread-idea-1/project", {
+      method: "POST",
+      headers: json,
+      body: JSON.stringify(proposal),
+    });
+    expect(createRes.status).toBe(201);
+    const created = await createRes.json<{ project: Project; thread: ProjectT3Thread }>();
+    expect(created.project).toMatchObject({ name: "Habit Tracker", key: "HAB" });
+    expect(created.thread).toMatchObject({ id: idea.id, projectId: created.project.id });
+    expect(created.thread.projectProposal).toBeUndefined();
+
+    const tasks = await (await request(`/api/tasks?projectId=${created.project.id}`)).json<Task[]>();
+    expect(tasks.map((task) => task.title)).toEqual(["Sketch the data model", "Build the daily view"]);
+    expect(tasks.every((task) => task.pendingApproval === true && task.sourceThreadId === idea.id)).toBe(true);
+
+    const afterGlobal = await (await request("/api/t3/threads")).json<{ threads: ProjectT3Thread[]; projectIds: string[] }>();
+    expect(afterGlobal.threads).toEqual([]);
+    expect(afterGlobal.projectIds).toEqual([created.project.id]);
+    const inProject = await (await request(`/api/t3/projects/${created.project.id}/threads`)).json<ProjectT3ThreadsResponse>();
+    expect(inProject.threads.map((thread) => thread.id)).toEqual([idea.id]);
+
+    // The conversation is claimed once: a second confirmation leaves no extra project behind
+    const again = await request("/api/t3/threads/thread-idea-1/project", {
+      method: "POST",
+      headers: json,
+      body: JSON.stringify({ ...proposal, name: "Second try", key: "SEC" }),
+    });
+    expect(again.status).toBe(404);
+    const projects = await (await request("/api/projects")).json<Project[]>();
+    expect(projects.map((project) => project.key)).toEqual(["HAB"]);
   });
 
   it("reads project-level T3 thread messages with paging and project scoping (BIT-131)", async () => {

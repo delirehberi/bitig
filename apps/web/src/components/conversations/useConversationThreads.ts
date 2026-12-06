@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Project, ProjectT3Thread } from "@bitig/core";
 import {
+  fetchIdeaT3Threads,
   fetchProjectT3Threads,
   fetchT3Connection,
   fetchT3Hosts,
+  fetchT3IdeasWorkspace,
   fetchT3ProjectMappings,
 } from "../../services/t3";
 import { errorMessage } from "./conversation-model";
@@ -11,8 +13,10 @@ import { errorMessage } from "./conversation-model";
 interface LoadedConversations {
   /** A T3 account connection or a usable host exists. */
   readonly isConnected: boolean;
-  /** Projects with a T3 mapping and a usable host; only these can start or continue conversations. */
+  /** Projects with a T3 mapping and a usable host; only these can start conversations. */
   readonly readyProjectIds: ReadonlySet<string>;
+  /** The host the ideas workspace runs on, when conversations without a project can be started (#BIT-277). */
+  readonly ideasHostId: string | undefined;
   readonly threads: readonly ProjectT3Thread[];
 }
 
@@ -20,14 +24,17 @@ const NO_READY_PROJECTS: ReadonlySet<string> = new Set();
 const NO_THREADS: readonly ProjectT3Thread[] = [];
 
 /**
- * Loads T3 access for the projects and their threads. A project's threads are read only when it is
- * mapped to a T3 project on a usable host, the same gate the project panel uses (#BIT-127).
+ * Loads T3 access for the projects and their threads. A project's threads are read when it is mapped
+ * to a T3 project on a usable host, the same gate the project panel uses (#BIT-127), or when it
+ * already has conversations, such as one created from an idea (#BIT-277).
  */
 async function loadConversations(projects: readonly Project[], signal: AbortSignal): Promise<LoadedConversations> {
-  const [connection, mappings, hosts] = await Promise.all([
+  const [connection, mappings, hosts, ideasWorkspace, ideaThreads] = await Promise.all([
     fetchT3Connection(signal),
     fetchT3ProjectMappings(signal),
     fetchT3Hosts(signal),
+    fetchT3IdeasWorkspace(signal),
+    fetchIdeaT3Threads(signal),
   ]);
   const hasAccountConnection = connection.connected && !connection.expired;
   const isConnected = hasAccountConnection || hosts.some((host) => !host.expired);
@@ -42,17 +49,21 @@ async function loadConversations(projects: readonly Project[], signal: AbortSign
         : undefined;
     return hasAccountConnection || (boundHost !== undefined && !boundHost.expired);
   });
-  if (readyProjects.length === 0) {
-    return { isConnected, readyProjectIds: NO_READY_PROJECTS, threads: NO_THREADS };
-  }
+  const ideasHost = ideasWorkspace ? hosts.find((host) => host.id === ideasWorkspace.hostId) : undefined;
+  const isIdeasReady = ideasWorkspace !== null && (hasAccountConnection || (ideasHost !== undefined && !ideasHost.expired));
 
+  const readyProjectIds = new Set(readyProjects.map((project) => project.id));
+  const projectsWithThreads = projects.filter(
+    (project) => readyProjectIds.has(project.id) || ideaThreads.projectIds.includes(project.id),
+  );
   const threadLists = await Promise.all(
-    readyProjects.map((project) => fetchProjectT3Threads(project.id, signal, { includeArchived: true })),
+    projectsWithThreads.map((project) => fetchProjectT3Threads(project.id, signal, { includeArchived: true })),
   );
   return {
     isConnected,
-    readyProjectIds: new Set(readyProjects.map((project) => project.id)),
-    threads: threadLists.flat(),
+    readyProjectIds: readyProjectIds.size === 0 ? NO_READY_PROJECTS : readyProjectIds,
+    ideasHostId: isIdeasReady ? ideasWorkspace.hostId : undefined,
+    threads: [...ideaThreads.threads, ...threadLists.flat()],
   };
 }
 
@@ -61,6 +72,8 @@ export interface ConversationThreadsState {
   readonly loadError: string | null;
   readonly isConnected: boolean;
   readonly readyProjectIds: ReadonlySet<string>;
+  /** The host that conversations without a project run on; `undefined` until an ideas workspace is usable (#BIT-277). */
+  readonly ideasHostId: string | undefined;
   readonly threads: readonly ProjectT3Thread[];
   /** Inserts a thread the person just started, or replaces the same thread after a server update. */
   readonly upsertThread: (thread: ProjectT3Thread) => void;
@@ -108,6 +121,7 @@ export function useConversationThreads(projects: readonly Project[], enabled = t
     loadError: enabled ? loadError : null,
     isConnected: loaded?.isConnected ?? false,
     readyProjectIds: loaded?.readyProjectIds ?? NO_READY_PROJECTS,
+    ideasHostId: loaded?.ideasHostId,
     threads: loaded?.threads ?? NO_THREADS,
     upsertThread,
   };
