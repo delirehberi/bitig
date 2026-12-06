@@ -19,7 +19,9 @@ import {
   T3D1Store,
 } from "@bitig/storage-d1";
 import type { AppEnv } from "./index";
-import { ACCESS_TOKEN_PREFIX, sha256Hex } from "./auth-crypto";
+import { ACCESS_TOKEN_PREFIX, sha256Hex, timingSafeEqualString } from "./auth-crypto";
+import { authenticateMcpRun } from "./mcp-run-auth";
+import { MCP_RUN_TOKEN_PREFIX } from "./mcp-run-token";
 import { ensureBootstrap, TEST_BOOTSTRAP_TOKEN_ID } from "./bootstrap";
 import { recordAuthFailure } from "./rate-limit";
 import { publishRealtimeEvent, withRealtimeBroadcast } from "./realtime";
@@ -36,15 +38,6 @@ const HTTP_UNAVAILABLE = 503;
 
 export class ForbiddenRoleError extends Error {
   override readonly name = "ForbiddenRoleError";
-}
-
-async function timingSafeEqualString(a: string, b: string): Promise<boolean> {
-  const encoder = new TextEncoder();
-  const [aHash, bHash] = await Promise.all([
-    crypto.subtle.digest("SHA-256", encoder.encode(a)),
-    crypto.subtle.digest("SHA-256", encoder.encode(b)),
-  ]);
-  return crypto.subtle.timingSafeEqual(aHash, bHash);
 }
 
 function assertMinRole(actual: OrganisationRole | undefined, min: OrganisationRole): void {
@@ -496,6 +489,12 @@ export function bearerAuth(): MiddlewareHandler<AppEnv> {
       return unauthorized();
     }
 
+    if (token.startsWith(MCP_RUN_TOKEN_PREFIX)) {
+      const orgId = await authenticateMcpRun(c, token);
+      if (!orgId) return unauthorized();
+      configureScopedStorage(c, { orgRole: "editor", isMcp: true }, orgId);
+      return next();
+    }
     if (token.startsWith(ACCESS_TOKEN_PREFIX)) {
       await ensureBootstrap(c.env.DB, config);
       const verified = await new D1AccessTokenStore(c.env.DB).verifyByHash(await sha256Hex(token));
