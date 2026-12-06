@@ -7,6 +7,7 @@ import type {
   ProjectT3Thread,
   ProjectT3ThreadMessagesResponse,
   ProjectT3ThreadsResponse,
+  RunLogPage,
   StopUmbrellaChildrenResponse,
   T3ConnectionStatus,
   T3HostConnectionStatus,
@@ -3994,6 +3995,89 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
       limit: 100,
       maxCharsPerItem: 20_000,
     });
+  });
+
+  it("reads conversation run logs with paging and scoping for project and project-less threads (#BIT-349)", async () => {
+    await connectT3Host();
+    const json = { "Content-Type": "application/json" };
+    const createProject = async (name: string, key: string): Promise<Project> =>
+      (await request("/api/projects", { method: "POST", headers: json, body: JSON.stringify({ name, key }) })).json<Project>();
+
+    const project = await createProject("Bitig", "BIT");
+    const other = await createProject("Other", "OTH");
+    await request(`/api/t3/mappings/${project.id}`, {
+      method: "PUT",
+      headers: json,
+      body: JSON.stringify({ t3ProjectId: "t3-proj-bitig", t3ProjectTitle: "Bitig Workspace" }),
+    });
+
+    mockState.launchThreadId = "thread-log-1";
+    const createdProjectThread = await (
+      await request(`/api/t3/projects/${project.id}/threads`, {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({ prompt: "Check logs" }),
+      })
+    ).json<ProjectT3Thread>();
+
+    // Unknown project, unknown thread, or another project's thread -> 404
+    expect((await request("/api/t3/projects/01a14ecf-281e-7436-8c52-a524c5fabc99/threads/thread-log-1/run-log")).status).toBe(404);
+    expect((await request(`/api/t3/projects/${project.id}/threads/thread-unknown/run-log`)).status).toBe(404);
+    expect((await request(`/api/t3/projects/${other.id}/threads/thread-log-1/run-log`)).status).toBe(404);
+
+    // Invalid after parameter -> 400
+    expect((await request(`/api/t3/projects/${project.id}/threads/thread-log-1/run-log?after=-1`)).status).toBe(400);
+    expect((await request(`/api/t3/projects/${project.id}/threads/thread-log-1/run-log?after=abc`)).status).toBe(400);
+
+    mockState.threadItems = [
+      { position: 0, type: "user_message", text: "Check logs", updatedAt: "2026-11-03T10:00:00.000Z" },
+      { position: 1, type: "command_execution", text: "pnpm test", updatedAt: "2026-11-03T10:00:02.000Z" },
+      { position: 2, type: "assistant_message", text: "All green.", updatedAt: "2026-11-03T10:00:05.000Z" },
+    ];
+
+    const firstRes = await request(`/api/t3/projects/${project.id}/threads/thread-log-1/run-log`);
+    expect(firstRes.status).toBe(200);
+    const firstBody = await firstRes.json<RunLogPage>();
+    expect(firstBody).toEqual({
+      runId: createdProjectThread.id,
+      entries: [
+        { position: 0, kind: "user", label: "You", text: "Check logs", at: "2026-11-03T10:00:00.000Z" },
+        { position: 1, kind: "command", label: "Ran command", text: "pnpm test", at: "2026-11-03T10:00:02.000Z" },
+        { position: 2, kind: "assistant", label: "Agent", text: "All green.", at: "2026-11-03T10:00:05.000Z" },
+      ],
+      nextPosition: 2,
+      hasMore: false,
+    });
+
+    const afterRes = await request(`/api/t3/projects/${project.id}/threads/thread-log-1/run-log?after=1`);
+    expect(afterRes.status).toBe(200);
+    const afterBody = await afterRes.json<RunLogPage>();
+    expect(afterBody.entries.map((entry) => entry.position)).toEqual([2]);
+    const readCall = mockState.toolCalls.filter((c) => c.name === "t3_thread_read").at(-1);
+    expect(readCall?.arguments).toMatchObject({
+      threadId: "thread-log-1",
+      view: "activity",
+      afterPosition: 1,
+    });
+
+    // Global (project-less) conversation run log
+    const [host] = (await (await request("/api/t3/hosts")).json<{ hosts: T3HostConnectionStatus[] }>()).hosts;
+    if (!host) throw new Error("Expected a connected host");
+    await request("/api/t3/ideas-workspace", {
+      method: "PUT",
+      headers: json,
+      body: JSON.stringify({ hostId: host.id, t3ProjectId: "t3-ideas", t3ProjectTitle: "bitig-ideas" }),
+    });
+    mockState.launchThreadId = "thread-idea-log-1";
+    const idea = await (
+      await request("/api/t3/threads", { method: "POST", headers: json, body: JSON.stringify({ prompt: "Brainstorm" }) })
+    ).json<ProjectT3Thread>();
+
+    const ideaRes = await request("/api/t3/threads/thread-idea-log-1/run-log");
+    expect(ideaRes.status).toBe(200);
+    const ideaBody = await ideaRes.json<RunLogPage>();
+    expect(ideaBody.runId).toBe(idea.id);
+    expect(ideaBody.entries.map((entry) => entry.position)).toEqual([0, 1, 2]);
   });
 
   it("auto-titles after the first assistant reply, preserves manual renames, pins on top, and settles on archive (#BIT-273)", async () => {

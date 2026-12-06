@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ExternalLink, Info, PanelRightClose, PanelRightOpen, Pin, Sparkles } from "lucide-react";
+import { Archive, ArchiveRestore, ExternalLink, Info, PanelRightClose, PanelRightOpen, Pin, ScrollText, Sparkles } from "lucide-react";
 import type { ProjectT3Thread } from "@bitig/core";
 import { STATE_BADGE_CLASSES, STATE_LABELS } from "../tasks/t3-run-state";
 import type { ThreadManagement } from "./useThreadManagement";
@@ -12,6 +12,8 @@ export interface ConversationHeaderActionsProps {
   readonly isRailOpen: boolean;
   readonly onToggleRail: () => void;
   readonly onOpenDetails: () => void;
+  readonly isRunLogOpen?: boolean | undefined;
+  readonly onOpenRunLog?: (() => void) | undefined;
   /**
    * Sends the Distill follow-up, archiving once its reply arrives when `archive` is set (#BIT-276).
    * Absent for a conversation without a project, which has no tasks to draft into (#BIT-277).
@@ -19,7 +21,7 @@ export interface ConversationHeaderActionsProps {
   readonly onDistill: ((archive: boolean) => Promise<ProjectT3Thread>) | undefined;
 }
 
-/** State badge, distill, pin, archive, T3 link and details toggles of the open conversation. */
+/** State badge, distill, pin, archive, run log, T3 link and details toggles of the open conversation. */
 export function ConversationHeaderActions({
   thread,
   management,
@@ -27,6 +29,8 @@ export function ConversationHeaderActions({
   isRailOpen,
   onToggleRail,
   onOpenDetails,
+  isRunLogOpen,
+  onOpenRunLog,
   onDistill,
 }: ConversationHeaderActionsProps) {
   const isPinned = Boolean(thread.pinnedAt);
@@ -131,6 +135,18 @@ export function ConversationHeaderActions({
           </>
         )}
       </button>
+      {onOpenRunLog && (
+        <button
+          type="button"
+          onClick={onOpenRunLog}
+          aria-haspopup="dialog"
+          aria-expanded={isRunLogOpen ?? false}
+          className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-1 text-2xs text-ink-2 hover:bg-paper-3"
+        >
+          <ScrollText size={ICON_SIZE} aria-hidden="true" />
+          Run log
+        </button>
+      )}
       {link && (
         <a
           href={link}

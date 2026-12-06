@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import type { RunLogEntry, RunLogPage } from "@bitig/core";
-import { fetchRunLogPage } from "../services/run-log";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import type { ProjectT3Thread, RunLogEntry, RunLogPage } from "@bitig/core";
+import {
+  fetchConversationRunLogPage,
+  fetchRunLogPage,
+  type RunLogPageRequest,
+} from "../services/run-log";
 import { useRealtimeEvent } from "./useRealtime";
 
 const LOAD_FAILED_MESSAGE = "Could not load the run log";
+/** Polling interval (ms) while a conversation is working and its run log drawer is open (#BIT-349). */
+export const CONVERSATION_RUN_LOG_POLL_INTERVAL_MS = 4_000;
 
 export interface RunLogState {
   /** Oldest first, one per T3 item position. */
@@ -11,6 +17,8 @@ export interface RunLogState {
   readonly loading: boolean;
   readonly error: string | null;
 }
+
+type RunLogPageFetcher = (options: RunLogPageRequest) => Promise<RunLogPage>;
 
 /** One open run log. Nothing outlives it: aborting the controller stops every request in flight. */
 interface LogSession {
@@ -35,10 +43,10 @@ function mergeEntries(previous: readonly RunLogEntry[], incoming: readonly RunLo
 }
 
 /** Reads every page after the session's cursor, appending each one to the sink. */
-async function readToEnd(taskId: string, session: LogSession, sink: LogSink): Promise<void> {
+async function readToEnd(fetchPage: RunLogPageFetcher, session: LogSession, sink: LogSink): Promise<void> {
   let hasMore = true;
   while (hasMore) {
-    const page: RunLogPage = await fetchRunLogPage(taskId, {
+    const page: RunLogPage = await fetchPage({
       afterPosition: session.cursor,
       signal: session.controller.signal,
     });
@@ -61,12 +69,7 @@ async function readToEnd(taskId: string, session: LogSession, sink: LogSink): Pr
   }
 }
 
-/**
- * A task's run transcript, loaded page by page while the caller is mounted (#BIT-286). It is never
- * stored: unmounting aborts the requests in flight and drops the entries. Each run-activity event
- * fetches what is new since the last page. Mount it only while the drawer is open, keyed by task ID.
- */
-export function useRunLog(taskId: string): RunLogState {
+function useRunLogStream(fetchPage: RunLogPageFetcher): RunLogState & { readonly refreshRef: RefObject<(() => void) | null> } {
   const [entries, setEntries] = useState<readonly RunLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +88,7 @@ export function useRunLog(taskId: string): RunLogState {
     };
     const refresh = (): void => {
       session.queue = session.queue
-        .then(() => readToEnd(taskId, session, sink))
+        .then(() => readToEnd(fetchPage, session, sink))
         .then(
           () => {
             if (session.controller.signal.aborted) return;
@@ -107,7 +110,22 @@ export function useRunLog(taskId: string): RunLogState {
       session.controller.abort();
       refreshRef.current = null;
     };
-  }, [taskId]);
+  }, [fetchPage]);
+
+  return { entries, loading, error, refreshRef };
+}
+
+/**
+ * A task's run transcript, loaded page by page while the caller is mounted (#BIT-286). It is never
+ * stored: unmounting aborts the requests in flight and drops the entries. Each run-activity event
+ * fetches what is new since the last page. Mount it only while the drawer is open, keyed by task ID.
+ */
+export function useRunLog(taskId: string): RunLogState {
+  const fetchPage = useCallback<RunLogPageFetcher>(
+    (options) => fetchRunLogPage(taskId, options),
+    [taskId],
+  );
+  const { entries, loading, error, refreshRef } = useRunLogStream(fetchPage);
 
   useRealtimeEvent((event) => {
     const isThisTask =
@@ -115,6 +133,45 @@ export function useRunLog(taskId: string): RunLogState {
       (event.type === "agent_run.updated" && event.run.taskId === taskId);
     if (isThisTask) refreshRef.current?.();
   });
+
+  return { entries, loading, error };
+}
+
+export type ConversationRunLogTarget = Pick<
+  ProjectT3Thread,
+  "projectId" | "threadId" | "hostId" | "state" | "updatedAt"
+>;
+
+/**
+ * A conversation thread's run transcript, loaded page by page while the caller is mounted (#BIT-349).
+ * Polls for new activity while the conversation is working and refreshes when its state updates.
+ * Mount it only while the drawer is open, keyed by conversation ID.
+ */
+export function useConversationRunLog(thread: ConversationRunLogTarget): RunLogState {
+  const { projectId, threadId, hostId, state, updatedAt } = thread;
+  const fetchPage = useCallback<RunLogPageFetcher>(
+    (options) => fetchConversationRunLogPage(projectId, threadId, { hostId, ...options }),
+    [projectId, threadId, hostId],
+  );
+  const { entries, loading, error, refreshRef } = useRunLogStream(fetchPage);
+  const lastRevisionRef = useRef(`${state}\n${updatedAt}`);
+
+  useEffect(() => {
+    const nextRevision = `${state}\n${updatedAt}`;
+    if (lastRevisionRef.current === nextRevision) return;
+    lastRevisionRef.current = nextRevision;
+    refreshRef.current?.();
+  }, [state, updatedAt, refreshRef]);
+
+  useEffect(() => {
+    if (state !== "working") return;
+    const timer = setInterval(() => {
+      refreshRef.current?.();
+    }, CONVERSATION_RUN_LOG_POLL_INTERVAL_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [state, refreshRef]);
 
   return { entries, loading, error };
 }

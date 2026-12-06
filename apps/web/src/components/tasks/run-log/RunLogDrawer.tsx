@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import type { ChecklistItem, RunLogEntry } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../../domain/time-ago";
-import { useRunLog } from "../../../hooks/useRunLog";
+import {
+  useConversationRunLog,
+  useRunLog,
+  type ConversationRunLogTarget,
+  type RunLogState,
+} from "../../../hooks/useRunLog";
 import { groupRunLog, isCollapsibleKind, type RunLogBlock, type RunLogSection } from "./group-run-log";
 
 const ICON_SIZE = 16;
@@ -13,13 +18,53 @@ export interface RunLogDrawerProps {
   readonly onClose: () => void;
 }
 
+export interface ConversationRunLogDrawerProps {
+  readonly thread: ConversationRunLogTarget;
+  readonly onClose: () => void;
+}
+
 /**
  * The run log (#BIT-286): a task's run transcript grouped by plan step. Mount it only while open;
  * closing it unmounts the hook, which stops every request. A full-screen sheet on small screens,
  * a side panel from `sm` up.
  */
 export function RunLogDrawer({ taskId, checklist, onClose }: RunLogDrawerProps) {
-  const { entries, loading, error } = useRunLog(taskId);
+  const state = useRunLog(taskId);
+  return (
+    <RunLogDrawerShell
+      state={state}
+      checklist={checklist}
+      emptyMessage="This task has no run transcript yet."
+      onClose={onClose}
+    />
+  );
+}
+
+/**
+ * The run log for a conversation thread (#BIT-349). Mount it only while open; closing it unmounts
+ * the hook, which stops every request and polling timer.
+ */
+export function ConversationRunLogDrawer({ thread, onClose }: ConversationRunLogDrawerProps) {
+  const state = useConversationRunLog(thread);
+  return (
+    <RunLogDrawerShell
+      state={state}
+      checklist={undefined}
+      emptyMessage="This conversation has no run transcript yet."
+      onClose={onClose}
+    />
+  );
+}
+
+interface RunLogDrawerShellProps {
+  readonly state: RunLogState;
+  readonly checklist: readonly ChecklistItem[] | undefined;
+  readonly emptyMessage: string;
+  readonly onClose: () => void;
+}
+
+function RunLogDrawerShell({ state, checklist, emptyMessage, onClose }: RunLogDrawerShellProps) {
+  const { entries, loading, error } = state;
   const sections = useMemo(() => groupRunLog(entries, checklist ?? []), [entries, checklist]);
   const [expandedBlocks, setExpandedBlocks] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -67,6 +112,7 @@ export function RunLogDrawer({ taskId, checklist, onClose }: RunLogDrawerProps) 
           sections={sections}
           loading={loading}
           error={error}
+          emptyMessage={emptyMessage}
           expandedBlocks={expandedBlocks}
           onToggleBlock={toggleBlock}
         />
@@ -80,11 +126,20 @@ interface RunLogBodyProps {
   readonly sections: readonly RunLogSection[];
   readonly loading: boolean;
   readonly error: string | null;
+  readonly emptyMessage: string;
   readonly expandedBlocks: ReadonlySet<string>;
   readonly onToggleBlock: (blockKey: string) => void;
 }
 
-function RunLogBody({ entries, sections, loading, error, expandedBlocks, onToggleBlock }: RunLogBodyProps) {
+function RunLogBody({
+  entries,
+  sections,
+  loading,
+  error,
+  emptyMessage,
+  expandedBlocks,
+  onToggleBlock,
+}: RunLogBodyProps) {
   if (error !== null && entries.length === 0) {
     return <p role="alert" className="text-xs text-danger">{error}</p>;
   }
@@ -92,7 +147,7 @@ function RunLogBody({ entries, sections, loading, error, expandedBlocks, onToggl
     return <p role="status" className="text-xs text-ink-3">Loading the run log…</p>;
   }
   if (entries.length === 0) {
-    return <p className="text-xs text-ink-3">This task has no run transcript yet.</p>;
+    return <p className="text-xs text-ink-3">{emptyMessage}</p>;
   }
   return (
     <div className="flex flex-col gap-5">

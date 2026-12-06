@@ -11,7 +11,7 @@ import {
 } from "@bitig/core";
 import { z } from "zod";
 import type { T3McpClient } from "./client";
-import { createActiveT3McpClient, type T3ServiceDeps } from "./service";
+import { createActiveT3McpClient, requireRecordedHostId, type T3ServiceDeps } from "./service";
 
 /** Entries fetched per T3 request; the drawer asks for the next page until T3 reports the end. */
 export const RUN_LOG_PAGE_SIZE = 50;
@@ -70,16 +70,16 @@ export function parseRunLogItems(rawItems: unknown): RunLogEntry[] {
   return entries;
 }
 
-/** One page of a run's thread transcript, read forward from `afterPosition` (exclusive). */
+/** One page of a run or conversation thread transcript, read forward from `afterPosition` (exclusive). */
 export async function readRunLogPage(
   client: Pick<T3McpClient, "withSession">,
-  run: AgentRun,
+  target: Pick<AgentRun, "id" | "threadId">,
   options: { readonly afterPosition?: number | undefined; readonly signal: AbortSignal },
 ): Promise<RunLogPage> {
   return client.withSession(
     async (callTool) => {
       const payload = await callTool("t3_thread_read", {
-        threadId: run.threadId,
+        threadId: target.threadId,
         view: "activity",
         limit: RUN_LOG_PAGE_SIZE,
         maxCharsPerItem: RUN_LOG_TEXT_MAX,
@@ -90,7 +90,7 @@ export async function readRunLogPage(
         typeof payload.nextPosition === "number" && Number.isInteger(payload.nextPosition) && payload.nextPosition >= 0
           ? payload.nextPosition
           : entries.at(-1)?.position ?? null;
-      return { runId: run.id, entries, nextPosition, hasMore: payload.hasMore === true };
+      return { runId: target.id, entries, nextPosition, hasMore: payload.hasMore === true };
     },
     { signal: options.signal, timeoutMs: RUN_LOG_TIMEOUT_MS },
   );
@@ -119,4 +119,42 @@ export async function readTaskRunLogPage(
     now: deps.now?.() ?? Date.now(),
   });
   return readRunLogPage(client, run, options);
+}
+
+/**
+ * A page of a conversation thread's run transcript, read from its originating T3 host on demand
+ * (#BIT-349). Works for project conversations and global conversations without a project (`projectId: null`).
+ */
+export async function readProjectT3ThreadRunLogPage(
+  deps: Pick<T3ServiceDeps, "store" | "storage" | "encryptionKey" | "fetchFn" | "now">,
+  projectId: string | null,
+  threadId: string,
+  options: {
+    readonly hostId?: string | undefined;
+    readonly afterPosition?: number | undefined;
+    readonly signal: AbortSignal;
+  },
+): Promise<RunLogPage> {
+  if (projectId !== null && !(await deps.storage.getProject(projectId, { signal: options.signal }))) {
+    throw new NotFoundError("project", projectId);
+  }
+  const thread = await deps.store.getProjectThread(projectId, threadId, options.hostId);
+  if (!thread) {
+    throw new NotFoundError("t3_thread", threadId);
+  }
+  if (thread.threadId.startsWith("queued:")) {
+    return { runId: null, entries: [], nextPosition: null, hasMore: false };
+  }
+  const targetHostId = requireRecordedHostId(thread.hostId);
+  const client = await createActiveT3McpClient({
+    store: deps.store,
+    encryptionKey: deps.encryptionKey,
+    hostId: targetHostId,
+    fetchFn: deps.fetchFn,
+    now: deps.now?.() ?? Date.now(),
+  });
+  return readRunLogPage(client, thread, {
+    afterPosition: options.afterPosition,
+    signal: options.signal,
+  });
 }

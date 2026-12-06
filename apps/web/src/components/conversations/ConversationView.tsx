@@ -12,6 +12,7 @@ import {
 } from "@bitig/core";
 import { sendProjectT3Message } from "../../services/t3";
 import { T3ModelPicker } from "../tasks/T3ModelPicker";
+import { ConversationRunLogDrawer } from "../tasks/run-log/RunLogDrawer";
 import { ConversationComposer } from "./ConversationComposer";
 import { ConversationHeader } from "./ConversationHeader";
 import { ConversationMessages } from "./ConversationMessages";
@@ -69,6 +70,7 @@ export function ConversationView({
   const [selection, setSelection] = useState<T3ModelSelection | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [isRunLogOpen, setIsRunLogOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const link = safeHttpUrl(thread.link);
@@ -131,10 +133,23 @@ export function ConversationView({
         isRailOpen={isRailOpen}
         onToggleRail={onToggleRail}
         onOpenDetails={onOpenDetails}
+        isRunLogOpen={isRunLogOpen}
+        onOpenRunLog={() => {
+          setIsRunLogOpen(true);
+        }}
         onUpdateThread={onUpdateThread}
         onDistill={onDistill}
         onBack={onBack}
       />
+
+      {isRunLogOpen && (
+        <ConversationRunLogDrawer
+          thread={thread}
+          onClose={() => {
+            setIsRunLogOpen(false);
+          }}
+        />
+      )}
 
       <ConversationSummary thread={thread} />
 

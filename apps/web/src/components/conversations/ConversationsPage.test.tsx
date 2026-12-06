@@ -834,4 +834,118 @@ describe("ConversationsPage (BIT-272)", () => {
       within(activeLinked).getByRole("link", { name: /BIT-168.*Add a full-page task detail view/ }),
     ).toHaveAttribute("href", "/tasks/BIT-168");
   });
+
+  it("opens the Run log drawer from the conversation header, renders grouped entries, and closes cleanly (#BIT-349)", async () => {
+    const thread = makeThread({ hostId: "host-a" });
+    mockReady([thread]);
+    vi.mocked(fetchProjectT3ThreadMessages).mockResolvedValue({
+      thread,
+      messages: [message(0, "user", "Check the environment")],
+      nextPosition: 0,
+      hasMore: false,
+    });
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        Response.json({
+          runId: thread.id,
+          entries: [
+            { position: 0, kind: "user", label: "You", text: "Check the environment", at: TIMESTAMP },
+            { position: 1, kind: "command", label: "Ran command", text: "node -v", at: TIMESTAMP },
+            { position: 2, kind: "command", label: "Ran command", text: "pnpm -v", at: LATER },
+            { position: 3, kind: "assistant", label: "Agent", text: "All versions look good.", at: LATER },
+          ],
+          nextPosition: 3,
+          hasMore: false,
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const user = userEvent.setup();
+      renderPage(THREAD_ROUTE);
+
+      const trigger = await screen.findByRole("button", { name: "Run log" });
+      expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+      await user.click(trigger);
+
+      const drawer = await screen.findByTestId("run-log-drawer");
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      expect(await within(drawer).findByText("All versions look good.")).toBeInTheDocument();
+
+      const commandToggle = within(drawer).getByRole("button", { name: /Ran 2 commands/ });
+      expect(commandToggle).toHaveAttribute("aria-expanded", "false");
+      await user.click(commandToggle);
+      expect(commandToggle).toHaveAttribute("aria-expanded", "true");
+      expect(within(drawer).getByText("node -v")).toBeInTheDocument();
+      expect(within(drawer).getByText("pnpm -v")).toBeInTheDocument();
+
+      const firstInput = fetchMock.mock.calls[0]?.[0];
+      const requestedUrl =
+        firstInput instanceof Request ? firstInput.url : firstInput instanceof URL ? firstInput.href : (firstInput ?? "");
+      expect(requestedUrl).toBe(`/api/t3/projects/${PROJECT.id}/threads/${thread.threadId}/run-log?hostId=host-a`);
+
+      await user.click(within(drawer).getByRole("button", { name: "Close run log" }));
+      expect(screen.queryByTestId("run-log-drawer")).toBeNull();
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("opens the Run log drawer for a project-less conversation and shows the empty state (#BIT-349)", async () => {
+    const ideaThread: ProjectT3Thread = {
+      id: THREAD_ID,
+      t3ProjectId: "t3-ideas",
+      threadId: "idea-thread-1",
+      hostId: "host-ideas",
+      title: "Check the environment",
+      link: "https://t3.example/threads/idea-thread-1",
+      state: "finished",
+      model: "claude-opus-5-5",
+      workspaceStrategy: "root",
+      startedAt: TIMESTAMP,
+      updatedAt: TIMESTAMP,
+    };
+    mockReady([]);
+    vi.mocked(fetchIdeaT3Threads).mockResolvedValue({ threads: [ideaThread], projectIds: [] });
+    vi.mocked(fetchProjectT3ThreadMessages).mockResolvedValue({
+      thread: ideaThread,
+      messages: [],
+      nextPosition: null,
+      hasMore: false,
+    });
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        Response.json({
+          runId: ideaThread.id,
+          entries: [],
+          nextPosition: null,
+          hasMore: false,
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const user = userEvent.setup();
+      renderPage({ name: "conversations", threadId: ideaThread.id });
+
+      await user.click(await screen.findByRole("button", { name: "Run log" }));
+
+      const drawer = await screen.findByTestId("run-log-drawer");
+      expect(await within(drawer).findByText("This conversation has no run transcript yet.")).toBeInTheDocument();
+      const firstInput = fetchMock.mock.calls[0]?.[0];
+      const requestedUrl =
+        firstInput instanceof Request ? firstInput.url : firstInput instanceof URL ? firstInput.href : (firstInput ?? "");
+      expect(requestedUrl).toBe("/api/t3/threads/idea-thread-1/run-log?hostId=host-ideas");
+
+      await user.keyboard("{Escape}");
+      expect(screen.queryByTestId("run-log-drawer")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

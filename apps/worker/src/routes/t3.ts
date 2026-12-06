@@ -43,6 +43,7 @@ import { T3McpError, T3OAuthError, exchangeT3OAuthCode, startT3OAuthFlow } from 
 import { encryptT3Token } from "../t3/crypto";
 import { listAndWatchT3Runs } from "../t3/activity-runs";
 import { stopTaskRunWithMilestone } from "../t3/run-controls";
+import { readProjectT3ThreadRunLogPage } from "../t3/run-log";
 import {
   HostFolderError,
   checkHostFolder,
@@ -333,6 +334,35 @@ function readActor(c: Context<AppEnv>): string {
   return c.req.header("X-Bitig-Actor") ?? c.req.header("X-Bitig-Agent") ?? "you";
 }
 
+function parseAfterPositionQuery(
+  c: Context<AppEnv>,
+): { readonly ok: true; readonly afterPosition: number | undefined } | { readonly ok: false; readonly response: Response } {
+  const rawAfter = c.req.query("after")?.trim();
+  if (rawAfter === undefined || rawAfter === "") {
+    return { ok: true, afterPosition: undefined };
+  }
+  if (!/^\d+$/u.test(rawAfter)) {
+    return {
+      ok: false,
+      response: c.json(
+        { error: "validation_error", message: "Query parameter 'after' must be a non-negative integer" },
+        HTTP_BAD_REQUEST,
+      ),
+    };
+  }
+  const afterPosition = Number(rawAfter);
+  if (!Number.isSafeInteger(afterPosition)) {
+    return {
+      ok: false,
+      response: c.json(
+        { error: "validation_error", message: "Query parameter 'after' must be a non-negative integer" },
+        HTTP_BAD_REQUEST,
+      ),
+    };
+  }
+  return { ok: true, afterPosition };
+}
+
 /**
  * Routes on one conversation, mounted for project threads and for conversations without a project
  * (#BIT-277); a missing `:projectId` selects the latter.
@@ -371,31 +401,38 @@ const conversationRouter = new Hono<AppEnv>()
     }
   })
   .get("/:threadId/messages", async (c) => {
-    const rawAfter = c.req.query("after")?.trim();
-    let afterPosition: number | undefined;
-    if (rawAfter !== undefined && rawAfter !== "") {
-      if (!/^\d+$/u.test(rawAfter)) {
-        return c.json(
-          { error: "validation_error", message: "Query parameter 'after' must be a non-negative integer" },
-          HTTP_BAD_REQUEST,
-        );
-      }
-      afterPosition = Number(rawAfter);
-      if (!Number.isSafeInteger(afterPosition)) {
-        return c.json(
-          { error: "validation_error", message: "Query parameter 'after' must be a non-negative integer" },
-          HTTP_BAD_REQUEST,
-        );
-      }
-    }
+    const parsedAfter = parseAfterPositionQuery(c);
+    if (!parsedAfter.ok) return parsedAfter.response;
     try {
       const result = await readProjectT3ThreadMessages(
         buildServiceDeps(c),
         c.req.param("projectId") ?? null,
         c.req.param("threadId"),
-        { hostId: readHostIdQuery(c.req.query("hostId")), ...(afterPosition !== undefined ? { afterPosition } : {}) },
+        {
+          hostId: readHostIdQuery(c.req.query("hostId")),
+          ...(parsedAfter.afterPosition !== undefined ? { afterPosition: parsedAfter.afterPosition } : {}),
+        },
       );
       return c.json(result);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
+  .get("/:threadId/run-log", async (c) => {
+    const parsedAfter = parseAfterPositionQuery(c);
+    if (!parsedAfter.ok) return parsedAfter.response;
+    try {
+      const page = await readProjectT3ThreadRunLogPage(
+        buildServiceDeps(c),
+        c.req.param("projectId") ?? null,
+        c.req.param("threadId"),
+        {
+          hostId: readHostIdQuery(c.req.query("hostId")),
+          ...(parsedAfter.afterPosition !== undefined ? { afterPosition: parsedAfter.afterPosition } : {}),
+          signal: c.req.raw.signal,
+        },
+      );
+      return c.json(page);
     } catch (err) {
       return handleT3RouteError(err, c);
     }
