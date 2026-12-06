@@ -7,6 +7,34 @@ export type RunProfileRouterCreation =
   | { readonly ok: true; readonly router: RunProfileRouter }
   | { readonly ok: false; readonly failure: RunProfileSuggestionFailure };
 
+type AiRouterRecord = NonNullable<Awaited<ReturnType<T3D1Store["getAiRouterSettingsRecord"]>>>;
+
+function creationFailed(
+  reason: "decrypt_failed" | "store_unavailable" | "router_disabled" | "no_token" | "not_configured",
+): RunProfileRouterCreation {
+  return { ok: false, failure: { reason } };
+}
+
+async function createRouterFromRecord(
+  record: AiRouterRecord,
+  deps: Pick<T3ServiceDeps, "encryptionKey" | "fetchFn">,
+): Promise<RunProfileRouterCreation> {
+  const { baseUrl, model, apiStyle, enabled, encryptedApiToken: ciphertext, tokenIv: iv } = record;
+  if (!ciphertext || !iv) return creationFailed("no_token");
+  if (!baseUrl.trim() || !model.trim()) return creationFailed("not_configured");
+
+  let apiToken: string;
+  try {
+    apiToken = await decryptT3Token({ ciphertext, iv }, deps.encryptionKey);
+  } catch {
+    return creationFailed("decrypt_failed");
+  }
+  if (!apiToken.trim()) return creationFailed("no_token");
+
+  const { fetchFn } = deps;
+  return { ok: true, router: new HttpRunProfileRouter({ baseUrl, model, apiToken, apiStyle, enabled, fetchFn }) };
+}
+
 /**
  * Builds the organisation's AI router, or reports why there is none (#BIT-208).
  * The API token is decrypted here and never included in the failure.
@@ -18,49 +46,13 @@ export async function createOrgRunProfileRouter(
     return { ok: true, router: deps.runProfileRouter };
   }
   if (!deps.encryptionKey) {
-    return { ok: false, failure: { reason: "decrypt_failed" } };
+    return creationFailed("decrypt_failed");
   }
-  let record: Awaited<ReturnType<T3D1Store["getAiRouterSettingsRecord"]>>;
+  let record: AiRouterRecord | undefined;
   try {
     record = await deps.store.getAiRouterSettingsRecord();
   } catch {
-    return { ok: false, failure: { reason: "store_unavailable" } };
+    return creationFailed("store_unavailable");
   }
-  if (!record?.enabled) {
-    return { ok: false, failure: { reason: "router_disabled" } };
-  }
-  if (!record.encryptedApiToken || !record.tokenIv) {
-    return { ok: false, failure: { reason: "no_token" } };
-  }
-  if (!record.baseUrl.trim() || !record.model.trim()) {
-    return { ok: false, failure: { reason: "not_configured" } };
-  }
-
-  let apiToken: string;
-  try {
-    apiToken = await decryptT3Token(
-      {
-        ciphertext: record.encryptedApiToken,
-        iv: record.tokenIv,
-      },
-      deps.encryptionKey,
-    );
-  } catch {
-    return { ok: false, failure: { reason: "decrypt_failed" } };
-  }
-  if (!apiToken.trim()) {
-    return { ok: false, failure: { reason: "no_token" } };
-  }
-
-  return {
-    ok: true,
-    router: new HttpRunProfileRouter({
-      baseUrl: record.baseUrl,
-      model: record.model,
-      apiToken,
-      apiStyle: record.apiStyle,
-      enabled: record.enabled,
-      fetchFn: deps.fetchFn,
-    }),
-  };
+  return record?.enabled ? createRouterFromRecord(record, deps) : creationFailed("router_disabled");
 }

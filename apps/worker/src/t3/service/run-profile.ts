@@ -5,14 +5,16 @@ import {
   type RunLevel,
   type TaskRunProfile,
 } from "@bitig/core";
-import type { T3ServiceDeps } from "./deps";
-import { resolveNextLevelUpForTask } from "./live-status";
+import { currentTime, type T3ServiceDeps } from "./deps";
 import { resolveTaskLaunchRunSelection } from "./run-selection";
+import { resolveNextLevelUpForTask } from "./next-steps";
+import { isAiRouterConfigured } from "../router/settings";
+import { omitFalsy } from "../records";
 
 export async function resolveTaskRunProfileWithSelection(
   deps: Pick<T3ServiceDeps, "store" | "storage" | "now">,
   taskRef: string,
-  options?: { readonly hostId?: string | undefined },
+  { hostId }: { readonly hostId?: string | undefined } = {},
 ): Promise<{
   readonly profile: TaskRunProfile | null;
   readonly resolved: ResolvedRunSelection;
@@ -30,8 +32,8 @@ export async function resolveTaskRunProfileWithSelection(
     deps.store.getAgentRunByTaskId(task.id).catch(() => undefined),
     deps.store.getAiRouterSettings().catch(() => undefined),
   ]);
-  const targetHostId = options?.hostId ?? existingRun?.hostId ?? mapping?.hostId;
-  const now = deps.now ? deps.now() : Date.now();
+  const targetHostId = hostId ?? existingRun?.hostId ?? mapping?.hostId;
+  const now = currentTime(deps);
   const [resolved, nextLevel] = await Promise.all([
     resolveTaskLaunchRunSelection(deps, {
       taskId: task.id,
@@ -39,19 +41,12 @@ export async function resolveTaskRunProfileWithSelection(
       hostId: targetHostId,
       now,
     }),
-    resolveNextLevelUpForTask(deps, task.id, existingRun ?? null, targetHostId),
+    resolveNextLevelUpForTask(deps, task.id, existingRun ?? null, { hostId: targetHostId }),
   ]);
-  const routerEnabled = Boolean(
-    routerSettings &&
-      routerSettings.enabled &&
-      routerSettings.baseUrl.trim().length > 0 &&
-      routerSettings.model.trim().length > 0 &&
-      routerSettings.hasToken,
-  );
   return {
     profile: profile ?? null,
     resolved,
-    ...(nextLevel ? { nextLevelUp: nextLevel } : {}),
-    routerEnabled,
+    ...omitFalsy({ nextLevelUp: nextLevel }),
+    routerEnabled: routerSettings !== undefined && isAiRouterConfigured(routerSettings),
   };
 }

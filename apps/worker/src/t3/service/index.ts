@@ -73,8 +73,8 @@ export {
   resolveEffectiveHierarchyMode,
   assertHierarchyMutationAllowed,
   getLegacyHierarchyInventory,
-  importExplicitHierarchy,
 } from "./hierarchy";
+export { importExplicitHierarchy } from "./hierarchy-import";
 export { FailoverConflictError } from "../../failover/continue";
 export { T3ModelSwitchConflictError } from "../runtime";
 export {

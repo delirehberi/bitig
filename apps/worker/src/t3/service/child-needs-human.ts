@@ -1,53 +1,148 @@
-import {
-  type AgentRunChild,
-  type AgentRunState,
-  formatT3PendingQuestionsNeedsHuman,
-  isActiveAgentRunState,
-  type T3PendingQuestion,
-  type Task,
-} from "@bitig/core";
+import { type AgentRun, type AgentRunChild, isActiveAgentRunState, type Task } from "@bitig/core";
 import { ignoreMissingT3Table } from "../provider-availability";
-import { recordRunMilestones } from "../run-milestones";
-import { handBackNeedsHumanChildTask } from "./child-handback";
 import { FINISHED_TASK_STATUSES } from "./child-state";
-import { publishRunChild, type T3ServiceDeps } from "./deps";
-import { syncParentWaitingSubagentState } from "./umbrella-parent";
 import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
+import { currentTime, publishRunChild, type T3ServiceDeps } from "./deps";
+import { syncParentWaitingSubagentState } from "./umbrella-parent";
+
+/** IDs of the umbrella's children, by explicit parent link or by a recorded child session. */
+async function listOtherChildren(
+  deps: T3ServiceDeps,
+  parentTask: Task,
+  excludedChildId: string,
+): Promise<{ readonly ids: ReadonlySet<string>; readonly taskById: ReadonlyMap<string, Task> }> {
+  const [projectTasks, runChildren] = await Promise.all([
+    deps.storage.getTasks({ projectId: parentTask.projectId }),
+    ignoreMissingT3Table(deps.store.listAgentRunChildren(parentTask.id), []),
+  ]);
+  const ids = new Set([
+    ...projectTasks.filter((task) => task.parentId === parentTask.id).map((task) => task.id),
+    ...runChildren.map((row) => row.childTaskId),
+  ]);
+  ids.delete(parentTask.id);
+  ids.delete(excludedChildId);
+  return { ids, taskById: new Map(projectTasks.map((task) => [task.id, task])) };
+}
+
+/** Whether the run waits on an approval gate or an interactive T3 question. */
+function runWaitsOnPerson(run: AgentRun | undefined): boolean {
+  return run?.awaitingApproval !== undefined || run?.state === "waiting_for_approval";
+}
+
+function readRun(deps: T3ServiceDeps, taskId: string): Promise<AgentRun | undefined> {
+  return ignoreMissingT3Table(deps.store.getAgentRunByTaskId(taskId), undefined);
+}
 
 async function hasOtherOpenChildNeedingHuman(
   deps: T3ServiceDeps,
   parentTask: Task,
   resolvedChildId: string,
 ): Promise<boolean> {
-  const [projectTasks, runChildren] = await Promise.all([
-    deps.storage.getTasks({ projectId: parentTask.projectId }),
-    ignoreMissingT3Table(deps.store.listAgentRunChildren(parentTask.id), []),
-  ]);
-  const childIds = new Set<string>();
-  const taskById = new Map<string, Task>();
-  for (const task of projectTasks) {
-    taskById.set(task.id, task);
-    if (task.parentId === parentTask.id && task.id !== parentTask.id) {
-      childIds.add(task.id);
-    }
-  }
-  for (const row of runChildren) {
-    if (row.childTaskId !== parentTask.id) {
-      childIds.add(row.childTaskId);
-    }
-  }
-  childIds.delete(resolvedChildId);
-
-  for (const siblingId of childIds) {
+  const { ids, taskById } = await listOtherChildren(deps, parentTask, resolvedChildId);
+  for (const siblingId of ids) {
     const sibling = taskById.get(siblingId) ?? (await deps.storage.getTask(siblingId));
     if (!sibling || FINISHED_TASK_STATUSES.has(sibling.status)) continue;
     if (sibling.needsHuman !== undefined) return true;
-    const siblingRun = await ignoreMissingT3Table(deps.store.getAgentRunByTaskId(sibling.id), undefined);
-    if (siblingRun?.awaitingApproval !== undefined || siblingRun?.state === "waiting_for_approval") {
-      return true;
-    }
+    if (runWaitsOnPerson(await readRun(deps, sibling.id))) return true;
   }
   return false;
+}
+
+/** A child that no longer needs a person, with everything that links it to umbrella tasks. */
+interface ResolvedChild {
+  readonly id: string;
+  readonly task: Task | null;
+  readonly run: AgentRun | undefined;
+  /** `agent_run_children` rows by umbrella task ID; umbrella tasks linked in another way have no row. */
+  readonly rowByParentId: ReadonlyMap<string, AgentRunChild | undefined>;
+}
+
+/** Loads the child, or resolves `undefined` when it still needs a person. */
+async function loadResolvedChild(deps: T3ServiceDeps, id: string): Promise<ResolvedChild | undefined> {
+  const [task, run, rows] = await Promise.all([
+    deps.storage.getTask(id),
+    readRun(deps, id),
+    ignoreMissingT3Table(deps.store.listAgentRunParentsForChild(id), []),
+  ]);
+  if (task && !FINISHED_TASK_STATUSES.has(task.status) && task.needsHuman !== undefined) return undefined;
+
+  const rowByParentId = new Map<string, AgentRunChild | undefined>(rows.map((row) => [row.parentTaskId, row]));
+  for (const parentId of [run?.parentTaskId, task?.parentId]) {
+    if (parentId && !rowByParentId.has(parentId)) rowByParentId.set(parentId, undefined);
+  }
+  rowByParentId.delete(id);
+  return { id, task, run, rowByParentId };
+}
+
+function isWorkingAgain({ task, run }: ResolvedChild): boolean {
+  if (!task || FINISHED_TASK_STATUSES.has(task.status)) return false;
+  return run !== undefined && isActiveAgentRunState(run.state) && !runWaitsOnPerson(run);
+}
+
+/** Whether the umbrella run can wait on its child again instead of staying idle. */
+function canWaitAgain(parentRun: AgentRun): boolean {
+  if (parentRun.state === "waiting_subagent") return true;
+  return parentRun.state === "finished" && !parentRun.pauseRequested && parentRun.awaitingApproval === undefined;
+}
+
+/** Marks the child as running again under its umbrella run. Resolves to whether it did. */
+async function restoreRunningChild(
+  deps: T3ServiceDeps,
+  child: ResolvedChild,
+  parentRun: AgentRun | undefined,
+  now: number,
+): Promise<boolean> {
+  if (!parentRun || !isWorkingAgain(child)) return false;
+  const parentTaskId = parentRun.taskId;
+  if (child.rowByParentId.get(parentTaskId)?.state !== "needs_human") return false;
+  const waitAgain = canWaitAgain(parentRun);
+  if (!waitAgain && parentRun.state !== "working") return false;
+
+  const restored = await deps.store.updateAgentRunChild(parentTaskId, child.id, {
+    state: "running",
+    finishedAt: null,
+    now,
+  });
+  await publishRunChild(deps, restored);
+  if (waitAgain) await syncParentWaitingSubagentState(deps, parentTaskId, now);
+  return true;
+}
+
+/** An umbrella task in another project only counts when a child session links the two. */
+function isLinkedParent(child: ResolvedChild, parentTask: Task): boolean {
+  if (child.rowByParentId.get(parentTask.id) || child.run?.parentTaskId === parentTask.id) return true;
+  return !child.task || child.task.projectId === parentTask.projectId;
+}
+
+/** Reconciles one umbrella task, then its own umbrella tasks when it stopped asking for a person. */
+async function reconcileParent(
+  deps: T3ServiceDeps,
+  child: ResolvedChild,
+  parentTaskId: string,
+  context: { readonly actor: string; readonly now: number; readonly visited: Set<string> },
+): Promise<{ clearedParentIds: string[]; restoredParentIds: string[] }> {
+  const [parentTask, parentRun] = await Promise.all([
+    deps.storage.getTask(parentTaskId),
+    readRun(deps, parentTaskId),
+  ]);
+  if (!parentTask || FINISHED_TASK_STATUSES.has(parentTask.status) || !isLinkedParent(child, parentTask)) {
+    return { clearedParentIds: [], restoredParentIds: [] };
+  }
+
+  const restored = await restoreRunningChild(deps, child, parentRun, context.now);
+  const restoredParentIds = restored ? [parentTaskId] : [];
+  const nothingToClear =
+    parentTask.needsHuman === undefined ||
+    runWaitsOnPerson(parentRun) ||
+    (await hasOtherOpenChildNeedingHuman(deps, parentTask, child.id));
+  if (nothingToClear) return { clearedParentIds: [], restoredParentIds };
+
+  await deps.storage.updateTask(parentTask.id, { needsHuman: null }, { actor: context.actor });
+  const nested = await reconcileUmbrellaAfterChildNeedsHumanResolved(deps, parentTask.id, context);
+  return {
+    clearedParentIds: [parentTask.id, ...nested.clearedParentIds],
+    restoredParentIds: [...restoredParentIds, ...nested.restoredParentIds],
+  };
 }
 
 /**
@@ -63,181 +158,24 @@ async function hasOtherOpenChildNeedingHuman(
 export async function reconcileUmbrellaAfterChildNeedsHumanResolved(
   deps: T3ServiceDeps,
   childTaskId: string,
-  options?: {
+  options: {
     actor?: string | undefined;
     now?: number | undefined;
     visited?: Set<string> | undefined;
-  },
+  } = {},
 ): Promise<{ clearedParentIds: string[]; restoredParentIds: string[] }> {
-  const visited = options?.visited ?? new Set<string>();
-  if (visited.has(childTaskId)) {
-    return { clearedParentIds: [], restoredParentIds: [] };
-  }
-  visited.add(childTaskId);
-
-  const now = options?.now ?? (deps.now ? deps.now() : Date.now());
-  const actor = options?.actor ?? T3_BITIG_COMMENT_AUTHOR;
-  const [child, childRun, parentRows] = await Promise.all([
-    deps.storage.getTask(childTaskId),
-    ignoreMissingT3Table(deps.store.getAgentRunByTaskId(childTaskId), undefined),
-    ignoreMissingT3Table(deps.store.listAgentRunParentsForChild(childTaskId), []),
-  ]);
-
-  const childFinished = !child || FINISHED_TASK_STATUSES.has(child.status);
-  if (!childFinished && child.needsHuman !== undefined) {
-    return { clearedParentIds: [], restoredParentIds: [] };
-  }
-
-  const parentRowByParentId = new Map<string, AgentRunChild>();
-  const parentIds = new Set<string>();
-  for (const row of parentRows) {
-    if (row.parentTaskId !== childTaskId) {
-      parentRowByParentId.set(row.parentTaskId, row);
-      parentIds.add(row.parentTaskId);
-    }
-  }
-  if (childRun?.parentTaskId && childRun.parentTaskId !== childTaskId) {
-    parentIds.add(childRun.parentTaskId);
-  }
-  if (child?.parentId && child.parentId !== childTaskId) {
-    parentIds.add(child.parentId);
-  }
-  if (parentIds.size === 0) {
-    return { clearedParentIds: [], restoredParentIds: [] };
-  }
-
-  const childActive =
-    !childFinished &&
-    childRun !== undefined &&
-    isActiveAgentRunState(childRun.state) &&
-    childRun.state !== "waiting_for_approval" &&
-    childRun.awaitingApproval === undefined;
-
+  const { visited = new Set<string>(), actor = T3_BITIG_COMMENT_AUTHOR, now = currentTime(deps) } = options;
   const clearedParentIds: string[] = [];
   const restoredParentIds: string[] = [];
+  if (visited.has(childTaskId)) return { clearedParentIds, restoredParentIds };
+  visited.add(childTaskId);
 
-  for (const parentTaskId of parentIds) {
-    const [parentTask, parentRun] = await Promise.all([
-      deps.storage.getTask(parentTaskId),
-      ignoreMissingT3Table(deps.store.getAgentRunByTaskId(parentTaskId), undefined),
-    ]);
-    if (!parentTask || FINISHED_TASK_STATUSES.has(parentTask.status)) continue;
-
-    const parentRow = parentRowByParentId.get(parentTaskId);
-    const linkedByRun = parentRow !== undefined || childRun?.parentTaskId === parentTaskId;
-    if (!linkedByRun && child && parentTask.projectId !== child.projectId) continue;
-
-    if (childActive && parentRow?.state === "needs_human") {
-      const canSyncWaiting =
-        parentRun?.state === "waiting_subagent" ||
-        (parentRun?.state === "finished" &&
-          !parentRun.pauseRequested &&
-          parentRun.awaitingApproval === undefined);
-      const canRestoreChildRow = canSyncWaiting || parentRun?.state === "working";
-      if (canRestoreChildRow) {
-        const restored = await deps.store.updateAgentRunChild(parentTaskId, childTaskId, {
-          state: "running",
-          finishedAt: null,
-          now,
-        });
-        await publishRunChild(deps, restored);
-        if (canSyncWaiting) {
-          await syncParentWaitingSubagentState(deps, parentTaskId, now);
-        }
-        restoredParentIds.push(parentTaskId);
-      }
-    }
-
-    const parentHasOwnGate =
-      parentRun?.awaitingApproval !== undefined || parentRun?.state === "waiting_for_approval";
-    if (parentTask.needsHuman !== undefined && !parentHasOwnGate) {
-      const otherChildNeedsHuman = await hasOtherOpenChildNeedingHuman(deps, parentTask, childTaskId);
-      if (!otherChildNeedsHuman) {
-        await deps.storage.updateTask(parentTask.id, { needsHuman: null }, { actor });
-        clearedParentIds.push(parentTask.id);
-        const nested = await reconcileUmbrellaAfterChildNeedsHumanResolved(deps, parentTask.id, {
-          actor,
-          now,
-          visited,
-        });
-        clearedParentIds.push(...nested.clearedParentIds);
-        restoredParentIds.push(...nested.restoredParentIds);
-      }
-    }
+  const child = await loadResolvedChild(deps, childTaskId);
+  if (!child) return { clearedParentIds, restoredParentIds };
+  for (const parentTaskId of child.rowByParentId.keys()) {
+    const reconciled = await reconcileParent(deps, child, parentTaskId, { actor, now, visited });
+    clearedParentIds.push(...reconciled.clearedParentIds);
+    restoredParentIds.push(...reconciled.restoredParentIds);
   }
-
   return { clearedParentIds, restoredParentIds };
-}
-
-/**
- * Syncs interactive T3 pending questions into `task.needsHuman` so Bitig surfaces them on the
- * board, in Needs you, in realtime/notifications, in work queues, and in umbrella batches without
- * anyone opening the task (#BIT-255). Only sets `needsHuman` when T3 returns interactive questions
- * (leaving non-question approval prompts untouched), and only auto-clears `needsHuman` on an
- * external T3 resume (`waiting_for_approval` -> `working`) when Bitig itself authored it.
- */
-export async function syncPendingRequestNeedsHuman(
-  deps: T3ServiceDeps,
-  input: {
-    taskId: string;
-    previousState: AgentRunState;
-    nextState: AgentRunState;
-    pendingQuestions?: readonly T3PendingQuestion[] | undefined;
-    existingTask?: Task | undefined;
-    now: number;
-  },
-): Promise<{ task?: Task | undefined; changed: boolean }> {
-  const task = input.existingTask ?? (await deps.storage.getTask(input.taskId));
-  if (!task || FINISHED_TASK_STATUSES.has(task.status)) {
-    return { task: task ?? undefined, changed: false };
-  }
-
-  if (input.nextState === "waiting_for_approval") {
-    const formatted = formatT3PendingQuestionsNeedsHuman(input.pendingQuestions ?? []);
-    if (!formatted || task.needsHuman === formatted) {
-      return { task, changed: false };
-    }
-    const updatedTask = await deps.storage.updateTask(
-      task.id,
-      { needsHuman: formatted },
-      { actor: T3_BITIG_COMMENT_AUTHOR },
-    );
-    try {
-      await handBackNeedsHumanChildTask(deps, updatedTask.id);
-    } catch (error) {
-      console.error("handing a child task with a T3 pending question back to its umbrella failed", {
-        taskId: updatedTask.id,
-        error,
-      });
-    }
-    await recordRunMilestones(deps, updatedTask.id, [{ kind: "question", question: formatted }]);
-    return { task: updatedTask, changed: true };
-  }
-
-  if (
-    input.previousState === "waiting_for_approval" &&
-    input.nextState === "working" &&
-    task.needsHuman !== undefined &&
-    task.updatedBy === T3_BITIG_COMMENT_AUTHOR
-  ) {
-    const updatedTask = await deps.storage.updateTask(
-      task.id,
-      { needsHuman: null },
-      { actor: T3_BITIG_COMMENT_AUTHOR },
-    );
-    try {
-      await reconcileUmbrellaAfterChildNeedsHumanResolved(deps, updatedTask.id, {
-        actor: T3_BITIG_COMMENT_AUTHOR,
-        now: input.now,
-      });
-    } catch (error) {
-      console.error("reconciling umbrella after external pending request answer failed", {
-        taskId: updatedTask.id,
-        error,
-      });
-    }
-    return { task: updatedTask, changed: true };
-  }
-
-  return { task, changed: false };
 }

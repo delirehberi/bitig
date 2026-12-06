@@ -1,21 +1,52 @@
 import {
   deriveLiveAgentRunState,
   deriveProjectT3ShortTitle,
-  NotFoundError,
   PROJECT_T3_MESSAGE_MAX_CHARS,
   PROJECT_T3_MESSAGES_PAGE_LIMIT,
+  type ProjectT3Thread,
   type ProjectT3ThreadMessagesResponse,
+  type T3ThreadMessage,
 } from "@bitig/core";
-import { createActiveT3McpClient } from "./connection";
-import type { T3ServiceDeps } from "./deps";
-import { resolveOriginatingProjectThreadHostId } from "./originating-host";
+import { currentTime, requireRecordedHostId, type T3ServiceDeps } from "./deps";
 import { captureProjectDraft } from "./project-draft";
 import { captureDistillResult } from "./project-thread-distill";
-import { requireThreadProject } from "./project-thread-scope";
+import type { T3ThreadMessagesReadout } from "../client/messages";
+import { omitFalsy } from "../records";
+import { connectT3Host } from "./connection";
+import { requireProjectThread } from "./project-thread-scope";
 
 export interface ReadProjectT3ThreadMessagesOptions {
   readonly hostId?: string | undefined;
   readonly afterPosition?: number | undefined;
+}
+
+async function syncThreadState(
+  deps: T3ServiceDeps,
+  thread: ProjectT3Thread,
+  readout: T3ThreadMessagesReadout,
+  now: number,
+): Promise<ProjectT3Thread> {
+  if (!readout.thread && readout.recentRuns.length === 0) return thread;
+  const state = deriveLiveAgentRunState({ thread: readout.thread, recentRuns: readout.recentRuns });
+  if (state === thread.state) return thread;
+  const { projectId = null, threadId, hostId } = thread;
+  return (await deps.store.updateProjectThreadState(projectId, threadId, { hostId, state, now })) ?? thread;
+}
+
+/** Shortens an automatic title once the agent's first reply is complete. */
+async function syncAutoTitle(
+  deps: T3ServiceDeps,
+  thread: ProjectT3Thread,
+  messages: readonly T3ThreadMessage[],
+): Promise<ProjectT3Thread> {
+  const isAutoTitle = (thread.titleSource ?? "auto") === "auto";
+  if (!isAutoTitle || thread.state === "working" || thread.state === "queued") return thread;
+  const firstReply = messages.find((message) => message.role === "assistant" && message.text.trim().length > 0);
+  if (!firstReply) return thread;
+  const title = deriveProjectT3ShortTitle({ promptOrTitle: thread.title, assistantReply: firstReply.text });
+  if (title === thread.title) return thread;
+  const { projectId = null, threadId, hostId } = thread;
+  return (await deps.store.updateProjectThread(projectId, threadId, { hostId, title })) ?? thread;
 }
 
 /**
@@ -29,21 +60,11 @@ export async function readProjectT3ThreadMessages(
   threadId: string,
   options: ReadProjectT3ThreadMessagesOptions = {},
 ): Promise<ProjectT3ThreadMessagesResponse> {
-  await requireThreadProject(deps.storage, projectId);
-  const existing = await deps.store.getProjectThread(projectId, threadId, options.hostId);
-  if (!existing) {
-    throw new NotFoundError("t3_thread", threadId);
-  }
+  const existing = await requireProjectThread(deps, projectId, threadId, options.hostId);
 
-  const now = deps.now ? deps.now() : Date.now();
-  const targetHostId = await resolveOriginatingProjectThreadHostId(deps, projectId, existing);
-  const mcpClient = await createActiveT3McpClient({
-    store: deps.store,
-    encryptionKey: deps.encryptionKey,
-    hostId: targetHostId,
-    fetchFn: deps.fetchFn,
-    now,
-  });
+  const now = currentTime(deps);
+  const targetHostId = requireRecordedHostId(existing.hostId);
+  const mcpClient = await connectT3Host(deps, targetHostId, now);
 
   const readout = await mcpClient.readThreadMessages(existing.threadId, {
     afterPosition: options.afterPosition,
@@ -51,60 +72,18 @@ export async function readProjectT3ThreadMessages(
     maxCharsPerItem: PROJECT_T3_MESSAGE_MAX_CHARS,
   });
 
-  let thread = existing;
-  if (readout.thread || readout.recentRuns.length > 0) {
-    const nextState = deriveLiveAgentRunState({
-      thread: readout.thread,
-      recentRuns: readout.recentRuns,
-    });
-    if (nextState !== existing.state) {
-      thread =
-        (await deps.store.updateProjectThreadState(projectId, existing.threadId, {
-          hostId: targetHostId,
-          state: nextState,
-          now,
-        })) ?? existing;
-    }
-  }
-
-  if (
-    (thread.titleSource ?? "auto") === "auto" &&
-    thread.state !== "working" &&
-    thread.state !== "queued"
-  ) {
-    const firstAssistant = readout.messages.find(
-      (message) => message.role === "assistant" && message.text.trim().length > 0,
-    );
-    if (firstAssistant) {
-      const nextTitle = deriveProjectT3ShortTitle({
-        promptOrTitle: thread.title,
-        assistantReply: firstAssistant.text,
-      });
-      if (nextTitle !== thread.title) {
-        thread =
-          (await deps.store.updateProjectThread(projectId, existing.threadId, {
-            hostId: targetHostId,
-            title: nextTitle,
-          })) ?? thread;
-      }
-    }
-  }
-
-  thread =
+  const { messages, stopReason, nextPosition, hasMore } = readout;
+  const synced = await syncAutoTitle(deps, await syncThreadState(deps, existing, readout, now), messages);
+  const thread =
     projectId === null
-      ? await captureProjectDraft(deps, thread, readout.messages)
-      : await captureDistillResult(deps, projectId, thread, readout.messages, targetHostId);
-
-  const threadWithReason =
-    readout.stopReason && (thread.state === "failed" || thread.state === "stopped")
-      ? { ...thread, stopReason: readout.stopReason }
-      : thread;
-
+      ? await captureProjectDraft(deps, synced, messages)
+      : await captureDistillResult(deps, synced, messages, { projectId, hostId: targetHostId });
+  const isStopped = thread.state === "failed" || thread.state === "stopped";
   return {
-    thread: threadWithReason,
-    messages: readout.messages,
-    nextPosition: readout.nextPosition,
-    hasMore: readout.hasMore,
-    ...(readout.stopReason ? { stopReason: readout.stopReason } : {}),
+    thread: isStopped ? { ...thread, ...omitFalsy({ stopReason }) } : thread,
+    messages,
+    nextPosition,
+    hasMore,
+    ...omitFalsy({ stopReason }),
   };
 }

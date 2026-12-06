@@ -5,15 +5,17 @@ import {
   DEFAULT_PROJECT_T3_THREAD_MODE,
   DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY,
   defaultIdGenerator,
+  type Project,
   type ProjectT3Thread,
   type ProjectT3ThreadMode,
   type T3ModelSelection,
   type T3WorkspaceStrategy,
 } from "@bitig/core";
 import { decisionNoteKnowledgeProvider, loadProjectPlanningContext } from "../planning-context";
-import { resolveActiveT3ConnectionAndClient } from "./connection";
-import { makeValidationIssue, requireRecordedHostId, type T3ServiceDeps } from "./deps";
+import { currentTime, makeValidationIssue, requireRecordedHostId, type T3ServiceDeps } from "./deps";
 import { requireProject } from "./project-thread-scope";
+import type { T3McpClient } from "../client/client";
+import { connectT3Host } from "./connection";
 
 export interface LaunchProjectThreadInT3Options {
   projectId: string;
@@ -22,6 +24,67 @@ export interface LaunchProjectThreadInT3Options {
   workspaceStrategy?: T3WorkspaceStrategy | undefined;
   modelSelection?: T3ModelSelection | undefined;
   actor?: string | undefined;
+}
+
+interface ConversationLaunch {
+  readonly id: string;
+  readonly projectId: string | null;
+  readonly hostId: string;
+  readonly t3ProjectId: string;
+  readonly options: LaunchIdeaThreadInT3Options;
+  /** The person's message with the header for its mode. */
+  readonly launchPrompt: string;
+  readonly workspaceStrategy: T3WorkspaceStrategy;
+  readonly mode: ProjectT3ThreadMode;
+  readonly now: number;
+}
+
+/** The record ID doubles as T3's idempotency key, so a retried request cannot start a second thread. */
+async function launchConversation(
+  deps: T3ServiceDeps,
+  mcpClient: T3McpClient,
+  launch: ConversationLaunch,
+): Promise<ProjectT3Thread> {
+  const { id, projectId, hostId, t3ProjectId, options, workspaceStrategy, mode, now } = launch;
+  const { modelSelection: selection } = options;
+  const title = buildProjectT3ThreadTitle(options.prompt);
+  const launched = await mcpClient.launchThread({
+    ...selection,
+    projectId: t3ProjectId,
+    title,
+    prompt: launch.launchPrompt,
+    clientRequestId: id,
+    workspaceStrategy,
+    interactionMode: mode === "planning" ? "plan" : undefined,
+  });
+  return deps.store.saveProjectThread({
+    id,
+    projectId,
+    hostId,
+    t3ProjectId,
+    threadId: launched.threadId,
+    title,
+    link: launched.link,
+    state: "working",
+    selection,
+    workspaceStrategy,
+    mode,
+    startedBy: (options.actor?.trim() ?? "") || "t3",
+    startedAt: now,
+    updatedAt: now,
+  });
+}
+
+async function buildProjectLaunchPrompt(
+  deps: T3ServiceDeps,
+  project: Project,
+  conversation: { readonly id: string; readonly prompt: string; readonly mode: ProjectT3ThreadMode },
+): Promise<string> {
+  const { id: conversationId, prompt, mode } = conversation;
+  if (mode !== "planning") return buildProjectT3LaunchPrompt({ project, prompt, mode, conversationId });
+  const { storage, store, knowledgeProvider = decisionNoteKnowledgeProvider(store) } = deps;
+  const context = await loadProjectPlanningContext({ storage, knowledgeProvider }, { project, prompt });
+  return buildProjectT3LaunchPrompt({ project, prompt, mode, conversationId, context });
 }
 
 /**
@@ -34,7 +97,7 @@ export async function launchProjectThreadInT3(
   deps: T3ServiceDeps,
   options: LaunchProjectThreadInT3Options,
 ): Promise<ProjectT3Thread> {
-  const now = deps.now ? deps.now() : Date.now();
+  const now = currentTime(deps);
   const project = await requireProject(deps.storage, options.projectId);
   if (project.archived) {
     makeValidationIssue("projectId", `Project "${project.name}" is archived. Restore it before messaging T3.`);
@@ -48,65 +111,22 @@ export async function launchProjectThreadInT3(
     );
   }
 
-  const { connection, client: mcpClient } = await resolveActiveT3ConnectionAndClient({
-    store: deps.store,
-    encryptionKey: deps.encryptionKey,
-    hostId: requireRecordedHostId(mapping.hostId),
-    fetchFn: deps.fetchFn,
-    now,
-  });
+  const hostId = requireRecordedHostId(mapping.hostId);
+  const mcpClient = await connectT3Host(deps, hostId, now);
 
-  // The record ID doubles as T3's idempotency key, so a retried request cannot start a second thread.
   const id = defaultIdGenerator();
-  const mode: ProjectT3ThreadMode = options.mode ?? DEFAULT_PROJECT_T3_THREAD_MODE;
-  const workspaceStrategy: T3WorkspaceStrategy =
-    mode === "planning" ? "root" : (options.workspaceStrategy ?? DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY);
-  const title = buildProjectT3ThreadTitle(options.prompt);
-  const selection = options.modelSelection;
-  const planningContext =
-    mode === "planning"
-      ? await loadProjectPlanningContext(
-          {
-            storage: deps.storage,
-            knowledgeProvider: deps.knowledgeProvider ?? decisionNoteKnowledgeProvider(deps.store),
-          },
-          { project, prompt: options.prompt },
-        )
-      : undefined;
-  const launched = await mcpClient.launchThread({
-    projectId: mapping.t3ProjectId,
-    title,
-    prompt: buildProjectT3LaunchPrompt({
-      project,
-      prompt: options.prompt,
-      mode,
-      conversationId: id,
-      ...(planningContext !== undefined ? { context: planningContext } : {}),
-    }),
-    clientRequestId: id,
-    workspaceStrategy,
-    providerInstanceId: selection?.providerInstanceId,
-    model: selection?.model,
-    options: selection?.options,
-    ...(mode === "planning" ? { interactionMode: "plan" } : {}),
-  });
-
-  const actor = (options.actor?.trim() ?? "") || "t3";
-  return deps.store.saveProjectThread({
+  const { prompt, mode = DEFAULT_PROJECT_T3_THREAD_MODE } = options;
+  return launchConversation(deps, mcpClient, {
     id,
     projectId: project.id,
-    hostId: mapping.hostId ?? connection.id,
+    hostId,
     t3ProjectId: mapping.t3ProjectId,
-    threadId: launched.threadId,
-    title,
-    link: launched.link,
-    state: "working",
-    selection,
-    workspaceStrategy,
+    options,
+    launchPrompt: await buildProjectLaunchPrompt(deps, project, { id, prompt, mode }),
+    workspaceStrategy:
+      mode === "planning" ? "root" : (options.workspaceStrategy ?? DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY),
     mode,
-    startedBy: actor,
-    startedAt: now,
-    updatedAt: now,
+    now,
   });
 }
 
@@ -124,49 +144,24 @@ export async function launchIdeaThreadInT3(
   deps: T3ServiceDeps,
   options: LaunchIdeaThreadInT3Options,
 ): Promise<ProjectT3Thread> {
-  const now = deps.now ? deps.now() : Date.now();
+  const now = currentTime(deps);
   const workspace = await deps.store.getIdeasWorkspace();
   if (!workspace) {
     makeValidationIssue("ideasWorkspace", "No ideas workspace is configured. Choose one in Settings first.");
   }
-  const { client: mcpClient } = await resolveActiveT3ConnectionAndClient({
-    store: deps.store,
-    encryptionKey: deps.encryptionKey,
-    hostId: workspace.hostId,
-    fetchFn: deps.fetchFn,
-    now,
-  });
+  const hostId = workspace.hostId;
+  const mcpClient = await connectT3Host(deps, hostId, now);
 
   const id = defaultIdGenerator();
-  const title = buildProjectT3ThreadTitle(options.prompt);
-  const selection = options.modelSelection;
-  const launched = await mcpClient.launchThread({
-    projectId: workspace.t3ProjectId,
-    title,
-    prompt: buildIdeaT3LaunchPrompt({ prompt: options.prompt, conversationId: id }),
-    clientRequestId: id,
-    workspaceStrategy: "root",
-    providerInstanceId: selection?.providerInstanceId,
-    model: selection?.model,
-    options: selection?.options,
-    interactionMode: "plan",
-  });
-
-  const actor = (options.actor?.trim() ?? "") || "t3";
-  return deps.store.saveProjectThread({
+  return launchConversation(deps, mcpClient, {
     id,
     projectId: null,
-    hostId: workspace.hostId,
+    hostId,
     t3ProjectId: workspace.t3ProjectId,
-    threadId: launched.threadId,
-    title,
-    link: launched.link,
-    state: "working",
-    selection,
+    options,
+    launchPrompt: buildIdeaT3LaunchPrompt({ prompt: options.prompt, conversationId: id }),
     workspaceStrategy: "root",
     mode: "planning",
-    startedBy: actor,
-    startedAt: now,
-    updatedAt: now,
+    now,
   });
 }

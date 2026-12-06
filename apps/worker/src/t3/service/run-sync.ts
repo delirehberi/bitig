@@ -1,0 +1,29 @@
+import type { AgentRun, T3PendingQuestion, Task } from "@bitig/core";
+import type { T3ServiceDeps } from "./deps";
+import { syncPendingRequestNeedsHuman } from "./pending-question-sync";
+import { afterRunStateChange } from "./run-state";
+
+/** Syncs pending questions into the task and runs the follow-ups of a state change, after a live read. */
+export async function finishRunSync(
+  deps: T3ServiceDeps,
+  previous: AgentRun,
+  updated: AgentRun,
+  live: {
+    readonly pendingQuestions: readonly T3PendingQuestion[] | undefined;
+    readonly stopReason?: string | undefined;
+    readonly existingTask?: Task | undefined;
+    readonly now: number;
+  },
+): Promise<{ readonly run: AgentRun; readonly task: Task | undefined; readonly needsHumanChanged: boolean }> {
+  const { pendingQuestions, stopReason, existingTask, now } = live;
+  const { task, changed } = await syncPendingRequestNeedsHuman(deps, {
+    taskId: previous.taskId,
+    previousState: previous.state,
+    nextState: updated.state,
+    pendingQuestions,
+    existingTask,
+    now,
+  });
+  const run = await afterRunStateChange(deps, previous, updated, { stopReason, forceWorkQueueDispatch: changed });
+  return { run, task, needsHumanChanged: changed };
+}

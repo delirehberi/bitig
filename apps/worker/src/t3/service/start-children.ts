@@ -1,10 +1,17 @@
-import { type AgentRunState, type ParallelSkipReason, type T3WorkspaceStrategy, taskCode } from "@bitig/core";
+import {
+  type AgentRunState,
+  type ParallelSkipReason,
+  type Project,
+  type T3WorkspaceStrategy,
+  taskCode,
+} from "@bitig/core";
 import { WorkQueueCapReachedError, WorkQueueHeldError } from "../../work-queue/dispatcher";
 import { ProvidersUnavailableError } from "../provider-availability";
 import { makeValidationIssue, type T3ServiceDeps } from "./deps";
 import { launchTaskInT3 } from "./launch";
 import { evaluateUmbrellaChildren } from "./umbrella-children";
 import type { LaunchTaskInT3Result } from "./launch-target";
+import { omitFalsy } from "../records";
 
 export interface StartReadyChildrenInput {
   parentTaskRef: string;
@@ -44,6 +51,44 @@ export interface StartReadyChildrenResult {
   skipped: SkippedReadyChildSummary[];
 }
 
+/** The skip entry of a child whose launch was held, or `undefined` when the launch failed for another reason. */
+async function describeHeldChild(
+  deps: T3ServiceDeps,
+  taskId: string,
+  error: unknown,
+): Promise<SkippedReadyChildSummary | undefined> {
+  const providersUnavailable = error instanceof ProvidersUnavailableError;
+  if (!providersUnavailable && !(error instanceof WorkQueueHeldError)) return undefined;
+  const task = await deps.storage.getTask(taskId);
+  return {
+    taskId,
+    title: task?.title ?? taskId,
+    reason: error instanceof WorkQueueCapReachedError ? "cap_reached" : "blocked",
+    detail: providersUnavailable ? error.detail : error.message,
+    ...(providersUnavailable
+      ? { providersUnavailable, ...omitFalsy({ providersUnavailableUntil: error.until }) }
+      : {}),
+  };
+}
+
+function describeStartedChild({ task, run }: LaunchTaskInT3Result, project: Project | undefined): StartedReadyChildSummary {
+  return {
+    taskId: task.id,
+    title: task.title,
+    threadId: run.threadId,
+    state: run.state,
+    queued: run.state === "queued",
+    workspaceStrategy: "worktree",
+    ...omitFalsy({
+      code: taskCode(task, project),
+      link: run.link,
+      providerInstanceId: run.providerInstanceId,
+      model: run.model,
+      level: run.levelKey,
+    }),
+  };
+}
+
 /**
  * Picks the next parallel-safe batch of child tasks for an umbrella task (tasks the umbrella
  * mentions or that depend on it), starts them in T3 with `workspaceStrategy: "worktree"` and their
@@ -63,45 +108,19 @@ export async function startReadyChildrenInT3(
 
   const started: StartedReadyChildSummary[] = [];
   for (const picked of evaluated.picked) {
-    let launched: LaunchTaskInT3Result;
     try {
-      launched = await launchTaskInT3(deps, {
+      const launched = await launchTaskInT3(deps, {
         taskRef: picked.id,
         parentTaskRef: evaluated.parentTask.id,
         workspaceStrategy: "worktree",
         actor: input.actor,
       });
+      started.push(describeStartedChild(launched, evaluated.projectById.get(launched.task.projectId)));
     } catch (error) {
-      if (!(error instanceof WorkQueueHeldError) && !(error instanceof ProvidersUnavailableError)) throw error;
-      const heldTask = await deps.storage.getTask(picked.id);
-      evaluated.skipped.push({
-        taskId: picked.id,
-        title: heldTask?.title ?? picked.id,
-        reason: error instanceof WorkQueueCapReachedError ? "cap_reached" : "blocked",
-        detail: error instanceof ProvidersUnavailableError ? error.detail : error.message,
-        ...(error instanceof ProvidersUnavailableError
-          ? {
-              providersUnavailable: true,
-              ...(error.until ? { providersUnavailableUntil: error.until } : {}),
-            }
-          : {}),
-      });
-      continue;
+      const held = await describeHeldChild(deps, picked.id, error);
+      if (!held) throw error;
+      evaluated.skipped.push(held);
     }
-    const code = taskCode(launched.task, evaluated.projectById.get(launched.task.projectId));
-    started.push({
-      taskId: launched.task.id,
-      ...(code ? { code } : {}),
-      title: launched.task.title,
-      threadId: launched.run.threadId,
-      ...(launched.run.link ? { link: launched.run.link } : {}),
-      state: launched.run.state,
-      queued: launched.run.state === "queued",
-      workspaceStrategy: "worktree",
-      ...(launched.run.providerInstanceId ? { providerInstanceId: launched.run.providerInstanceId } : {}),
-      ...(launched.run.model ? { model: launched.run.model } : {}),
-      ...(launched.run.levelKey ? { level: launched.run.levelKey } : {}),
-    });
   }
 
   return { started, skipped: evaluated.skipped };

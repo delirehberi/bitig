@@ -1,102 +1,84 @@
-import {
-  type AgentRun,
-  deriveLiveAgentRunState,
-  nextLevelUp,
-  type RunLevel,
-  type T3ContinueModelOption,
-  type T3TaskRunLiveResponse,
-} from "@bitig/core";
-import { isFailoverRun, isFailoverStop, listRunContinueOptions } from "../../failover/continue";
-import { ignoreMissingT3Table } from "../provider-availability";
-import { type T3McpClient, T3McpError } from "../client";
-import { syncPendingRequestNeedsHuman } from "./child-needs-human";
-import { createActiveT3McpClient } from "./connection";
-import type { T3ServiceDeps } from "./deps";
+import type { AgentRun, T3TaskRunLiveResponse } from "@bitig/core";
+import type { T3McpClient } from "../client/client";
+import { T3McpError } from "../client/errors";
+import { omitFalsy } from "../records";
+import { connectT3Host } from "./connection";
+import { currentTime, publishRun, requireRecordedHostId, type T3ServiceDeps } from "./deps";
 import { reconcileLimitedRun } from "./failover";
 import { persistLiveGitMetadata, persistLiveRunUsage } from "./git-metadata";
-import { resolveOriginatingTaskHostId } from "./originating-host";
+import { enrichTaskRunLiveResponse } from "./next-steps";
+import { isQueuedThreadId } from "./queue-payloads";
 import { dispatchQueuedTaskT3Run } from "./queued-dispatch";
-import { afterRunStateChange, resolveUmbrellaRunState } from "./run-state";
+import { markRunState } from "./run-state";
+import { finishRunSync } from "./run-sync";
+import { liveThreadState } from "./thread-state";
+import { resolveUmbrellaRunState } from "./umbrella-run-state";
 
-export async function resolveNextLevelUpForTask(
-  deps: Pick<T3ServiceDeps, "store" | "storage" | "now">,
-  taskId: string,
-  run: AgentRun | null,
-  hostId?: string,
-  stopReason?: string,
-): Promise<RunLevel | undefined> {
-  // Failover owns usage-limit and temporary-error stops, so a stronger level is not offered for them (#BIT-297).
-  if (run && (isFailoverRun(run) || isFailoverStop(run, stopReason, deps.now ? deps.now() : Date.now()))) {
-    return undefined;
-  }
-  const task = await deps.storage.getTask(taskId);
-  const isFailedOrNeedsHuman = run?.state === "failed" || Boolean(task?.needsHuman);
-  if (!isFailedOrNeedsHuman) {
-    return undefined;
-  }
-
-  const now = deps.now ? deps.now() : Date.now();
-  const [profile, projectSettings, levels] = await Promise.all([
-    deps.store.getTaskRunProfile(taskId),
-    task ? deps.store.getProjectRunSettings(task.projectId) : Promise.resolve(undefined),
-    deps.store.listRunLevels({
-      ...(hostId ? { hostId } : {}),
-      now,
-    }),
-  ]);
-
-  let currentLevelKey =
-    run?.levelKey ??
-    profile?.level ??
-    projectSettings?.defaultRunLevel;
-
-  if (!currentLevelKey && run?.model) {
-    const matchedLevel = levels.find((l) => l.selection?.model.trim() === run.model?.trim());
-    if (matchedLevel) {
-      currentLevelKey = matchedLevel.key;
-    }
-  }
-
-  if (!currentLevelKey) {
-    return undefined;
-  }
-  return nextLevelUp(levels, currentLevelKey);
+/** The run while its requests wait in the queue. */
+async function queuedResponse(deps: T3ServiceDeps, run: AgentRun): Promise<T3TaskRunLiveResponse> {
+  return { run: (await deps.store.getAgentRunByTaskId(run.taskId)) ?? run, pendingQuestions: [] };
 }
 
-async function resolveContinueOptionsForTask(
-  deps: Pick<T3ServiceDeps, "store" | "storage" | "now">,
-  taskId: string,
-  run: AgentRun | null,
-): Promise<readonly T3ContinueModelOption[] | undefined> {
-  if (!run?.hostId) return undefined;
-  if (run.state !== "limited" && run.state !== "failed" && run.state !== "stopped") {
-    return undefined;
+/** Delivers the task's queued requests. A T3 failure leaves the run as it was. */
+async function dispatchPending(deps: T3ServiceDeps, run: AgentRun, mcpClient: T3McpClient): Promise<AgentRun> {
+  try {
+    return (await dispatchQueuedTaskT3Run(deps, run.taskId, mcpClient)).run ?? run;
+  } catch (err) {
+    if (!(err instanceof T3McpError)) throw err;
+    return run;
   }
-  const task = await deps.storage.getTask(taskId);
-  if (!task) return undefined;
-  const now = deps.now ? deps.now() : Date.now();
-  const options = await ignoreMissingT3Table(
-    listRunContinueOptions(deps.store, run, task.projectId, now),
-    [],
-  );
-  return options.length > 0 ? options : undefined;
 }
 
-export async function enrichTaskRunLiveResponse(
-  deps: Pick<T3ServiceDeps, "store" | "storage" | "now">,
-  taskId: string,
-  base: T3TaskRunLiveResponse,
-  hostId?: string,
+/** Reads the thread and stores what changed on the run. */
+async function syncThread(
+  deps: T3ServiceDeps,
+  run: AgentRun,
+  mcpClient: T3McpClient,
+  now: number,
 ): Promise<T3TaskRunLiveResponse> {
-  const [nextLevel, continueOptions] = await Promise.all([
-    resolveNextLevelUpForTask(deps, taskId, base.run, hostId ?? base.run?.hostId, base.stopReason),
-    resolveContinueOptionsForTask(deps, taskId, base.run),
-  ]);
+  const live = await mcpClient.readThreadLiveStatus(run.threadId);
+  const state = await resolveUmbrellaRunState(deps, run, liveThreadState(live));
+  const stateUpdatedRun =
+    state === run.state ? run : ((await deps.store.updateAgentRunState(run.taskId, { state, now })) ?? run);
+  const updatedRun = await persistLiveRunUsage(
+    deps,
+    await persistLiveGitMetadata(deps, stateUpdatedRun, live.gitMetadata, now),
+    live.runUsage,
+    now,
+  );
+  if (updatedRun !== run) await publishRun(deps, updatedRun);
+
+  const { pendingRequestId, pendingQuestions, stopReason } = live;
+  const synced = await finishRunSync(deps, run, updatedRun, { pendingQuestions, stopReason, now });
   return {
-    ...base,
-    ...(nextLevel ? { nextLevelUp: nextLevel } : {}),
-    ...(continueOptions ? { continueOptions } : {}),
+    run: synced.run,
+    ...omitFalsy({ task: synced.needsHumanChanged && synced.task, pendingRequestId, stopReason }),
+    pendingQuestions,
   };
+}
+
+/** Brings the stored run up to date with its host. */
+async function syncLiveRun(deps: T3ServiceDeps, storedRun: AgentRun, hostId: string): Promise<T3TaskRunLiveResponse> {
+  const { taskId } = storedRun;
+  const now = currentTime(deps);
+  const hasPending = (await deps.store.requests.hasPending(taskId)) || storedRun.state === "queued";
+  const mcpClient = await connectT3Host(deps, hostId, now).catch(() => undefined);
+  if (!mcpClient) {
+    const run = await markRunState(deps, storedRun, hasPending ? "queued" : "offline", now);
+    return { run, pendingQuestions: [] };
+  }
+
+  const run = hasPending ? await dispatchPending(deps, storedRun, mcpClient) : storedRun;
+  if ((await deps.store.requests.hasPending(taskId)) || isQueuedThreadId(run.threadId)) {
+    return queuedResponse(deps, run);
+  }
+  try {
+    return await syncThread(deps, run, mcpClient, now);
+  } catch (err) {
+    if (!(err instanceof T3McpError)) throw err;
+    if (await deps.store.requests.hasPending(taskId)) return queuedResponse(deps, run);
+    return { run: await markRunState(deps, run, "offline", now), pendingQuestions: [] };
+  }
 }
 
 /**
@@ -109,164 +91,14 @@ export async function getTaskT3RunLiveStatus(
   deps: T3ServiceDeps,
   taskId: string,
 ): Promise<T3TaskRunLiveResponse> {
-  const withNextLevel = async (
-    base: T3TaskRunLiveResponse,
-    hostId?: string,
-  ): Promise<T3TaskRunLiveResponse> => enrichTaskRunLiveResponse(deps, taskId, base, hostId);
-
-  let existingRun = await deps.store.getAgentRunByTaskId(taskId);
-  if (!existingRun) {
-    return await withNextLevel({
-      run: null,
-      pendingQuestions: [],
-    });
+  const run = await deps.store.getAgentRunByTaskId(taskId);
+  if (!run) {
+    return enrichTaskRunLiveResponse(deps, taskId, { run: null, pendingQuestions: [] });
   }
-  if (existingRun.state === "limited") {
-    const reconciled = await reconcileLimitedRun(deps, existingRun);
-    return await withNextLevel({ run: reconciled, pendingQuestions: [] }, reconciled.hostId);
+  if (run.state === "limited") {
+    const reconciled = await reconcileLimitedRun(deps, run);
+    return enrichTaskRunLiveResponse(deps, taskId, { run: reconciled, pendingQuestions: [] }, reconciled.hostId);
   }
-
-  const now = deps.now ? deps.now() : Date.now();
-  const targetHostId = await resolveOriginatingTaskHostId(deps, taskId, existingRun);
-  const hasPendingBefore = await deps.store.requests.hasPending(taskId);
-  let mcpClient: T3McpClient;
-  try {
-    mcpClient = await createActiveT3McpClient({
-      store: deps.store,
-      encryptionKey: deps.encryptionKey,
-      hostId: targetHostId,
-      fetchFn: deps.fetchFn,
-      now,
-    });
-  } catch {
-    if (hasPendingBefore || existingRun.state === "queued") {
-      const queuedRun =
-        existingRun.state === "queued"
-          ? existingRun
-          : ((await deps.store.updateAgentRunState(taskId, { state: "queued", now })) ?? existingRun);
-      if (queuedRun.state !== existingRun.state && deps.publishRealtime) {
-        await deps.publishRealtime({ type: "agent_run.updated", run: queuedRun }).catch(() => undefined);
-      }
-      return await withNextLevel(
-        {
-          run: queuedRun,
-          pendingQuestions: [],
-        },
-        targetHostId,
-      );
-    }
-    const offlineRun =
-      existingRun.state === "offline"
-        ? existingRun
-        : ((await deps.store.updateAgentRunState(taskId, { state: "offline", now })) ?? existingRun);
-    if (offlineRun.state !== existingRun.state && deps.publishRealtime) {
-      await deps.publishRealtime({ type: "agent_run.updated", run: offlineRun }).catch(() => undefined);
-    }
-    return await withNextLevel(
-      {
-        run: offlineRun,
-        pendingQuestions: [],
-      },
-      targetHostId,
-    );
-  }
-
-  if (hasPendingBefore || existingRun.state === "queued") {
-    try {
-      const dispatched = await dispatchQueuedTaskT3Run(deps, taskId, mcpClient);
-      if (dispatched.run) {
-        existingRun = dispatched.run;
-      }
-    } catch (err) {
-      if (!(err instanceof T3McpError)) {
-        throw err;
-      }
-    }
-  }
-
-  if ((await deps.store.requests.hasPending(taskId)) || existingRun.threadId.startsWith("queued:")) {
-    return await withNextLevel(
-      {
-        run: (await deps.store.getAgentRunByTaskId(taskId)) ?? existingRun,
-        pendingQuestions: [],
-      },
-      targetHostId,
-    );
-  }
-
-  try {
-    const live = await mcpClient.readThreadLiveStatus(existingRun.threadId);
-    const nextState = await resolveUmbrellaRunState(
-      deps,
-      existingRun,
-      deriveLiveAgentRunState({
-        thread: live.thread,
-        recentRuns: live.recentRuns,
-        pendingRequestIds: live.pendingRequestIds,
-      }),
-    );
-
-    const stateUpdatedRun =
-      nextState === existingRun.state
-        ? existingRun
-        : ((await deps.store.updateAgentRunState(taskId, { state: nextState, now })) ?? existingRun);
-
-    let updatedRun = await persistLiveRunUsage(
-      deps,
-      await persistLiveGitMetadata(deps, stateUpdatedRun, live.gitMetadata, now),
-      live.runUsage,
-      now,
-    );
-    if (updatedRun !== existingRun && deps.publishRealtime) {
-      await deps.publishRealtime({ type: "agent_run.updated", run: updatedRun }).catch(() => undefined);
-    }
-    const needsHumanSync = await syncPendingRequestNeedsHuman(deps, {
-      taskId,
-      previousState: existingRun.state,
-      nextState: updatedRun.state,
-      pendingQuestions: live.pendingQuestions,
-      now,
-    });
-    updatedRun = await afterRunStateChange(deps, existingRun, updatedRun, live.stopReason, {
-      forceWorkQueueDispatch: needsHumanSync.changed,
-    });
-
-    return await withNextLevel(
-      {
-        run: updatedRun,
-        ...(needsHumanSync.changed && needsHumanSync.task ? { task: needsHumanSync.task } : {}),
-        ...(live.pendingRequestId ? { pendingRequestId: live.pendingRequestId } : {}),
-        pendingQuestions: live.pendingQuestions,
-        ...(live.stopReason ? { stopReason: live.stopReason } : {}),
-      },
-      targetHostId,
-    );
-  } catch (err) {
-    if (err instanceof T3McpError) {
-      if (await deps.store.requests.hasPending(taskId)) {
-        return await withNextLevel(
-          {
-            run: (await deps.store.getAgentRunByTaskId(taskId)) ?? existingRun,
-            pendingQuestions: [],
-          },
-          targetHostId,
-        );
-      }
-      const offlineRun =
-        existingRun.state === "offline"
-          ? existingRun
-          : ((await deps.store.updateAgentRunState(taskId, { state: "offline", now })) ?? existingRun);
-      if (offlineRun.state !== existingRun.state && deps.publishRealtime) {
-        await deps.publishRealtime({ type: "agent_run.updated", run: offlineRun }).catch(() => undefined);
-      }
-      return await withNextLevel(
-        {
-          run: offlineRun,
-          pendingQuestions: [],
-        },
-        targetHostId,
-      );
-    }
-    throw err;
-  }
+  const hostId = requireRecordedHostId(run.hostId);
+  return enrichTaskRunLiveResponse(deps, taskId, await syncLiveRun(deps, run, hostId), hostId);
 }

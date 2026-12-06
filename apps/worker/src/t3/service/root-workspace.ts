@@ -12,8 +12,9 @@ import type { T3McpClient } from "../client/client";
 import { T3McpError } from "../client/errors";
 import { sameHostId, type T3ServiceDeps } from "./deps";
 import { isQueuedThreadId } from "./queue-payloads";
-import { resolveUmbrellaRunState, storeRunState } from "./run-state";
+import { storeRunState } from "./run-state";
 import { listedThreadState, liveThreadState } from "./thread-state";
+import { resolveUmbrellaRunState } from "./umbrella-run-state";
 
 /** The root checkout of one T3 project on one host, as a launch would use it. */
 export interface RootWorkspace {

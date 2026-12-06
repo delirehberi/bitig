@@ -60,10 +60,12 @@ export const conversationRouter = new Hono<AppEnv>()
       try {
         const thread = await updateProjectT3Thread(
           buildServiceDeps(c),
-          c.req.param("projectId") ?? null,
-          c.req.param("threadId"),
+          {
+            projectId: c.req.param("projectId") ?? null,
+            threadId: c.req.param("threadId"),
+            hostId: readHostIdQuery(c.req.query("hostId")),
+          },
           input,
-          readHostIdQuery(c.req.query("hostId")),
         );
         return c.json(thread);
       } catch (err) {

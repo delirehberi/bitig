@@ -1,37 +1,24 @@
 import {
   type AgentRunState,
-  deriveLiveAgentRunState,
   isActiveAgentRunState,
-  NotFoundError,
   type ProjectT3Thread,
   type UpdateProjectT3ThreadInput,
 } from "@bitig/core";
 import { T3McpError } from "../client";
-import { createActiveT3McpClient } from "./connection";
-import type { T3ServiceDeps } from "./deps";
-import { resolveOriginatingProjectThreadHostId } from "./originating-host";
-import { requireThreadProject } from "./project-thread-scope";
+import { currentTime, requireRecordedHostId, type T3ServiceDeps } from "./deps";
+import { omitUndefined } from "../records";
+import { connectT3Host } from "./connection";
+import { requireProjectThread } from "./project-thread-scope";
+import { liveThreadState } from "./thread-state";
 
 async function settleProjectThreadOnHost(
   deps: T3ServiceDeps,
-  projectId: string | null,
   existing: ProjectT3Thread,
   now: number,
-): Promise<{ readonly targetHostId: string | undefined; readonly state: AgentRunState }> {
-  const targetHostId = await resolveOriginatingProjectThreadHostId(deps, projectId, existing);
-  const mcpClient = await createActiveT3McpClient({
-    store: deps.store,
-    encryptionKey: deps.encryptionKey,
-    hostId: targetHostId,
-    fetchFn: deps.fetchFn,
-    now,
-  });
-  const live = await mcpClient.readThreadLiveStatus(existing.threadId);
-  const liveState = deriveLiveAgentRunState({
-    thread: live.thread,
-    recentRuns: live.recentRuns,
-    pendingRequestIds: live.pendingRequestIds,
-  });
+): Promise<{ readonly targetHostId: string; readonly state: AgentRunState }> {
+  const targetHostId = requireRecordedHostId(existing.hostId);
+  const mcpClient = await connectT3Host(deps, targetHostId, now);
+  const liveState = liveThreadState(await mcpClient.readThreadLiveStatus(existing.threadId));
   let interrupted = false;
   if (liveState === "working" || liveState === "waiting_for_approval") {
     try {
@@ -59,13 +46,26 @@ export async function settleProjectT3Thread(
   threadId: string,
   hostId?: string,
 ): Promise<void> {
-  await requireThreadProject(deps.storage, projectId);
-  const existing = await deps.store.getProjectThread(projectId, threadId, hostId);
-  if (!existing) throw new NotFoundError("t3_thread", threadId);
+  const existing = await requireProjectThread(deps, projectId, threadId, hostId);
 
-  const now = deps.now ? deps.now() : Date.now();
-  const { targetHostId } = await settleProjectThreadOnHost(deps, projectId, existing, now);
+  const now = currentTime(deps);
+  const { targetHostId } = await settleProjectThreadOnHost(deps, existing, now);
   await deps.store.deleteProjectThread(projectId, existing.threadId, targetHostId);
+}
+
+/** A date to set, `null` to clear it, or `undefined` to leave it as it is. */
+type DatePatch = number | null | undefined;
+
+/** Archiving also unpins, unless the same update sets the pin. */
+function pinnedAtPatch({ pinned, archived }: UpdateProjectT3ThreadInput, thread: ProjectT3Thread, now: number): DatePatch {
+  if (pinned !== undefined) return pinned ? now : null;
+  return archived === true && thread.pinnedAt !== undefined ? null : undefined;
+}
+
+function archivedAtPatch({ archived }: UpdateProjectT3ThreadInput, thread: ProjectT3Thread, now: number): DatePatch {
+  const isArchived = thread.archivedAt !== undefined;
+  if (archived === undefined || archived === isArchived) return undefined;
+  return archived ? now : null;
 }
 
 /**
@@ -75,47 +75,24 @@ export async function settleProjectT3Thread(
  */
 export async function updateProjectT3Thread(
   deps: T3ServiceDeps,
-  projectId: string | null,
-  threadId: string,
+  target: {
+    readonly projectId: string | null;
+    readonly threadId: string;
+    readonly hostId?: string | undefined;
+  },
   input: UpdateProjectT3ThreadInput,
-  hostId?: string,
 ): Promise<ProjectT3Thread> {
-  await requireThreadProject(deps.storage, projectId);
-  const existing = await deps.store.getProjectThread(projectId, threadId, hostId);
-  if (!existing) {
-    throw new NotFoundError("t3_thread", threadId);
-  }
+  const { projectId, threadId, hostId } = target;
+  const existing = await requireProjectThread(deps, projectId, threadId, hostId);
+  const now = currentTime(deps);
+  const archivedAt = archivedAtPatch(input, existing, now);
+  const settled = archivedAt ? await settleProjectThreadOnHost(deps, existing, now) : undefined;
 
-  const now = deps.now ? deps.now() : Date.now();
-  let settledHostId: string | undefined;
-  let settledState: AgentRunState | undefined;
-  if (input.archived === true && existing.archivedAt === undefined) {
-    const settled = await settleProjectThreadOnHost(deps, projectId, existing, now);
-    settledHostId = settled.targetHostId;
-    settledState = settled.state;
-  }
-
-  const trimmedTitle = input.title?.trim();
-  let pinnedAtPatch: number | null | undefined;
-  if (input.pinned !== undefined) {
-    pinnedAtPatch = input.pinned ? now : null;
-  } else if (input.archived === true && existing.pinnedAt !== undefined) {
-    pinnedAtPatch = null;
-  }
-
-  let archivedAtPatch: number | null | undefined;
-  if (input.archived === true && existing.archivedAt === undefined) {
-    archivedAtPatch = now;
-  } else if (input.archived === false && existing.archivedAt !== undefined) {
-    archivedAtPatch = null;
-  }
-
+  const title = input.title?.trim();
   const updated = await deps.store.updateProjectThread(projectId, existing.threadId, {
-    hostId: settledHostId ?? existing.hostId ?? hostId,
-    ...(trimmedTitle !== undefined ? { title: trimmedTitle, titleSource: "manual" } : {}),
-    ...(pinnedAtPatch !== undefined ? { pinnedAt: pinnedAtPatch } : {}),
-    ...(archivedAtPatch !== undefined ? { archivedAt: archivedAtPatch } : {}),
-    ...(settledState !== undefined ? { state: settledState } : {}),
+    hostId: settled?.targetHostId ?? existing.hostId ?? hostId,
+    ...(title !== undefined ? { title, titleSource: "manual" } : {}),
+    ...omitUndefined({ pinnedAt: pinnedAtPatch(input, existing, now), archivedAt, state: settled?.state }),
   });
   return updated ?? existing;
 }

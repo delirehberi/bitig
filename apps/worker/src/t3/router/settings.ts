@@ -14,6 +14,11 @@ export interface PublicOrgAiRouterSettings {
   readonly updatedAt?: string | undefined;
 }
 
+/** Whether the router is enabled and has everything it needs to be called. */
+export function isAiRouterConfigured({ enabled, baseUrl, model, hasToken }: OrgAiRouterSettings): boolean {
+  return enabled && baseUrl.trim().length > 0 && model.trim().length > 0 && hasToken;
+}
+
 export function formatOrgAiRouterSettingsResponse(
   settings: OrgAiRouterSettings | undefined,
   orgId: string,
@@ -31,11 +36,6 @@ export function formatOrgAiRouterSettingsResponse(
     };
   }
   const hasToken = settings.hasToken;
-  const configured =
-    settings.enabled &&
-    settings.baseUrl.trim().length > 0 &&
-    settings.model.trim().length > 0 &&
-    hasToken;
   return {
     orgId: settings.orgId,
     baseUrl: settings.baseUrl,
@@ -45,7 +45,7 @@ export function formatOrgAiRouterSettingsResponse(
     tokenStatus: hasToken ? "set" : "not set",
     ...(hasToken && settings.tokenLast4 ? { tokenLast4: settings.tokenLast4 } : {}),
     enabled: settings.enabled,
-    configured,
+    configured: isAiRouterConfigured(settings),
     ...(settings.updatedBy ? { updatedBy: settings.updatedBy } : {}),
     ...(settings.updatedAt ? { updatedAt: settings.updatedAt } : {}),
   };

@@ -11,7 +11,6 @@ import {
   taskCode,
 } from "@bitig/core";
 import { labelTask } from "./umbrella-parent";
-import { latestCheckpoint } from "./runs-live";
 import { type LaunchSelection, launchSelectionColumns } from "./run-selection";
 import {
   addReplyComment,
@@ -30,6 +29,7 @@ import { DEFAULT_COMMENT_AUTHOR_LABEL } from "./comment-author";
 import { requireIdleT3ThreadState } from "../runtime";
 import { omitFalsy, omitUndefined } from "../records";
 import type { T3McpClient } from "../client/client";
+import { latestCheckpoint } from "./child-batch";
 
 interface FreshSessionModel {
   readonly mcpClient: T3McpClient | undefined;

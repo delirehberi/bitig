@@ -12,10 +12,16 @@ import {
   type StorageProvider,
   type Task,
   taskCode,
+  type UmbrellaLaunchReadiness,
 } from "@bitig/core";
 import { makeValidationIssue, publishRun, type T3ServiceDeps } from "./deps";
 import { resolveEffectiveHierarchyMode } from "./hierarchy";
-import { claimChildEnd, endedChildState } from "./child-state";
+import {
+  claimChildEnd,
+  ENDED_CHILD_RUN_STATES,
+  endedChildState,
+  FINISHED_TASK_STATUSES,
+} from "./child-state";
 
 export interface UmbrellaParent {
   readonly task: Task;
@@ -155,7 +161,7 @@ export async function assertChildLaunchParallelGate(
   }
 }
 
-export function getUmbrellaParentGitReadinessIssue(run: AgentRun, label: string): string | undefined {
+function getUmbrellaParentGitReadinessIssue(run: AgentRun, label: string): string | undefined {
   const missing = (["branch", "headSha", "worktreePath"] as const).filter((field) => !run[field]?.trim());
   if (missing.length > 0) {
     return `Umbrella task ${label} must report its git metadata (${missing.join(", ")}) via report_t3_git_metadata before starting child tasks, so each child worktree can branch from the umbrella's worktree.`;
@@ -164,6 +170,29 @@ export function getUmbrellaParentGitReadinessIssue(run: AgentRun, label: string)
     return `Umbrella task ${label} has uncommitted tracked changes in its worktree. Commit your work and report clean git metadata (dirty: false) via report_t3_git_metadata before starting child tasks.`;
   }
   return undefined;
+}
+
+/** Whether the umbrella task can start child sessions, or why not. */
+export function getUmbrellaLaunchReadiness(
+  task: Task,
+  run: AgentRun | undefined,
+  label: string,
+): UmbrellaLaunchReadiness {
+  if (FINISHED_TASK_STATUSES.has(task.status)) {
+    return {
+      ready: false,
+      reason: `Umbrella task ${label} is already ${task.status} and cannot launch child sessions.`,
+    };
+  }
+  if (!run) return { ready: false, reason: `Umbrella task ${label} has no T3 session.` };
+  if (ENDED_CHILD_RUN_STATES.has(run.state)) {
+    return {
+      ready: false,
+      reason: `Umbrella task ${label}'s T3 session is ${run.state}; only an active umbrella session can start child tasks.`,
+    };
+  }
+  const gitIssue = getUmbrellaParentGitReadinessIssue(run, label);
+  return gitIssue ? { ready: false, reason: gitIssue } : { ready: true };
 }
 
 /**

@@ -1,6 +1,5 @@
-import type { AgentRun, ProjectT3Thread } from "@bitig/core";
+import type { AgentRun } from "@bitig/core";
 import { requireRecordedHostId, type T3ServiceDeps } from "./deps";
-import { requireThreadProject } from "./project-thread-scope";
 
 export async function resolveOriginatingTaskHostId(
   deps: T3ServiceDeps,
@@ -17,13 +16,4 @@ export async function resolveOriginatingTaskHostId(
   }
   const mapping = await deps.store.getProjectMapping(task.projectId);
   return mapping?.hostId;
-}
-
-export async function resolveOriginatingProjectThreadHostId(
-  deps: T3ServiceDeps,
-  projectId: string | null,
-  existingThread: ProjectT3Thread,
-): Promise<string | undefined> {
-  await requireThreadProject(deps.storage, projectId);
-  return requireRecordedHostId(existingThread.hostId);
 }

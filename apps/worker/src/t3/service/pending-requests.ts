@@ -1,10 +1,38 @@
 import { NotFoundError, type T3TaskRunLiveResponse, type Task } from "@bitig/core";
 import { reconcileUmbrellaAfterChildNeedsHumanResolved } from "./child-needs-human";
 import { FINISHED_TASK_STATUSES } from "./child-state";
-import { createActiveT3McpClient } from "./connection";
-import type { T3ServiceDeps } from "./deps";
-import { resolveOriginatingTaskHostId } from "./originating-host";
+import { connectT3Host } from "./connection";
+import { currentTime, publishRun, requireRecordedHostId, type T3ServiceDeps } from "./deps";
 import { afterRunStateChange } from "./run-state";
+
+/** Clears `needsHuman` on an open task. Resolves to the task when there was something to clear. */
+async function clearNeedsHuman(deps: T3ServiceDeps, taskId: string, actor: string): Promise<Task | undefined> {
+  const task = await deps.storage.getTask(taskId);
+  if (!task || FINISHED_TASK_STATUSES.has(task.status) || task.needsHuman === undefined) return undefined;
+  return deps.storage.updateTask(task.id, { needsHuman: null }, { actor });
+}
+
+/** Resolves to whether an umbrella task changed. A failure is logged, because the answer already reached T3. */
+async function reconcileAnsweredChild(
+  deps: T3ServiceDeps,
+  taskId: string,
+  options: { readonly actor: string; readonly now: number },
+): Promise<boolean> {
+  try {
+    const { clearedParentIds, restoredParentIds } = await reconcileUmbrellaAfterChildNeedsHumanResolved(
+      deps,
+      taskId,
+      options,
+    );
+    return clearedParentIds.length > 0 || restoredParentIds.length > 0;
+  } catch (error) {
+    console.error("reconciling umbrella after pending request answer failed", {
+      taskId,
+      error,
+    });
+    return false;
+  }
+}
 
 export async function respondToTaskT3Request(
   deps: T3ServiceDeps,
@@ -19,51 +47,18 @@ export async function respondToTaskT3Request(
   if (!existingRun) {
     throw new NotFoundError("task", taskId);
   }
-  const now = deps.now ? deps.now() : Date.now();
-  const targetHostId = await resolveOriginatingTaskHostId(deps, taskId, existingRun);
-  const mcpClient = await createActiveT3McpClient({
-    store: deps.store,
-    encryptionKey: deps.encryptionKey,
-    hostId: targetHostId,
-    fetchFn: deps.fetchFn,
-    now,
-  });
-
-  await mcpClient.respondToPendingRequest({
-    threadId: existingRun.threadId,
-    requestId: input.requestId,
-    answers: input.answers,
-  });
+  const { requestId, answers, actor = "you" } = input;
+  const now = currentTime(deps);
+  const mcpClient = await connectT3Host(deps, requireRecordedHostId(existingRun.hostId), now);
+  await mcpClient.respondToPendingRequest({ threadId: existingRun.threadId, requestId, answers });
 
   const updatedRun =
     (await deps.store.updateAgentRunState(taskId, { state: "working", now })) ?? existingRun;
-  if (deps.publishRealtime) {
-    await deps.publishRealtime({ type: "agent_run.updated", run: updatedRun }).catch(() => undefined);
-  }
+  await publishRun(deps, updatedRun);
 
-  let updatedTask: Task | undefined;
-  const currentTask = await deps.storage.getTask(taskId);
-  if (currentTask && !FINISHED_TASK_STATUSES.has(currentTask.status) && currentTask.needsHuman !== undefined) {
-    updatedTask = await deps.storage.updateTask(
-      currentTask.id,
-      { needsHuman: null },
-      { actor: input.actor ?? "you" },
-    );
-  }
-  let reconciledUmbrella = false;
-  try {
-    const reconciled = await reconcileUmbrellaAfterChildNeedsHumanResolved(deps, taskId, {
-      actor: input.actor ?? "you",
-      now,
-    });
-    reconciledUmbrella = reconciled.clearedParentIds.length > 0 || reconciled.restoredParentIds.length > 0;
-  } catch (error) {
-    console.error("reconciling umbrella after pending request answer failed", {
-      taskId,
-      error,
-    });
-  }
-  await afterRunStateChange(deps, existingRun, updatedRun, undefined, {
+  const updatedTask = await clearNeedsHuman(deps, taskId, actor);
+  const reconciledUmbrella = await reconcileAnsweredChild(deps, taskId, { actor, now });
+  await afterRunStateChange(deps, existingRun, updatedRun, {
     forceWorkQueueDispatch: updatedTask !== undefined || reconciledUmbrella,
   });
 

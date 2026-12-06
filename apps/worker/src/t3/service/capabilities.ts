@@ -43,31 +43,23 @@ export async function listT3ModelCapabilities(
     hostId: deps.hostId,
     fetchFn: deps.fetchFn,
   });
-  const cacheKey = cache ? await capabilitiesCacheKey(connection) : undefined;
+  if (!cache) return mcpClient.listModelCapabilities();
 
-  if (cache && cacheKey) {
-    const cached = await cache.match(cacheKey).catch((err: unknown) => {
-      console.warn("reading cached T3 capabilities failed", err);
-      return undefined;
-    });
-    if (cached) {
-      const body: unknown = await cached.json();
-      if (Array.isArray(body)) {
-        return body as T3ModelCapability[];
-      }
-    }
-  }
+  const cacheKey = await capabilitiesCacheKey(connection);
+  const cached = await cache.match(cacheKey).catch((err: unknown) => {
+    console.warn("reading cached T3 capabilities failed", err);
+    return undefined;
+  });
+  const body: unknown = await cached?.json();
+  if (Array.isArray(body)) return body as T3ModelCapability[];
 
   const capabilities = await mcpClient.listModelCapabilities();
-
-  if (cache && cacheKey) {
-    const response = Response.json(capabilities, {
-      headers: { "Cache-Control": `max-age=${String(T3_CAPABILITIES_CACHE_TTL_SECONDS)}` },
-    });
-    await cache.put(cacheKey, response).catch((err: unknown) => {
-      console.warn("caching T3 capabilities failed", err);
-    });
-  }
+  const response = Response.json(capabilities, {
+    headers: { "Cache-Control": `max-age=${String(T3_CAPABILITIES_CACHE_TTL_SECONDS)}` },
+  });
+  await cache.put(cacheKey, response).catch((err: unknown) => {
+    console.warn("caching T3 capabilities failed", err);
+  });
   return capabilities;
 }
 
@@ -82,12 +74,8 @@ export async function readCachedCapabilitiesForOrg(
     for (const connection of connections) {
       const key = await capabilitiesCacheKey(connection);
       const cached = await cache.match(key).catch(() => undefined);
-      if (cached) {
-        const body: unknown = await cached.json().catch(() => undefined);
-        if (Array.isArray(body)) {
-          collected.push(...(body as T3ModelCapability[]));
-        }
-      }
+      const body: unknown = await cached?.json().catch(() => undefined);
+      if (Array.isArray(body)) collected.push(...(body as T3ModelCapability[]));
     }
     return collected;
   } catch {

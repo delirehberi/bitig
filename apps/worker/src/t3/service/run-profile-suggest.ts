@@ -4,6 +4,7 @@ import {
   type ResolvedRunSelection,
   resolveTaskRef,
   type RunLevel,
+  type Task,
   type TaskRunProfile,
 } from "@bitig/core";
 import {
@@ -12,9 +13,11 @@ import {
   type RunProfileSuggestionFailure,
 } from "../router";
 import { readCachedCapabilitiesForOrg } from "./capabilities";
-import type { T3ServiceDeps } from "./deps";
+import { currentTime, type T3ServiceDeps } from "./deps";
 import { resolveTaskRunProfileWithSelection } from "./run-profile";
 import { createOrgRunProfileRouter } from "./run-profile-router";
+import { omitFalsy } from "../records";
+import type { RunProfileRouter, RunProfileSuggestionOutcome } from "../router/types";
 
 export interface SuggestTaskRunProfileOptions {
   readonly onlyWhenUnprofiled?: boolean | undefined;
@@ -54,6 +57,62 @@ function toClientSuggestionFailure(
   return { reason: "http_error", status: failure.status };
 }
 
+/** The task's current profile, with why there is no suggestion; `null` when the router was not asked. */
+async function withoutSuggestion(
+  deps: T3ServiceDeps,
+  taskId: string,
+  hostId: string | undefined,
+  suggestionFailure: RunProfileSuggestionFailure | null,
+): Promise<SuggestTaskRunProfileResult> {
+  return {
+    ...(await resolveTaskRunProfileWithSelection(deps, taskId, { hostId })),
+    suggestion: null,
+    suggestionFailure,
+    stored: false,
+    suggested: false,
+  };
+}
+
+async function askRouter(
+  deps: T3ServiceDeps,
+  router: RunProfileRouter,
+  task: Task,
+  options: SuggestTaskRunProfileOptions & { readonly now: number },
+): Promise<{ readonly hostId: string | undefined; readonly outcome: RunProfileSuggestionOutcome }> {
+  const [projectSettings, mapping, capabilities] = await Promise.all([
+    deps.store.getProjectRunSettings(task.projectId),
+    deps.store.getProjectMapping(task.projectId),
+    readCachedCapabilitiesForOrg(deps.store, options.cache),
+  ]);
+  const hostId = options.hostId ?? mapping?.hostId;
+  const levels = await deps.store.listRunLevels({ ...omitFalsy({ hostId }), now: options.now });
+  const { title, description, checklist, labels } = task;
+  const outcome = await router.suggest(
+    { title, description, checklist, labels },
+    {
+      levels,
+      effortValuesByLevel: buildEffortValuesByLevel(levels, capabilities),
+      serialPaths: projectSettings?.serialPaths ?? [],
+      signal: options.signal,
+    },
+  );
+  return { hostId, outcome };
+}
+
+async function saveSuggestion(
+  deps: T3ServiceDeps,
+  taskId: string,
+  suggestion: RunProfileSuggestion,
+  saved: { readonly updatedBy: string; readonly now: number },
+): Promise<TaskRunProfile> {
+  const { level, effort = null, touches, parallelSafe, reason, confidence } = suggestion;
+  const profile = await deps.store.saveTaskRunProfile({
+    taskId, level, effort, touches, parallelSafe, source: "router", reason, confidence, ...saved,
+  });
+  await deps.publishRealtime?.({ type: "task_run_profile.updated", taskId });
+  return profile;
+}
+
 /**
  * Runs the organisation's AI router for a task (on approval when unprofiled, or on demand via
  * `POST /api/tasks/:id/run-profile/suggest` and MCP `suggest_run_profile`, #BIT-187).
@@ -65,7 +124,7 @@ function toClientSuggestionFailure(
 export async function suggestTaskRunProfile(
   deps: T3ServiceDeps,
   taskRef: string,
-  options?: SuggestTaskRunProfileOptions,
+  options: SuggestTaskRunProfileOptions = {},
 ): Promise<SuggestTaskRunProfileResult> {
   const taskId = await resolveTaskRef(deps.storage, taskRef);
   const task = await deps.storage.getTask(taskId);
@@ -74,105 +133,32 @@ export async function suggestTaskRunProfile(
   }
 
   const existingProfile = await deps.store.getTaskRunProfile(task.id);
-  if (
-    (options?.onlyWhenUnprofiled && existingProfile !== undefined) ||
-    (existingProfile !== undefined && !canOverwriteRunProfile(existingProfile, "router"))
-  ) {
-    const current = await resolveTaskRunProfileWithSelection(deps, task.id, {
-      hostId: options?.hostId,
-    });
-    return {
-      ...current,
-      suggestion: null,
-      suggestionFailure: null,
-      stored: false,
-      suggested: false,
-    };
+  if (existingProfile && (options.onlyWhenUnprofiled || !canOverwriteRunProfile(existingProfile, "router"))) {
+    return withoutSuggestion(deps, task.id, options.hostId, null);
   }
 
   const creation = await createOrgRunProfileRouter(deps);
   if (!creation.ok) {
     logRunProfileSuggestionFailure(task.id, creation.failure);
-    const current = await resolveTaskRunProfileWithSelection(deps, task.id, {
-      hostId: options?.hostId,
-    });
-    return {
-      ...current,
-      suggestion: null,
-      suggestionFailure: creation.failure,
-      stored: false,
-      suggested: false,
-    };
+    return withoutSuggestion(deps, task.id, options.hostId, creation.failure);
   }
 
-  const now = deps.now ? deps.now() : Date.now();
-  const [projectSettings, mapping, cachedCaps] = await Promise.all([
-    deps.store.getProjectRunSettings(task.projectId),
-    deps.store.getProjectMapping(task.projectId),
-    readCachedCapabilitiesForOrg(deps.store, options?.cache),
-  ]);
-  const targetHostId = options?.hostId ?? mapping?.hostId;
-  const levels = await deps.store.listRunLevels({
-    ...(targetHostId ? { hostId: targetHostId } : {}),
-    now,
-  });
-  const effortValuesByLevel = buildEffortValuesByLevel(levels, cachedCaps);
-
-  const outcome = await creation.router.suggest(
-    {
-      title: task.title,
-      description: task.description,
-      checklist: task.checklist,
-      labels: task.labels,
-    },
-    {
-      levels,
-      effortValuesByLevel,
-      serialPaths: projectSettings?.serialPaths ?? [],
-      ...(options?.signal ? { signal: options.signal } : {}),
-    },
-  );
-
+  const now = currentTime(deps);
+  const { hostId, outcome } = await askRouter(deps, creation.router, task, { ...options, now });
   if (!outcome.ok) {
     logRunProfileSuggestionFailure(task.id, outcome.failure);
-    const current = await resolveTaskRunProfileWithSelection(deps, task.id, {
-      hostId: targetHostId,
-    });
-    return {
-      ...current,
-      suggestion: null,
-      suggestionFailure: toClientSuggestionFailure(outcome.failure),
-      stored: false,
-      suggested: false,
-    };
+    return withoutSuggestion(deps, task.id, hostId, toClientSuggestionFailure(outcome.failure));
   }
-  const suggestion = outcome.suggestion;
 
-  const saved = await deps.store.saveTaskRunProfile({
-    taskId: task.id,
-    level: suggestion.level,
-    effort: suggestion.effort ?? null,
-    touches: suggestion.touches,
-    parallelSafe: suggestion.parallelSafe,
-    source: "router",
-    reason: suggestion.reason,
-    confidence: suggestion.confidence,
-    updatedBy: options?.actor ?? "router",
-    now,
-  });
-  await deps.publishRealtime?.({ type: "task_run_profile.updated", taskId: task.id });
-
-  const updated = await resolveTaskRunProfileWithSelection(deps, task.id, {
-    hostId: targetHostId,
-  });
-
-  const wasStored = saved.source === "router";
+  const { suggestion } = outcome;
+  const profile = await saveSuggestion(deps, task.id, suggestion, { updatedBy: options.actor ?? "router", now });
+  const stored = profile.source === "router";
   return {
-    ...updated,
-    profile: saved,
+    ...(await resolveTaskRunProfileWithSelection(deps, task.id, { hostId })),
+    profile,
     suggestion,
     suggestionFailure: null,
-    stored: wasStored,
-    suggested: wasStored,
+    stored,
+    suggested: stored,
   };
 }

@@ -1,19 +1,80 @@
 import {
-  type AgentRunState,
-  deriveLiveAgentRunState,
   type ProjectT3Thread,
   type ProjectT3ThreadsResponse,
   type T3ThreadListItem,
   ValidationError,
 } from "@bitig/core";
 import { type T3McpClient, T3McpError } from "../client";
-import { createActiveT3McpClient } from "./connection";
-import { requireRecordedHostId, type T3ServiceDeps } from "./deps";
+import { currentTime, requireRecordedHostId, type T3ServiceDeps } from "./deps";
 import { httpLinkOrUndefined } from "./links";
 import { requireThreadProject, toOfflineIfActive } from "./project-thread-scope";
+import { omitFalsy } from "../records";
+import { connectT3Host } from "./connection";
+import { listedThreadState } from "./thread-state";
 
 export interface ListProjectT3ThreadsOptions {
   readonly includeArchived?: boolean | undefined;
+}
+
+/** A host that answered, with its listed threads. */
+interface ListedHost {
+  readonly mcpClient: T3McpClient;
+  readonly threadsById: ReadonlyMap<string, T3ThreadListItem>;
+}
+
+/** Most threads one host lists when a project's conversations are reconciled. */
+const THREAD_LIST_LIMIT = 100;
+
+/** Lists a host's threads, or resolves `undefined` when it is not connected or cannot be read. */
+async function listHostThreads(
+  deps: T3ServiceDeps,
+  hostId: string | undefined,
+  now: number,
+): Promise<ListedHost | undefined> {
+  try {
+    const mcpClient = await connectT3Host(deps, requireRecordedHostId(hostId), now);
+    const listed = await mcpClient.listThreads({ allProjects: true, includeSubagents: false, limit: THREAD_LIST_LIMIT });
+    return { mcpClient, threadsById: new Map(listed.map((thread) => [thread.threadId, thread])) };
+  } catch (err) {
+    if (!(err instanceof T3McpError) && !(err instanceof ValidationError)) throw err;
+    return undefined;
+  }
+}
+
+interface ReportedThread {
+  readonly state: ProjectT3Thread["state"];
+  readonly link?: string | undefined;
+}
+
+/** The state and link the host reports for a stored thread. */
+function reportedThread(thread: ProjectT3Thread, host: ListedHost | undefined): ReportedThread {
+  if (!host) return { state: toOfflineIfActive(thread), link: thread.link };
+  const listed = host.threadsById.get(thread.threadId);
+  // Not in the bounded listing (older or deleted on the host): keep what Bitig last saw.
+  if (!listed) return thread;
+  return { state: listedThreadState(listed), link: httpLinkOrUndefined(listed.link) ?? thread.link };
+}
+
+async function reconcileThread(
+  deps: T3ServiceDeps,
+  thread: ProjectT3Thread,
+  host: ListedHost | undefined,
+  now: number,
+): Promise<ProjectT3Thread> {
+  const { projectId = null, threadId, hostId } = thread;
+  const { state, link } = reportedThread(thread, host);
+  const isUnchanged = state === thread.state && link === thread.link;
+  const reconciled = isUnchanged
+    ? thread
+    : ((await deps.store.updateProjectThreadState(projectId, threadId, {
+        hostId,
+        state,
+        ...omitFalsy({ link }),
+        now,
+      })) ?? thread);
+  if (!host || (reconciled.state !== "failed" && reconciled.state !== "stopped")) return reconciled;
+  const stopReason = await host.mcpClient.readThreadStopReason(threadId).catch(() => undefined);
+  return stopReason ? { ...reconciled, stopReason } : reconciled;
 }
 
 /**
@@ -35,86 +96,16 @@ export async function listProjectT3ThreadsLive(
     return { threads: [] };
   }
 
-  const now = deps.now ? deps.now() : Date.now();
-  const hostStateByKey = new Map<
-    string,
-    { mcpClient: T3McpClient | undefined; listedById: Map<string, T3ThreadListItem> | undefined }
-  >();
-
-  const getHostState = async (hostId: string | undefined) => {
-    const key = hostId ?? "";
-    const cached = hostStateByKey.get(key);
-    if (cached) return cached;
-
-    let mcpClient: T3McpClient | undefined;
-    let listedById: Map<string, T3ThreadListItem> | undefined;
-    try {
-      mcpClient = await createActiveT3McpClient({
-        store: deps.store,
-        encryptionKey: deps.encryptionKey,
-        hostId: requireRecordedHostId(hostId),
-        fetchFn: deps.fetchFn,
-        now,
-      });
-      const listed = await mcpClient.listThreads({ allProjects: true, includeSubagents: false, limit: 100 });
-      listedById = new Map(listed.map((t) => [t.threadId, t]));
-    } catch (err) {
-      if (!(err instanceof T3McpError) && !(err instanceof ValidationError)) {
-        throw err;
-      }
-      mcpClient = undefined;
-      listedById = undefined;
-    }
-
-    const entry = { mcpClient, listedById };
-    hostStateByKey.set(key, entry);
-    return entry;
-  };
-
+  const now = currentTime(deps);
+  const hosts = new Map<string | undefined, ListedHost | undefined>();
   const threads: ProjectT3Thread[] = [];
   for (const thread of stored) {
     if (thread.archivedAt !== undefined) {
       threads.push(thread);
       continue;
     }
-
-    const targetHostId = thread.hostId;
-    const { mcpClient, listedById } = await getHostState(targetHostId);
-    const listedThread = listedById?.get(thread.threadId);
-    let nextState: AgentRunState;
-    let nextLink = thread.link;
-    if (!listedById) {
-      nextState = toOfflineIfActive(thread);
-    } else if (listedThread) {
-      nextState = deriveLiveAgentRunState({
-        threadStatus: listedThread.status,
-        pendingRequestCount: listedThread.pendingRequestCount,
-        activeRunId: listedThread.activeRunId,
-        settled: listedThread.settled,
-        pendingBackgroundTasks: listedThread.pendingBackgroundTasks,
-      });
-      nextLink = httpLinkOrUndefined(listedThread.link) ?? thread.link;
-    } else {
-      // Not in the bounded listing (older or deleted on the host): keep what Bitig last saw.
-      nextState = thread.state;
-    }
-
-    const reconciled =
-      nextState === thread.state && nextLink === thread.link
-        ? thread
-        : ((await deps.store.updateProjectThreadState(projectId, thread.threadId, {
-            hostId: targetHostId,
-            state: nextState,
-            ...(nextLink ? { link: nextLink } : {}),
-            now,
-          })) ?? thread);
-
-    const stopReason =
-      mcpClient && listedById && (reconciled.state === "failed" || reconciled.state === "stopped")
-        ? await mcpClient.readThreadStopReason(reconciled.threadId).catch(() => undefined)
-        : undefined;
-
-    threads.push(stopReason ? { ...reconciled, stopReason } : reconciled);
+    if (!hosts.has(thread.hostId)) hosts.set(thread.hostId, await listHostThreads(deps, thread.hostId, now));
+    threads.push(await reconcileThread(deps, thread, hosts.get(thread.hostId), now));
   }
   return { threads };
 }

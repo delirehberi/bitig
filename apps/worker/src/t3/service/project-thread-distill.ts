@@ -6,7 +6,7 @@ import {
   toTimestamp,
 } from "@bitig/core";
 import { buildDistillFollowUp, extractDistillResult } from "../distill";
-import type { T3ServiceDeps } from "./deps";
+import { currentTime, type T3ServiceDeps } from "./deps";
 import { sendProjectT3Message } from "./project-thread-message";
 import { requireProject } from "./project-thread-scope";
 import { updateProjectT3Thread } from "./project-thread-update";
@@ -37,7 +37,7 @@ export async function distillProjectT3Thread(
     return existing;
   }
 
-  const now = deps.now ? deps.now() : Date.now();
+  const now = currentTime(deps);
   const requestedAt = toTimestamp(new Date(now));
   const armed = { hostId: existing.hostId, distillRequestedAt: now, distillArchiveRequested: options.archive === true };
   await deps.store.updateProjectThread(projectId, existing.threadId, armed);
@@ -63,10 +63,9 @@ export async function distillProjectT3Thread(
  */
 export async function captureDistillResult(
   deps: T3ServiceDeps,
-  projectId: string,
   thread: ProjectT3Thread,
   messages: readonly T3ThreadMessage[],
-  hostId: string | undefined,
+  { projectId, hostId }: { readonly projectId: string; readonly hostId: string | undefined },
 ): Promise<ProjectT3Thread> {
   if (thread.distillRequestedAt === undefined) {
     return thread;
@@ -76,7 +75,7 @@ export async function captureDistillResult(
     return thread;
   }
 
-  const now = deps.now ? deps.now() : Date.now();
+  const now = currentTime(deps);
   if (result.decisions.length > 0) {
     await deps.store.saveDecisionNote({
       id: defaultIdGenerator(),
@@ -98,5 +97,5 @@ export async function captureDistillResult(
   if (thread.distillArchiveRequested !== true) {
     return captured;
   }
-  return updateProjectT3Thread(deps, projectId, thread.threadId, { archived: true }, hostId);
+  return updateProjectT3Thread(deps, { projectId, threadId: thread.threadId, hostId }, { archived: true });
 }

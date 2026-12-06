@@ -1,59 +1,76 @@
 import {
   type AgentRun,
   type AgentRunChild,
+  type Checkpoint,
   findOutOfBoundsPaths,
+  type StorageProvider,
   type T3GitMetadata,
   type T3SubagentBatchHandbackChildItem,
+  type Task,
 } from "@bitig/core";
+import { omitFalsy, omitUndefined } from "../records";
 import { type AgentRunChildEndState, FINISHED_TASK_STATUSES } from "./child-state";
-import type { T3ServiceDeps } from "./deps";
-import { latestCheckpoint } from "./runs-live";
-import { labelTask } from "./umbrella-parent";
 import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
+import type { T3ServiceDeps } from "./deps";
+import { labelTask } from "./umbrella-parent";
 
+/** When the last child of a batch finished; never while one is still open. */
+function batchEndMs(batch: readonly AgentRunChild[]): number {
+  if (batch.some((child) => !child.finishedAt)) return Infinity;
+  return Math.max(...batch.map((child) => Date.parse(child.finishedAt ?? "")).filter(Number.isFinite));
+}
+
+function startsNewBatch(batch: readonly AgentRunChild[], child: AgentRunChild): boolean {
+  if (batch.length === 0) return false;
+  if (!child.mergedAt && batch.every((existing) => existing.mergedAt)) return true;
+  const endMs = batchEndMs(batch);
+  return Number.isFinite(endMs) && Date.parse(child.startedAt) > endMs;
+}
+
+/** The children of the umbrella's latest batch: unmerged ones when there are any, else all of them. */
 export function selectCurrentBatchChildren(allChildren: readonly AgentRunChild[]): AgentRunChild[] {
-  if (allChildren.length <= 1) return [...allChildren];
   const unmerged = allChildren.filter((child) => !child.mergedAt);
-  const candidates = unmerged.length > 0 ? unmerged : allChildren;
-  if (candidates.length <= 1) return [...candidates];
-  const sorted = [...candidates].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
-  const batches: AgentRunChild[][] = [];
-  let currentBatch: AgentRunChild[] = [];
-  let maxFinishedMs = -Infinity;
+  const candidates = unmerged.length > 0 ? unmerged : [...allChildren];
+  let batch: AgentRunChild[] = [];
+  for (const child of candidates.sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
+    if (startsNewBatch(batch, child)) batch = [];
+    batch.push(child);
+  }
+  return batch;
+}
 
-  for (const child of sorted) {
-    const startedMs = Date.parse(child.startedAt);
-    const currentBatchAllMerged =
-      currentBatch.length > 0 && currentBatch.every((existing) => Boolean(existing.mergedAt));
-    if (
-      currentBatch.length > 0 &&
-      ((currentBatchAllMerged && !child.mergedAt) ||
-        (Number.isFinite(maxFinishedMs) && startedMs > maxFinishedMs))
-    ) {
-      batches.push(currentBatch);
-      currentBatch = [];
-      maxFinishedMs = -Infinity;
-    }
-    currentBatch.push(child);
-    if (child.finishedAt) {
-      const finMs = Date.parse(child.finishedAt);
-      if (Number.isFinite(finMs) && finMs > maxFinishedMs) {
-        maxFinishedMs = finMs;
-      }
-    } else {
-      maxFinishedMs = Infinity;
-    }
-  }
-  if (currentBatch.length > 0) {
-    batches.push(currentBatch);
-  }
-  return batches.at(-1) ?? [...candidates];
+function handbackState(row: AgentRunChild, child: Task, run: AgentRun | undefined): AgentRunChildEndState {
+  if (FINISHED_TASK_STATUSES.has(child.status)) return "done";
+  if (row.state === "needs_human" || child.needsHuman) return "needs_human";
+  return row.state === "failed" || run?.state === "failed" ? "failed" : "stopped";
+}
+
+function handbackStopReason(
+  state: AgentRunChildEndState,
+  child: Task,
+  explicitStopReason: string | undefined,
+): string | undefined {
+  if (state === "done") return undefined;
+  if (explicitStopReason) return explicitStopReason;
+  return state === "needs_human" ? child.needsHuman : undefined;
+}
+
+/** The run's git metadata, with the branch and commit recorded on the child row when it has them. */
+function handbackGitMetadata(row: AgentRunChild, run: Partial<AgentRun> = {}): T3GitMetadata | undefined {
+  const { branch, headSha, worktreePath, dirty, uncommittedChanges, changedPaths, diffStat, pullRequestUrls } = run;
+  const metadata = {
+    ...omitUndefined({
+      branch, headSha, worktreePath, dirty, uncommittedChanges, changedPaths, diffStat, pullRequestUrls,
+    }),
+    ...omitUndefined({ branch: row.branch, headSha: row.headSha }),
+  };
+  return Object.keys(metadata).length > 0 ? metadata : undefined;
 }
 
 export async function buildBatchChildHandbackItem(
   deps: T3ServiceDeps,
   childRow: AgentRunChild,
-  stopReasonByChildId?: ReadonlyMap<string, string>,
+  explicitStopReason: string | undefined,
 ): Promise<T3SubagentBatchHandbackChildItem | undefined> {
   const child = await deps.storage.getTask(childRow.childTaskId);
   if (!child) return undefined;
@@ -67,61 +84,30 @@ export async function buildBatchChildHandbackItem(
   const finalComment = comments.findLast(
     (comment) => comment.authorType === "agent" && comment.author !== T3_BITIG_COMMENT_AUTHOR,
   );
-  const gitMetadata: T3GitMetadata = {
-    ...(childRow.branch !== undefined
-      ? { branch: childRow.branch }
-      : childRun?.branch !== undefined
-        ? { branch: childRun.branch }
-        : {}),
-    ...(childRow.headSha !== undefined
-      ? { headSha: childRow.headSha }
-      : childRun?.headSha !== undefined
-        ? { headSha: childRun.headSha }
-        : {}),
-    ...(childRun?.worktreePath !== undefined ? { worktreePath: childRun.worktreePath } : {}),
-    ...(childRun?.dirty !== undefined ? { dirty: childRun.dirty } : {}),
-    ...(childRun?.uncommittedChanges !== undefined ? { uncommittedChanges: childRun.uncommittedChanges } : {}),
-    ...(childRun?.changedPaths !== undefined ? { changedPaths: childRun.changedPaths } : {}),
-    ...(childRun?.diffStat !== undefined ? { diffStat: childRun.diffStat } : {}),
-    ...(childRun?.pullRequestUrls !== undefined ? { pullRequestUrls: childRun.pullRequestUrls } : {}),
-  };
-  const hasGitMetadata = Object.keys(gitMetadata).length > 0;
-  const actualPaths = [
+  const declaredTouches = childProfile?.touches;
+  const outOfBoundsPaths = findOutOfBoundsPaths(declaredTouches, [
     ...(childRun?.changedPaths ?? []),
     ...(checkpoint?.stateSnapshot.modifiedArtifacts ?? []),
-  ];
-  const outOfBoundsPaths = findOutOfBoundsPaths(childProfile?.touches, actualPaths);
-
-  let state: AgentRunChildEndState;
-  if (FINISHED_TASK_STATUSES.has(child.status)) {
-    state = "done";
-  } else if (childRow.state === "needs_human" || Boolean(child.needsHuman)) {
-    state = "needs_human";
-  } else if (childRow.state === "failed" || childRun?.state === "failed") {
-    state = "failed";
-  } else {
-    state = "stopped";
-  }
-
-  const explicitReason = stopReasonByChildId?.get(child.id);
-  const stopReason =
-    state === "done"
-      ? undefined
-      : explicitReason ?? (state === "needs_human" && child.needsHuman ? child.needsHuman : undefined);
-
+  ]);
+  const state = handbackState(childRow, child, childRun);
   return {
     childLabel,
     child,
     state,
-    ...(checkpoint ? { checkpoint } : {}),
-    ...(finalComment ? { finalComment } : {}),
-    ...(hasGitMetadata ? { gitMetadata } : {}),
-    ...(stopReason ? { stopReason } : {}),
-    ...(childProfile?.touches && childProfile.touches.length > 0
-      ? { declaredTouches: childProfile.touches }
-      : {}),
-    ...(outOfBoundsPaths.length > 0 ? { outOfBoundsPaths } : {}),
+    ...omitFalsy({
+      checkpoint,
+      finalComment,
+      gitMetadata: handbackGitMetadata(childRow, childRun),
+      stopReason: handbackStopReason(state, child, explicitStopReason),
+      declaredTouches: declaredTouches?.length ? declaredTouches : undefined,
+      outOfBoundsPaths: outOfBoundsPaths.length > 0 ? outOfBoundsPaths : undefined,
+    }),
   };
+}
+
+/** The child's latest checkpoint: checkpoints are ordered by step index, so the last is the latest step. */
+export async function latestCheckpoint(storage: StorageProvider, taskId: string): Promise<Checkpoint | undefined> {
+  return (await storage.getCheckpoints(taskId)).at(-1);
 }
 
 /**

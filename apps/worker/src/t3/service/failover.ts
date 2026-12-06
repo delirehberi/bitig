@@ -19,9 +19,9 @@ import { ignoreMissingT3Table } from "../provider-availability";
 import { dispatchWorkQueuesForT3 } from "../../work-queue/dispatcher";
 import { createActiveT3McpClient } from "./connection";
 import type { T3ServiceDeps } from "./deps";
-import { enrichTaskRunLiveResponse } from "./live-status";
 import { afterRunStateChange } from "./run-state";
 import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
+import { enrichTaskRunLiveResponse } from "./next-steps";
 
 /** Failover through the runtime interface, connecting to a run's host only when a step needs it (#BIT-297). */
 function failoverDeps(deps: T3ServiceDeps): FailoverDeps {
@@ -80,7 +80,7 @@ export async function reconcileLimitedRun(deps: T3ServiceDeps, run: AgentRun): P
   if (deps.publishRealtime) {
     await deps.publishRealtime({ type: "agent_run.updated", run: resumed }).catch(() => undefined);
   }
-  return afterRunStateChange(deps, run, resumed, undefined, {
+  return afterRunStateChange(deps, run, resumed, {
     forceWorkQueueDispatch: resumed.resumeAt !== run.resumeAt,
   });
 }
@@ -112,7 +112,7 @@ export async function resumeTaskT3RunNow(
     if (deps.publishRealtime) {
       await deps.publishRealtime({ type: "agent_run.updated", run: finalRun }).catch(() => undefined);
     }
-    finalRun = await afterRunStateChange(deps, existingRun, finalRun, undefined, {
+    finalRun = await afterRunStateChange(deps, existingRun, finalRun, {
       forceWorkQueueDispatch: result.resumed || finalRun.resumeAt !== existingRun.resumeAt,
     });
   }
@@ -150,7 +150,7 @@ export async function continueTaskT3RunOnModel(
   if (deps.publishRealtime) {
     await deps.publishRealtime({ type: "agent_run.updated", run: continued }).catch(() => undefined);
   }
-  const finalRun = await afterRunStateChange(deps, existingRun, continued, undefined, {
+  const finalRun = await afterRunStateChange(deps, existingRun, continued, {
     forceWorkQueueDispatch: true,
   });
   return enrichTaskRunLiveResponse(

@@ -1,13 +1,90 @@
 import type { SaveRunLevelsInput } from "@bitig/storage-d1";
-import type { RunLevel, RunLevelModelBinding, T3ModelCapability, T3ModelSelection } from "@bitig/core";
+import type {
+  RunLevel,
+  RunLevelModelBinding,
+  T3ModelCapability,
+  T3ModelSelection,
+  T3ModelSelectionOption,
+} from "@bitig/core";
 import { listT3ModelCapabilities } from "./capabilities";
-import { makeValidationIssue, type T3ServiceDeps } from "./deps";
+import { currentTime, makeValidationIssue, type T3ServiceDeps } from "./deps";
 
 export interface ValidateAndSaveOrgRunLevelsInput {
   readonly levels: SaveRunLevelsInput["levels"];
   readonly models?: SaveRunLevelsInput["models"] | undefined;
   readonly replacementKeys?: Readonly<Record<string, string>> | undefined;
   readonly defaultReplacementKey?: string | undefined;
+}
+
+type CapabilityDeps = Pick<T3ServiceDeps, "store" | "encryptionKey" | "fetchFn">;
+
+interface LevelBinding {
+  readonly levelKey: string;
+  readonly selection: T3ModelSelection;
+}
+
+/** Groups the model of every level by host ID; models for any host are under the empty key. */
+function groupBindingsByHost({ levels, models = [] }: ValidateAndSaveOrgRunLevelsInput): Map<string, LevelBinding[]> {
+  const bindings = [
+    ...levels.map(({ key, selection }) => ({ hostId: "", levelKey: key, selection })),
+    ...models.map(({ hostId, levelKey, selection }) => ({ hostId: (hostId ?? "").trim(), levelKey, selection })),
+  ];
+  const byHost = new Map<string, LevelBinding[]>();
+  for (const { hostId, levelKey, selection } of bindings) {
+    if (selection) byHost.set(hostId, [...(byHost.get(hostId) ?? []), { levelKey, selection }]);
+  }
+  return byHost;
+}
+
+/** The models of one host, or of every connected host for the empty key. */
+async function loadCapabilities(
+  { store, encryptionKey, fetchFn }: CapabilityDeps,
+  hostKey: string,
+  cache: Cache | undefined,
+): Promise<T3ModelCapability[]> {
+  const listForHost = (hostId: string | undefined) =>
+    listT3ModelCapabilities({ store, encryptionKey, fetchFn, hostId }, cache);
+  if (hostKey) return listForHost(hostKey);
+  const connections = await store.listConnections();
+  if (connections.length === 0) return listForHost(undefined);
+  return (await Promise.all(connections.map((connection) => listForHost(connection.id)))).flat();
+}
+
+function assertOptionSupported(
+  capability: T3ModelCapability,
+  option: T3ModelSelectionOption,
+  levelKey: string,
+): void {
+  const descriptor = capability.options?.find((candidate) => candidate.id === option.id);
+  if (!descriptor) {
+    makeValidationIssue(
+      "models",
+      `Option "${option.id}" is not supported by model "${capability.model}" for level "${levelKey}".`,
+    );
+  }
+  if (descriptor.values.length > 0 && !descriptor.values.includes(option.value)) {
+    makeValidationIssue(
+      "models",
+      `Option value "${option.id}=${String(option.value)}" is not supported by model "${capability.model}" for level "${levelKey}".`,
+    );
+  }
+}
+
+function assertBindingSupported({ levelKey, selection }: LevelBinding, capabilities: readonly T3ModelCapability[]): void {
+  const providerInstanceId = selection.providerInstanceId.trim();
+  const model = selection.model.trim();
+  const capability = capabilities.find(
+    (candidate) => candidate.providerInstanceId === providerInstanceId && candidate.model === model,
+  );
+  if (!capability) {
+    makeValidationIssue(
+      "models",
+      `Model "${model}" on provider "${providerInstanceId}" is not available in orchestrator_capabilities for level "${levelKey}".`,
+    );
+  }
+  for (const option of selection.options ?? []) {
+    assertOptionSupported(capability, option, levelKey);
+  }
 }
 
 export async function validateAndSaveOrgRunLevels(
@@ -18,101 +95,14 @@ export async function validateAndSaveOrgRunLevels(
   readonly levels: RunLevel[];
   readonly models: RunLevelModelBinding[];
 }> {
-  const bindingsByHost = new Map<string, { levelKey: string; selection: T3ModelSelection }[]>();
-  const addBinding = (levelKey: string, hostId: string | null | undefined, selection: T3ModelSelection) => {
-    const hostKey = (hostId ?? "").trim();
-    const bucket = bindingsByHost.get(hostKey) ?? [];
-    bucket.push({ levelKey, selection });
-    bindingsByHost.set(hostKey, bucket);
-  };
-
-  for (const level of input.levels) {
-    if (level.selection) {
-      addBinding(level.key, null, level.selection);
-    }
-  }
-  for (const entry of input.models ?? []) {
-    addBinding(entry.levelKey, entry.hostId, entry.selection);
-  }
-
-  for (const [hostKey, bindings] of bindingsByHost.entries()) {
-    let capabilities: T3ModelCapability[];
-    if (hostKey) {
-      capabilities = await listT3ModelCapabilities(
-        {
-          store: deps.store,
-          encryptionKey: deps.encryptionKey,
-          fetchFn: deps.fetchFn,
-          hostId: hostKey,
-        },
-        cache,
-      );
-    } else {
-      const connections = await deps.store.listConnections();
-      if (connections.length === 0) {
-        capabilities = await listT3ModelCapabilities(
-          {
-            store: deps.store,
-            encryptionKey: deps.encryptionKey,
-            fetchFn: deps.fetchFn,
-          },
-          cache,
-        );
-      } else {
-        const allCaps = await Promise.all(
-          connections.map((conn) =>
-            listT3ModelCapabilities(
-              {
-                store: deps.store,
-                encryptionKey: deps.encryptionKey,
-                fetchFn: deps.fetchFn,
-                hostId: conn.id,
-              },
-              cache,
-            ),
-          ),
-        );
-        capabilities = allCaps.flat();
-      }
-    }
-
+  for (const [hostKey, bindings] of groupBindingsByHost(input)) {
+    const capabilities = await loadCapabilities(deps, hostKey, cache);
     for (const binding of bindings) {
-      const providerInstanceId = binding.selection.providerInstanceId.trim();
-      const model = binding.selection.model.trim();
-      const cap = capabilities.find(
-        (c) => c.providerInstanceId === providerInstanceId && c.model === model,
-      );
-      if (!cap) {
-        makeValidationIssue(
-          "models",
-          `Model "${model}" on provider "${providerInstanceId}" is not available in orchestrator_capabilities for level "${binding.levelKey}".`,
-        );
-      }
-
-      if (binding.selection.options && binding.selection.options.length > 0) {
-        for (const opt of binding.selection.options) {
-          const optDescriptor = cap.options?.find((d) => d.id === opt.id);
-          if (!optDescriptor) {
-            makeValidationIssue(
-              "models",
-              `Option "${opt.id}" is not supported by model "${model}" for level "${binding.levelKey}".`,
-            );
-          }
-          if (
-            optDescriptor.values.length > 0 &&
-            !optDescriptor.values.includes(opt.value)
-          ) {
-            makeValidationIssue(
-              "models",
-              `Option value "${opt.id}=${String(opt.value)}" is not supported by model "${model}" for level "${binding.levelKey}".`,
-            );
-          }
-        }
-      }
+      assertBindingSupported(binding, capabilities);
     }
   }
 
-  const now = deps.now ? deps.now() : Date.now();
+  const now = currentTime(deps);
   await deps.store.saveRunLevels({
     levels: input.levels,
     models: input.models,

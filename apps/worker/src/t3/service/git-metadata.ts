@@ -12,26 +12,49 @@ import {
 } from "@bitig/core";
 import { recordRunSummary } from "../run-milestones";
 import { dispatchWorkQueuesForT3 } from "../../work-queue/dispatcher";
-import { makeValidationIssue, publishRunChild, type T3ServiceDeps } from "./deps";
+import { currentTime, makeValidationIssue, publishRunChild, type T3ServiceDeps } from "./deps";
 import { labelTask } from "./umbrella-parent";
 
 async function syncAgentRunChildGitMetadata(
-  deps: Pick<T3ServiceDeps, "store" | "publishRealtime">,
+  deps: T3ServiceDeps,
   run: AgentRun,
   now: number,
 ): Promise<void> {
   if (!run.parentTaskId) return;
   if (run.branch === undefined && run.headSha === undefined) return;
   const updatedChild = await deps.store
-    .updateAgentRunChild(run.parentTaskId, run.taskId, {
-      ...(run.branch !== undefined ? { branch: run.branch } : {}),
-      ...(run.headSha !== undefined ? { headSha: run.headSha } : {}),
-      now,
-    })
+    .updateAgentRunChild(run.parentTaskId, run.taskId, { branch: run.branch, headSha: run.headSha, now })
     .catch(() => undefined);
-  if (updatedChild && deps.publishRealtime) {
-    await deps.publishRealtime({ type: "agent_run_child.updated", child: updatedChild }).catch(() => undefined);
+  await publishRunChild(deps, updatedChild);
+}
+
+/** Explains why the reported run does not match the task's current one. */
+function rejectGitMetadata(
+  { runId, threadId }: Pick<ReportT3GitMetadataInput, "runId" | "threadId">,
+  existingRun: AgentRun | undefined,
+): never {
+  if (!existingRun) {
+    makeValidationIssue(
+      "taskId",
+      "This task has no recorded T3 run; metadata was not recorded.",
+    );
   }
+  if (runId === existingRun.id && threadId && threadId !== existingRun.threadId) {
+    makeValidationIssue(
+      "threadId",
+      `threadId "${threadId}" does not match this task's T3 thread (runId "${runId}" matched). Omit threadId when passing runId, or pass the T3 threadId instead of a provider-local thread/session ID; metadata was not recorded.`,
+    );
+  }
+  if (runId && runId !== existingRun.id) {
+    makeValidationIssue(
+      "runId",
+      `runId "${runId}" does not match the current run for this task (the run may have been replaced by a newer session); metadata was not recorded.`,
+    );
+  }
+  makeValidationIssue(
+    "threadId",
+    `threadId "${threadId ?? ""}" does not match the current T3 thread for this task; metadata was not recorded.`,
+  );
 }
 
 /** Records agent-reported Git data after organisation and run identity validation. */
@@ -53,32 +76,10 @@ export async function reportTaskT3GitMetadata(
   const taskId = await resolveTaskRef(deps.storage, parsed.taskId, operationOptions);
   if (!await deps.storage.getTask(taskId, operationOptions)) throw new NotFoundError("task", taskId);
   signal?.throwIfAborted();
-  const now = deps.now?.() ?? Date.now();
+  const now = currentTime(deps);
   const run = await deps.store.updateAgentRunGitMetadata(taskId, parsed.runId, parsed.threadId, parsed.metadata, now);
   if (!run) {
-    const existingRun = await deps.store.getAgentRunByTaskId(taskId);
-    if (!existingRun) {
-      makeValidationIssue(
-        "taskId",
-        "This task has no recorded T3 run; metadata was not recorded.",
-      );
-    }
-    if (parsed.runId && parsed.runId === existingRun.id && parsed.threadId && parsed.threadId !== existingRun.threadId) {
-      makeValidationIssue(
-        "threadId",
-        `threadId "${parsed.threadId}" does not match this task's T3 thread (runId "${parsed.runId}" matched). Omit threadId when passing runId, or pass the T3 threadId instead of a provider-local thread/session ID; metadata was not recorded.`,
-      );
-    }
-    if (parsed.runId && parsed.runId !== existingRun.id) {
-      makeValidationIssue(
-        "runId",
-        `runId "${parsed.runId}" does not match the current run for this task (the run may have been replaced by a newer session); metadata was not recorded.`,
-      );
-    }
-    makeValidationIssue(
-      "threadId",
-      `threadId "${parsed.threadId ?? ""}" does not match the current T3 thread for this task; metadata was not recorded.`,
-    );
+    rejectGitMetadata(parsed, await deps.store.getAgentRunByTaskId(taskId));
   }
   await syncAgentRunChildGitMetadata(deps, run, now);
   await recordRunSummary(deps, run);
@@ -113,7 +114,7 @@ export async function reportChildMerge(
   if (!parentTask) throw new NotFoundError("task", parentTaskId);
   if (!childTask) throw new NotFoundError("task", childTaskId);
   signal?.throwIfAborted();
-  const now = deps.now?.() ?? Date.now();
+  const now = currentTime(deps);
   const updated = await deps.store.recordAgentRunChildMerge(parentTaskId, childTaskId, {
     mergedSha: parsed.mergedSha,
     mergedAt: now,
