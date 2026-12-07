@@ -1464,87 +1464,14 @@
       "count": 1
     }
   },
-  "packages/core/src/domain/attachments.ts": {
-    "complexity": {
-      "count": 5
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/core/src/domain/entities.ts": {
-    "complexity": {
-      "count": 5
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 5
-    }
-  },
-  "packages/core/src/domain/host-folder.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/domain/organisations.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/core/src/domain/provider-failover.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
-  "packages/core/src/domain/run-failure.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "packages/core/src/domain/run-milestone.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "packages/core/src/domain/run-notifications.ts": {
     "complexity": {
       "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "packages/core/src/domain/status-gate.ts": {
     "complexity": {
       "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/core/src/domain/time-tracking.ts": {
-    "complexity": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
     }
   },
   "packages/core/src/domain/umbrella.ts": {
@@ -1566,17 +1493,6 @@
   },
   "packages/core/src/domain/users.ts": {
     "complexity": {
-      "count": 3
-    }
-  },
-  "packages/core/src/domain/webhooks.ts": {
-    "complexity": {
-      "count": 8
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },

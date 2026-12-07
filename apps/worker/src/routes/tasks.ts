@@ -138,7 +138,7 @@ const OVERRIDE_BLOCKED_PARAM = "overrideBlocked";
 async function statusChangeOptions(
   c: Context<AppEnv>,
   id: string,
-  status: Parameters<typeof checkStatusChange>[2] | undefined,
+  status: Parameters<typeof checkStatusChange>[0]["status"] | undefined,
   context: string,
   dependsOn?: readonly string[] | null,
 ): Promise<OperationOptions> {

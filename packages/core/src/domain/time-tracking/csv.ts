@@ -3,7 +3,6 @@ import type { TimeCsvExportMode } from "./model";
 import { aggregateTimeByProjectAndWeek, listTaskTimeRows } from "./summaries";
 import { MS_PER_MINUTE, MS_PER_HOUR } from "./model";
 import { formatDuration } from "./format";
-import { taskCode } from "../ticket-codes";
 
 const DECIMAL_PLACES = 100;
 
