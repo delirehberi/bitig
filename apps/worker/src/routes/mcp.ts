@@ -33,6 +33,7 @@ import { requestRunApproval } from "../t3/approvals";
 import { buildHostFolderDeps, buildServiceDeps, requireOrgOwner } from "./t3";
 import { handBackFinishedTaskInBackground, handBackNeedsHumanTaskInBackground } from "./tasks";
 import { registerOrgRoleTools } from "../mcp-org-role-tools";
+import { registerProjectMemoryTools } from "../mcp-project-memory-tools";
 import { authorizeMcpToolRequest } from "../mcp-tool-authorization";
 import { submitTaskHandoff } from "../task-handoffs";
 
@@ -306,6 +307,7 @@ export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
   });
 
   registerOrgRoleTools(server, c);
+  registerProjectMemoryTools(server, c);
 
   // Stateless mode: session management is disabled when sessionIdGenerator is omitted
   const transport = new WebStandardStreamableHTTPServerTransport();

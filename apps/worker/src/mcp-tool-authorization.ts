@@ -9,6 +9,8 @@ import { loadRunRole } from "./org-roles";
 
 const HTTP_FORBIDDEN = 403;
 const HTTP_OK = 200;
+/** Project memory read tools are granted alongside every active role's allowlist (#BIT-228, #BIT-233). */
+const ALWAYS_ALLOWED_RUN_TOOLS: ReadonlySet<string> = new Set(["memory_search", "memory_get"]);
 
 async function rejectCall(context: Context<AppEnv>, run: AgentRun, message: string): Promise<never> {
   const orgId = context.get("orgId");
@@ -48,7 +50,8 @@ async function authorizeCall(
   }
   if (!run.roleId) return;
   if (!isActiveAgentRunState(run.state)) return rejectCall(context, run, `${label}: run is inactive.`);
-  if (!role?.toolAllowlist.includes(toolName)) {
+  if (!role) return rejectCall(context, run, `${label}: role could not be resolved.`);
+  if (!ALWAYS_ALLOWED_RUN_TOOLS.has(toolName) && !role.toolAllowlist.includes(toolName)) {
     return rejectCall(context, run, `${label}: tool is not in the effective role tool_allowlist.`);
   }
 }

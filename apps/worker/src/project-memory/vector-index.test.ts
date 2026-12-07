@@ -86,6 +86,20 @@ describe("project memory vectors", () => {
     }));
   });
 
+  it("supports multiple role scope identifiers alongside all-roles", async () => {
+    const fake = fakeBindings();
+    await searchProjectMemoryIds(fake.bindings, "project-a", "deploy", 5, {
+      roleScope: ["code-reviewer", "01a30000-0000-7000-8000-000000000003"],
+    });
+
+    expect(fake.query).toHaveBeenCalledWith(vector, expect.objectContaining({
+      filter: {
+        status: { $ne: "superseded" },
+        role_scope: { $in: ["code-reviewer", "01a30000-0000-7000-8000-000000000003", "all"] },
+      },
+    }));
+  });
+
   it("deletes the vector by entry ID", async () => {
     const fake = fakeBindings();
     await deleteProjectMemoryVector(fake.bindings, "entry-1");

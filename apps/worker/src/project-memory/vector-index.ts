@@ -14,8 +14,16 @@ export interface ProjectMemoryVectorBindings {
 }
 
 export interface ProjectMemorySearchFilters {
-  kind?: ProjectMemoryEntry["kind"];
-  roleScope?: string;
+  kind?: ProjectMemoryEntry["kind"] | undefined;
+  roleScope?: string | readonly string[] | undefined;
+}
+
+function buildRoleScopeFilterValues(roleScope: string | readonly string[] | undefined): string[] | undefined {
+  if (roleScope === undefined) return undefined;
+  const raw = typeof roleScope === "string" ? [roleScope] : [...roleScope];
+  const scopes = raw.map((scope) => scope.trim()).filter((scope) => scope.length > 0);
+  if (scopes.length === 0) return undefined;
+  return [...new Set([...scopes, PROJECT_MEMORY_ALL_ROLES])];
 }
 
 export async function embedProjectMemoryText(ai: Pick<Ai, "run">, text: string): Promise<number[]> {
@@ -65,6 +73,7 @@ export async function searchProjectMemoryIds(
   filters: ProjectMemorySearchFilters = {},
 ): Promise<string[]> {
   const values = await embedProjectMemoryText(bindings.ai, query);
+  const roleScopeValues = buildRoleScopeFilterValues(filters.roleScope);
   const result = await bindings.index.query(values, {
     topK,
     namespace: projectId,
@@ -73,9 +82,9 @@ export async function searchProjectMemoryIds(
     filter: {
       status: { $ne: "superseded" },
       ...(filters.kind === undefined ? {} : { kind: { $eq: filters.kind } }),
-      ...(filters.roleScope === undefined
+      ...(roleScopeValues === undefined
         ? {}
-        : { role_scope: { $in: [filters.roleScope, PROJECT_MEMORY_ALL_ROLES] } }),
+        : { role_scope: { $in: roleScopeValues } }),
     },
   });
   return result.matches.map((match) => match.id);
