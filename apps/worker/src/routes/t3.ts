@@ -84,6 +84,7 @@ import {
   updateProjectT3Thread,
   type T3ServiceDeps,
 } from "../t3/service";
+import { createProjectBriefLoader } from "../project-memory/project-brief";
 
 const HTTP_CREATED = 201;
 const HTTP_NO_CONTENT = 204;
@@ -130,6 +131,7 @@ export function buildServiceDeps(c: Context<AppEnv>): T3ServiceDeps {
     hierarchyMode: c.get("config").HIERARCHY_MODE,
     fetchFn: c.get("t3Fetch"),
     publishRealtime: (event) => publishRealtimeEvent(c.env, event, orgId),
+    projectBrief: createProjectBriefLoader(c.env),
   };
 }
 

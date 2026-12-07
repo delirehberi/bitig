@@ -337,6 +337,13 @@
       "when": 1796649518280,
       "tag": "0047_memory_curation",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1796650888634,
+      "tag": "0048_long_tattoo",
+      "breakpoints": true
     }
   ]
 }
