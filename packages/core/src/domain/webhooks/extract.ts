@@ -45,6 +45,61 @@ function mergeUniqueLabels(
   return merged.length > 0 ? merged : undefined;
 }
 
+const PROVIDER_EXTRACTORS: Readonly<
+  Record<Webhook["provider"], (payload: Readonly<Record<string, unknown>>) => ExtractedFields>
+> = {
+  sentry: extractSentryFields,
+  jira: extractJiraFields,
+  github: extractGithubFields,
+  generic: extractGenericFields,
+};
+
+function payloadError(path: string[], message: string): ValidationError {
+  return new ValidationError("webhookPayload", [{ code: "custom", path, message }]);
+}
+
+/** Reads one custom dot-path mapping, when the webhook defines it. */
+function mappedField<T>(
+  payload: Readonly<Record<string, unknown>>,
+  path: string | undefined,
+  normalize: (value: unknown) => T,
+): T | undefined {
+  return path === undefined ? undefined : normalize(resolveJsonPath(payload, path));
+}
+
+/** Custom mappings win over the provider's extractor field by field. */
+function mappedFields(webhook: Webhook, payload: Readonly<Record<string, unknown>>): ExtractedFields {
+  const provided = PROVIDER_EXTRACTORS[webhook.provider](payload);
+  const { mapping } = webhook;
+  const labels = mappedField(payload, mapping?.labels, normalizeExternalLabels);
+  return {
+    title: mappedField(payload, mapping?.title, asNonEmptyString) ?? provided.title,
+    description: mappedField(payload, mapping?.description, extractTextOrAdf) ?? provided.description,
+    priority: mappedField(payload, mapping?.priority, normalizeExternalPriority) ?? provided.priority,
+    labels: labels !== undefined && labels.length > 0 ? labels : provided.labels,
+  };
+}
+
+/** Appends Sentry identity lines, reserving space for them even when the description is at the limit. */
+function describeWithReferences(rawDescription: string, references: readonly string[]): string {
+  if (references.length === 0) return rawDescription.slice(0, DESCRIPTION_MAX);
+  const content = rawDescription.split("\n").filter((line) => !references.includes(line)).join("\n").trimEnd();
+  const suffix = `\n\n${references.join("\n")}`;
+  return `${content.slice(0, Math.max(0, DESCRIPTION_MAX - suffix.length))}${suffix}`;
+}
+
+/** Optional task fields a payload may carry directly; the schema validates them afterwards. */
+function payloadTaskFields(
+  payload: Readonly<Record<string, unknown>>,
+): Pick<CreateTaskInput, "dueDate" | "needsHuman" | "checklist"> {
+  const { dueDate, needsHuman, checklist } = payload;
+  return {
+    ...(typeof dueDate === "string" ? { dueDate } : {}),
+    ...(typeof needsHuman === "string" && needsHuman.trim().length > 0 ? { needsHuman } : {}),
+    ...(Array.isArray(checklist) ? { checklist: checklist as NonNullable<CreateTaskInput["checklist"]> } : {}),
+  };
+}
+
 /**
  * Extracts a validated `CreateTaskInput` from an incoming webhook JSON payload,
  * applying custom dot-path mappings first, then the provider's extractor, and
@@ -52,86 +107,26 @@ function mergeUniqueLabels(
  */
 export function extractTaskFromWebhookPayload(webhook: Webhook, payload: unknown): CreateTaskInput {
   if (!isRecord(payload)) {
-    throw new ValidationError("webhookPayload", [
-      {
-        code: "custom",
-        path: [],
-        message: "Webhook payload must be a JSON object",
-      },
-    ]);
+    throw payloadError([], "Webhook payload must be a JSON object");
   }
-
-  let providerFields: ExtractedFields;
-  switch (webhook.provider) {
-    case "sentry":
-      providerFields = extractSentryFields(payload);
-      break;
-    case "jira":
-      providerFields = extractJiraFields(payload);
-      break;
-    case "github":
-      providerFields = extractGithubFields(payload);
-      break;
-    case "generic":
-      providerFields = extractGenericFields(payload);
-      break;
+  const fields = mappedFields(webhook, payload);
+  const title = fields.title ?? extractGenericFields(payload).title;
+  if (title === undefined) {
+    throw payloadError(["title"], "Could not extract a task title from the webhook payload");
   }
-
-  const mappedTitle =
-    webhook.mapping?.title !== undefined ? asNonEmptyString(resolveJsonPath(payload, webhook.mapping.title)) : undefined;
-  const mappedDescription =
-    webhook.mapping?.description !== undefined
-      ? extractTextOrAdf(resolveJsonPath(payload, webhook.mapping.description))
-      : undefined;
-  const mappedPriority =
-    webhook.mapping?.priority !== undefined
-      ? normalizeExternalPriority(resolveJsonPath(payload, webhook.mapping.priority))
-      : undefined;
-  const mappedLabels =
-    webhook.mapping?.labels !== undefined
-      ? normalizeExternalLabels(resolveJsonPath(payload, webhook.mapping.labels))
-      : undefined;
-
-  const rawTitle = mappedTitle ?? providerFields.title ?? extractGenericFields(payload).title;
-  if (rawTitle === undefined) {
-    throw new ValidationError("webhookPayload", [
-      {
-        code: "custom",
-        path: ["title"],
-        message: "Could not extract a task title from the webhook payload",
-      },
-    ]);
-  }
-
-  const title = rawTitle.slice(0, TASK_TITLE_MAX);
-  const rawDescription = mappedDescription ?? providerFields.description ?? "";
-  const references = sentryTaskReferences(webhook, payload);
-  const content = rawDescription.split("\n").filter((line) => !references.includes(line)).join("\n").trimEnd();
-  const suffix = references.length > 0 ? `\n\n${references.join("\n")}` : "";
-  // Reserve space for identity metadata even when a custom description reaches the limit.
-  const description = `${(references.length > 0 ? content : rawDescription).slice(0, Math.max(0, DESCRIPTION_MAX - suffix.length))}${suffix}`;
-  const priority = mappedPriority ?? providerFields.priority ?? webhook.defaultPriority;
-  const labels = mergeUniqueLabels(
-    webhook.defaultLabels,
-    mappedLabels !== undefined && mappedLabels.length > 0 ? mappedLabels : providerFields.labels,
-  );
+  const priority = fields.priority ?? webhook.defaultPriority;
+  const labels = mergeUniqueLabels(webhook.defaultLabels, fields.labels);
 
   // Tasks from outside systems wait for a person to approve them, like tasks agents create over MCP.
   const input: CreateTaskInput = {
     projectId: webhook.projectId,
-    title,
-    description,
+    title: title.slice(0, TASK_TITLE_MAX),
+    description: describeWithReferences(fields.description ?? "", sentryTaskReferences(webhook, payload)),
     pendingApproval: true,
+    ...(priority !== undefined ? { priority } : {}),
+    ...(labels !== undefined ? { labels } : {}),
+    ...payloadTaskFields(payload),
   };
-  if (priority !== undefined) input.priority = priority;
-  if (labels !== undefined) input.labels = labels;
-  if (typeof payload.dueDate === "string") input.dueDate = payload.dueDate;
-  if (typeof payload.needsHuman === "string" && payload.needsHuman.trim().length > 0) {
-    input.needsHuman = payload.needsHuman;
-  }
-  if (Array.isArray(payload.checklist)) {
-    input.checklist = payload.checklist as CreateTaskInput["checklist"];
-  }
 
   return parseOrThrow(CreateTaskInputSchema, input, "extractTaskFromWebhookPayload");
 }

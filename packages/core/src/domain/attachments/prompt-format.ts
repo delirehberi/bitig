@@ -55,43 +55,49 @@ function formatInlinedAttachmentBlock(att: PromptAttachment, textContent: string
   ].join("\n");
 }
 
-function resolveInlineText(
-  att: PromptAttachment,
-  budget: { maxInlineBytes: number; remainingTotalBytes: number },
-): { text: string } | { note?: string } {
-  if (!isTextAttachmentMimeType(att.mimeType)) {
-    return {};
-  }
-  if (att.size > budget.maxInlineBytes) {
-    return { note: `too large to inline (${String(budget.maxInlineBytes)}-byte limit)` };
-  }
-  if (att.size > budget.remainingTotalBytes) {
-    return { note: "omitted inline to stay within prompt attachment budget" };
-  }
-  let text: string | undefined;
-  let byteLength: number;
-  if (att.textContent !== undefined) {
-    text = att.textContent;
-    byteLength = encodeUtf8(text).byteLength;
-  } else if (att.data !== undefined) {
-    byteLength = att.data.byteLength;
-    if (byteLength <= budget.maxInlineBytes && byteLength <= budget.remainingTotalBytes) {
-      text = decodeUtf8(att.data);
-    }
-  } else {
-    return {};
-  }
+interface InlineBudget {
+  maxInlineBytes: number;
+  remainingTotalBytes: number;
+}
+
+/** The note explaining why `byteLength` bytes cannot be inlined, or `undefined` when they fit. */
+function overBudgetNote(byteLength: number, budget: InlineBudget): string | undefined {
   if (byteLength > budget.maxInlineBytes) {
-    return { note: `too large to inline (${String(budget.maxInlineBytes)}-byte limit)` };
+    return `too large to inline (${String(budget.maxInlineBytes)}-byte limit)`;
   }
   if (byteLength > budget.remainingTotalBytes) {
-    return { note: "omitted inline to stay within prompt attachment budget" };
+    return "omitted inline to stay within prompt attachment budget";
   }
-  if (text === undefined || text.includes("\0")) {
-    return {};
+  return undefined;
+}
+
+/** The attachment's text and its byte size; text stays undecoded when the bytes are over budget. */
+function attachmentText(
+  att: PromptAttachment,
+  budget: InlineBudget,
+): { text: string | undefined; byteLength: number } | undefined {
+  if (att.textContent !== undefined) {
+    return { text: att.textContent, byteLength: encodeUtf8(att.textContent).byteLength };
   }
-  budget.remainingTotalBytes -= byteLength;
-  return { text };
+  if (att.data === undefined) return undefined;
+  const fits = overBudgetNote(att.data.byteLength, budget) === undefined;
+  return { text: fits ? decodeUtf8(att.data) : undefined, byteLength: att.data.byteLength };
+}
+
+function resolveInlineText(
+  att: PromptAttachment,
+  budget: InlineBudget,
+): { text: string } | { note?: string } {
+  if (!isTextAttachmentMimeType(att.mimeType)) return {};
+  const declaredNote = overBudgetNote(att.size, budget);
+  if (declaredNote !== undefined) return { note: declaredNote };
+  const content = attachmentText(att, budget);
+  if (content === undefined) return {};
+  const note = overBudgetNote(content.byteLength, budget);
+  if (note !== undefined) return { note };
+  if (content.text === undefined || content.text.includes("\0")) return {};
+  budget.remainingTotalBytes -= content.byteLength;
+  return { text: content.text };
 }
 
 function formatAttachmentsSectionWithBudget(

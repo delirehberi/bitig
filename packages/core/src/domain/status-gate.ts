@@ -95,6 +95,11 @@ function statusDependencies(task: Task, opts?: StatusChangeOptions): Pick<Task, 
   return opts?.dependsOn === undefined ? task : { dependsOn: [...(opts.dependsOn ?? [])] };
 }
 
+function assertApproved(task: Task, context: string, opts?: StatusChangeOptions): void {
+  if (opts?.requireApproval !== true || task.pendingApproval !== true) return;
+  throw new ValidationError(context, [{ code: "custom", path: ["status"], message: AWAITING_APPROVAL_MESSAGE }]);
+}
+
 export async function checkStatusChange(
   { storage, id, status, context, opts }: StatusChangeInput,
 ): Promise<string[]> {
@@ -102,9 +107,7 @@ export async function checkStatusChange(
   const readOpts = opts?.signal === undefined ? undefined : { signal: opts.signal };
   const task = await storage.getTask(id, readOpts);
   if (task === null || task.status === status) return [];
-  if (opts?.requireApproval === true && task.pendingApproval === true) {
-    throw new ValidationError(context, [{ code: "custom", path: ["status"], message: AWAITING_APPROVAL_MESSAGE }]);
-  }
+  assertApproved(task, context, opts);
   const dependencies = statusDependencies(task, opts);
   const blockedBy = (await findBlockingTasks(storage, dependencies, readOpts)).map(blockerLabel);
   if (blockedBy.length > 0 && opts?.overrideBlocked !== true) throw blockedTaskError(context, blockedBy, status);

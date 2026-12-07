@@ -105,11 +105,9 @@ describe("planWorkQueue", () => {
     ];
     const result = planWorkQueue({ items: [1, 2, 3, 4, 5, 6].map(item), tasks, projects: [{ id: "project", key: "BIT", connected: true, serialPaths: ["migrations/**"], maxParallelChildren: 2 }] });
     expect(result.lanes[0]?.needsQueueUmbrella).toBe(true);
-    expect(result.lanes[0]?.waves.map((wave) => wave.tasks.map((entry) => entry.code))).toEqual([["BIT-2", "BIT-1"], ["BIT-3"], ["BIT-4"], ["BIT-5"], ["BIT-6"]]);
-    expect(result.lanes[0]?.waves[0]?.skipped[0]?.reason).toBe("cap_reached");
-    expect(result.lanes[0]?.waves[1]?.skipped[0]?.reason).toBe("no_touches");
-    expect(result.lanes[0]?.waves[2]?.skipped[0]?.reason).toBe("not_parallel_safe");
-    expect(result.lanes[0]?.waves[3]?.skipped[0]?.reason).toBe("touches_serial_path");
+    const waves = result.lanes[0]?.waves ?? [];
+    expect(waves.map((wave) => wave.tasks.map((entry) => entry.code))).toEqual([["BIT-2", "BIT-1"], ["BIT-3"], ["BIT-4"], ["BIT-5"], ["BIT-6"]]);
+    expect(waves.slice(0, 4).map((wave) => wave.skipped[0]?.reason)).toEqual(["cap_reached", "no_touches", "not_parallel_safe", "touches_serial_path"]);
   });
 
   it("retains approval on tasks while estimating their waves", () => {

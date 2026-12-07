@@ -1,3 +1,5 @@
+import { suggestProjectKeys } from "./work-queue-parse/suggestions";
+
 /**
  * Free-text parser for the work queue prompt.
  *
@@ -16,11 +18,6 @@ export const MAX_WORK_QUEUE_ITEMS = 50;
 
 const MIN_ITEM_NUMBER = 1;
 const MAX_REFERENCE_DIGITS = 9;
-const SUGGESTION_LIMIT = 3;
-const SUGGESTION_MAX_DISTANCE = 2;
-const SUGGESTION_SCORE_NAME = 0;
-const SUGGESTION_SCORE_KEY_PREFIX = 1;
-const SUGGESTION_SCORE_NEAR_BASE = 2;
 
 /** Mirrors PROJECT_KEY_PATTERN: 2-10 characters, starting with a letter. */
 const KEY_SOURCE = String.raw`[A-Za-z][A-Za-z0-9]{1,9}`;
@@ -174,41 +171,41 @@ export function parseWorkQueuePrompt(
   return finalize(ctx);
 }
 
+type TokenGroups = Record<string, string | undefined>;
+
+function rangeToken(raw: string, { aKey, aSep, aNum, bKey, bSep, bNum }: TokenGroups): Token | undefined {
+  if (aKey === undefined || aSep === undefined || aNum === undefined || bNum === undefined) {
+    return undefined;
+  }
+  const aSpaced = !aSep.includes("-");
+  return {
+    kind: "range",
+    raw,
+    aKey: aKey.toUpperCase(),
+    aNum: Number(aNum),
+    aSpaced,
+    bKey: (bKey ?? aKey).toUpperCase(),
+    bNum: Number(bNum),
+    bSpaced: bSep === undefined ? aSpaced : !bSep.includes("-"),
+  };
+}
+
+function refToken(raw: string, { rKey, rSep, rNum }: TokenGroups): Token | undefined {
+  if (rKey === undefined || rSep === undefined || rNum === undefined) return undefined;
+  return { kind: "ref", raw, key: rKey, num: Number(rNum), spaced: !rSep.includes("-") };
+}
+
+function keywordToken({ exclude, reset, word }: TokenGroups): Token | undefined {
+  if (exclude !== undefined) return { kind: "exclude" };
+  if (reset !== undefined) return { kind: "reset" };
+  return word === undefined ? undefined : { kind: "word", word };
+}
+
 function* tokenize(text: string): Generator<Token> {
   for (const match of text.matchAll(TOKEN_PATTERN)) {
-    const groups: Record<string, string | undefined> = match.groups ?? {};
-    const raw = match[0];
-    const { aKey, aSep, aNum, bKey, bSep, bNum, rKey, rSep, rNum, exclude, reset, word } = groups;
-
-    if (aKey !== undefined && aSep !== undefined && aNum !== undefined && bNum !== undefined) {
-      const aSpaced = !aSep.includes("-");
-      yield {
-        kind: "range",
-        raw,
-        aKey: aKey.toUpperCase(),
-        aNum: Number(aNum),
-        aSpaced,
-        bKey: (bKey ?? aKey).toUpperCase(),
-        bNum: Number(bNum),
-        bSpaced: bSep === undefined ? aSpaced : !bSep.includes("-"),
-      };
-      continue;
-    }
-    if (rKey !== undefined && rSep !== undefined && rNum !== undefined) {
-      yield { kind: "ref", raw, key: rKey, num: Number(rNum), spaced: !rSep.includes("-") };
-      continue;
-    }
-    if (exclude !== undefined) {
-      yield { kind: "exclude" };
-      continue;
-    }
-    if (reset !== undefined) {
-      yield { kind: "reset" };
-      continue;
-    }
-    if (word !== undefined) {
-      yield { kind: "word", word };
-    }
+    const groups: TokenGroups = match.groups ?? {};
+    const token = rangeToken(match[0], groups) ?? refToken(match[0], groups) ?? keywordToken(groups);
+    if (token) yield token;
   }
 }
 
@@ -218,7 +215,7 @@ function applyToken(ctx: ParseContext, token: Token): void {
       applyRange(ctx, token);
       return;
     case "ref":
-      applyRef(ctx, token.key, token.num, token.raw, token.spaced);
+      applyRef(ctx, { key: token.key, number: token.num, raw: token.raw, spaced: token.spaced });
       return;
     case "exclude":
       ctx.excluding = true;
@@ -235,27 +232,35 @@ function applyToken(ctx: ParseContext, token: Token): void {
 function applyRange(ctx: ParseContext, token: Extract<Token, { kind: "range" }>): void {
   if (token.aKey !== token.bKey) {
     ctx.warnings.push(`Range ${token.raw} crosses projects; each code was read on its own.`);
-    applyRef(ctx, token.aKey, token.aNum, token.raw, token.aSpaced);
-    applyRef(ctx, token.bKey, token.bNum, token.raw, token.bSpaced);
+    applyRef(ctx, { key: token.aKey, number: token.aNum, raw: token.raw, spaced: token.aSpaced });
+    applyRef(ctx, { key: token.bKey, number: token.bNum, raw: token.raw, spaced: token.bSpaced });
     return;
   }
   if (token.aNum > token.bNum) {
     ctx.warnings.push(`Range ${token.raw} runs backwards; only its endpoints were read.`);
-    applyRef(ctx, token.aKey, token.aNum, token.raw, token.aSpaced);
-    applyRef(ctx, token.bKey, token.bNum, token.raw, token.bSpaced);
+    applyRef(ctx, { key: token.aKey, number: token.aNum, raw: token.raw, spaced: token.aSpaced });
+    applyRef(ctx, { key: token.bKey, number: token.bNum, raw: token.raw, spaced: token.bSpaced });
     return;
   }
 
   const last = Math.min(token.bNum, token.aNum + MAX_WORK_QUEUE_ITEMS - 1);
   for (let number = token.aNum; number <= last; number++) {
-    applyRef(ctx, token.aKey, number, token.raw, token.aSpaced);
+    applyRef(ctx, { key: token.aKey, number, raw: token.raw, spaced: token.aSpaced });
   }
   if (last < token.bNum) {
     ctx.warnings.push(`Range ${token.raw} was truncated to ${String(MAX_WORK_QUEUE_ITEMS)} items.`);
   }
 }
 
-function applyRef(ctx: ParseContext, key: string, number: number, raw: string, spaced: boolean): void {
+interface CodeReference {
+  readonly key: string;
+  readonly number: number;
+  readonly raw: string;
+  /** Whether key and number were separated by something other than a hyphen. */
+  readonly spaced: boolean;
+}
+
+function applyRef(ctx: ParseContext, { key, number, raw, spaced }: CodeReference): void {
   const projectKey = key.toUpperCase();
   if (!ctx.knownKeys.has(projectKey)) {
     if (spaced) {
@@ -334,61 +339,4 @@ function finalize(ctx: ParseContext): WorkQueueParseResult {
     unparsed: [...ctx.unparsed.values()],
     warnings: ctx.warnings,
   };
-}
-
-/**
- * Suggests known project keys for an unknown key. A match on the project name
- * (prefix or initials) ranks first, then a key prefix, then a small edit
- * distance. Suggestions are only hints; the caller decides what to do with them.
- */
-function suggestProjectKeys(key: string, projects: readonly WorkQueueProjectRef[]): string[] {
-  const bestScore = new Map<string, number>();
-
-  for (const project of projects) {
-    const projectKey = project.key.toUpperCase();
-    const score = scoreSuggestion(key, projectKey, project.name.trim().toUpperCase());
-    if (score === undefined) continue;
-    const current = bestScore.get(projectKey);
-    if (current === undefined || score < current) {
-      bestScore.set(projectKey, score);
-    }
-  }
-
-  return [...bestScore.entries()]
-    .sort(([keyA, scoreA], [keyB, scoreB]) => scoreA - scoreB || keyA.localeCompare(keyB))
-    .slice(0, SUGGESTION_LIMIT)
-    .map(([projectKey]) => projectKey);
-}
-
-function scoreSuggestion(key: string, projectKey: string, name: string): number | undefined {
-  if (name.startsWith(key) || initialsOf(name) === key) return SUGGESTION_SCORE_NAME;
-  if (projectKey.startsWith(key)) return SUGGESTION_SCORE_KEY_PREFIX;
-  const distance = editDistance(key, projectKey);
-  if (distance <= SUGGESTION_MAX_DISTANCE) return SUGGESTION_SCORE_NEAR_BASE + distance;
-  return undefined;
-}
-
-function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter((word) => word.length > 0)
-    .map((word) => word.charAt(0))
-    .join("");
-}
-
-function editDistance(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
-  for (let i = 1; i <= a.length; i++) {
-    const current: number[] = [i];
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
-      current[j] = Math.min(
-        (previous[j] ?? 0) + 1,
-        (current[j - 1] ?? 0) + 1,
-        (previous[j - 1] ?? 0) + cost,
-      );
-    }
-    previous = current;
-  }
-  return previous[b.length] ?? 0;
 }

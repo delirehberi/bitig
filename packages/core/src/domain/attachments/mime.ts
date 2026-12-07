@@ -1,6 +1,6 @@
 import { ATTACHMENT_MIME_TYPES, DEFAULT_ATTACHMENT_MIME_TYPE } from "../constants";
 import type { AttachmentMimeType, Attachment } from "../types";
-import { customValidationError } from "./entities";
+import { customValidationError } from "./validation-error";
 
 const ALLOWED_MIME_TYPES = new Set<string>(ATTACHMENT_MIME_TYPES);
 

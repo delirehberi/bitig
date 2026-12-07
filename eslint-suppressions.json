@@ -1464,67 +1464,6 @@
       "count": 1
     }
   },
-  "packages/core/src/domain/run-notifications.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "packages/core/src/domain/status-gate.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/domain/umbrella.ts": {
-    "complexity": {
-      "count": 3
-    },
-    "max-depth": {
-      "count": 6
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/core/src/domain/users.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/domain/work-queue-parse.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/core/src/domain/work-queue-plan.test.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/domain/work-queue-plan.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/core/src/memory/memory-storage.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "packages/mcp-tools/src/plan-tools.ts": {
     "max-lines-per-function": {
       "count": 1

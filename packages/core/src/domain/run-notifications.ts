@@ -102,57 +102,54 @@ export interface RunMilestoneNotificationCopy {
   readonly body: string;
 }
 
+const RUN_END_TITLES = {
+  finished: "Agent run finished",
+  failed: "Agent run failed",
+  stopped: "Agent run stopped",
+} as const;
+
+function blockedTitle({ approval }: Extract<RunMilestoneDetail, { kind: "blocked" }>): string {
+  if (!approval) return "Run blocked";
+  if (approval.decision?.outcome === "approved") return "Approval granted";
+  return approval.decision?.outcome === "rejected" ? "Approval rejected" : "Approval needed";
+}
+
 /** Human-readable notification title suffix and body for any run milestone detail. */
 export function describeRunMilestone(detail: RunMilestoneDetail): RunMilestoneNotificationCopy {
   switch (detail.kind) {
     case "stuck":
       return { titleSuffix: "Agent run looks stuck", body: detail.summary };
     case "blocked":
-      if (detail.approval?.decision?.outcome === "approved") {
-        return { titleSuffix: "Approval granted", body: detail.reason };
-      }
-      if (detail.approval?.decision?.outcome === "rejected") {
-        return { titleSuffix: "Approval rejected", body: detail.reason };
-      }
-      if (detail.approval) {
-        return { titleSuffix: "Approval needed", body: detail.reason };
-      }
-      return { titleSuffix: "Run blocked", body: detail.reason };
+      return { titleSuffix: blockedTitle(detail), body: detail.reason };
     case "question":
       return { titleSuffix: "Agent asked a question", body: detail.question };
-    case "run_summary": {
-      const titleSuffix =
-        detail.state === "finished"
-          ? "Agent run finished"
-          : detail.state === "failed"
-            ? "Agent run failed"
-            : "Agent run stopped";
-      return { titleSuffix, body: formatRunSummaryBody(detail) };
-    }
+    case "run_summary":
+      return { titleSuffix: RUN_END_TITLES[detail.state], body: formatRunSummaryBody(detail) };
     default:
       return describeProgressMilestone(detail);
   }
 }
 
+function stepCount(steps: readonly unknown[]): string {
+  return `${String(steps.length)} step${steps.length === 1 ? "" : "s"}`;
+}
+
+function describeStepDone(detail: Extract<RunMilestoneDetail, { kind: "step_done" }>): RunMilestoneNotificationCopy {
+  const outcome = detail.skipped ? "skipped" : "done";
+  return {
+    titleSuffix: `Step ${String(detail.index)}/${String(detail.total)} ${outcome}`,
+    body: detail.text,
+  };
+}
+
 function describeProgressMilestone(detail: Exclude<RunMilestoneDetail, { kind: "stuck" | "blocked" | "question" | "run_summary" }>): RunMilestoneNotificationCopy {
   switch (detail.kind) {
     case "plan_set":
-      return {
-        titleSuffix: "Plan created",
-        body: `${String(detail.steps.length)} step${detail.steps.length === 1 ? "" : "s"}`,
-      };
+      return { titleSuffix: "Plan created", body: stepCount(detail.steps) };
     case "plan_changed":
-      return {
-        titleSuffix: "Plan updated",
-        body: `${String(detail.steps.length)} step${detail.steps.length === 1 ? "" : "s"}`,
-      };
+      return { titleSuffix: "Plan updated", body: stepCount(detail.steps) };
     case "step_done":
-      return {
-        titleSuffix: detail.skipped
-          ? `Step ${String(detail.index)}/${String(detail.total)} skipped`
-          : `Step ${String(detail.index)}/${String(detail.total)} done`,
-        body: detail.text,
-      };
+      return describeStepDone(detail);
     case "checks_result":
       return {
         titleSuffix: detail.status === "passed" ? "Checks passed" : "Checks failed",

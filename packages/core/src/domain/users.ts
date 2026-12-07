@@ -202,6 +202,18 @@ export function compareUsers(a: User, b: User): number {
   return a.id < b.id ? -1 : 1;
 }
 
+function matchesUserSearch(user: User, search: string | undefined): boolean {
+  const query = search?.trim().toLowerCase();
+  if (!query) return true;
+  return [user.email, user.username, user.displayName].some((value) => value.toLowerCase().includes(query));
+}
+
+function matchesUserFilter(user: User, filter: UserListFilter | undefined): boolean {
+  if (filter?.platformRole !== undefined && user.platformRole !== filter.platformRole) return false;
+  if (filter?.status !== undefined && user.status !== filter.status) return false;
+  return matchesUserSearch(user, filter?.search);
+}
+
 export class InMemoryUserStore implements UserStore {
   readonly #users = new Map<string, User>();
   readonly #deps: RuntimeDeps;
@@ -270,22 +282,9 @@ export class InMemoryUserStore implements UserStore {
 
   list(filter?: UserListFilter): Promise<User[]> {
     return new Promise((resolve) => {
-      let users = [...this.#users.values()].sort(compareUsers);
-      if (filter?.platformRole !== undefined) {
-        users = users.filter((u) => u.platformRole === filter.platformRole);
-      }
-      if (filter?.status !== undefined) {
-        users = users.filter((u) => u.status === filter.status);
-      }
-      if (filter?.search !== undefined && filter.search.trim().length > 0) {
-        const q = filter.search.trim().toLowerCase();
-        users = users.filter(
-          (u) =>
-            u.email.toLowerCase().includes(q) ||
-            u.username.toLowerCase().includes(q) ||
-            u.displayName.toLowerCase().includes(q),
-        );
-      }
+      const users = [...this.#users.values()]
+        .sort(compareUsers)
+        .filter((user) => matchesUserFilter(user, filter));
       const offset = filter?.offset ?? 0;
       const limit = filter?.limit;
       const sliced = limit !== undefined ? users.slice(offset, offset + limit) : users.slice(offset);

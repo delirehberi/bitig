@@ -6,6 +6,41 @@ import { checklistProgress } from "../checklist";
 import { taskCode } from "../ticket-codes";
 import { isoWeekKey } from "./format";
 
+function groupByProject(tasks: readonly Task[]): Map<string, Task[]> {
+  const grouped = new Map<string, Task[]>();
+  for (const task of tasks) {
+    const group = grouped.get(task.projectId);
+    if (group) {
+      group.push(task);
+    } else {
+      grouped.set(task.projectId, [task]);
+    }
+  }
+  return grouped;
+}
+
+function summarizeProject(
+  project: Project,
+  projectTasks: readonly Task[],
+  nowMs: number | undefined,
+): ProjectTimeSummary {
+  const timed = projectTasks.map((task) => ({ task, spentMs: getTaskTiming(task, nowMs).spentMs }));
+  const completed = timed.filter(({ task }) => isCompletedTaskStatus(task));
+  const completedSpent = completed.flatMap(({ spentMs }) => (spentMs === undefined ? [] : [spentMs]));
+  const completedSpentMs = completedSpent.reduce((total, ms) => total + ms, 0);
+  return {
+    projectId: project.id,
+    projectName: project.name,
+    projectKey: project.key,
+    completedTasks: completed.length,
+    inProgressTasks: projectTasks.filter((task) => task.status === "in_progress").length,
+    totalTasks: projectTasks.length,
+    totalSpentMs: timed.reduce((total, { spentMs }) => total + (spentMs ?? 0), 0),
+    averageSpentMs:
+      completedSpent.length > 0 ? Math.round(completedSpentMs / completedSpent.length) : 0,
+  };
+}
+
 /**
  * Aggregates spent time and task counts grouped by project.
  */
@@ -14,62 +49,47 @@ export function aggregateTimeByProject(
   tasks: readonly Task[],
   nowMs?: number,
 ): ProjectTimeSummary[] {
-  const tasksByProject = new Map<string, Task[]>();
-  for (const task of tasks) {
-    const group = tasksByProject.get(task.projectId);
-    if (group) {
-      group.push(task);
-    } else {
-      tasksByProject.set(task.projectId, [task]);
-    }
-  }
+  const tasksByProject = groupByProject(tasks);
+  return projects
+    .map((project) => summarizeProject(project, tasksByProject.get(project.id) ?? [], nowMs))
+    .sort(
+      (a, b) =>
+        b.totalSpentMs - a.totalSpentMs ||
+        b.completedTasks - a.completedTasks ||
+        a.projectName.localeCompare(b.projectName),
+    );
+}
 
-  const summaries: ProjectTimeSummary[] = projects.map((project) => {
-    const projectTasks = tasksByProject.get(project.id) ?? [];
-    let completedTasks = 0;
-    let timedCompletedTasks = 0;
-    let completedSpentMs = 0;
-    let inProgressTasks = 0;
-    let totalSpentMs = 0;
-
-    for (const task of projectTasks) {
-      const timing = getTaskTiming(task, nowMs);
-      const isCompleted = isCompletedTaskStatus(task);
-      if (isCompleted) {
-        completedTasks += 1;
-        if (timing.spentMs !== undefined) {
-          timedCompletedTasks += 1;
-          completedSpentMs += timing.spentMs;
-        }
-      } else if (task.status === "in_progress") {
-        inProgressTasks += 1;
-      }
-      if (timing.spentMs !== undefined) {
-        totalSpentMs += timing.spentMs;
-      }
-    }
-
-    const averageSpentMs =
-      timedCompletedTasks > 0 ? Math.round(completedSpentMs / timedCompletedTasks) : 0;
-
+/** One project's task rows, by spent time descending, then canonical task order. */
+function projectTaskRows(
+  project: Project,
+  projectTasks: readonly Task[],
+  nowMs: number | undefined,
+): TaskTimeRow[] {
+  const withTiming = projectTasks.map((task) => ({ task, timing: getTaskTiming(task, nowMs) }));
+  withTiming.sort(
+    (a, b) => (b.timing.spentMs ?? 0) - (a.timing.spentMs ?? 0) || compareTasks(a.task, b.task),
+  );
+  return withTiming.map(({ task, timing }) => {
+    const progress = checklistProgress(task.checklist);
     return {
       projectId: project.id,
       projectName: project.name,
       projectKey: project.key,
-      completedTasks,
-      inProgressTasks,
-      totalTasks: projectTasks.length,
-      totalSpentMs,
-      averageSpentMs,
+      taskId: task.id,
+      taskCode: taskCode(task, project),
+      taskTitle: task.title,
+      status: task.status,
+      priority: task.priority,
+      createdAt: task.createdAt,
+      startedAt: task.startedAt,
+      completedAt: task.completedAt,
+      leadTimeMs: timing.leadTimeMs,
+      spentMs: timing.spentMs ?? 0,
+      subtasksDone: progress.done,
+      subtasksTotal: progress.total,
     };
   });
-
-  return summaries.sort(
-    (a, b) =>
-      b.totalSpentMs - a.totalSpentMs ||
-      b.completedTasks - a.completedTasks ||
-      a.projectName.localeCompare(b.projectName),
-  );
 }
 
 /**
@@ -81,59 +101,48 @@ export function listTaskTimeRows(
   tasks: readonly Task[],
   nowMs?: number,
 ): TaskTimeRow[] {
-  const orderedProjects = aggregateTimeByProject(projects, tasks, nowMs);
   const projectMap = new Map(projects.map((project) => [project.id, project]));
-  const tasksByProject = new Map<string, Task[]>();
-
-  for (const task of tasks) {
-    if (!projectMap.has(task.projectId)) continue;
-    const list = tasksByProject.get(task.projectId);
-    if (list) {
-      list.push(task);
-    } else {
-      tasksByProject.set(task.projectId, [task]);
-    }
-  }
-
-  const rows: TaskTimeRow[] = [];
-  for (const summary of orderedProjects) {
+  const tasksByProject = groupByProject(tasks);
+  return aggregateTimeByProject(projects, tasks, nowMs).flatMap((summary) => {
     const project = projectMap.get(summary.projectId);
-    if (!project) continue;
-    const projectTasks = tasksByProject.get(project.id) ?? [];
+    if (!project) return [];
+    return projectTaskRows(project, tasksByProject.get(project.id) ?? [], nowMs);
+  });
+}
 
-    const withTiming = projectTasks.map((task) => ({
-      task,
-      timing: getTaskTiming(task, nowMs),
-    }));
+interface WeekBucket {
+  week: string;
+  projectId: string;
+  projectName: string;
+  projectKey: string | undefined;
+  completedTasks: number;
+  totalSpentMs: number;
+}
 
-    withTiming.sort(
-      (a, b) =>
-        (b.timing.spentMs ?? 0) - (a.timing.spentMs ?? 0) || compareTasks(a.task, b.task),
-    );
+/** Adds a task to its project's ISO-week bucket; untouched open tasks are left out. */
+function addToWeekBucket(
+  buckets: Map<string, WeekBucket>,
+  project: Project,
+  task: Task,
+  nowMs: number | undefined,
+): void {
+  const spentMs = getTaskTiming(task, nowMs).spentMs ?? 0;
+  const completed = isCompletedTaskStatus(task);
+  if (!completed && spentMs === 0) return;
 
-    for (const { task, timing } of withTiming) {
-      const progress = checklistProgress(task.checklist);
-      rows.push({
-        projectId: project.id,
-        projectName: project.name,
-        projectKey: project.key,
-        taskId: task.id,
-        taskCode: taskCode(task, project),
-        taskTitle: task.title,
-        status: task.status,
-        priority: task.priority,
-        createdAt: task.createdAt,
-        startedAt: task.startedAt,
-        completedAt: task.completedAt,
-        leadTimeMs: timing.leadTimeMs,
-        spentMs: timing.spentMs ?? 0,
-        subtasksDone: progress.done,
-        subtasksTotal: progress.total,
-      });
-    }
-  }
-
-  return rows;
+  const week = isoWeekKey(task.completedAt ?? task.startedAt ?? task.updatedAt);
+  const bucketKey = `${week}::${project.id}`;
+  const bucket = buckets.get(bucketKey) ?? {
+    week,
+    projectId: project.id,
+    projectName: project.name,
+    projectKey: project.key,
+    completedTasks: 0,
+    totalSpentMs: 0,
+  };
+  bucket.completedTasks += completed ? 1 : 0;
+  bucket.totalSpentMs += spentMs;
+  buckets.set(bucketKey, bucket);
 }
 
 /**
@@ -145,46 +154,11 @@ export function aggregateTimeByProjectAndWeek(
   nowMs?: number,
 ): WeeklyProjectTimeRow[] {
   const projectsById = new Map(projects.map((project) => [project.id, project]));
-  const buckets = new Map<
-    string,
-    {
-      week: string;
-      projectId: string;
-      projectName: string;
-      projectKey: string | undefined;
-      completedTasks: number;
-      totalSpentMs: number;
-    }
-  >();
-
+  const buckets = new Map<string, WeekBucket>();
   for (const task of tasks) {
     const project = projectsById.get(task.projectId);
-    if (!project) continue;
-
-    const timing = getTaskTiming(task, nowMs);
-    const completed = isCompletedTaskStatus(task);
-    if (!completed && (timing.spentMs === undefined || timing.spentMs === 0)) continue;
-
-    const timestampForWeek = task.completedAt ?? task.startedAt ?? task.updatedAt;
-    const week = isoWeekKey(timestampForWeek);
-    const bucketKey = `${week}::${project.id}`;
-    const existing = buckets.get(bucketKey);
-
-    if (existing) {
-      if (completed) existing.completedTasks += 1;
-      existing.totalSpentMs += timing.spentMs ?? 0;
-    } else {
-      buckets.set(bucketKey, {
-        week,
-        projectId: project.id,
-        projectName: project.name,
-        projectKey: project.key,
-        completedTasks: completed ? 1 : 0,
-        totalSpentMs: timing.spentMs ?? 0,
-      });
-    }
+    if (project) addToWeekBucket(buckets, project, task, nowMs);
   }
-
   return [...buckets.values()].sort(
     (a, b) =>
       b.week.localeCompare(a.week) ||

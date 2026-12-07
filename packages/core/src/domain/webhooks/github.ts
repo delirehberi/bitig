@@ -1,42 +1,56 @@
 import type { ExtractedFields } from "./values";
-import { isRecord, asNonEmptyString, normalizeExternalLabels, normalizeExternalPriority } from "./values";
+import { recordValue, asNonEmptyString, firstText, metadataLines, prefixTitle, normalizeExternalLabels, normalizeExternalPriority } from "./values";
 
-export function extractGithubFields(payload: Readonly<Record<string, unknown>>): ExtractedFields {
-  const issue = isRecord(payload.issue) ? payload.issue : undefined;
-  const pr = isRecord(payload.pull_request) ? payload.pull_request : undefined;
-  const commit = isRecord(payload.head_commit) ? payload.head_commit : undefined;
-  const repo = isRecord(payload.repository) ? asNonEmptyString(payload.repository.full_name) : undefined;
+function githubSources(payload: Readonly<Record<string, unknown>>) {
+  return {
+    issue: recordValue(payload.issue),
+    pr: recordValue(payload.pull_request),
+    commit: recordValue(payload.head_commit),
+  };
+}
 
-  const number = asNonEmptyString(issue?.number ?? pr?.number);
-  const rawTitle =
-    asNonEmptyString(issue?.title) ??
-    asNonEmptyString(pr?.title) ??
+type GithubSources = ReturnType<typeof githubSources>;
+
+/** The issue, else the pull request: both carry the same fields. */
+function githubSubject({ issue, pr }: GithubSources, field: string): unknown {
+  return issue?.[field] ?? pr?.[field];
+}
+
+function githubTitle(
+  payload: Readonly<Record<string, unknown>>,
+  sources: GithubSources,
+): string | undefined {
+  const { issue, pr, commit } = sources;
+  const number = asNonEmptyString(githubSubject(sources, "number"));
+  const title =
+    firstText([issue?.title, pr?.title]) ??
     asNonEmptyString(commit?.message)?.split("\n")[0] ??
     asNonEmptyString(payload.title);
+  return prefixTitle(title, number === undefined ? undefined : `#${number}`);
+}
 
-  const title =
-    rawTitle !== undefined
-      ? number !== undefined && !rawTitle.startsWith(`#${number}`)
-        ? `#${number} ${rawTitle}`
-        : rawTitle
-      : undefined;
+function githubDescription(
+  payload: Readonly<Record<string, unknown>>,
+  sources: GithubSources,
+): string | undefined {
+  const body = asNonEmptyString(githubSubject(sources, "body") ?? payload.body ?? payload.description);
+  const htmlUrl = githubSubject(sources, "html_url") ?? sources.commit?.url ?? payload.html_url;
+  const meta = metadataLines([
+    ["Repository", asNonEmptyString(recordValue(payload.repository)?.full_name)],
+    ["GitHub Link", asNonEmptyString(htmlUrl)],
+  ]);
+  const parts = [body, meta.length > 0 ? meta.join("\n") : undefined].filter(
+    (part) => part !== undefined,
+  );
+  return parts.length > 0 ? parts.join("\n\n") : undefined;
+}
 
-  const body = asNonEmptyString(issue?.body ?? pr?.body ?? payload.body ?? payload.description);
-  const htmlUrl = asNonEmptyString(issue?.html_url ?? pr?.html_url ?? commit?.url ?? payload.html_url);
-
-  const parts: string[] = [];
-  if (body !== undefined) parts.push(body);
-  const meta: string[] = [];
-  if (repo !== undefined) meta.push(`- **Repository:** ${repo}`);
-  if (htmlUrl !== undefined) meta.push(`- **GitHub Link:** ${htmlUrl}`);
-  if (meta.length > 0) parts.push(meta.join("\n"));
-
-  const labels = ["github", ...normalizeExternalLabels(issue?.labels ?? pr?.labels ?? payload.labels)];
-
+export function extractGithubFields(payload: Readonly<Record<string, unknown>>): ExtractedFields {
+  const sources = githubSources(payload);
   return {
-    title,
-    description: parts.length > 0 ? parts.join("\n\n") : undefined,
+    title: githubTitle(payload, sources),
+    description: githubDescription(payload, sources),
     priority: normalizeExternalPriority(payload.priority ?? payload.severity),
-    labels,
+    labels: ["github", ...normalizeExternalLabels(githubSubject(sources, "labels") ?? payload.labels)],
   };
 }

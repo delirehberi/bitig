@@ -1,4 +1,4 @@
-import { customValidationError } from "./entities";
+import { customValidationError } from "./validation-error";
 
 const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -14,54 +14,77 @@ function base64Lookup(): Int16Array {
   return lookup;
 }
 
+function base64Char(value: number): string {
+  return BASE64_ALPHABET[value & 0x3f] ?? "";
+}
+
+function encodeTriplet(bytes: Uint8Array, offset: number): string {
+  const hasSecond = offset + 1 < bytes.length;
+  const hasThird = offset + 2 < bytes.length;
+  const triplet =
+    ((bytes[offset] ?? 0) << 16) | ((bytes[offset + 1] ?? 0) << 8) | (bytes[offset + 2] ?? 0);
+  return [
+    base64Char(triplet >> 18),
+    base64Char(triplet >> 12),
+    hasSecond ? base64Char(triplet >> 6) : "=",
+    hasThird ? base64Char(triplet) : "=",
+  ].join("");
+}
+
 /** Encodes raw bytes as standard Base64. */
 export function encodeBase64(bytes: Uint8Array): string {
   let out = "";
-  const len = bytes.length;
-  for (let i = 0; i < len; i += 3) {
-    const b0 = bytes[i] ?? 0;
-    const b1 = i + 1 < len ? (bytes[i + 1] ?? 0) : 0;
-    const b2 = i + 2 < len ? (bytes[i + 2] ?? 0) : 0;
-    const triplet = (b0 << 16) | (b1 << 8) | b2;
-    out += BASE64_ALPHABET[(triplet >> 18) & 0x3f] ?? "";
-    out += BASE64_ALPHABET[(triplet >> 12) & 0x3f] ?? "";
-    out += i + 1 < len ? (BASE64_ALPHABET[(triplet >> 6) & 0x3f] ?? "") : "=";
-    out += i + 2 < len ? (BASE64_ALPHABET[triplet & 0x3f] ?? "") : "=";
+  for (let i = 0; i < bytes.length; i += 3) {
+    out += encodeTriplet(bytes, i);
   }
   return out;
 }
 
+function base64Value(code: number): number {
+  return code < 128 ? (BASE64_LOOKUP[code] ?? -1) : -1;
+}
+
+/** The third and fourth characters of a quad may be `=` padding, which decodes as zero. */
+function paddedBase64Value(code: number): number {
+  return code === 61 ? 0 : base64Value(code);
+}
+
+/** Decodes the four characters at `offset` into 24 bits, or `undefined` when any is invalid. */
+function decodeQuad(padded: string, offset: number): number | undefined {
+  const v0 = base64Value(padded.charCodeAt(offset));
+  const v1 = base64Value(padded.charCodeAt(offset + 1));
+  const v2 = paddedBase64Value(padded.charCodeAt(offset + 2));
+  const v3 = paddedBase64Value(padded.charCodeAt(offset + 3));
+  if (Math.min(v0, v1, v2, v3) < 0) return undefined;
+  return (v0 << 18) | (v1 << 12) | (v2 << 6) | v3;
+}
+
+function paddingCount(padded: string): number {
+  if (padded.endsWith("==")) return 2;
+  return padded.endsWith("=") ? 1 : 0;
+}
+
+function base64Payload(input: string): string {
+  const commaIdx = input.startsWith("data:") ? input.indexOf(",") : -1;
+  return (commaIdx >= 0 ? input.slice(commaIdx + 1) : input).replace(/\s+/g, "");
+}
+
 /** Decodes Base64 (or a `data:...;base64,...` URI) into a `Uint8Array`. */
 export function decodeBase64(input: string, context = "attachment"): Uint8Array {
-  const commaIdx = input.startsWith("data:") ? input.indexOf(",") : -1;
-  const raw = (commaIdx >= 0 ? input.slice(commaIdx + 1) : input).replace(/\s+/g, "");
+  const raw = base64Payload(input);
   if (raw.length === 0) return new Uint8Array(0);
-  const paddedLen = raw.length % 4 === 0 ? raw.length : raw.length + (4 - (raw.length % 4));
-  const padded = raw.padEnd(paddedLen, "=");
-  let padCount = 0;
-  if (padded.endsWith("==")) padCount = 2;
-  else if (padded.endsWith("=")) padCount = 1;
-
-  const outLen = (padded.length / 4) * 3 - padCount;
-  const out = new Uint8Array(outLen);
-  let outIdx = 0;
-
+  const padded = raw.padEnd(Math.ceil(raw.length / 4) * 4, "=");
+  // A typed array ignores writes past its end, so the padded tail needs no bounds checks.
+  const out = new Uint8Array((padded.length / 4) * 3 - paddingCount(padded));
   for (let i = 0; i < padded.length; i += 4) {
-    const c0 = padded.charCodeAt(i);
-    const c1 = padded.charCodeAt(i + 1);
-    const c2 = padded.charCodeAt(i + 2);
-    const c3 = padded.charCodeAt(i + 3);
-    const v0 = c0 < 128 ? (BASE64_LOOKUP[c0] ?? -1) : -1;
-    const v1 = c1 < 128 ? (BASE64_LOOKUP[c1] ?? -1) : -1;
-    const v2 = c2 === 61 ? 0 : c2 < 128 ? (BASE64_LOOKUP[c2] ?? -1) : -1;
-    const v3 = c3 === 61 ? 0 : c3 < 128 ? (BASE64_LOOKUP[c3] ?? -1) : -1;
-    if (v0 < 0 || v1 < 0 || v2 < 0 || v3 < 0) {
+    const triplet = decodeQuad(padded, i);
+    if (triplet === undefined) {
       throw customValidationError(context, ["data"], "Invalid base64 payload", input);
     }
-    const triplet = (v0 << 18) | (v1 << 12) | (v2 << 6) | v3;
-    if (outIdx < outLen) out[outIdx++] = (triplet >> 16) & 0xff;
-    if (outIdx < outLen) out[outIdx++] = (triplet >> 8) & 0xff;
-    if (outIdx < outLen) out[outIdx++] = triplet & 0xff;
+    const outIdx = (i / 4) * 3;
+    out[outIdx] = (triplet >> 16) & 0xff;
+    out[outIdx + 1] = (triplet >> 8) & 0xff;
+    out[outIdx + 2] = triplet & 0xff;
   }
   return out;
 }

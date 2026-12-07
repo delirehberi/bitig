@@ -30,27 +30,25 @@ export function encodeUtf8(text: string): Uint8Array {
   return new Uint8Array(bytes);
 }
 
+/** Continuation bytes that follow `lead`, and the payload bits the lead byte carries. */
+function utf8Sequence(lead: number): { continuation: number; payload: number } {
+  if ((lead & 0x80) === 0) return { continuation: 0, payload: lead };
+  if ((lead & 0xe0) === 0xc0) return { continuation: 1, payload: lead & 0x1f };
+  if ((lead & 0xf0) === 0xe0) return { continuation: 2, payload: lead & 0x0f };
+  return { continuation: 3, payload: lead & 0x07 };
+}
+
 /** Pure ES2023 UTF-8 decoder. */
 export function decodeUtf8(bytes: Uint8Array): string {
   const codePoints: number[] = [];
   let i = 0;
   while (i < bytes.length) {
-    const b0 = bytes[i++] ?? 0;
-    if ((b0 & 0x80) === 0) {
-      codePoints.push(b0);
-    } else if ((b0 & 0xe0) === 0xc0) {
-      const b1 = (bytes[i++] ?? 0) & 0x3f;
-      codePoints.push(((b0 & 0x1f) << 6) | b1);
-    } else if ((b0 & 0xf0) === 0xe0) {
-      const b1 = (bytes[i++] ?? 0) & 0x3f;
-      const b2 = (bytes[i++] ?? 0) & 0x3f;
-      codePoints.push(((b0 & 0x0f) << 12) | (b1 << 6) | b2);
-    } else {
-      const b1 = (bytes[i++] ?? 0) & 0x3f;
-      const b2 = (bytes[i++] ?? 0) & 0x3f;
-      const b3 = (bytes[i++] ?? 0) & 0x3f;
-      codePoints.push(((b0 & 0x07) << 18) | (b1 << 12) | (b2 << 6) | b3);
+    const { continuation, payload } = utf8Sequence(bytes[i++] ?? 0);
+    let codePoint = payload;
+    for (let read = 0; read < continuation; read++) {
+      codePoint = (codePoint << 6) | ((bytes[i++] ?? 0) & 0x3f);
     }
+    codePoints.push(codePoint);
   }
   let out = "";
   const chunk = 4096;

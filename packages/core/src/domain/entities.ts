@@ -3,7 +3,6 @@
  * entities these functions return; they never construct entities themselves,
  * so defaults, validation and timestamp rules live in exactly one place.
  */
-export type { ActorUserContext } from "./entities/task-activity";
 export { buildTask } from "./entities/task-create";
 export { applyTaskPatch } from "./entities/task-update";
 export { touchTaskEntity, renumberTask, completeTaskEntity } from "./entities/task-state";

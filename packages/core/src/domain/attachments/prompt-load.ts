@@ -5,34 +5,41 @@ import { isTextAttachmentMimeType } from "./mime";
 import { decodeUtf8 } from "./utf8";
 import { resolveInlineBudget } from "./prompt-format";
 
+interface InlineBudget {
+  maxInlineBytes: number;
+  remainingTotalBytes: number;
+}
+
+function fitsBudget(byteLength: number, budget: InlineBudget): boolean {
+  return byteLength <= budget.maxInlineBytes && byteLength <= budget.remainingTotalBytes;
+}
+
+/** Reads a small text attachment and charges it to the budget; `undefined` when it stays a reference. */
+async function loadInlineText(
+  storage: StorageProvider,
+  att: Attachment,
+  budget: InlineBudget,
+  operationOptions?: OperationOptions,
+): Promise<string | undefined> {
+  if (!isTextAttachmentMimeType(att.mimeType) || !fitsBudget(att.size, budget)) return undefined;
+  const full = await storage.getAttachment(att.id, operationOptions);
+  if (!full || !fitsBudget(full.data.byteLength, budget)) return undefined;
+  const text = decodeUtf8(full.data);
+  if (text.includes("\0")) return undefined;
+  budget.remainingTotalBytes -= full.data.byteLength;
+  return text;
+}
+
 async function hydratePromptAttachments(
   storage: StorageProvider,
   attachments: readonly Attachment[],
-  budget: { maxInlineBytes: number; remainingTotalBytes: number },
+  budget: InlineBudget,
   operationOptions?: OperationOptions,
 ): Promise<PromptAttachment[]> {
   const prepared: PromptAttachment[] = [];
   for (const att of attachments) {
-    if (
-      isTextAttachmentMimeType(att.mimeType) &&
-      att.size <= budget.maxInlineBytes &&
-      att.size <= budget.remainingTotalBytes
-    ) {
-      const full = await storage.getAttachment(att.id, operationOptions);
-      if (
-        full &&
-        full.data.byteLength <= budget.maxInlineBytes &&
-        full.data.byteLength <= budget.remainingTotalBytes
-      ) {
-        const text = decodeUtf8(full.data);
-        if (!text.includes("\0")) {
-          budget.remainingTotalBytes -= full.data.byteLength;
-          prepared.push({ ...att, textContent: text });
-          continue;
-        }
-      }
-    }
-    prepared.push({ ...att });
+    const text = await loadInlineText(storage, att, budget, operationOptions);
+    prepared.push(text === undefined ? { ...att } : { ...att, textContent: text });
   }
   return prepared;
 }

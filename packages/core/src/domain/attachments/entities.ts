@@ -1,4 +1,5 @@
-import { ValidationError, parseOrThrow } from "../errors";
+import { parseOrThrow } from "../errors";
+import { customValidationError } from "./validation-error";
 import type { CreateAttachmentInput, AttachmentContent, Attachment } from "../types";
 import type { RuntimeDeps } from "../../runtime/ids";
 import { CreateAttachmentInputSchema, TaskActorSchema, AttachmentSchema } from "../schemas";
@@ -6,15 +7,6 @@ import { encodeUtf8 } from "./utf8";
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_TASK_MAX_COUNT, ATTACHMENT_TASK_MAX_BYTES } from "../constants";
 import { normalizeAttachmentMimeType } from "./mime";
 import { toTimestamp } from "../../runtime/ids";
-
-export function customValidationError(
-  context: string,
-  path: readonly PropertyKey[],
-  message: string,
-  input?: unknown,
-): ValidationError {
-  return new ValidationError(context, [{ code: "custom", path: [...path], message, input }]);
-}
 
 /** Validates input, normalizes MIME type and bytes, and constructs a full `AttachmentContent`. */
 export function buildAttachment(

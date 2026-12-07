@@ -5,6 +5,37 @@ function clampNonNegative(value: number): number {
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
+/** The parsed timestamp in milliseconds, or `undefined` when absent or unparseable. */
+function parseMs(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : undefined;
+}
+
+/** Non-negative duration between two instants, when both are known. */
+function durationMs(fromMs: number | undefined, toMs: number | undefined): number | undefined {
+  if (fromMs === undefined || toMs === undefined) return undefined;
+  return clampNonNegative(toMs - fromMs);
+}
+
+/** Where a started task's active time ends: completion, last update once closed, or now. */
+function activeEndMs(task: Task, nowMs: number | undefined): number | undefined {
+  const completedMs = parseMs(task.completedAt);
+  if (completedMs !== undefined) return completedMs;
+  if (isCompletedTaskStatus(task)) return parseMs(task.updatedAt);
+  if (task.status !== "in_progress") return undefined;
+  const endMs = nowMs ?? Date.parse(task.updatedAt);
+  return Number.isFinite(endMs) ? endMs : undefined;
+}
+
+/** Total of the recorded subtask durations, or `undefined` when no subtask has one. */
+function subtaskSpentMs(task: Task, nowMs: number | undefined): number | undefined {
+  const durations = getSubtaskTimings(task, nowMs).flatMap((sub) =>
+    sub.spentMs === undefined ? [] : [sub.spentMs],
+  );
+  return durations.length > 0 ? durations.reduce((total, ms) => total + ms, 0) : undefined;
+}
+
 /**
  * Computes lifecycle timestamps and durations for a task.
  * Active `spentMs` is measured from `startedAt` (or from recorded subtask timings when
@@ -12,58 +43,40 @@ function clampNonNegative(value: number): number {
  * Pass `nowMs` when you want live elapsed time for an `in_progress` task.
  */
 export function getTaskTiming(task: Task, nowMs?: number): TaskTiming {
-  const createdMs = Date.parse(task.createdAt);
-  const startedMs = task.startedAt !== undefined ? Date.parse(task.startedAt) : undefined;
-  const completedMs = task.completedAt !== undefined ? Date.parse(task.completedAt) : undefined;
-
-  const leadTimeMs =
-    startedMs !== undefined && Number.isFinite(startedMs) && Number.isFinite(createdMs)
-      ? clampNonNegative(startedMs - createdMs)
-      : undefined;
-
-  let spentMs: number | undefined;
-  if (startedMs !== undefined && Number.isFinite(startedMs)) {
-    if (completedMs !== undefined && Number.isFinite(completedMs)) {
-      spentMs = clampNonNegative(completedMs - startedMs);
-    } else if (task.status === "done" || task.status === "archived") {
-      const updatedMs = Date.parse(task.updatedAt);
-      if (Number.isFinite(updatedMs)) {
-        spentMs = clampNonNegative(updatedMs - startedMs);
-      }
-    } else if (task.status === "in_progress") {
-      const endMs = nowMs ?? Date.parse(task.updatedAt);
-      if (Number.isFinite(endMs)) {
-        spentMs = clampNonNegative(endMs - startedMs);
-      }
-    }
-  } else if (task.checklist !== undefined && task.checklist.length > 0) {
-    const subtaskTimings = getSubtaskTimings(task, nowMs);
-    let subtaskTotalMs = 0;
-    let hasSubtaskDuration = false;
-    for (const sub of subtaskTimings) {
-      if (sub.spentMs !== undefined) {
-        subtaskTotalMs += sub.spentMs;
-        hasSubtaskDuration = true;
-      }
-    }
-    if (hasSubtaskDuration) {
-      spentMs = subtaskTotalMs;
-    }
-  }
-
-  const totalTurnaroundMs =
-    completedMs !== undefined && Number.isFinite(completedMs) && Number.isFinite(createdMs)
-      ? clampNonNegative(completedMs - createdMs)
-      : undefined;
-
+  const createdMs = parseMs(task.createdAt);
+  const startedMs = parseMs(task.startedAt);
   return {
     createdAt: task.createdAt,
     startedAt: task.startedAt,
     completedAt: task.completedAt,
-    leadTimeMs,
-    spentMs,
-    totalTurnaroundMs,
+    leadTimeMs: durationMs(createdMs, startedMs),
+    spentMs:
+      startedMs === undefined
+        ? subtaskSpentMs(task, nowMs)
+        : durationMs(startedMs, activeEndMs(task, nowMs)),
+    totalTurnaroundMs: durationMs(createdMs, parseMs(task.completedAt)),
   };
+}
+
+/** A completed subtask runs from its own start, else from an earlier completion before it. */
+function completedSubtaskSpentMs(
+  completedMs: number,
+  explicitStartMs: number | undefined,
+  previousCompletedMs: number | undefined,
+): number | undefined {
+  if (explicitStartMs !== undefined) return clampNonNegative(completedMs - explicitStartMs);
+  if (previousCompletedMs === undefined || previousCompletedMs > completedMs) return undefined;
+  return clampNonNegative(completedMs - previousCompletedMs);
+}
+
+/** Elapsed time of an open subtask that was explicitly started. */
+function openSubtaskSpentMs(
+  done: boolean,
+  explicitStartMs: number | undefined,
+  nowMs: number | undefined,
+): number | undefined {
+  if (done || nowMs === undefined || !Number.isFinite(nowMs)) return undefined;
+  return durationMs(explicitStartMs, nowMs);
 }
 
 /**
@@ -73,41 +86,17 @@ export function getTaskTiming(task: Task, nowMs?: number): TaskTiming {
  */
 export function getSubtaskTimings(task: Task, nowMs?: number): SubtaskTiming[] {
   const items = task.checklist ?? [];
-  let previousCompletedMs =
-    task.startedAt !== undefined ? Date.parse(task.startedAt) : undefined;
+  let previousCompletedMs = parseMs(task.startedAt);
 
   return items.map((item, index) => {
-    const explicitStartMs = item.startedAt !== undefined ? Date.parse(item.startedAt) : undefined;
-    const completedMs = item.completedAt !== undefined ? Date.parse(item.completedAt) : undefined;
-
-    let spentMs: number | undefined;
-    if (completedMs !== undefined && Number.isFinite(completedMs)) {
-      const anchorMs =
-        explicitStartMs !== undefined && Number.isFinite(explicitStartMs)
-          ? explicitStartMs
-          : previousCompletedMs !== undefined &&
-              Number.isFinite(previousCompletedMs) &&
-              previousCompletedMs <= completedMs
-            ? previousCompletedMs
-            : undefined;
-      if (anchorMs !== undefined) {
-        spentMs = clampNonNegative(completedMs - anchorMs);
-      }
-      if (
-        previousCompletedMs === undefined ||
-        !Number.isFinite(previousCompletedMs) ||
-        completedMs >= previousCompletedMs
-      ) {
-        previousCompletedMs = completedMs;
-      }
-    } else if (
-      !item.done &&
-      explicitStartMs !== undefined &&
-      Number.isFinite(explicitStartMs) &&
-      nowMs !== undefined &&
-      Number.isFinite(nowMs)
-    ) {
-      spentMs = clampNonNegative(nowMs - explicitStartMs);
+    const explicitStartMs = parseMs(item.startedAt);
+    const completedMs = parseMs(item.completedAt);
+    const spentMs =
+      completedMs === undefined
+        ? openSubtaskSpentMs(item.done, explicitStartMs, nowMs)
+        : completedSubtaskSpentMs(completedMs, explicitStartMs, previousCompletedMs);
+    if (completedMs !== undefined) {
+      previousCompletedMs = Math.max(completedMs, previousCompletedMs ?? completedMs);
     }
 
     return {

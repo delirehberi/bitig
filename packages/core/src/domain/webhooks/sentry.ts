@@ -11,11 +11,20 @@ function sentryTitle({ payload, issue, event }: SentryFields): string | undefine
   return firstText([issue.title, event.title, payload.message, payload.title, issue.culprit, payload.culprit]);
 }
 
-function sentryMetadata({ payload, issue, event }: SentryFields): string[] {
+function sentryProject({ payload, issue }: SentryFields): string | undefined {
   const project = recordValue(issue.project);
+  return asNonEmptyString(project?.slug ?? project?.name ?? payload.project_name ?? payload.project);
+}
+
+function sentryLevel({ payload, issue, event }: SentryFields): string | undefined {
+  return asNonEmptyString(issue.level ?? event.level ?? payload.level);
+}
+
+function sentryMetadata(source: SentryFields): string[] {
+  const { payload, issue, event } = source;
   return metadataLines([
-    ["Project", asNonEmptyString(project?.slug ?? project?.name ?? payload.project_name ?? payload.project)],
-    ["Level", asNonEmptyString(issue.level ?? event.level ?? payload.level)],
+    ["Project", sentryProject(source)],
+    ["Level", sentryLevel(source)],
     ["Location", sentryLocation(issue.culprit ?? event.culprit ?? payload.culprit)],
     ["Sentry Issue", asNonEmptyString(issue.permalink ?? event.web_url ?? payload.url)],
   ]);
@@ -33,28 +42,23 @@ export function extractSentryFields(payload: Readonly<Record<string, unknown>>):
   return sentryFields({ payload, issue, event });
 }
 
+/** The event message (when it adds to the title) above the Sentry metadata lines. */
+function sentryDescription(source: SentryFields, rawTitle: string | undefined): string | undefined {
+  const message = asNonEmptyString(source.event.message ?? source.payload.message);
+  const lines = message !== undefined && message !== rawTitle ? [message, ""] : [];
+  lines.push(...sentryMetadata(source));
+  return lines.length > 0 ? lines.join("\n") : undefined;
+}
+
 function sentryFields(source: SentryFields): ExtractedFields {
-  const { payload, issue, event } = source;
-  const shortId = asNonEmptyString(issue.shortId ?? payload.short_id);
+  const shortId = asNonEmptyString(source.issue.shortId ?? source.payload.short_id);
   const rawTitle = sentryTitle(source);
-  const title = prefixTitle(rawTitle, shortId === undefined ? undefined : `[${shortId}]`);
-  const level = asNonEmptyString(issue.level ?? event.level ?? payload.level);
-  const message = asNonEmptyString(event.message ?? payload.message);
-
-  const lines: string[] = [];
-  if (message !== undefined && message !== rawTitle) {
-    lines.push(message, "");
-  }
-  const meta = sentryMetadata(source);
-  if (meta.length > 0) lines.push(...meta);
-
-  const labels = ["sentry"];
-  if (level !== undefined) labels.push(level.toLowerCase());
+  const level = sentryLevel(source);
 
   return {
-    title,
-    description: lines.length > 0 ? lines.join("\n") : undefined,
+    title: prefixTitle(rawTitle, shortId === undefined ? undefined : `[${shortId}]`),
+    description: sentryDescription(source, rawTitle),
     priority: normalizeExternalPriority(level),
-    labels,
+    labels: level === undefined ? ["sentry"] : ["sentry", level.toLowerCase()],
   };
 }

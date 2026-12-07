@@ -6,6 +6,5 @@
  * validated `CreateTaskInput` ready for `storage.saveTask`.
  */
 export { classifyWebhookPayload, sentryTaskReferences } from "./webhooks/actions";
-export type { WebhookAction } from "./webhooks/actions";
 export { resolveJsonPath } from "./webhooks/values";
 export { extractTaskFromWebhookPayload } from "./webhooks/extract";

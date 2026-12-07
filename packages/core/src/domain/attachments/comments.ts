@@ -38,19 +38,24 @@ const MARKDOWN_ATTACHMENT_LINK_PATTERN =
 const BARE_ATTACHMENT_PATH_PATTERN =
   /\/api\/attachments\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\b/g;
 
-/**
- * Extracts deduplicated task attachment references (`/api/attachments/<id>`) from a comment body (#BIT-170).
- */
-export function extractCommentAttachmentReferences(body: string): CommentAttachmentReference[] {
+/** Attachment references written as Markdown links or images, keyed by id (first one wins). */
+function markdownAttachmentLinks(body: string): Map<string, CommentAttachmentReference> {
   const byId = new Map<string, CommentAttachmentReference>();
   for (const match of body.matchAll(MARKDOWN_ATTACHMENT_LINK_PATTERN)) {
     const rawName = match[1]?.replace(/\\([\\[\]])/g, "$1").trim();
     const id = match[2]?.trim();
-    if (!id) continue;
-    if (!byId.has(id)) {
+    if (id && !byId.has(id)) {
       byId.set(id, { id, ...(rawName ? { name: rawName } : {}) });
     }
   }
+  return byId;
+}
+
+/**
+ * Extracts deduplicated task attachment references (`/api/attachments/<id>`) from a comment body (#BIT-170).
+ */
+export function extractCommentAttachmentReferences(body: string): CommentAttachmentReference[] {
+  const byId = markdownAttachmentLinks(body);
   for (const match of body.matchAll(BARE_ATTACHMENT_PATH_PATTERN)) {
     const id = match[1]?.trim();
     if (!id || byId.has(id)) continue;
