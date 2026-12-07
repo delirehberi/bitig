@@ -39,6 +39,12 @@ Use the \`bitig\` MCP server tools whenever you are working on a Bitig task or t
   4. Move the task status to \`in_review\` (or mark \`done\` via \`complete_task({ id: "<TICKET_CODE>" })\` when the schema uses \`todo\` / \`in_progress\` / \`done\` and all work is verified). Never move a task directly to \`archived\`.
 `;
 
+function readNonEmptyFile(candidate: string): string | undefined {
+  if (!existsSync(candidate)) return undefined;
+  const content = readFileSync(candidate, "utf8");
+  return content.trim().length > 0 ? content : undefined;
+}
+
 function loadLocalSkillTemplate(): string {
   try {
     const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -47,17 +53,30 @@ function loadLocalSkillTemplate(): string {
       path.resolve(currentDir, "../../templates/SKILL.md"),
     ];
     for (const candidate of candidates) {
-      if (existsSync(candidate)) {
-        const content = readFileSync(candidate, "utf8");
-        if (content.trim().length > 0) {
-          return content;
-        }
-      }
+      const content = readNonEmptyFile(candidate);
+      if (content !== undefined) return content;
     }
   } catch {
     // Fallback to embedded string
   }
   return BUNDLED_SKILL_MD;
+}
+
+/** The remote skill when it is reachable and looks like Bitig's Markdown. */
+async function fetchRemoteSkill(remoteUrl: string, fetchFn: typeof fetch): Promise<string | undefined> {
+  try {
+    const response = await fetchFn(remoteUrl, {
+      method: "GET",
+      headers: { Accept: "text/markdown, text/plain" },
+    });
+    if (!response.ok) return undefined;
+    const text = await response.text();
+    const trimmed = text.trim();
+    const isMarkdown = trimmed.startsWith("---") || trimmed.startsWith("#");
+    return isMarkdown && trimmed.includes("bitig") ? text : undefined;
+  } catch {
+    return undefined; // Fallback to local template when offline or remote not reachable
+  }
 }
 
 export async function resolveSkillMarkdown(options?: {
@@ -66,36 +85,12 @@ export async function resolveSkillMarkdown(options?: {
   skipRemote?: boolean | undefined;
 }): Promise<string> {
   const localContent = loadLocalSkillTemplate();
-  if (options?.skipRemote) {
-    return localContent;
-  }
-
-  const remoteUrl = options?.remoteUrl ?? DEFAULT_REMOTE_SKILL_URL;
   const fetchFn = options?.fetchFn;
-  if (!fetchFn) {
+  if (options?.skipRemote || !fetchFn) {
     return localContent;
   }
-
-  try {
-    const response = await fetchFn(remoteUrl, {
-      method: "GET",
-      headers: { Accept: "text/markdown, text/plain" },
-    });
-    if (response.ok) {
-      const text = await response.text();
-      const trimmed = text.trim();
-      if (
-        (trimmed.startsWith("---") || trimmed.startsWith("#")) &&
-        trimmed.includes("bitig")
-      ) {
-        return text;
-      }
-    }
-  } catch {
-    // Fallback to local template when offline or remote not reachable
-  }
-
-  return localContent;
+  const remote = await fetchRemoteSkill(options.remoteUrl ?? DEFAULT_REMOTE_SKILL_URL, fetchFn);
+  return remote ?? localContent;
 }
 
 export function getAgentSkillPaths(agentId: AgentId, homedir: string = os.homedir()): readonly string[] {

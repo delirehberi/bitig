@@ -1414,54 +1414,5 @@
     "max-lines": {
       "count": 1
     }
-  },
-  "packages/cli/src/agents.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/cli/src/auth.ts": {
-    "complexity": {
-      "count": 3
-    },
-    "max-depth": {
-      "count": 5
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
-  "packages/cli/src/cli.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/cli/src/index.ts": {
-    "complexity": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
-  "packages/cli/src/skills.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 1
-    }
   }
 }
