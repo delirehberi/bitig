@@ -8,6 +8,8 @@ import { D1WorkQueueStore, T3D1Store } from "@bitig/storage-d1";
 import { encryptT3Token } from "../src/t3/crypto";
 import { TEST_AUTH_HEADER, TEST_MCP_TOKEN, TEST_MCP_URL_TOKEN, TEST_T3_ENCRYPTION_KEY } from "./constants";
 
+import handoffMigration from "../../../packages/storage-d1/migrations/0044_task_handoffs.sql?raw";
+
 const BASE_URL = "https://bitig.test";
 
 const DB_SETUP_STATEMENTS = [
@@ -555,6 +557,8 @@ describe("Remote MCP Protocol & Tool Execution", () => {
     for (const statement of DB_SETUP_STATEMENTS) {
       await env.DB.prepare(statement).run();
     }
+    await env.DB.prepare("DROP TABLE IF EXISTS task_handoffs").run();
+    await env.DB.prepare(handoffMigration).run();
   });
 
   afterEach(async () => {
@@ -591,6 +595,7 @@ describe("Remote MCP Protocol & Tool Execution", () => {
       "delete_webhook",
       "get_attachment",
       "get_task",
+      "handoff_task",
       "list_attachments",
       "list_comments",
       "list_legacy_hierarchy_inventory",

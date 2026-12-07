@@ -26,6 +26,8 @@ export interface RunRole {
   readonly templateVersion: number;
   readonly forkedFromVersion: number;
   readonly toolAllowlist: readonly string[];
+  readonly handoffTargets: readonly string[];
+  readonly slug: string;
 }
 
 interface RoleEntry {
@@ -85,6 +87,8 @@ export async function loadRunRole(
     templateVersion: effective.templateVersion,
     forkedFromVersion: effective.forkedFromVersion,
     toolAllowlist: effective.content.toolAllowlist,
+    handoffTargets: effective.content.handoffTargets,
+    slug: effective.slug,
   };
 }
 

@@ -59,6 +59,7 @@ import {
 import { TEST_AUTH_HEADER, TEST_MCP_AUTH_HEADER, TEST_T3_ENCRYPTION_KEY } from "./constants";
 
 import roleTablesMigration from "../../../packages/storage-d1/migrations/0042_futuristic_darkhawk.sql?raw";
+import handoffMigration from "../../../packages/storage-d1/migrations/0044_task_handoffs.sql?raw";
 
 const BASE_URL = "https://bitig.test";
 /** The largest `limit` T3's `t3_thread_list` accepts (#BIT-215). */
@@ -850,6 +851,8 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
   beforeEach(async () => {
     testClientIp = uniqueTestIp();
     await env.DB.batch(STATEMENTS.map((sql) => env.DB.prepare(sql)));
+    await env.DB.prepare("DROP TABLE IF EXISTS task_handoffs").run();
+    await env.DB.prepare(handoffMigration).run();
     mockState = {
       expiresInSeconds: 30 * 24 * 60 * 60,
       failMcpConnection: false,
@@ -4485,8 +4488,8 @@ describe("T3 Code integration (BIT-107, BIT-108, BIT-109)", () => {
     const started = await startRes.json<{ run: AgentRun }>();
     expect(started.run).toMatchObject({
       roleId: JUNIOR_DEVELOPER_ROLE_ID,
-      roleTemplateVersion: 1,
-      roleForkedFromVersion: 1,
+      roleTemplateVersion: 2,
+      roleForkedFromVersion: 2,
     });
 
     const launch = mockState.toolCalls.find((call) => call.name === "t3_thread_launch");

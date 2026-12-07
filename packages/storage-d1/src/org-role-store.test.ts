@@ -62,7 +62,7 @@ describe("D1OrgRoleStore", () => {
       ROLE_TEMPLATE_SEEDS.map((seed) => seed.slug).sort(),
     );
     const first = requireValue(templates[0], "first template");
-    expect(await store.getTemplateVersion(first.id, 1)).toEqual(first.content);
+    expect(await store.getTemplateVersion(first.id, first.version)).toEqual(first.content);
   });
 
   it("applies a version bump and keeps the old version's content for the diff", async () => {
@@ -73,7 +73,7 @@ describe("D1OrgRoleStore", () => {
       "reviewer seed",
     );
     const bumpedSeeds = ROLE_TEMPLATE_SEEDS.map((seed) =>
-      seed.slug === "code-reviewer" ? bumped(seed, 2, "Review with tests.") : seed,
+      seed.slug === "code-reviewer" ? bumped(seed, seed.version + 1, "Review with tests.") : seed,
     );
     await store.syncTemplates(bumpedSeeds, LATER);
 
@@ -81,9 +81,9 @@ describe("D1OrgRoleStore", () => {
       (await store.listTemplates()).find((template) => template.slug === "code-reviewer"),
       "reviewer template",
     );
-    expect(reviewer.version).toBe(2);
+    expect(reviewer.version).toBe(reviewerSeed.version + 1);
     expect(reviewer.content.systemPrompt).toBe("Review with tests.");
-    expect((await store.getTemplateVersion(reviewer.id, 1))?.systemPrompt).toBe(reviewerSeed.content.systemPrompt);
+    expect((await store.getTemplateVersion(reviewer.id, reviewerSeed.version))?.systemPrompt).toBe(reviewerSeed.content.systemPrompt);
   });
 
   it("saves an org role as overrides and reads it back, scoped to its organisation", async () => {

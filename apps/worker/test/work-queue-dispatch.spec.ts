@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_ORGANISATION_ID, RealtimeEventSchema, defaultIdGenerator, type RealtimeEvent, type Task, type WorkQueueEntry } from "@bitig/core";
 import { D1Storage, D1WorkQueueStore, T3D1Store } from "@bitig/storage-d1";
 import { encryptT3Token } from "../src/t3/crypto";
+
+import handoffMigration from "../../../packages/storage-d1/migrations/0044_task_handoffs.sql?raw";
 import {
   dispatchQueuedTaskT3Run,
   handBackCompletedChildTask,
@@ -460,6 +462,8 @@ describe("Work queue dispatcher (BIT-203)", () => {
 
   beforeEach(async () => {
     await env.DB.batch(STATEMENTS.map((sql) => env.DB.prepare(sql)));
+    await env.DB.prepare("DROP TABLE IF EXISTS task_handoffs").run();
+    await env.DB.prepare(handoffMigration).run();
     store = new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID);
     queues = new D1WorkQueueStore(env.DB, DEFAULT_ORGANISATION_ID);
     storage = new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId: DEFAULT_ORGANISATION_ID });

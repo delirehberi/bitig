@@ -51,6 +51,7 @@ import { useRoleOptions } from "../../domain/task-roles";
 import { TaskCode } from "./TaskCode";
 import { TaskCheckpoint } from "./TaskCheckpoint";
 import { TaskAttachments } from "./TaskAttachments";
+import { TaskHandoffs } from "./TaskHandoffs";
 import { TaskFeedbackPanel } from "./TaskFeedbackPanel";
 import { TaskComments, type TaskCommentsT3Context } from "./TaskComments";
 import { TaskT3Section } from "./TaskT3Section";
@@ -438,6 +439,7 @@ export function TaskDetailModal({
         {feedbackApi && isFeedbackTask(task) && (
           <TaskFeedbackPanel key={`feedback-${task.id}`} task={task} feedbackApi={feedbackApi} />
         )}
+        {storage && <TaskHandoffs key={`handoffs-${task.id}`} taskId={task.id} />}
         {storage && <TaskAttachments key={`attachments-${task.id}`} storage={storage} taskId={task.id} />}
 
         {/* Prefixed: sibling keys must be unique, and TaskComments already uses the bare task ID (#BIT-120). */}

@@ -34,6 +34,7 @@ import { buildHostFolderDeps, buildServiceDeps, requireOrgOwner } from "./t3";
 import { handBackFinishedTaskInBackground, handBackNeedsHumanTaskInBackground } from "./tasks";
 import { registerOrgRoleTools } from "../mcp-org-role-tools";
 import { authorizeMcpToolRequest } from "../mcp-tool-authorization";
+import { submitTaskHandoff } from "../task-handoffs";
 
 const MCP_SERVER_NAME = "bitig";
 const MCP_SERVER_VERSION = "1.0.0";
@@ -59,6 +60,12 @@ export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
   const t3Deps = buildServiceDeps(c);
   const useD1RunProfiles = !c.get("customStorageFactory");
   registerBitigTools(server, storage, {
+    handoffTask: (input, signal) => {
+      const role = c.get("orgRole");
+      if (!role || !hasMinimumOrgRole(role, "editor")) throw new ForbiddenRoleError("Editor role required to hand off a task");
+      return submitTaskHandoff(t3Deps, input, { run: c.get("agentRun"), signal });
+    },
+    getTaskHandoffs: useD1RunProfiles ? (taskId) => t3Deps.store.handoffs.list(taskId) : undefined,
     reportT3GitMetadata: (input, signal) => {
       const role = c.get("orgRole");
       if (!role || !hasMinimumOrgRole(role, "editor")) {

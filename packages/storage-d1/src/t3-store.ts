@@ -77,6 +77,7 @@ import {
 import * as schema from "./schema";
 import { D1ProviderFailoverStore } from "./provider-failover-store";
 import { D1OrgRoleStore } from "./org-role-store";
+import { D1TaskHandoffStore } from "./task-handoff-store";
 import { hostHasFreeSlotCondition } from "./host-slot";
 import { D1RunMilestoneStore } from "./run-milestone-store";
 import { D1ApprovalGateStore } from "./approval-gate-store";
@@ -421,6 +422,7 @@ export class T3D1Store {
   readonly providerFailover: D1ProviderFailoverStore;
   /** Role templates and this organisation's role overrides (#BIT-231). */
   readonly orgRoles: D1OrgRoleStore;
+  readonly handoffs: D1TaskHandoffStore;
   private readonly db: DrizzleD1Database<typeof schema>;
   readonly orgId: string;
   private readonly explicitOrgScope: boolean;
@@ -434,6 +436,7 @@ export class T3D1Store {
     this.approvalGates = new D1ApprovalGateStore(d1);
     this.providerFailover = new D1ProviderFailoverStore(d1, this.orgId);
     this.orgRoles = new D1OrgRoleStore(d1, this.orgId);
+    this.handoffs = new D1TaskHandoffStore(d1, this.orgId);
     this.explicitOrgScope = orgId !== undefined;
   }
 

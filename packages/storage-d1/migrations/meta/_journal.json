@@ -309,6 +309,13 @@
       "when": 1796576416820,
       "tag": "0043_romantic_tarot",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1796583335002,
+      "tag": "0044_task_handoffs",
+      "breakpoints": true
     }
   ]
 }
