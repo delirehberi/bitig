@@ -61,6 +61,7 @@ import {
 } from "./background";
 import { BUILD_INFO } from "./build-info.generated";
 import type { ProjectMemoryVectorBindings } from "./project-memory/vector-index";
+import { handleCurationBatch } from "./project-memory/curation-queue";
 import type { AppEnv } from "./app-env";
 export type { AppEnv } from "./app-env";
 
@@ -341,4 +342,5 @@ export { LoginChallenge } from "./login-challenge-do";
 export default {
   fetch: app.fetch,
   scheduled,
+  queue: (batch: MessageBatch, env: Env) => handleCurationBatch(batch, env),
 } satisfies ExportedHandler<Env>;

@@ -16,6 +16,7 @@ import {
   type ResolveProjectMemoryContradictionInput,
   type UpdateProjectMemoryInput,
 } from "@bitig/core";
+import { anchorStatements, insertEntryStatements, liveEntry } from "./project-memory-statements";
 
 export const PROJECT_MEMORY_SEARCH_DEFAULT_LIMIT = 10;
 export const PROJECT_MEMORY_SEARCH_MAX_LIMIT = 50;
@@ -124,19 +125,7 @@ export class D1ProjectMemoryStore {
   async create(projectId: string, input: CreateProjectMemoryInput): Promise<ProjectMemoryEntry> {
     const parsed = CreateProjectMemoryInputSchema.parse(input);
     const id = this.generateId();
-    const authoritative = parsed.authoritative === true ? 1 : 0;
-    await this.d1.batch([
-      this.d1.prepare(
-        `INSERT INTO project_memory (id, project_id, kind, title, body, tags, role_scope, status,
-           source_task_id, source_role_id, source_commit, superseded_by, verified_at, updated_at,
-           authoritative, contradiction)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, NULL, NULL, ?, ?, NULL)`,
-      ).bind(
-        id, projectId, parsed.kind, parsed.title, parsed.body, JSON.stringify(parsed.tags), parsed.roleScope,
-        parsed.sourceTaskId, parsed.sourceRoleId, parsed.sourceCommit, this.now(), authoritative,
-      ),
-      ...this.anchorStatements(projectId, id, parsed.anchors),
-    ]);
+    await this.d1.batch(insertEntryStatements(this.d1, { id, projectId, input: parsed, updatedAt: this.now() }));
     return this.getOrThrow(projectId, id);
   }
 
@@ -181,10 +170,11 @@ export class D1ProjectMemoryStore {
       ).bind(...values, id, projectId),
     ];
     if (patch.anchors !== undefined) {
+      const live = liveEntry(projectId, id);
       statements.push(this.d1.prepare(
-        `DELETE FROM memory_anchors WHERE entry_id = ? AND ${this.liveEntryCondition()}`,
-      ).bind(id, id, projectId));
-      statements.push(...this.anchorStatements(projectId, id, patch.anchors));
+        `DELETE FROM memory_anchors WHERE entry_id = ? AND ${live.sql}`,
+      ).bind(id, ...live.values));
+      statements.push(...anchorStatements(this.d1, id, patch.anchors, live));
     }
     const [updated] = await this.d1.batch(statements);
     if (!rowsMatched(updated)) {
@@ -216,19 +206,12 @@ export class D1ProjectMemoryStore {
 
     const newId = this.generateId();
     const now = this.now();
-    const authoritative = parsed.authoritative === true ? 1 : 0;
     const verifiedAt = options.markVerified === true ? now : null;
     // The insert is conditional on the old entry still being live, so a lost race writes nothing.
-    const insertReplacement = this.d1.prepare(
-      `INSERT INTO project_memory (id, project_id, kind, title, body, tags, role_scope, status,
-         source_task_id, source_role_id, source_commit, superseded_by, verified_at, updated_at,
-         authoritative, contradiction)
-       SELECT ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, NULL, ?, ?, ?, NULL
-       WHERE ${this.liveEntryCondition()}`,
-    ).bind(
-      newId, projectId, parsed.kind, parsed.title, parsed.body, JSON.stringify(parsed.tags), parsed.roleScope,
-      parsed.sourceTaskId, parsed.sourceRoleId, parsed.sourceCommit, verifiedAt, now, authoritative,
-      supersededId, projectId,
+    const insertReplacement = insertEntryStatements(
+      this.d1,
+      { id: newId, projectId, input: parsed, updatedAt: now, verifiedAt },
+      liveEntry(projectId, supersededId),
     );
     const clearContradictionSql = options.clearContradiction === true ? ", contradiction = NULL" : "";
     const markSuperseded = this.d1.prepare(
@@ -236,8 +219,7 @@ export class D1ProjectMemoryStore {
        WHERE id = ? AND project_id = ? AND status != 'superseded'`,
     ).bind(newId, now, supersededId, projectId);
     const results = await this.d1.batch([
-      insertReplacement,
-      ...this.anchorStatements(projectId, newId, parsed.anchors),
+      ...insertReplacement,
       markSuperseded,
     ]);
     if (!rowsMatched(results.at(-1))) {
@@ -457,19 +439,5 @@ export class D1ProjectMemoryStore {
     const entry = await this.get(projectId, id);
     if (!entry) throw new NotFoundError("project_memory", id);
     return entry;
-  }
-
-  /**
-   * SQL predicate for "this entry is live in this project"; takes two bound values in order: entry ID,
-   * project ID. Anchor writes use it so they cannot land on an entry that was superseded in the batch.
-   */
-  private liveEntryCondition(): string {
-    return "EXISTS (SELECT 1 FROM project_memory WHERE id = ? AND project_id = ? AND status != 'superseded')";
-  }
-
-  private anchorStatements(projectId: string, entryId: string, paths: readonly string[]): D1PreparedStatement[] {
-    return paths.map((path) => this.d1.prepare(
-      `INSERT INTO memory_anchors (entry_id, path) SELECT ?, ? WHERE ${this.liveEntryCondition()}`,
-    ).bind(entryId, path, entryId, projectId));
   }
 }

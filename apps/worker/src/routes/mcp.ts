@@ -64,7 +64,7 @@ export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
     handoffTask: (input, signal) => {
       const role = c.get("orgRole");
       if (!role || !hasMinimumOrgRole(role, "editor")) throw new ForbiddenRoleError("Editor role required to hand off a task");
-      return submitTaskHandoff(t3Deps, input, { run: c.get("agentRun"), signal });
+      return submitTaskHandoff(t3Deps, input, { run: c.get("agentRun"), signal, curationQueue: c.env.MEMORY_QUEUE });
     },
     getTaskHandoffs: useD1RunProfiles ? (taskId) => t3Deps.store.handoffs.list(taskId) : undefined,
     reportT3GitMetadata: (input, signal) => {
