@@ -40,7 +40,8 @@ export type EntityKind =
   | "access_token"
   | "feedback_form"
   | "feedback_entry"
-  | "org_role";
+  | "org_role"
+  | "project_memory";
 
 export class NotFoundError extends BitigError {
   readonly entity: EntityKind;

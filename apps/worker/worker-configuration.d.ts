@@ -4,7 +4,9 @@
 interface __BaseEnv_Env {
 	ATTACHMENTS: R2Bucket;
 	DB: D1Database;
+	PROJECT_MEMORY_INDEX: VectorizeIndex;
 	EMAIL: SendEmail;
+	AI: Ai;
 	ASSETS: Fetcher;
 	ALLOWED_ORIGINS: string;
 	MAIL_FROM: string;
