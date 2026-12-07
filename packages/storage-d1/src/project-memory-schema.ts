@@ -31,6 +31,8 @@ export const projectMemory = sqliteTable(
     }),
     verifiedAt: integer("verified_at"),
     updatedAt: integer("updated_at").notNull(),
+    authoritative: integer("authoritative").notNull().default(0),
+    contradiction: text("contradiction"),
   },
   (table) => [
     index("project_memory_project_status_idx").on(table.projectId, table.status),

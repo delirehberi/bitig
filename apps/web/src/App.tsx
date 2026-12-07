@@ -455,6 +455,8 @@ function Workspace({ mode, health, route }: WorkspaceProps) {
                 hostFolderEnabled={mode === "cloudflare" && currentRole === "owner"}
                 feedbackFormsEnabled={feedbackForms}
                 canEditFeedbackForms={currentRole !== "viewer"}
+                memoryEnabled={mode === "cloudflare"}
+                canEditMemory={currentRole !== "viewer"}
                 searchQuery={searchQuery}
                 archivedView={archivedProjectsOnly}
                 onArchivedViewChange={(archived) => {

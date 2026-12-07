@@ -17,6 +17,7 @@ import { MailerError, createMailer, type Mailer } from "./mailer";
 import { createNostrProfileFetcher, type NostrProfileFetcher } from "./nostr-profile";
 import { taskRunMilestonesRouter } from "./routes/run-milestones";
 import { projectApprovalGatesRouter, taskApprovalGatesRouter } from "./routes/approval-gates";
+import { projectMemoryCrudRouter } from "./routes/project-memory-crud";
 import { taskRunControlsRouter } from "./routes/run-controls";
 import { projectsRouter } from "./routes/projects";
 import { tasksRouter } from "./routes/tasks";
@@ -231,6 +232,7 @@ export function createApp(options?: CreateAppOptions): Hono<AppEnv> {
   app.route("/api/projects", projectsRouter);
   app.route("/api/projects", projectFeedbackFormsRouter);
   app.route("/api/projects", projectApprovalGatesRouter);
+  app.route("/api/projects", projectMemoryCrudRouter);
   app.route("/api/feedback-forms", feedbackFormsRouter);
   app.route("/api/tasks", tasksRouter);
   app.route("/api/tasks", taskHandoffsRouter);

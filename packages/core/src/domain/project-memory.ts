@@ -23,6 +23,18 @@ export const PROJECT_MEMORY_ANCHOR_MAX = 500;
 export const PROJECT_MEMORY_ROLE_SCOPE_MAX = 120;
 export const PROJECT_MEMORY_REFERENCE_MAX = 200;
 
+export const PROJECT_MEMORY_CONTRADICTION_REASON_MAX = 2000;
+
+export const PROJECT_MEMORY_CONTRADICTION_ACTIONS = [
+  "keep_existing",
+  "apply_proposed",
+  "supersede_with_proposed",
+] as const;
+
+export type ProjectMemoryKind = (typeof PROJECT_MEMORY_KINDS)[number];
+export type ProjectMemoryStatus = (typeof PROJECT_MEMORY_STATUSES)[number];
+export type ProjectMemoryContradictionAction = (typeof PROJECT_MEMORY_CONTRADICTION_ACTIONS)[number];
+
 const TitleSchema = z.string().trim().min(1).max(PROJECT_MEMORY_TITLE_MAX);
 const BodySchema = z.string().trim().min(1).max(PROJECT_MEMORY_BODY_MAX);
 const TagsSchema = z.array(z.string().trim().min(1).max(PROJECT_MEMORY_TAG_MAX)).max(PROJECT_MEMORY_TAGS_MAX);
@@ -34,6 +46,24 @@ const ReferenceSchema = z.string().trim().min(1).max(PROJECT_MEMORY_REFERENCE_MA
 export const ProjectMemoryKindSchema = z.enum(PROJECT_MEMORY_KINDS);
 export const ProjectMemoryStatusSchema = z.enum(PROJECT_MEMORY_STATUSES);
 
+/**
+ * A proposed update from the curator that contradicts an existing entry and awaits a human decision
+ * (#BIT-234, #BIT-237).
+ */
+export const ProjectMemoryContradictionSchema = z.strictObject({
+  proposedTitle: TitleSchema,
+  proposedBody: BodySchema,
+  proposedTags: TagsSchema.default([]),
+  proposedAnchors: AnchorsSchema.default([]),
+  reason: z.string().trim().min(1).max(PROJECT_MEMORY_CONTRADICTION_REASON_MAX),
+  sourceTaskId: ReferenceSchema.default(null),
+  sourceRoleId: ReferenceSchema.default(null),
+  sourceCommit: ReferenceSchema.default(null),
+  flaggedAt: z.iso.datetime(),
+});
+
+export type ProjectMemoryContradiction = z.output<typeof ProjectMemoryContradictionSchema>;
+
 export const CreateProjectMemoryInputSchema = z.strictObject({
   kind: ProjectMemoryKindSchema,
   title: TitleSchema,
@@ -44,6 +74,7 @@ export const CreateProjectMemoryInputSchema = z.strictObject({
   sourceRoleId: ReferenceSchema.default(null),
   sourceCommit: ReferenceSchema.default(null),
   anchors: AnchorsSchema.default([]),
+  authoritative: z.boolean().optional(),
 });
 
 export type CreateProjectMemoryInput = z.input<typeof CreateProjectMemoryInputSchema>;
@@ -62,9 +93,23 @@ export const UpdateProjectMemoryInputSchema = z.strictObject({
   anchors: AnchorsSchema.optional(),
   sourceCommit: ReferenceSchema.optional(),
   verifiedAt: z.iso.datetime().nullable().optional(),
+  authoritative: z.boolean().optional(),
+  contradiction: ProjectMemoryContradictionSchema.nullable().optional(),
 });
 
 export type UpdateProjectMemoryInput = z.input<typeof UpdateProjectMemoryInputSchema>;
+
+export const ResolveProjectMemoryContradictionInputSchema = z.strictObject({
+  action: z.enum(PROJECT_MEMORY_CONTRADICTION_ACTIONS),
+  title: TitleSchema.optional(),
+  body: BodySchema.optional(),
+  tags: TagsSchema.optional(),
+  anchors: AnchorsSchema.optional(),
+});
+
+export type ResolveProjectMemoryContradictionInput = z.input<
+  typeof ResolveProjectMemoryContradictionInputSchema
+>;
 
 export const ProjectMemoryEntrySchema = z.strictObject({
   id: z.string(),
@@ -82,6 +127,8 @@ export const ProjectMemoryEntrySchema = z.strictObject({
   verifiedAt: z.string().nullable(),
   updatedAt: z.string(),
   anchors: z.array(z.string()),
+  authoritative: z.boolean().optional(),
+  contradiction: ProjectMemoryContradictionSchema.nullable().optional(),
 });
 
 export type ProjectMemoryEntry = z.output<typeof ProjectMemoryEntrySchema>;

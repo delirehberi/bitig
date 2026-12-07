@@ -3,6 +3,8 @@ import {
   CreateProjectMemoryInputSchema,
   PROJECT_MEMORY_ALL_ROLES,
   PROJECT_MEMORY_BODY_MAX,
+  ProjectMemoryContradictionSchema,
+  ResolveProjectMemoryContradictionInputSchema,
   UpdateProjectMemoryInputSchema,
   buildProjectMemoryEmbeddingText,
   buildProjectMemoryVectorMetadata,
@@ -40,6 +42,25 @@ describe("project memory input", () => {
 
   it("cannot set superseded through a plain update", () => {
     expect(UpdateProjectMemoryInputSchema.safeParse({ status: "superseded" }).success).toBe(false);
+  });
+
+  it("validates authoritative flag and contradiction payloads", () => {
+    const contradiction = ProjectMemoryContradictionSchema.parse({
+      proposedTitle: "Use Vitest 4",
+      proposedBody: "Tests run with vitest 4.",
+      reason: "Conflicts with older note mentioning Jest.",
+      flaggedAt: "2026-12-07T01:00:00.000Z",
+    });
+    expect(contradiction.proposedTags).toEqual([]);
+    expect(contradiction.proposedAnchors).toEqual([]);
+    expect(UpdateProjectMemoryInputSchema.parse({ authoritative: true, contradiction })).toMatchObject({
+      authoritative: true,
+      contradiction,
+    });
+    expect(ResolveProjectMemoryContradictionInputSchema.parse({ action: "apply_proposed" })).toEqual({
+      action: "apply_proposed",
+    });
+    expect(ResolveProjectMemoryContradictionInputSchema.safeParse({ action: "delete" }).success).toBe(false);
   });
 });
 
