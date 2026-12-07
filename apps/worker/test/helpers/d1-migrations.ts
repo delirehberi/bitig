@@ -43,6 +43,7 @@ import m0040 from "../../../../packages/storage-d1/migrations/0040_project_threa
 import m0041 from "../../../../packages/storage-d1/migrations/0041_global_conversations.sql?raw";
 import m0042 from "../../../../packages/storage-d1/migrations/0042_futuristic_darkhawk.sql?raw";
 import m0043 from "../../../../packages/storage-d1/migrations/0043_romantic_tarot.sql?raw";
+import m0044 from "../../../../packages/storage-d1/migrations/0044_task_handoffs.sql?raw";
 
 const MIGRATIONS: readonly string[] = [
   m0000,
@@ -89,6 +90,7 @@ const MIGRATIONS: readonly string[] = [
   m0041,
   m0042,
   m0043,
+  m0044,
 ];
 
 /** Applies all migrations once per isolated test storage; a no-op when the schema is already there. */

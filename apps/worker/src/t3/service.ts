@@ -1,3 +1,4 @@
+import { loadHandoffContext } from "./handoff-context";
 import {
   DEFAULT_HIERARCHY_MODE,
   DEFAULT_MAX_PARALLEL_CHILDREN,
@@ -1059,6 +1060,7 @@ export async function launchTaskInT3(
     }
   }
 
+  const handoffPacket = await loadHandoffContext(deps, task);
   const fallbackParentId =
     !parent && task.parentId && task.parentId !== task.id ? task.parentId : undefined;
   const umbrellaTaskId = parent?.task.id ?? fallbackParentId;
@@ -1113,7 +1115,7 @@ export async function launchTaskInT3(
     task,
     ...(code ? { taskCode: code } : {}),
     projectName: project.name,
-    comments,
+    comments: handoffPacket ? [] : comments,
     ...(promptAttachments.taskAttachments.length > 0
       ? { attachments: promptAttachments.taskAttachments }
       : {}),
@@ -1126,7 +1128,7 @@ export async function launchTaskInT3(
     ...(childProfile?.touches ? { declaredTouches: childProfile.touches } : {}),
     approvalGates,
   });
-  const launchPrompt = runRole ? composeRunPrompt({ role: runRole, taskPrompt: builtPrompt.prompt }) : builtPrompt.prompt;
+  const launchPrompt = runRole ? composeRunPrompt({ role: runRole, taskPrompt: builtPrompt.prompt, handoffPacket }) : builtPrompt.prompt;
   const runRoleFields = runRole
     ? { roleId: runRole.templateId, roleTemplateVersion: runRole.templateVersion, roleForkedFromVersion: runRole.forkedFromVersion }
     : {};
@@ -4587,7 +4589,8 @@ export async function replyToTaskT3Run(
   if (!existingRun) {
     makeValidationIssue("taskId", "This task has no T3 thread. Start it in T3 first.");
   }
-
+  const handoffPacket = await loadHandoffContext(deps, task);
+  if (handoffPacket && task.roleId !== existingRun.roleId) makeValidationIssue("roleId", "Start a new run for the confirmed role; the previous role's thread cannot be continued.");
   const targetHostId = await resolveOriginatingTaskHostId(deps, task.id, existingRun);
   const connection = await requireT3ConnectionForQueue({
     store: deps.store,
@@ -4717,7 +4720,7 @@ export async function replyToTaskT3Run(
       task,
       ...(code ? { taskCode: code } : {}),
       ...(project ? { projectName: project.name } : {}),
-      comments: priorComments,
+      comments: handoffPacket ? [] : priorComments,
       ...(promptAttachments.taskAttachments.length > 0
         ? { attachments: promptAttachments.taskAttachments }
         : {}),
@@ -4747,7 +4750,7 @@ export async function replyToTaskT3Run(
     if (task.roleId && !runRole) {
       throw new NotFoundError("org_role", task.roleId);
     }
-    const launchPrompt = runRole ? composeRunPrompt({ role: runRole, taskPrompt: builtPrompt.prompt }) : builtPrompt.prompt;
+    const launchPrompt = runRole ? composeRunPrompt({ role: runRole, taskPrompt: builtPrompt.prompt, handoffPacket }) : builtPrompt.prompt;
     const runRoleFields = runRole
       ? { roleId: runRole.templateId, roleTemplateVersion: runRole.templateVersion, roleForkedFromVersion: runRole.forkedFromVersion }
       : {};

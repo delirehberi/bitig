@@ -53,6 +53,7 @@ import { RunNotificationLevelToggle } from "./RunNotificationLevelToggle";
 import { TaskRoleSelect } from "./TaskRoleSelect";
 import { useRoleOptions } from "../../domain/task-roles";
 import { TaskAttachments } from "./TaskAttachments";
+import { TaskHandoffs } from "./TaskHandoffs";
 import { RailSectionToggle } from "./RailSectionToggle";
 import { TaskFeedbackPanel } from "./TaskFeedbackPanel";
 import { isFeedbackTask } from "../../domain/feedback-tasks";
@@ -852,6 +853,7 @@ export function TaskDetailPage({
               <div>
                 <dt className="sr-only">Attachments</dt>
                 <dd className="m-0">
+                  {storage && <TaskHandoffs key={`handoffs-${task.id}`} taskId={task.id} />}
                   {storage ? (
                     <TaskAttachments
                       key={`attachments-${task.id}`}

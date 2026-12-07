@@ -6,6 +6,8 @@ import { createApp } from "../src/index";
 import { encryptT3Token } from "../src/t3/crypto";
 import { TEST_AUTH_HEADER, TEST_T3_ENCRYPTION_KEY } from "./constants";
 
+import handoffMigration from "../../../packages/storage-d1/migrations/0044_task_handoffs.sql?raw";
+
 const BASE_URL = "https://bitig.test";
 const HOST_ID = "e2e-t3-host";
 const HOST_ORIGIN = "https://t3-host.example.test";
@@ -655,6 +657,8 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
 
   beforeEach(async () => {
     await env.DB.batch(STATEMENTS.map((sql) => env.DB.prepare(sql)));
+    await env.DB.prepare("DROP TABLE IF EXISTS task_handoffs").run();
+    await env.DB.prepare(handoffMigration).run();
     host = createStubT3Host();
     app = createApp({ t3Fetch: host.fetchFn });
     store = new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID);

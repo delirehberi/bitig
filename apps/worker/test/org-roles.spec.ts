@@ -53,7 +53,7 @@ async function bumpReviewerTemplate(): Promise<void> {
     seed.slug === REVIEWER_SLUG
       ? {
           ...seed,
-          version: 2,
+          version: seed.version + 1,
           content: {
             ...seed.content,
             systemPrompt: UPSTREAM_PROMPT,
@@ -117,7 +117,7 @@ describe("organisation roles (BIT-229)", () => {
     await bumpReviewerTemplate();
 
     const pending = await roleFor(REVIEWER_SLUG);
-    expect(pending).toMatchObject({ updateAvailable: true, forkedFromVersion: 1 });
+    expect(pending).toMatchObject({ updateAvailable: true, forkedFromVersion: 2 });
     expect(pending.updateChanges).toEqual([
       expect.objectContaining({ field: "systemPrompt", overridden: true }),
       expect.objectContaining({ field: "capabilities", overridden: false }),
@@ -127,7 +127,7 @@ describe("organisation roles (BIT-229)", () => {
     expect(merged.status).toBe(200);
     expect(await roleFor(REVIEWER_SLUG)).toMatchObject({
       updateAvailable: false,
-      forkedFromVersion: 2,
+      forkedFromVersion: 3,
       overriddenFields: ["systemPrompt"],
       content: { systemPrompt: "Review strictly." },
     });

@@ -41,6 +41,7 @@ export { D1ApprovalGateStore, type SaveApprovalGatesInput } from "./approval-gat
 export { D1RunMilestoneStore, type SaveRunMilestoneInput } from "./run-milestone-store";
 export * from "./org-role-schema";
 export { D1OrgRoleStore } from "./org-role-store";
+export { D1TaskHandoffStore } from "./task-handoff-store";
 export { McpTokenStore } from "./mcp-token-store";
 export { D1UserStore } from "./user-store";
 export { D1OrganisationStore } from "./organisation-store";

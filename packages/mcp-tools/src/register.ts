@@ -100,6 +100,8 @@ import { formatErrorResult, formatSuccessResult } from "./errors";
 import { registerPlanTools } from "./plan-tools";
 import { registerRunTools, type RecordRunMilestones, type ReportChecks, type RequestApproval } from "./run-tools";
 import { serializeProjectLink } from "./project-link";
+import { registerHandoffTool, type HandoffTask } from "./handoff-tools";
+import type { TaskHandoff } from "@bitig/core";
 
 const RESOURCES_DESCRIPTION =
   "Links to outside resources in order, each { type, label, url }. type is repository, issue_tracker, design, documentation or other; url must be http(s). To add, edit or remove a link, send the full edited list.";
@@ -282,6 +284,8 @@ export interface ListWorkQueuesToolInput {
 }
 
 export interface RegisterBitigToolsOptions {
+  readonly handoffTask?: HandoffTask | undefined;
+  readonly getTaskHandoffs?: ((taskId: string) => Promise<TaskHandoff[]>) | undefined;
   /**
    * Optional callback to save timeline milestones of a task's run after a plan, checkpoint or
    * needsHuman change (#BIT-285). It must report its own failures rather than throw.
@@ -963,6 +967,7 @@ export function registerBitigTools(
           ...(await withCode(task, opts)),
           comments,
           attachments,
+          ...(options?.getTaskHandoffs ? { handoffs: await options.getTaskHandoffs(id) } : {}),
           ...hierarchy,
           ...links,
           ...dependencies,
@@ -2051,4 +2056,6 @@ export function registerBitigTools(
       }
     },
   );
+
+  if (options?.handoffTask) registerHandoffTool(server, options.handoffTask);
 }
