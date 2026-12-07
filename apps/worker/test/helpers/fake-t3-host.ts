@@ -12,6 +12,8 @@ export interface FakeT3Host {
   fetch: typeof fetch;
   /** Ends the thread's turn as failed with `text` as the error T3 reports. */
   stop(text: string): void;
+  /** Ends the thread's turn successfully; the next launch or message starts a new one. */
+  finish(): void;
   launchedModels(): FakeModel[];
   switchedModels(): FakeModel[];
   sentMessages(): string[];
@@ -37,13 +39,14 @@ function modelOf(selection: unknown): FakeModel {
 export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
   const calls: { name: string; arguments: Record<string, unknown> }[] = [];
   let stopText: string | undefined;
+  let finished = false;
   const failingTools = new Set<string>();
 
   const called = (name: string): Record<string, unknown>[] =>
     calls.filter((call) => call.name === name).map((call) => call.arguments);
 
   function answer(name: string, args: Record<string, unknown>): Record<string, unknown> {
-    const status = stopText ? "failed" : "running";
+    const status = stopText ? "failed" : finished ? "completed" : "running";
     switch (name) {
       case "orchestrator_capabilities":
         return {
@@ -56,9 +59,11 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
         };
       case "t3_thread_launch":
         stopText = undefined;
+        finished = false;
         return { threadId: THREAD_ID };
       case "t3_thread_send":
         stopText = undefined;
+        finished = false;
         return { ok: true };
       case "t3_thread_list":
         // Nothing is listed, so every run is read from its thread.
@@ -66,7 +71,7 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
       case "t3_thread_read": {
         const items = stopText ? [{ position: 0, type: "error", title: "Turn failed", text: stopText }] : [];
         return {
-          thread: { id: THREAD_ID, status, activeRunId: stopText ? null : "run-1", pendingRequestCount: 0, itemCount: items.length },
+          thread: { id: THREAD_ID, status, activeRunId: stopText || finished ? null : "run-1", pendingRequestCount: 0, itemCount: items.length },
           recentRuns: [{ status }],
           items,
           hasMore: false,
@@ -115,6 +120,9 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
     },
     stop: (text) => {
       stopText = text;
+    },
+    finish: () => {
+      finished = true;
     },
     launchedModels: () => called("t3_thread_launch").map((args) => modelOf(args.modelSelection)),
     switchedModels: () =>

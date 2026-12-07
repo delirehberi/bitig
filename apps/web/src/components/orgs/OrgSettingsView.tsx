@@ -12,6 +12,7 @@ import {
 import { useRunProfiles } from "../../domain/run-profiles";
 import { AiRouterSection } from "./AiRouterSection";
 import { RoleRoutingSection } from "./RoleRoutingSection";
+import { RoleTransitionsSection } from "./RoleTransitionsSection";
 import { ModelLevelsSection } from "./model-levels/ModelLevelsSection";
 import { RolesSection } from "./roles/RolesSection";
 import { TaskLevelsEditor } from "./TaskLevelsEditor";
@@ -228,6 +229,7 @@ export function OrgSettingsView({ slug }: OrgSettingsViewProps) {
 
       {isOwner && <AiRouterSection orgSlug={slug} />}
       {isOwner && <RoleRoutingSection orgSlug={slug} />}
+      {isOwner && <RoleTransitionsSection orgSlug={slug} />}
 
       {canManage && (
         <section className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs">

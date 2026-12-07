@@ -9,8 +9,11 @@ import { loadRunRole } from "./org-roles";
 
 const HTTP_FORBIDDEN = 403;
 const HTTP_OK = 200;
-/** Project memory tools are granted alongside every active role's allowlist (#BIT-228, #BIT-233, #BIT-240). */
-const ALWAYS_ALLOWED_RUN_TOOLS: ReadonlySet<string> = new Set(["memory_search", "memory_get", "memory_verify"]);
+/**
+ * Granted alongside every active role's allowlist: project memory (#BIT-228, #BIT-233, #BIT-240), and
+ * asking a person for approval, which only ever pauses a run (#BIT-238).
+ */
+const ALWAYS_ALLOWED_RUN_TOOLS: ReadonlySet<string> = new Set(["memory_search", "memory_get", "memory_verify", "request_approval"]);
 
 async function rejectCall(context: Context<AppEnv>, run: AgentRun, message: string): Promise<never> {
   const orgId = context.get("orgId");

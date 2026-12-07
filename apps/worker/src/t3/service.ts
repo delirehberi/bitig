@@ -1,4 +1,5 @@
 import { loadHandoffContext } from "./handoff-context";
+import { advanceHandoff } from "../role-transitions";
 import {
   DEFAULT_HIERARCHY_MODE,
   DEFAULT_MAX_PARALLEL_CHILDREN,
@@ -23,6 +24,7 @@ import {
   buildProjectT3ModelSwitchNotice,
   buildIdeaT3LaunchPrompt,
   buildProjectT3ThreadTitle,
+  applyRoleAutonomyGates,
   buildT3LaunchPrompt,
   buildT3ModelSwitchComment,
   buildT3ModelSwitchNotice,
@@ -1128,7 +1130,7 @@ export async function launchTaskInT3(
     ...(umbrellaTaskCode ? { umbrellaTaskCode } : {}),
     ...(childBranch ? { childBranch } : {}),
     ...(childProfile?.touches ? { declaredTouches: childProfile.touches } : {}),
-    approvalGates,
+    approvalGates: runRole ? applyRoleAutonomyGates(runRole.autonomy, approvalGates) : approvalGates,
   });
   const projectBrief = runRole && deps.projectBrief ? await deps.projectBrief(task.projectId) : undefined;
   const launchPrompt = runRole
@@ -3401,6 +3403,11 @@ async function afterRunStateChange(
     }
   }
   await dispatchWorkQueuesForT3(deps);
+  if (stateChanged && updated.state === "finished") {
+    await advanceHandoff(deps, updated).catch((error: unknown) => {
+      console.error("advancing a finished run's handoff failed", { taskId: updated.taskId, error });
+    });
+  }
   if (!stateChanged || !ENDED_CHILD_RUN_STATES.has(updated.state)) return updated;
   try {
     await handBackEndedChildRun(deps, updated, stopReason);
@@ -4720,6 +4727,10 @@ export async function replyToTaskT3Run(
     const gitMetadataRunId = defaultIdGenerator();
     const priorGitMetadata = extractPriorGitMetadata(existingRun);
     const workspaceStrategy: T3WorkspaceStrategy = existingRun.workspaceStrategy ?? "worktree";
+    const runRole = task.roleId ? await loadRunRole(deps.store.orgRoles, deps.store.orgId, task.roleId, now) : undefined;
+    if (task.roleId && !runRole) {
+      throw new NotFoundError("org_role", task.roleId);
+    }
     const builtPrompt = buildT3LaunchPrompt({
       gitMetadataRunId,
       task,
@@ -4742,7 +4753,7 @@ export async function replyToTaskT3Run(
         ...(followUpAttachments.length > 0 ? { attachments: followUpAttachments } : {}),
       },
       clientRequestId: `${code ?? task.id}:${gitMetadataRunId}`,
-      approvalGates,
+      approvalGates: runRole ? applyRoleAutonomyGates(runRole.autonomy, approvalGates) : approvalGates,
     });
 
     await deps.store.requests.cancel(task.id, now);
@@ -4751,10 +4762,6 @@ export async function replyToTaskT3Run(
       (isActiveAgentRunState(existingRun.state)
         ? "legacy"
         : (deps.hierarchyMode ?? DEFAULT_HIERARCHY_MODE));
-    const runRole = task.roleId ? await loadRunRole(deps.store.orgRoles, deps.store.orgId, task.roleId, now) : undefined;
-    if (task.roleId && !runRole) {
-      throw new NotFoundError("org_role", task.roleId);
-    }
     const projectBrief = runRole && deps.projectBrief ? await deps.projectBrief(task.projectId) : undefined;
     const launchPrompt = runRole
       ? composeRunPrompt({ role: runRole, projectBrief, taskPrompt: builtPrompt.prompt, handoffPacket })
