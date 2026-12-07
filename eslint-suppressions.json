@@ -1147,23 +1147,6 @@
       "count": 2
     }
   },
-  "apps/worker/src/work-queue/dispatcher.ts": {
-    "complexity": {
-      "count": 8
-    },
-    "max-depth": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
   "apps/worker/src/work-queue/parse-fallback.ts": {
     "complexity": {
       "count": 3
