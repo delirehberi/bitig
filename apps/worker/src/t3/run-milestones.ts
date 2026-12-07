@@ -64,20 +64,41 @@ export async function reportRunChecks(
   return saveMilestone(deps, run, { kind: "checks_result", ...result });
 }
 
+/** Time the run took: T3's own timing when reported, else Bitig's record of its start and last update. */
+function runElapsedMs(run: AgentRun): number {
+  return run.elapsedMs ?? Math.max(0, Date.parse(run.updatedAt) - Date.parse(run.startedAt));
+}
+
 /** The end-of-run summary, from the run's timing and the git metadata its session reported. */
 export function buildRunSummary(run: AgentRun): RunMilestoneDetail | undefined {
   if (!isRunEndState(run.state)) return undefined;
-  const elapsedMs = run.elapsedMs ?? Math.max(0, Date.parse(run.updatedAt) - Date.parse(run.startedAt));
   return {
     kind: "run_summary",
     state: run.state,
-    elapsedMs,
+    elapsedMs: runElapsedMs(run),
     ...(run.diffStat ? { diffStat: run.diffStat } : {}),
     ...(run.changedPaths ? { changedPaths: run.changedPaths.slice(0, SUMMARY_CHANGED_PATHS_MAX) } : {}),
     ...(run.branch ? { branch: run.branch } : {}),
     ...(run.headSha ? { headSha: run.headSha } : {}),
     ...(run.pullRequestUrls ? { pullRequestUrls: run.pullRequestUrls } : {}),
   };
+}
+
+/** Keeps an ended role-assigned run's role, task labels, outcome and time for the metrics (#BIT-241). */
+async function recordRunOutcome(deps: MilestoneDeps, run: AgentRun): Promise<void> {
+  if (!run.roleId || !isRunEndState(run.state)) return;
+  const task = await deps.storage.getTask(run.taskId);
+  if (!task) return;
+  await deps.store.runOutcomes.record({
+    runId: run.id,
+    taskId: run.taskId,
+    roleId: run.roleId,
+    roleTemplateVersion: run.roleTemplateVersion ?? null,
+    labels: task.labels ?? [],
+    outcome: run.state,
+    elapsedMs: runElapsedMs(run),
+    endedAt: deps.now?.() ?? Date.now(),
+  });
 }
 
 /**
@@ -89,6 +110,7 @@ export async function recordRunSummary(deps: MilestoneDeps, run: AgentRun): Prom
   if (!detail) return;
   try {
     await saveMilestone(deps, run, detail);
+    await recordRunOutcome(deps, run);
   } catch (error) {
     console.error("recording a run summary failed", { taskId: run.taskId, error });
   }
