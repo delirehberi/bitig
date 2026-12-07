@@ -4,12 +4,13 @@ import {
   RoleTemplateContentSchema,
   defaultIdGenerator,
   type OrgRoleRecord,
+  type RoleRoutingSettings,
   type RoleOverrides,
   type RoleTemplate,
   type RoleTemplateContent,
   type RoleTemplateSeed,
 } from "@bitig/core";
-import { orgRoles, roleTemplateVersions, roleTemplates } from "./org-role-schema";
+import { orgRoleRouting, orgRoles, roleTemplateVersions, roleTemplates } from "./org-role-schema";
 
 type RoleTemplateRow = typeof roleTemplates.$inferSelect;
 type OrgRoleRow = typeof orgRoles.$inferSelect;
@@ -134,5 +135,25 @@ export class D1OrgRoleStore {
       .values({ id: defaultIdGenerator(), orgId: this.orgId, templateId: record.templateId, createdAt: now, ...values })
       .onConflictDoUpdate({ target: [orgRoles.orgId, orgRoles.templateId], set: values });
     return { ...record, orgId: this.orgId };
+  }
+
+  /** This organisation's role routing settings, or undefined when it never saved any (#BIT-236). */
+  async getRoleRouting(): Promise<RoleRoutingSettings | undefined> {
+    const row = await this.db.select().from(orgRoleRouting).where(eq(orgRoleRouting.orgId, this.orgId)).get();
+    if (!row) return undefined;
+    return { rules: row.rules, confidenceThreshold: row.confidenceThreshold };
+  }
+
+  async saveRoleRouting(settings: RoleRoutingSettings, actor: string, now: number): Promise<void> {
+    const values = {
+      rules: settings.rules,
+      confidenceThreshold: settings.confidenceThreshold,
+      updatedBy: actor,
+      updatedAt: now,
+    };
+    await this.db
+      .insert(orgRoleRouting)
+      .values({ orgId: this.orgId, ...values })
+      .onConflictDoUpdate({ target: orgRoleRouting.orgId, set: values });
   }
 }

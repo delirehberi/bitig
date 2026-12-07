@@ -33,6 +33,7 @@ import {
 } from "../t3/service";
 import { markTaskFeedbackApproved } from "./feedback";
 import { buildServiceDeps } from "./t3";
+import { createTaskWithRole } from "../role-routing/service";
 
 const HTTP_CREATED = 201;
 const HTTP_NO_CONTENT = 204;
@@ -194,7 +195,7 @@ export const tasksRouter = new Hono<AppEnv>()
       const input = c.req.valid("json");
       const actor = c.req.header("X-Bitig-Actor") ?? c.req.header("X-Bitig-Agent");
       await checkNewTaskStatus(storage, input, "saveTask");
-      const task = await storage.saveTask(input, actor ? { actor } : undefined);
+      const task = await createTaskWithRole(buildServiceDeps(c), input, actor ? { actor } : undefined);
       return c.json(task, HTTP_CREATED);
     },
   )
