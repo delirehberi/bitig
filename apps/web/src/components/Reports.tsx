@@ -58,6 +58,34 @@ function ExportCsvButton({ label, onClick }: { readonly label: string; readonly 
   );
 }
 
+function ProjectFilterSelect({
+  projects,
+  selectedProjectId,
+  onSelectProject,
+}: {
+  readonly projects: readonly Project[];
+  readonly selectedProjectId: string;
+  readonly onSelectProject: (projectId: string) => void;
+}) {
+  return (
+    <select
+      aria-label="Filter analytics by project"
+      value={selectedProjectId}
+      onChange={(e) => {
+        onSelectProject(e.target.value);
+      }}
+      className="rounded-md border border-rule bg-paper-2 px-2.5 py-1.5 text-xs font-semibold text-ink focus-visible:outline-focus"
+    >
+      <option value={ALL_PROJECTS_FILTER}>All projects</option>
+      {projects.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function ReportsToolbar({
   projects,
   selectedProjectId,
@@ -78,21 +106,11 @@ function ReportsToolbar({
         </h2>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label="Filter analytics by project"
-          value={selectedProjectId}
-          onChange={(e) => {
-            onSelectProject(e.target.value);
-          }}
-          className="rounded-md border border-rule bg-paper-2 px-2.5 py-1.5 text-xs font-semibold text-ink focus-visible:outline-focus"
-        >
-          <option value={ALL_PROJECTS_FILTER}>All projects</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        <ProjectFilterSelect
+          projects={projects}
+          selectedProjectId={selectedProjectId}
+          onSelectProject={onSelectProject}
+        />
         <ExportCsvButton
           label="Export by Project (CSV)"
           onClick={() => {
@@ -188,9 +206,7 @@ function ByWeekChart({ rows, maxSpentMs }: { readonly rows: readonly ProjectWeek
   );
 }
 
-/** Time spent and completion per project and week, with CSV export. */
-export function Reports({ projects = [], tasks = [], onExportCsv }: ReportsProps) {
-  const [selectedProjectId, setSelectedProjectId] = useState<string>(ALL_PROJECTS_FILTER);
+function useReportAggregates(projects: readonly Project[], tasks: readonly Task[], selectedProjectId: string) {
   const filteredProjects = useMemo(
     () => (selectedProjectId === ALL_PROJECTS_FILTER ? projects : projects.filter((p) => p.id === selectedProjectId)),
     [projects, selectedProjectId],
@@ -212,10 +228,17 @@ export function Reports({ projects = [], tasks = [], onExportCsv }: ReportsProps
     [byProject],
   );
   const maxWeekSpentMs = useMemo(() => byWeek.reduce((max, row) => Math.max(max, row.totalSpentMs), 0), [byWeek]);
+  return { filteredProjects, filteredTasks, byProject, byWeek, maxProjectSpentMs, maxWeekSpentMs };
+}
+
+/** Time spent and completion per project and week, with CSV export. */
+export function Reports({ projects = [], tasks = [], onExportCsv }: ReportsProps) {
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(ALL_PROJECTS_FILTER);
+  const data = useReportAggregates(projects, tasks, selectedProjectId);
 
   function handleExportCsv(kind: TimeCsvExportMode) {
     const filename = kind === "by_week" ? EXPORT_BY_WEEK_FILENAME : EXPORT_BY_PROJECT_FILENAME;
-    const csvContent = exportTimeSpentCsv(filteredProjects, filteredTasks, kind);
+    const csvContent = exportTimeSpentCsv(data.filteredProjects, data.filteredTasks, kind);
     if (onExportCsv) {
       onExportCsv(filename, csvContent, kind);
       return;
@@ -242,8 +265,8 @@ export function Reports({ projects = [], tasks = [], onExportCsv }: ReportsProps
             onExportCsv={handleExportCsv}
           />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start" data-testid="time-charts-grid">
-            <ByProjectChart rows={byProject} maxSpentMs={maxProjectSpentMs} />
-            <ByWeekChart rows={byWeek} maxSpentMs={maxWeekSpentMs} />
+            <ByProjectChart rows={data.byProject} maxSpentMs={data.maxProjectSpentMs} />
+            <ByWeekChart rows={data.byWeek} maxSpentMs={data.maxWeekSpentMs} />
           </div>
         </section>
       )}

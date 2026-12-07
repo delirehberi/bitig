@@ -99,14 +99,13 @@ async function runTokenMutation(
   }
 }
 
-export function useMcpTokens() {
-  const [created, setCreated] = useState<CreatedMcpToken | null>(null);
-  const [isPending, setIsPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const mutation = useRef<AbortController | null>(null);
-  const { now, mounted } = useMcpTokenLifecycle(mutation);
-  const { tokens, setTokens, isLoading, refresh } = useMcpTokenList(setError, mutation);
+function useTokenMutations(
+  ctx: MutationContext & {
+    readonly setTokens: Dispatch<SetStateAction<McpTokenMetadata[]>>;
+    readonly setCreated: Dispatch<SetStateAction<CreatedMcpToken | null>>;
+  },
+) {
+  const { mutation, setIsPending, setError, setNotice, setTokens, setCreated } = ctx;
 
   const create = useCallback(
     async (input: CreateMcpTokenInput) => {
@@ -124,7 +123,7 @@ export function useMcpTokens() {
         },
       );
     },
-    [setTokens],
+    [mutation, setCreated, setError, setIsPending, setNotice, setTokens],
   );
 
   const revoke = useCallback(
@@ -141,8 +140,21 @@ export function useMcpTokens() {
         },
       );
     },
-    [setTokens],
+    [mutation, setCreated, setError, setIsPending, setNotice, setTokens],
   );
+
+  return { create, revoke };
+}
+
+export function useMcpTokens() {
+  const [created, setCreated] = useState<CreatedMcpToken | null>(null);
+  const [isPending, setIsPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const mutation = useRef<AbortController | null>(null);
+  const { now, mounted } = useMcpTokenLifecycle(mutation);
+  const { tokens, setTokens, isLoading, refresh } = useMcpTokenList(setError, mutation);
+  const { create, revoke } = useTokenMutations({ mutation, setIsPending, setError, setNotice, setTokens, setCreated });
 
   const copy = useCallback(async () => {
     if (created === null) return;

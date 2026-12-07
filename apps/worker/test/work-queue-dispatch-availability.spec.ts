@@ -22,29 +22,44 @@ import {
 describe("Work queue dispatcher (BIT-203)", () => {
   beforeEach(setUp);
 
+  async function setupStrongProviders(): Promise<void> {
+    await store.providerFailover.saveHostProviderOrder(HOST_ID, ["claudeAgent", "codex"], sim.tick);
+    for (const [providerInstanceId, model] of [
+      ["claudeAgent", "claude-opus"],
+      ["codex", "gpt-codex-max"],
+    ] as const) {
+      await store.providerFailover.setModelLevel({
+        hostId: HOST_ID,
+        providerInstanceId,
+        model,
+        levelKey: "strong",
+        rank: 0,
+        status: "confirmed",
+        source: "manual",
+        now: sim.tick,
+      });
+    }
+  }
+
+  async function enqueueClaudeTask(prompt: string, targetTask: { id: string; projectId: string }) {
+    const created = await queues.createQueue({ id: defaultIdGenerator(), prompt, createdBy: "test", now: sim.tick });
+    await queues.addEntry({
+      id: defaultIdGenerator(),
+      queueId: created.id,
+      taskId: targetTask.id,
+      lane: targetTask.projectId,
+      position: 0,
+      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" },
+      umbrellaTaskId: null,
+      now: sim.tick,
+    });
+    await queues.transitionQueue(created.id, "active", sim.tick);
+    return created;
+  }
+
   it("gates work-queue dispatch, umbrella children, and queued delivery on provider availability (#BIT-295)", async () => {
     const limitUntil = sim.tick + 10 * 60 * 1000;
-    await store.providerFailover.saveHostProviderOrder(HOST_ID, ["claudeAgent", "codex"], sim.tick);
-    await store.providerFailover.setModelLevel({
-      hostId: HOST_ID,
-      providerInstanceId: "claudeAgent",
-      model: "claude-opus",
-      levelKey: "strong",
-      rank: 0,
-      status: "confirmed",
-      source: "manual",
-      now: sim.tick,
-    });
-    await store.providerFailover.setModelLevel({
-      hostId: HOST_ID,
-      providerInstanceId: "codex",
-      model: "gpt-codex-max",
-      levelKey: "strong",
-      rank: 0,
-      status: "confirmed",
-      source: "manual",
-      now: sim.tick,
-    });
+    await setupStrongProviders();
     await store.providerFailover.recordProviderHealth({
       hostId: HOST_ID,
       providerInstanceId: "claudeAgent",
@@ -56,23 +71,7 @@ describe("Work queue dispatcher (BIT-203)", () => {
 
     // 1. Work-queue entry resolved to limited Claude launches on confirmed Codex instead.
     const wqSub = await task("WQSUB");
-    const subQueue = await queues.createQueue({
-      id: defaultIdGenerator(),
-      prompt: "sub",
-      createdBy: "test",
-      now: sim.tick,
-    });
-    await queues.addEntry({
-      id: defaultIdGenerator(),
-      queueId: subQueue.id,
-      taskId: wqSub.id,
-      lane: wqSub.projectId,
-      position: 0,
-      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" },
-      umbrellaTaskId: null,
-      now: sim.tick,
-    });
-    await queues.transitionQueue(subQueue.id, "active", sim.tick);
+    await enqueueClaudeTask("sub", wqSub);
     await dispatch();
     expect((await runFor(wqSub.id)).providerInstanceId).toBe("codex");
     expect((await runFor(wqSub.id)).model).toBe("gpt-codex-max");
@@ -81,24 +80,20 @@ describe("Work queue dispatcher (BIT-203)", () => {
     const parent = await task("UMB");
     const childOne = await storage.saveTask({ projectId: parent.projectId, parentId: parent.id, title: "child 1" });
     const childTwo = await storage.saveTask({ projectId: parent.projectId, parentId: parent.id, title: "child 2" });
-    await store.saveTaskRunProfile({
-      taskId: childOne.id,
-      level: "strong",
-      touches: ["a/**"],
-      parallelSafe: true,
-      source: "agent",
-      updatedBy: "test",
-      now: sim.tick,
-    });
-    await store.saveTaskRunProfile({
-      taskId: childTwo.id,
-      level: "strong",
-      touches: ["b/**"],
-      parallelSafe: true,
-      source: "agent",
-      updatedBy: "test",
-      now: sim.tick,
-    });
+    for (const [child, touchPath] of [
+      [childOne, "a/**"],
+      [childTwo, "b/**"],
+    ] as const) {
+      await store.saveTaskRunProfile({
+        taskId: child.id,
+        level: "strong",
+        touches: [touchPath],
+        parallelSafe: true,
+        source: "agent",
+        updatedBy: "test",
+        now: sim.tick,
+      });
+    }
     await launchTaskInT3(deps, { taskRef: parent.id, workspaceStrategy: "worktree", actor: "test" });
     const parentRun = await store.getAgentRunByTaskId(parent.id);
     if (!parentRun) throw new Error("Expected parent run");
@@ -132,23 +127,7 @@ describe("Work queue dispatcher (BIT-203)", () => {
 
     // Work-queue entry moves to waiting with "All providers at limit until HH:MM" (not failed).
     const wqBlocked = await task("WQBLK");
-    const blkQueue = await queues.createQueue({
-      id: defaultIdGenerator(),
-      prompt: "blk",
-      createdBy: "test",
-      now: sim.tick,
-    });
-    await queues.addEntry({
-      id: defaultIdGenerator(),
-      queueId: blkQueue.id,
-      taskId: wqBlocked.id,
-      lane: wqBlocked.projectId,
-      position: 0,
-      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" },
-      umbrellaTaskId: null,
-      now: sim.tick,
-    });
-    await queues.transitionQueue(blkQueue.id, "active", sim.tick);
+    const blkQueue = await enqueueClaudeTask("blk", wqBlocked);
     const launchCountBeforeBlocked = launches().length;
     await dispatch();
     const blkEntry = await firstEntry(blkQueue.id);
@@ -197,27 +176,7 @@ describe("Work queue dispatcher (BIT-203)", () => {
   });
 
   it("classifies launch usage limits via classifyRunStop, records provider_health, and immediately substitutes or waits (#BIT-300)", async () => {
-    await store.providerFailover.saveHostProviderOrder(HOST_ID, ["claudeAgent", "codex"], sim.tick);
-    await store.providerFailover.setModelLevel({
-      hostId: HOST_ID,
-      providerInstanceId: "claudeAgent",
-      model: "claude-opus",
-      levelKey: "strong",
-      rank: 0,
-      status: "confirmed",
-      source: "manual",
-      now: sim.tick,
-    });
-    await store.providerFailover.setModelLevel({
-      hostId: HOST_ID,
-      providerInstanceId: "codex",
-      model: "gpt-codex-max",
-      levelKey: "strong",
-      rank: 0,
-      status: "confirmed",
-      source: "manual",
-      now: sim.tick,
-    });
+    await setupStrongProviders();
 
     // Claude fails at launch with a usage limit; dispatcher records Claude limited and retries onto Codex.
     sim.onToolCall = (name, args) => {
@@ -228,23 +187,7 @@ describe("Work queue dispatcher (BIT-203)", () => {
       return undefined;
     };
     const subTask = await task("LSUB");
-    const subQueue = await queues.createQueue({
-      id: defaultIdGenerator(),
-      prompt: "lsub",
-      createdBy: "test",
-      now: sim.tick,
-    });
-    await queues.addEntry({
-      id: defaultIdGenerator(),
-      queueId: subQueue.id,
-      taskId: subTask.id,
-      lane: subTask.projectId,
-      position: 0,
-      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" },
-      umbrellaTaskId: null,
-      now: sim.tick,
-    });
-    await queues.transitionQueue(subQueue.id, "active", sim.tick);
+    await enqueueClaudeTask("lsub", subTask);
     await dispatch();
 
     const subRun = await store.getAgentRunByTaskId(subTask.id);
@@ -262,23 +205,7 @@ describe("Work queue dispatcher (BIT-203)", () => {
       return undefined;
     };
     const bothTask = await task("LBOTH");
-    const bothQueue = await queues.createQueue({
-      id: defaultIdGenerator(),
-      prompt: "lboth",
-      createdBy: "test",
-      now: sim.tick,
-    });
-    await queues.addEntry({
-      id: defaultIdGenerator(),
-      queueId: bothQueue.id,
-      taskId: bothTask.id,
-      lane: bothTask.projectId,
-      position: 0,
-      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" },
-      umbrellaTaskId: null,
-      now: sim.tick,
-    });
-    await queues.transitionQueue(bothQueue.id, "active", sim.tick);
+    const bothQueue = await enqueueClaudeTask("lboth", bothTask);
     await dispatch();
 
     const [bothEntry] = await queues.listEntries(bothQueue.id);

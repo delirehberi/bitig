@@ -78,6 +78,45 @@ function TaskGateRow({ inputId, gate, own, projectEnabled, onChange }: TaskGateR
   );
 }
 
+function ApprovalGateControl({
+  gate,
+  fieldId,
+  scope,
+  gates,
+  update,
+}: {
+  readonly gate: ApprovalGate;
+  readonly fieldId: string;
+  readonly scope: ApprovalGatesScope;
+  readonly gates: NonNullable<ReturnType<typeof useApprovalGates>["gates"]>;
+  readonly update: (next: ApprovalGateSettings) => Promise<void>;
+}) {
+  const inputId = `${fieldId}-${gate}`;
+  if (scope.kind === "project") {
+    return (
+      <ProjectGateRow
+        inputId={inputId}
+        gate={gate}
+        checked={gates.project[gate] === true}
+        onChange={(checked) => {
+          void update(withGate(gates.project, gate, checked));
+        }}
+      />
+    );
+  }
+  return (
+    <TaskGateRow
+      inputId={inputId}
+      gate={gate}
+      own={gates.task[gate]}
+      projectEnabled={gates.project[gate] === true}
+      onChange={(val) => {
+        void update(withGate(gates.task, gate, val));
+      }}
+    />
+  );
+}
+
 /**
  * Approval gates (#BIT-288): which risky actions an agent run asks a person about first. A project
  * turns each gate on or off; a task follows its project or overrides a gate.
@@ -104,31 +143,9 @@ export function ApprovalGatesSettings({
           <ShieldCheck size={12} aria-hidden="true" />
           Approval gates
         </legend>
-        {APPROVAL_GATES.map((gate) => {
-          const inputId = `${fieldId}-${gate}`;
-          return scope.kind === "project" ? (
-            <ProjectGateRow
-              key={gate}
-              inputId={inputId}
-              gate={gate}
-              checked={gates.project[gate] === true}
-              onChange={(checked) => {
-                void update(withGate(gates.project, gate, checked));
-              }}
-            />
-          ) : (
-            <TaskGateRow
-              key={gate}
-              inputId={inputId}
-              gate={gate}
-              own={gates.task[gate]}
-              projectEnabled={gates.project[gate] === true}
-              onChange={(val) => {
-                void update(withGate(gates.task, gate, val));
-              }}
-            />
-          );
-        })}
+        {APPROVAL_GATES.map((gate) => (
+          <ApprovalGateControl key={gate} gate={gate} fieldId={fieldId} scope={scope} gates={gates} update={update} />
+        ))}
         {error && (
           <p role="alert" className="m-0 text-danger">
             {error}

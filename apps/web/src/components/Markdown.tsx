@@ -12,6 +12,35 @@ interface MarkdownProps {
   readonly storage?: StorageProvider | undefined;
 }
 
+function MarkdownTableRow({
+  blockKey,
+  headers,
+  row,
+  rowIndex,
+  locationHref,
+  resolve,
+}: {
+  readonly blockKey: string;
+  readonly headers: readonly string[];
+  readonly row: readonly string[];
+  readonly rowIndex: number;
+  readonly locationHref: string;
+  readonly resolve: MentionResolver | undefined;
+}) {
+  return (
+    <tr>
+      {headers.map((_, col) => {
+        const cellKey = `${blockKey}-r-${String(rowIndex)}-${String(col)}`;
+        return (
+          <td key={cellKey} className="border border-rule px-2 py-1 align-top text-ink">
+            <MarkdownInline text={row[col] ?? ""} keyPrefix={cellKey} locationHref={locationHref} resolve={resolve} />
+          </td>
+        );
+      })}
+    </tr>
+  );
+}
+
 function MarkdownTableBlock({
   block,
   locationHref,
@@ -42,21 +71,15 @@ function MarkdownTableBlock({
         </thead>
         <tbody>
           {block.rows.map((row, rowIndex) => (
-            <tr key={`${block.key}-r-${String(rowIndex)}`}>
-              {block.headers.map((_, col) => {
-                const cellKey = `${block.key}-r-${String(rowIndex)}-${String(col)}`;
-                return (
-                  <td key={cellKey} className="border border-rule px-2 py-1 align-top text-ink">
-                    <MarkdownInline
-                      text={row[col] ?? ""}
-                      keyPrefix={cellKey}
-                      locationHref={locationHref}
-                      resolve={resolve}
-                    />
-                  </td>
-                );
-              })}
-            </tr>
+            <MarkdownTableRow
+              key={`${block.key}-r-${String(rowIndex)}`}
+              blockKey={block.key}
+              headers={block.headers}
+              row={row}
+              rowIndex={rowIndex}
+              locationHref={locationHref}
+              resolve={resolve}
+            />
           ))}
         </tbody>
       </table>

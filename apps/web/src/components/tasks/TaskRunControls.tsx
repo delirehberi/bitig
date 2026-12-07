@@ -16,6 +16,76 @@ function computeRunControlFlags(run: AgentRun) {
   return { paused, canSteer, visible };
 }
 
+function SteerAndPauseButtons({
+  steer,
+  pending,
+  onSteerChange,
+  onPause,
+}: {
+  readonly steer: boolean;
+  readonly pending: boolean;
+  readonly onSteerChange: (steer: boolean) => void;
+  readonly onPause: () => void;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        aria-pressed={steer}
+        onClick={() => {
+          onSteerChange(!steer);
+        }}
+        className="font-semibold text-accent-ink aria-pressed:underline focus-visible:outline-focus"
+      >
+        Steer mode
+      </button>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={onPause}
+        className="focus-visible:outline-focus disabled:opacity-50"
+      >
+        Stop after current step
+      </button>
+    </>
+  );
+}
+
+function ResumeAndStopButtons({
+  paused,
+  pending,
+  onResume,
+  onStop,
+}: {
+  readonly paused: boolean;
+  readonly pending: boolean;
+  readonly onResume: () => void;
+  readonly onStop: () => void;
+}) {
+  return (
+    <>
+      {paused && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={onResume}
+          className="font-semibold text-accent-ink focus-visible:outline-focus disabled:opacity-50"
+        >
+          Resume
+        </button>
+      )}
+      <button
+        type="button"
+        disabled={pending}
+        onClick={onStop}
+        className="font-semibold text-danger focus-visible:outline-focus disabled:opacity-50"
+      >
+        Stop run
+      </button>
+    </>
+  );
+}
+
 export function TaskRunControls({ taskId, run, steer, onSteerChange }: Props) {
   const { control, pending, error } = useRunControl(taskId, run);
   const { paused, canSteer, visible } = computeRunControlFlags(run);
@@ -28,51 +98,25 @@ export function TaskRunControls({ taskId, run, steer, onSteerChange }: Props) {
   return (
     <div className="flex flex-wrap items-center gap-2" aria-label="Run controls">
       {canSteer && (
-        <button
-          type="button"
-          aria-pressed={steer}
-          onClick={() => {
-            onSteerChange(!steer);
-          }}
-          className="font-semibold text-accent-ink aria-pressed:underline focus-visible:outline-focus"
-        >
-          Steer mode
-        </button>
-      )}
-      {canSteer && (
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => {
+        <SteerAndPauseButtons
+          steer={steer}
+          pending={pending}
+          onSteerChange={onSteerChange}
+          onPause={() => {
             act("pause");
           }}
-          className="focus-visible:outline-focus disabled:opacity-50"
-        >
-          Stop after current step
-        </button>
+        />
       )}
-      {paused && (
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => {
-            act("resume");
-          }}
-          className="font-semibold text-accent-ink focus-visible:outline-focus disabled:opacity-50"
-        >
-          Resume
-        </button>
-      )}
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => {
+      <ResumeAndStopButtons
+        paused={paused}
+        pending={pending}
+        onResume={() => {
+          act("resume");
+        }}
+        onStop={() => {
           act("stop");
         }}
-        className="font-semibold text-danger focus-visible:outline-focus disabled:opacity-50"
-      >
-        Stop run
-      </button>
+      />
       {error && (
         <span role="alert" className="text-danger">
           {error}

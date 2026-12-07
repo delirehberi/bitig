@@ -142,6 +142,26 @@ function ProviderHealthHostGroup(props: HostGroupProps) {
   );
 }
 
+function ProviderHealthHeader({ canClear }: { readonly canClear: boolean }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-col gap-1">
+        <h2
+          id="t3-provider-health-heading"
+          className="m-0 flex items-center gap-2 font-display text-lg font-bold text-ink"
+        >
+          <Activity size={18} aria-hidden="true" className="text-accent-ink" />
+          Provider Health
+        </h2>
+        <p className="m-0 text-xs text-ink-2">
+          Providers currently paused by a usage limit or temporary error cooldown per host.
+          {canClear ? " Owners can clear an entry if a limit was recorded in error." : " Read-only for members."}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Per-host list of providers currently limited or degraded and when they recover (#BIT-301).
  * Read-only for members; organisation owners get a "Clear" button to reset a wrongly recorded entry.
@@ -156,22 +176,7 @@ export function ProviderHealthSection(props: ProviderHealthSectionProps) {
       data-testid="t3-provider-health-section"
       className="flex flex-col gap-4 rounded-lg border border-rule bg-paper p-6 shadow-xs"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h2
-            id="t3-provider-health-heading"
-            className="m-0 flex items-center gap-2 font-display text-lg font-bold text-ink"
-          >
-            <Activity size={18} aria-hidden="true" className="text-accent-ink" />
-            Provider Health
-          </h2>
-          <p className="m-0 text-xs text-ink-2">
-            Providers currently paused by a usage limit or temporary error cooldown per host.
-            {canClear ? " Owners can clear an entry if a limit was recorded in error." : " Read-only for members."}
-          </p>
-        </div>
-      </div>
-
+      <ProviderHealthHeader canClear={canClear} />
       {isLoading ? (
         <p role="status" className="m-0 text-sm text-ink-3">
           Loading provider health…

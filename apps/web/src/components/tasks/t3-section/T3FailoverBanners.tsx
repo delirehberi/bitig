@@ -81,30 +81,12 @@ function buildContinueNode({
   );
 }
 
-export function T3FailoverAndStopBanners({
-  run,
-  stopReason,
-  resumeNotice,
-  isBusy,
-  isDone,
-  continueOptions,
-  selectedContinueKey,
-  onSelectContinueKey,
-  onResumeNow,
-  onContinueOn,
-}: T3FailoverAndStopBannersProps) {
+export function T3FailoverAndStopBanners(props: T3FailoverAndStopBannersProps) {
+  const { run, stopReason, resumeNotice } = props;
   const failoverSummary = describeRunFailover(run);
   const isFailedOrStopped = run.state === "failed" || run.state === "stopped";
-  const { showLimitedActions, limitedActions } = buildLimitedActions({ run, isBusy, isDone, onResumeNow });
-  const continueNode = buildContinueNode({
-    run,
-    isBusy,
-    isDone,
-    continueOptions,
-    selectedContinueKey,
-    onSelectContinueKey,
-    onContinueOn,
-  });
+  const { showLimitedActions, limitedActions } = buildLimitedActions(props);
+  const continueNode = buildContinueNode(props);
 
   return (
     <>

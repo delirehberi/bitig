@@ -116,6 +116,30 @@ interface TaskAttachmentsProps {
   readonly taskId: string;
 }
 
+function TaskAttachmentsHeader({
+  count,
+  isUploading,
+  onUploadFiles,
+}: {
+  readonly count: number;
+  readonly isUploading: boolean;
+  readonly onUploadFiles: (files: Iterable<File>) => void;
+}) {
+  const countSuffix = count > 0 ? ` (${String(count)})` : "";
+  return (
+    <div className="mb-2 flex items-center justify-between gap-2">
+      <h3
+        id="task-detail-attachments"
+        className="m-0 flex items-center gap-1 text-2xs font-semibold uppercase tracking-wider text-ink-3"
+      >
+        <Paperclip size={ICON_SIZE} aria-hidden="true" />
+        Attachments{countSuffix}
+      </h3>
+      <AttachmentUploadControl busy={isUploading} busyLabel={"Uploading\u2026"} onSelectFiles={onUploadFiles} />
+    </div>
+  );
+}
+
 /** A task's file attachments, with upload (picker, drag-and-drop, paste), inline preview, and delete. */
 export function TaskAttachments({ storage, taskId }: TaskAttachmentsProps) {
   const state = useTaskAttachmentActions(storage, taskId);
@@ -123,7 +147,6 @@ export function TaskAttachments({ storage, taskId }: TaskAttachmentsProps) {
 
   if (state.unsupported) return null;
 
-  const countSuffix = state.attachments.length > 0 ? ` (${String(state.attachments.length)})` : "";
   const dragClass = isDragging ? "border border-dashed border-accent bg-accent-soft/20 p-2" : "";
 
   return (
@@ -143,23 +166,13 @@ export function TaskAttachments({ storage, taskId }: TaskAttachmentsProps) {
       }}
       className={`mb-5 rounded-md transition-colors ${dragClass}`}
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h3
-          id="task-detail-attachments"
-          className="m-0 flex items-center gap-1 text-2xs font-semibold uppercase tracking-wider text-ink-3"
-        >
-          <Paperclip size={ICON_SIZE} aria-hidden="true" />
-          Attachments{countSuffix}
-        </h3>
-        <AttachmentUploadControl
-          busy={state.isUploading}
-          busyLabel={"Uploading\u2026"}
-          onSelectFiles={(selected) => {
-            void state.uploadFiles(selected);
-          }}
-        />
-      </div>
-
+      <TaskAttachmentsHeader
+        count={state.attachments.length}
+        isUploading={state.isUploading}
+        onUploadFiles={(selected) => {
+          void state.uploadFiles(selected);
+        }}
+      />
       <TaskAttachmentsBody
         attachments={state.attachments}
         isLoading={state.isLoading}

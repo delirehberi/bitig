@@ -94,6 +94,14 @@ function supersedeHistory(run: AgentRun, sessionId: string, now: number): AgentR
   });
 }
 
+function relaunchCommentBody(run: AgentRun, step: ContinuationStep, sessionId: string): string {
+  const levelSuffix = step.target.levelKey ? ` at level ${step.target.levelKey}` : "";
+  return (
+    `${step.stopMessage}. Continued from checkpoint on ${step.target.model} (${step.target.providerInstanceId})` +
+    `${levelSuffix} in the same worktree and branch. Session ${run.threadId} is superseded by ${sessionId}.`
+  );
+}
+
 /** Starts a new session on the same worktree and branch from the latest checkpoint. */
 export async function relaunch(
   deps: FailoverDeps,
@@ -140,10 +148,7 @@ export async function relaunch(
     taskId: run.taskId,
     authorType: "agent",
     author: deps.commentAuthor,
-    body:
-      `${step.stopMessage}. Continued from checkpoint on ${step.target.model} (${step.target.providerInstanceId})` +
-      `${step.target.levelKey ? ` at level ${step.target.levelKey}` : ""} in the same worktree and branch. ` +
-      `Session ${run.threadId} is superseded by ${launched.sessionId}.`,
+    body: relaunchCommentBody(run, step, launched.sessionId),
   });
   return replacement;
 }

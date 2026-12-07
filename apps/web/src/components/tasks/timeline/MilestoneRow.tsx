@@ -11,6 +11,26 @@ function waitingRun(milestone: RunMilestone, run: AgentRun | null | undefined): 
   return run?.id === milestone.runId && run.awaitingApproval?.id === detail.approval.id ? run : undefined;
 }
 
+function MilestoneSummaryLine({
+  updatedAt,
+  view,
+}: {
+  readonly updatedAt: string;
+  readonly view: ReturnType<typeof milestoneView>;
+}) {
+  const Icon = view.icon;
+  return (
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle">
+      <Icon size={12} aria-hidden="true" className={`shrink-0 ${view.iconClass}`} />
+      <span className="truncate text-ink-2">{view.line}</span>
+      <span aria-hidden="true">·</span>
+      <time className="shrink-0" dateTime={updatedAt} title={formatFullTimestamp(updatedAt)}>
+        {formatTimeAgo(updatedAt)}
+      </time>
+    </span>
+  );
+}
+
 /**
  * One milestone as a single line, expandable when there is more to read. An approval the run still
  * waits on shows Approve / Reject under it.
@@ -24,17 +44,7 @@ export function MilestoneRow({
 }) {
   const view = milestoneView(milestone.detail);
   const awaiting = waitingRun(milestone, run);
-  const Icon = view.icon;
-  const line = (
-    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle">
-      <Icon size={12} aria-hidden="true" className={`shrink-0 ${view.iconClass}`} />
-      <span className="truncate text-ink-2">{view.line}</span>
-      <span aria-hidden="true">·</span>
-      <time className="shrink-0" dateTime={milestone.updatedAt} title={formatFullTimestamp(milestone.updatedAt)}>
-        {formatTimeAgo(milestone.updatedAt)}
-      </time>
-    </span>
-  );
+  const line = <MilestoneSummaryLine updatedAt={milestone.updatedAt} view={view} />;
 
   return (
     <li data-testid="run-milestone" data-kind={milestone.detail.kind} className="min-w-0">

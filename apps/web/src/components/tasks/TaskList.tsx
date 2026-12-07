@@ -184,6 +184,52 @@ function nextSortState(prev: SortState | null, column: SortColumn): SortState {
   return { column, direction: prev.direction === "asc" ? "desc" : "asc" };
 }
 
+function TaskListBody({
+  sortedTasks,
+  projectsById,
+  allTasksById,
+  runsByTaskId,
+  resolvedUmbrellaIndex,
+  effectiveNow,
+  showProject,
+  listProps,
+}: {
+  readonly sortedTasks: readonly Task[];
+  readonly projectsById: ReadonlyMap<string, Project>;
+  readonly allTasksById: ReadonlyMap<string, Task>;
+  readonly runsByTaskId: ReadonlyMap<string, AgentRun>;
+  readonly resolvedUmbrellaIndex: UmbrellaIndex;
+  readonly effectiveNow: Date;
+  readonly showProject: boolean;
+  readonly listProps: TaskListProps;
+}) {
+  return (
+    <tbody className="divide-y divide-rule font-body">
+      {sortedTasks.map((task) => (
+        <TaskListRow
+          key={task.id}
+          task={task}
+          project={projectsById.get(task.projectId)}
+          projectsById={projectsById}
+          allTasksById={allTasksById}
+          agentRun={runsByTaskId.get(task.id)}
+          activeSessions={listProps.activeSessions ?? []}
+          effectiveNow={effectiveNow}
+          umbrellaProgress={resolvedUmbrellaIndex.progressFor(task.id)}
+          showProject={showProject}
+          onView={listProps.onView}
+          onEdit={listProps.onEdit}
+          onDelete={listProps.onDelete}
+          onComplete={listProps.onComplete}
+          onStatusChange={listProps.onStatusChange}
+          onMoveToBacklog={listProps.onMoveToBacklog}
+          onApprove={listProps.onApprove}
+        />
+      ))}
+    </tbody>
+  );
+}
+
 export function TaskList(props: TaskListProps) {
   const { showProject = true } = props;
   const [sort, setSort] = useState<SortState | null>(null);
@@ -213,29 +259,16 @@ export function TaskList(props: TaskListProps) {
             setSort((prev) => nextSortState(prev, column));
           }}
         />
-        <tbody className="divide-y divide-rule font-body">
-          {sortedTasks.map((task) => (
-            <TaskListRow
-              key={task.id}
-              task={task}
-              project={projectsById.get(task.projectId)}
-              projectsById={projectsById}
-              allTasksById={allTasksById}
-              agentRun={runsByTaskId.get(task.id)}
-              activeSessions={props.activeSessions ?? []}
-              effectiveNow={effectiveNow}
-              umbrellaProgress={resolvedUmbrellaIndex.progressFor(task.id)}
-              showProject={showProject}
-              onView={props.onView}
-              onEdit={props.onEdit}
-              onDelete={props.onDelete}
-              onComplete={props.onComplete}
-              onStatusChange={props.onStatusChange}
-              onMoveToBacklog={props.onMoveToBacklog}
-              onApprove={props.onApprove}
-            />
-          ))}
-        </tbody>
+        <TaskListBody
+          sortedTasks={sortedTasks}
+          projectsById={projectsById}
+          allTasksById={allTasksById}
+          runsByTaskId={runsByTaskId}
+          resolvedUmbrellaIndex={resolvedUmbrellaIndex}
+          effectiveNow={effectiveNow}
+          showProject={showProject}
+          listProps={props}
+        />
       </table>
     </div>
   );

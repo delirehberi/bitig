@@ -44,6 +44,38 @@ function SessionRow({
   );
 }
 
+function ActiveSessionsHeader({
+  count,
+  onRevokeOtherSessions,
+}: {
+  readonly count: number;
+  readonly onRevokeOtherSessions: () => void;
+}) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2
+          id="security-sessions-heading"
+          className="m-0 flex items-center gap-2 font-display text-base font-bold text-ink"
+        >
+          <Laptop size={16} aria-hidden="true" className="text-accent-ink" />
+          Active Sessions ({String(count)})
+        </h2>
+        <p className="m-0 mt-0.5 text-xs text-ink-3">Devices currently signed in to your account.</p>
+      </div>
+      {count > 1 && (
+        <button
+          type="button"
+          onClick={onRevokeOtherSessions}
+          className="rounded-md border border-rule bg-paper-2 px-3 py-1.5 text-xs font-semibold text-ink-2 hover:text-ink"
+        >
+          Sign out all other sessions
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function ActiveSessionsSection({
   sessions,
   loading,
@@ -60,27 +92,7 @@ export function ActiveSessionsSection({
       aria-labelledby="security-sessions-heading"
       className="rounded-lg border border-rule bg-paper p-6 shadow-xs"
     >
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2
-            id="security-sessions-heading"
-            className="m-0 flex items-center gap-2 font-display text-base font-bold text-ink"
-          >
-            <Laptop size={16} aria-hidden="true" className="text-accent-ink" />
-            Active Sessions ({String(sessions.length)})
-          </h2>
-          <p className="m-0 mt-0.5 text-xs text-ink-3">Devices currently signed in to your account.</p>
-        </div>
-        {sessions.length > 1 && (
-          <button
-            type="button"
-            onClick={onRevokeOtherSessions}
-            className="rounded-md border border-rule bg-paper-2 px-3 py-1.5 text-xs font-semibold text-ink-2 hover:text-ink"
-          >
-            Sign out all other sessions
-          </button>
-        )}
-      </div>
+      <ActiveSessionsHeader count={sessions.length} onRevokeOtherSessions={onRevokeOtherSessions} />
       {loading ? (
         <p className="m-0 text-xs text-ink-3">Loading sessions…</p>
       ) : sessions.length === 0 ? (

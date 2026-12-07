@@ -62,7 +62,52 @@ interface AdminUserRowProps {
   readonly onDelete: (id: string) => void;
 }
 
-function AdminUserRow({ user, isSelf, onUpdate, onDelete }: AdminUserRowProps) {
+function AdminUserRowActions({ user, isSelf, onUpdate, onDelete }: AdminUserRowProps) {
+  return (
+    <div className="flex items-center gap-2">
+      <select
+        aria-label={`Platform role for ${user.username}`}
+        value={user.platformRole}
+        disabled={isSelf}
+        onChange={(e) => {
+          onUpdate(user.id, { platformRole: e.target.value as PlatformRole });
+        }}
+        className="rounded border border-rule bg-paper px-2 py-1 text-xs text-ink disabled:opacity-50"
+      >
+        <option value="user">user</option>
+        <option value="admin">admin</option>
+      </select>
+      <select
+        aria-label={`Status for ${user.username}`}
+        value={user.status}
+        disabled={isSelf}
+        onChange={(e) => {
+          onUpdate(user.id, { status: e.target.value as UserStatus });
+        }}
+        className="rounded border border-rule bg-paper px-2 py-1 text-xs text-ink disabled:opacity-50"
+      >
+        <option value="active">active</option>
+        <option value="disabled">disabled</option>
+      </select>
+      {!isSelf && (
+        <button
+          type="button"
+          onClick={() => {
+            onDelete(user.id);
+          }}
+          aria-label={`Delete user ${user.username}`}
+          className="inline-flex items-center gap-1 rounded border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger-soft"
+        >
+          <Trash2 size={12} aria-hidden="true" />
+          Delete
+        </button>
+      )}
+    </div>
+  );
+}
+
+function AdminUserRow(props: AdminUserRowProps) {
+  const { user } = props;
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule bg-paper-2 px-4 py-3 text-xs">
       <div>
@@ -86,45 +131,7 @@ function AdminUserRow({ user, isSelf, onUpdate, onDelete }: AdminUserRowProps) {
           )}
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <select
-          aria-label={`Platform role for ${user.username}`}
-          value={user.platformRole}
-          disabled={isSelf}
-          onChange={(e) => {
-            onUpdate(user.id, { platformRole: e.target.value as PlatformRole });
-          }}
-          className="rounded border border-rule bg-paper px-2 py-1 text-xs text-ink disabled:opacity-50"
-        >
-          <option value="user">user</option>
-          <option value="admin">admin</option>
-        </select>
-        <select
-          aria-label={`Status for ${user.username}`}
-          value={user.status}
-          disabled={isSelf}
-          onChange={(e) => {
-            onUpdate(user.id, { status: e.target.value as UserStatus });
-          }}
-          className="rounded border border-rule bg-paper px-2 py-1 text-xs text-ink disabled:opacity-50"
-        >
-          <option value="active">active</option>
-          <option value="disabled">disabled</option>
-        </select>
-        {!isSelf && (
-          <button
-            type="button"
-            onClick={() => {
-              onDelete(user.id);
-            }}
-            aria-label={`Delete user ${user.username}`}
-            className="inline-flex items-center gap-1 rounded border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger-soft"
-          >
-            <Trash2 size={12} aria-hidden="true" />
-            Delete
-          </button>
-        )}
-      </div>
+      <AdminUserRowActions {...props} />
     </li>
   );
 }

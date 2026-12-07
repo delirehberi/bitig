@@ -117,12 +117,12 @@ interface McpRunProfileSuggestion {
 }
 
 /** Why the router gave no suggestion (#BIT-208). Mirrors the worker's `RunProfileSuggestionFailure`. */
-type McpRunProfileSuggestionFailure = {
+interface McpRunProfileSuggestionFailure {
   readonly reason: string;
   readonly status?: number;
   readonly field?: string;
   readonly confidence?: number;
-};
+}
 
 interface SuggestMcpTaskRunProfileResult {
   readonly profile: TaskRunProfile | null;

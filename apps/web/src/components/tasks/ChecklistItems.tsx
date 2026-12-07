@@ -109,31 +109,9 @@ interface EditorItemProps {
   readonly onChange: (next: ChecklistItem[]) => void;
 }
 
-export function ChecklistEditorItem({ items, item, index, disabled, onChange }: EditorItemProps) {
+function ChecklistEditorActionButtons({ items, item, index, disabled, onChange }: EditorItemProps) {
   return (
-    <li className="flex items-center gap-2">
-      <input
-        type="checkbox"
-        checked={item.done}
-        aria-label={`Done: ${item.text}`}
-        disabled={disabled}
-        onChange={(e) => {
-          onChange(setChecklistItemDone(items, index, e.target.checked));
-        }}
-        className="rounded border-rule text-accent focus-visible:outline-focus"
-      />
-      <input
-        type="text"
-        value={item.text}
-        aria-label={`Subtask ${String(index + 1)}`}
-        disabled={disabled}
-        onChange={(e) => {
-          onChange(renameChecklistItem(items, index, e.target.value));
-        }}
-        className={`min-w-0 flex-1 rounded-md border border-rule bg-paper-2 px-2 py-1 text-sm focus-visible:outline-focus ${
-          item.done ? "text-ink-3 line-through" : "text-ink"
-        }`}
-      />
+    <>
       <button
         type="button"
         aria-label={`Move up: ${item.text}`}
@@ -167,6 +145,37 @@ export function ChecklistEditorItem({ items, item, index, disabled, onChange }: 
       >
         <X size={ICON_SIZE} aria-hidden="true" />
       </button>
+    </>
+  );
+}
+
+export function ChecklistEditorItem(props: EditorItemProps) {
+  const { items, item, index, disabled, onChange } = props;
+  return (
+    <li className="flex items-center gap-2">
+      <input
+        type="checkbox"
+        checked={item.done}
+        aria-label={`Done: ${item.text}`}
+        disabled={disabled}
+        onChange={(e) => {
+          onChange(setChecklistItemDone(items, index, e.target.checked));
+        }}
+        className="rounded border-rule text-accent focus-visible:outline-focus"
+      />
+      <input
+        type="text"
+        value={item.text}
+        aria-label={`Subtask ${String(index + 1)}`}
+        disabled={disabled}
+        onChange={(e) => {
+          onChange(renameChecklistItem(items, index, e.target.value));
+        }}
+        className={`min-w-0 flex-1 rounded-md border border-rule bg-paper-2 px-2 py-1 text-sm focus-visible:outline-focus ${
+          item.done ? "text-ink-3 line-through" : "text-ink"
+        }`}
+      />
+      <ChecklistEditorActionButtons {...props} />
     </li>
   );
 }

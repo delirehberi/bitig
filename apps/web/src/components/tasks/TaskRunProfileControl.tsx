@@ -1,21 +1,9 @@
-import { useState } from "react";
 import { Save, Sparkles, X } from "lucide-react";
 import type { RunLevel, T3ModelCapability } from "@bitig/core";
-import {
-  clearTaskRunProfile,
-  saveTaskRunProfile,
-  suggestTaskRunProfile,
-  type StoredRunProfile,
-  type TaskRunProfileResponse,
-} from "../../services/run-orchestration";
+import type { StoredRunProfile, TaskRunProfileResponse } from "../../services/run-orchestration";
 import { T3ModelPicker } from "./T3ModelPicker";
-import {
-  draftFrom,
-  formatSuggestNotice,
-  NO_LEVEL,
-  parseTouches,
-  type RunProfileDraft,
-} from "./run-helpers/run-profile-control-helpers";
+import { NO_LEVEL, type RunProfileDraft } from "./run-helpers/run-profile-control-helpers";
+import { useTaskRunProfileController } from "./run-helpers/use-task-run-profile-controller";
 
 interface TaskRunProfileControlProps {
   readonly taskId: string;
@@ -161,74 +149,6 @@ function RunProfileActionBar({
   );
 }
 
-function useProfileActionStatus() {
-  const [isBusy, setIsBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  async function runAction(action: () => Promise<string>, failure: string) {
-    setIsBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      setNotice(await action());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : failure);
-    } finally {
-      setIsBusy(false);
-    }
-  }
-
-  return { isBusy, error, notice, runAction };
-}
-
-function useTaskRunProfileController({
-  taskId,
-  levels,
-  profile,
-  onChange,
-}: Pick<TaskRunProfileControlProps, "taskId" | "levels" | "profile" | "onChange">) {
-  const [draft, setDraft] = useState<RunProfileDraft>(() => draftFrom(profile));
-  const [draftSource, setDraftSource] = useState(profile);
-  if (draftSource !== profile) {
-    setDraftSource(profile);
-    setDraft(draftFrom(profile));
-  }
-  const { isBusy, error, notice, runAction } = useProfileActionStatus();
-
-  function handleSave() {
-    void runAction(async () => {
-      const levelChanged = (profile?.level ?? NO_LEVEL) !== draft.level;
-      const response = await saveTaskRunProfile(taskId, {
-        level: draft.level === NO_LEVEL ? null : draft.level,
-        selection: draft.selection,
-        touches: parseTouches(draft.touchesText),
-        parallelSafe: draft.parallelSafe,
-        ...(levelChanged ? { effort: null, reason: null, confidence: null } : {}),
-      });
-      onChange(response);
-      return "Run profile saved.";
-    }, "Could not save the run profile.");
-  }
-
-  function handleClear() {
-    void runAction(async () => {
-      onChange(await clearTaskRunProfile(taskId));
-      return "Run profile cleared.";
-    }, "Could not clear the run profile.");
-  }
-
-  function handleSuggest() {
-    void runAction(async () => {
-      const response = await suggestTaskRunProfile(taskId);
-      onChange(response);
-      return formatSuggestNotice(response, levels);
-    }, "Could not get a suggestion from the AI router.");
-  }
-
-  return { draft, setDraft, isBusy, error, notice, handleSave, handleClear, handleSuggest };
-}
-
 function ModelOverrideField({
   idPrefix,
   capabilities,
@@ -256,20 +176,36 @@ function ModelOverrideField({
   );
 }
 
+function RunProfileStatusMessages({
+  error,
+  notice,
+}: {
+  readonly error: string | null;
+  readonly notice: string | null;
+}) {
+  return (
+    <>
+      {error && (
+        <p role="alert" className="m-0 text-2xs text-danger">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="m-0 text-2xs text-ink-3">
+          {notice}
+        </p>
+      )}
+    </>
+  );
+}
+
 /**
  * Run profile of a task in its T3 section (#BIT-188): the level from the organisation's list, an
  * explicit model override, the paths it touches and whether it may run beside siblings. Saving records
  * the profile as set by you, which an agent or the router never overwrites.
  */
-export function TaskRunProfileControl({
-  taskId,
-  levels,
-  capabilities,
-  profile,
-  routerEnabled,
-  disabled = false,
-  onChange,
-}: TaskRunProfileControlProps) {
+export function TaskRunProfileControl(props: TaskRunProfileControlProps) {
+  const { taskId, levels, capabilities, profile, routerEnabled, disabled = false, onChange } = props;
   const ctrl = useTaskRunProfileController({ taskId, levels, profile, onChange });
   const isLocked = disabled || ctrl.isBusy;
   const idPrefix = `run-profile-${taskId}`;
@@ -305,16 +241,7 @@ export function TaskRunProfileControl({
         disabled={isLocked}
         onDraftChange={ctrl.setDraft}
       />
-      {ctrl.error && (
-        <p role="alert" className="m-0 text-2xs text-danger">
-          {ctrl.error}
-        </p>
-      )}
-      {ctrl.notice && (
-        <p role="status" className="m-0 text-2xs text-ink-3">
-          {ctrl.notice}
-        </p>
-      )}
+      <RunProfileStatusMessages error={ctrl.error} notice={ctrl.notice} />
       <RunProfileActionBar
         disabled={isLocked}
         routerEnabled={routerEnabled}

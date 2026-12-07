@@ -122,6 +122,39 @@ interface ReplacementGroupProps {
   readonly onCancel: () => void;
 }
 
+function ReplacementChoiceRow({
+  removedKey,
+  value,
+  keptChoices,
+  onSelect,
+}: {
+  readonly removedKey: string;
+  readonly value: string;
+  readonly keptChoices: ReplacementGroupProps["keptChoices"];
+  readonly onSelect: (nextValue: string) => void;
+}) {
+  return (
+    <label className="flex flex-wrap items-center gap-2">
+      <span className="font-mono">{removedKey}</span>
+      <span>→</span>
+      <select
+        aria-label={`Replacement for ${removedKey}`}
+        value={value}
+        onChange={(e) => {
+          onSelect(e.target.value);
+        }}
+        className="rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink"
+      >
+        {keptChoices.map((choice) => (
+          <option key={choice.key} value={choice.key}>
+            {choice.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function TaskLevelReplacementGroup(props: ReplacementGroupProps) {
   const { replacement, keptChoices, isSaving, onChange, onConfirm, onCancel } = props;
   return (
@@ -134,24 +167,15 @@ export function TaskLevelReplacementGroup(props: ReplacementGroupProps) {
         Some removed levels are still used by tasks or projects. Which level replaces each?
       </p>
       {replacement.removed.map((key) => (
-        <label key={key} className="flex flex-wrap items-center gap-2">
-          <span className="font-mono">{key}</span>
-          <span>→</span>
-          <select
-            aria-label={`Replacement for ${key}`}
-            value={replacement.choices[key] ?? ""}
-            onChange={(e) => {
-              onChange({ ...replacement, choices: { ...replacement.choices, [key]: e.target.value } });
-            }}
-            className="rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink"
-          >
-            {keptChoices.map((choice) => (
-              <option key={choice.key} value={choice.key}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ReplacementChoiceRow
+          key={key}
+          removedKey={key}
+          value={replacement.choices[key] ?? ""}
+          keptChoices={keptChoices}
+          onSelect={(nextValue) => {
+            onChange({ ...replacement, choices: { ...replacement.choices, [key]: nextValue } });
+          }}
+        />
       ))}
       <div className="flex gap-2">
         <button

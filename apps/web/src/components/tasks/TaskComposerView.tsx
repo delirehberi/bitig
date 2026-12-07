@@ -82,32 +82,15 @@ function ComposerDraftFields(props: ComposerDraftFieldsProps) {
   );
 }
 
-export function TaskComposerView(props: TaskComposerViewProps) {
-  const { borderClass, placeholder } = composerVisuals(
-    props.attachments.isDragging,
-    props.flags,
-    props.resolvedAgentName,
-  );
-
+function TaskComposerInner({
+  props,
+  placeholder,
+}: {
+  readonly props: TaskComposerViewProps;
+  readonly placeholder: string;
+}) {
   return (
-    <form
-      data-comment-composer="true"
-      onSubmit={(e) => {
-        e.preventDefault();
-        props.onSubmit();
-      }}
-      onDragOver={(e) => {
-        e.preventDefault();
-        props.attachments.setIsDragging(true);
-      }}
-      onDragLeave={() => {
-        props.attachments.setIsDragging(false);
-      }}
-      onDrop={(e) => {
-        handleFormDrop(e, props.attachments.setIsDragging, props.attachments.stageFiles);
-      }}
-      className={`overflow-hidden rounded-md border bg-paper transition-colors ${borderClass}`}
-    >
+    <>
       <ComposerRouteStrip
         taskId={props.taskId}
         t3={props.t3}
@@ -141,6 +124,37 @@ export function TaskComposerView(props: TaskComposerViewProps) {
           props.attachments.fileInputRef.current?.click();
         }}
       />
+    </>
+  );
+}
+
+export function TaskComposerView(props: TaskComposerViewProps) {
+  const { borderClass, placeholder } = composerVisuals(
+    props.attachments.isDragging,
+    props.flags,
+    props.resolvedAgentName,
+  );
+
+  return (
+    <form
+      data-comment-composer="true"
+      onSubmit={(e) => {
+        e.preventDefault();
+        props.onSubmit();
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        props.attachments.setIsDragging(true);
+      }}
+      onDragLeave={() => {
+        props.attachments.setIsDragging(false);
+      }}
+      onDrop={(e) => {
+        handleFormDrop(e, props.attachments.setIsDragging, props.attachments.stageFiles);
+      }}
+      className={`overflow-hidden rounded-md border bg-paper transition-colors ${borderClass}`}
+    >
+      <TaskComposerInner props={props} placeholder={placeholder} />
     </form>
   );
 }

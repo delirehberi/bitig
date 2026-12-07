@@ -30,41 +30,18 @@ function handleCommentDrop(
 
 type CommentComposerState = ReturnType<typeof useCommentComposerState>;
 
-function CommentComposerFields({
-  taskId,
-  t3,
-  saveError,
-  composer,
-  onSubmit,
-}: {
+interface CommentComposerFieldsProps {
   readonly taskId: string;
   readonly t3: TaskCommentsT3Context | undefined;
   readonly saveError: string | null;
   readonly composer: CommentComposerState;
   readonly onSubmit: () => void;
-}) {
-  const { draft, setDraft, staging, isBusy, isSaving, t3State, setModelSelection, setFreshSession } = composer;
+}
+
+function CommentT3AndErrorSlot({ taskId, t3, saveError, composer }: Omit<CommentComposerFieldsProps, "onSubmit">) {
+  const { isSaving, t3State, setModelSelection, setFreshSession } = composer;
   return (
     <>
-      <CommentDraftAndFileFields
-        inputId={`comment-draft-${taskId}`}
-        labelText="Add a comment"
-        draft={draft}
-        placeholder={"Add a comment or answer a question…"}
-        textareaClassName="w-full rounded-md border border-rule bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus-visible:outline-focus"
-        fileInputRef={staging.fileInputRef}
-        onDraftChange={setDraft}
-        onStageFiles={(files) => {
-          void staging.stageFiles(files);
-        }}
-        onSubmitShortcut={onSubmit}
-      />
-      <StagedCommentAttachmentList
-        items={staging.stagedAttachments}
-        disabled={isBusy}
-        onRemove={staging.removeStagedAttachment}
-        className="mt-2"
-      />
       {t3State.hasReachableT3Run && t3 && (
         <CommentT3OptionsPanel
           taskId={taskId}
@@ -87,19 +64,43 @@ function CommentComposerFields({
   );
 }
 
-function TaskCommentsFormView({
-  taskId,
-  t3,
-  saveError,
-  composer,
-  hasResolve,
-}: {
+function CommentComposerFields({ taskId, t3, saveError, composer, onSubmit }: CommentComposerFieldsProps) {
+  const { draft, setDraft, staging, isBusy } = composer;
+  return (
+    <>
+      <CommentDraftAndFileFields
+        inputId={`comment-draft-${taskId}`}
+        labelText="Add a comment"
+        draft={draft}
+        placeholder={"Add a comment or answer a question…"}
+        textareaClassName="w-full rounded-md border border-rule bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus-visible:outline-focus"
+        fileInputRef={staging.fileInputRef}
+        onDraftChange={setDraft}
+        onStageFiles={(files) => {
+          void staging.stageFiles(files);
+        }}
+        onSubmitShortcut={onSubmit}
+      />
+      <StagedCommentAttachmentList
+        items={staging.stagedAttachments}
+        disabled={isBusy}
+        onRemove={staging.removeStagedAttachment}
+        className="mt-2"
+      />
+      <CommentT3AndErrorSlot taskId={taskId} t3={t3} saveError={saveError} composer={composer} />
+    </>
+  );
+}
+
+interface TaskCommentsFormViewProps {
   readonly taskId: string;
   readonly t3: TaskCommentsT3Context | undefined;
   readonly saveError: string | null;
   readonly composer: CommentComposerState;
   readonly hasResolve: boolean;
-}) {
+}
+
+function TaskCommentsFormView({ taskId, t3, saveError, composer, hasResolve }: TaskCommentsFormViewProps) {
   const { staging, isSaving, isBusy, canSubmit, submit } = composer;
   const dragClass = staging.isDragging
     ? "rounded-md border border-dashed border-accent bg-accent-soft/20 p-1.5 transition-colors"
@@ -107,11 +108,6 @@ function TaskCommentsFormView({
   const onSubmit = () => {
     void submit();
   };
-  const onResolveSubmit = hasResolve
-    ? () => {
-        void submit(true);
-      }
-    : undefined;
 
   return (
     <form
@@ -140,7 +136,7 @@ function TaskCommentsFormView({
         onAttach={() => {
           staging.fileInputRef.current?.click();
         }}
-        onResolveSubmit={onResolveSubmit}
+        onResolveSubmit={hasResolve ? () => void submit(true) : undefined}
       />
     </form>
   );

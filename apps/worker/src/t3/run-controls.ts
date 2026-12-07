@@ -332,11 +332,7 @@ export async function stopTaskRunWithMilestone(
 ): Promise<T3TaskRunLiveResponse> {
   const run = await deps.store.getAgentRunByTaskId(taskId);
   if (!run || !isControllableStop(run)) return stopTaskT3Run(deps, taskId);
-  const result = await controlTaskRun(
-    deps,
-    taskId,
-    { action: "stop", runId: run.id, requestId: defaultIdGenerator() },
-    options,
-  );
+  const stopInput: RunControlInput = { action: "stop", runId: run.id, requestId: defaultIdGenerator() };
+  const result = await controlTaskRun(deps, taskId, stopInput, options);
   return { run: result.run, pendingQuestions: [] };
 }

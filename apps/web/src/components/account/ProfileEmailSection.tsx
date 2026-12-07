@@ -131,6 +131,26 @@ function useEmailChangeFlow(refreshAuth: () => Promise<void>) {
   return { newEmail, setNewEmail, step, setStep, code, setCode, busy, error, message, requestCode, confirmChange };
 }
 
+function EmailFeedbackBanner({ error, message }: { readonly error: string | null; readonly message: string | null }) {
+  return (
+    <>
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
+        >
+          {error}
+        </div>
+      )}
+      {message && (
+        <div role="status" className="mb-4 rounded-md border border-ok/30 bg-paper-2 px-3 py-2 text-xs text-ink">
+          {message}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function ProfileEmailSection({
   currentEmail,
   refreshAuth,
@@ -149,19 +169,7 @@ export function ProfileEmailSection({
         Current email: <strong className="font-semibold text-ink-2">{currentEmail ?? "\u2014"}</strong>. Changing your
         email sends a 6-digit verification code to the new address.
       </p>
-      {state.error && (
-        <div
-          role="alert"
-          className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
-        >
-          {state.error}
-        </div>
-      )}
-      {state.message && (
-        <div role="status" className="mb-4 rounded-md border border-ok/30 bg-paper-2 px-3 py-2 text-xs text-ink">
-          {state.message}
-        </div>
-      )}
+      <EmailFeedbackBanner error={state.error} message={state.message} />
       {state.step === "input" ? (
         <EmailInputForm
           newEmail={state.newEmail}

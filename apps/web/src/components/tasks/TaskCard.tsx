@@ -177,6 +177,81 @@ function computeCardRunBadge(args: {
   });
 }
 
+function TaskCardLowerSection({
+  props,
+  reviewControls,
+  isArchived,
+}: {
+  readonly props: TaskCardProps;
+  readonly reviewControls: FeedbackTaskControls | null;
+  readonly isArchived: boolean;
+}) {
+  const { task, agentRun } = props;
+  return (
+    <>
+      <TaskCardApprovalBlock
+        task={task}
+        reviewControls={reviewControls}
+        onApprove={props.onApprove}
+        onDelete={props.onDelete}
+      />
+      {task.needsHuman !== undefined && (
+        <div className="mt-3">
+          <NeedsHumanNote reason={task.needsHuman} compact />
+        </div>
+      )}
+      {!isArchived && <TaskCardActiveExtras task={task} agentRun={agentRun} />}
+    </>
+  );
+}
+
+function TaskCardBody({
+  props,
+  project,
+  showProject,
+  reviewControls,
+  runBadge,
+  effectiveNow,
+  isDone,
+  isArchived,
+}: {
+  readonly props: TaskCardProps;
+  readonly project: Project | undefined;
+  readonly showProject: boolean;
+  readonly reviewControls: FeedbackTaskControls | null;
+  readonly runBadge: ReturnType<typeof taskRunBadge>;
+  readonly effectiveNow: Date;
+  readonly isDone: boolean;
+  readonly isArchived: boolean;
+}) {
+  return (
+    <div>
+      <TaskCardHeader
+        task={props.task}
+        project={project}
+        showProject={showProject}
+        reviewControls={reviewControls}
+        parentTask={props.parentTask}
+        onViewParent={props.onViewParent}
+        umbrellaProgress={props.umbrellaProgress}
+        runBadge={runBadge}
+        effectiveNow={effectiveNow}
+        onReorder={props.onReorder}
+        onEdit={props.onEdit}
+        onDelete={props.onDelete}
+      />
+      <TaskCardTitleRow
+        task={props.task}
+        isCompleted={isDone || isArchived}
+        onView={props.onView}
+        onComplete={props.onComplete}
+        onStatusChange={props.onStatusChange}
+      />
+      <TaskCardLowerSection props={props} reviewControls={reviewControls} isArchived={isArchived} />
+    </div>
+  );
+}
+
 export function TaskCard(props: TaskCardProps) {
   const { task, projects, agentRun, threadUpdatedAt, now, showProject = true } = props;
   const project = projects.find((p) => p.id === task.projectId);
@@ -191,42 +266,16 @@ export function TaskCard(props: TaskCardProps) {
     <article
       className={`group relative flex flex-col justify-between rounded-lg border bg-paper transition-all hover:border-rule-strong hover:shadow-xs ${getCardAppearanceClass(isArchived, isDone)}`}
     >
-      <div>
-        <TaskCardHeader
-          task={task}
-          project={project}
-          showProject={showProject}
-          reviewControls={reviewControls}
-          parentTask={props.parentTask}
-          onViewParent={props.onViewParent}
-          umbrellaProgress={props.umbrellaProgress}
-          runBadge={runBadge}
-          effectiveNow={effectiveNow}
-          onReorder={props.onReorder}
-          onEdit={props.onEdit}
-          onDelete={props.onDelete}
-        />
-        <TaskCardTitleRow
-          task={task}
-          isCompleted={isDone || isArchived}
-          onView={props.onView}
-          onComplete={props.onComplete}
-          onStatusChange={props.onStatusChange}
-        />
-        <TaskCardApprovalBlock
-          task={task}
-          reviewControls={reviewControls}
-          onApprove={props.onApprove}
-          onDelete={props.onDelete}
-        />
-        {task.needsHuman !== undefined && (
-          <div className="mt-3">
-            <NeedsHumanNote reason={task.needsHuman} compact />
-          </div>
-        )}
-        {!isArchived && <TaskCardActiveExtras task={task} agentRun={agentRun} />}
-      </div>
-
+      <TaskCardBody
+        props={props}
+        project={project}
+        showProject={showProject}
+        reviewControls={reviewControls}
+        runBadge={runBadge}
+        effectiveNow={effectiveNow}
+        isDone={isDone}
+        isArchived={isArchived}
+      />
       <TaskCardFooter
         task={task}
         isArchived={isArchived}

@@ -87,40 +87,76 @@ function createComposerSubmit(options: ComposerSubmitOptions): () => Promise<voi
   };
 }
 
-/** Owns the composer's draft, T3 toggles, and submit flow; the view stays presentational. */
-export function useTaskComposerController(props: TaskComposerProps): TaskComposerViewProps {
-  const { taskId, t3, addComment, onResolve, onAttachClick, storage, needsHuman = false } = props;
+function useComposerDraftState() {
   const [draft, setDraft] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [modelSelection, setModelSelection] = useState<T3ModelSelection | null>(null);
   const [freshSession, setFreshSession] = useState(false);
   const [steer, setSteer] = useState(false);
-  const { control } = useRunControl(taskId, t3?.run);
-  const attachments = useStagedCommentAttachments(taskId, storage, setSaveError);
 
-  const flags = deriveComposerT3Flags({ t3, needsHuman, modelSelection, freshSession, steer });
-  const isBusy = isSaving || attachments.isStaging;
-  const canSubmit = (draft.trim() !== "" || attachments.stagedAttachments.length > 0) && !isBusy;
-  const submit = createComposerSubmit({
-    taskId,
+  return {
     draft,
-    canSubmit,
-    flags,
-    needsHuman,
-    onResolve,
-    addComment,
-    steerRun: (text) => control({ action: "steer", text }),
-    uploadStagedAttachments: attachments.uploadStagedAttachments,
-    clearStagedAttachments: attachments.clearStagedAttachments,
+    setDraft,
+    isSaving,
+    setIsSaving,
+    saveError,
+    setSaveError,
+    modelSelection,
+    setModelSelection,
+    freshSession,
+    setFreshSession,
+    steer,
+    setSteer,
     resetT3Toggles: () => {
       setModelSelection(null);
       setFreshSession(false);
     },
-    setDraft,
-    setIsSaving,
-    setSaveError,
+  };
+}
+
+function useComposerSubmitFlow(options: {
+  readonly props: TaskComposerProps;
+  readonly s: ReturnType<typeof useComposerDraftState>;
+  readonly attachments: ReturnType<typeof useStagedCommentAttachments>;
+  readonly flags: ReturnType<typeof deriveComposerT3Flags>;
+  readonly canSubmit: boolean;
+}) {
+  const { props, s, attachments, flags, canSubmit } = options;
+  const { control } = useRunControl(props.taskId, props.t3?.run);
+  return createComposerSubmit({
+    taskId: props.taskId,
+    draft: s.draft,
+    canSubmit,
+    flags,
+    needsHuman: props.needsHuman ?? false,
+    onResolve: props.onResolve,
+    addComment: props.addComment,
+    steerRun: (text) => control({ action: "steer", text }),
+    uploadStagedAttachments: attachments.uploadStagedAttachments,
+    clearStagedAttachments: attachments.clearStagedAttachments,
+    resetT3Toggles: s.resetT3Toggles,
+    setDraft: s.setDraft,
+    setIsSaving: s.setIsSaving,
+    setSaveError: s.setSaveError,
   });
+}
+
+/** Owns the composer's draft, T3 toggles, and submit flow; the view stays presentational. */
+export function useTaskComposerController(props: TaskComposerProps): TaskComposerViewProps {
+  const { taskId, t3, onResolve, onAttachClick, storage, needsHuman = false } = props;
+  const s = useComposerDraftState();
+  const attachments = useStagedCommentAttachments(taskId, storage, s.setSaveError);
+  const flags = deriveComposerT3Flags({
+    t3,
+    needsHuman,
+    modelSelection: s.modelSelection,
+    freshSession: s.freshSession,
+    steer: s.steer,
+  });
+  const isBusy = s.isSaving || attachments.isStaging;
+  const canSubmit = (s.draft.trim() !== "" || attachments.stagedAttachments.length > 0) && !isBusy;
+  const submit = useComposerSubmitFlow({ props, s, attachments, flags, canSubmit });
 
   return {
     taskId,
@@ -130,16 +166,16 @@ export function useTaskComposerController(props: TaskComposerProps): TaskCompose
     needsHuman,
     onResolve,
     onAttachClick,
-    draft,
-    setDraft,
+    draft: s.draft,
+    setDraft: s.setDraft,
     isBusy,
-    isSaving,
+    isSaving: s.isSaving,
     canSubmit,
-    saveError,
+    saveError: s.saveError,
     attachments,
-    setModelSelection,
-    setFreshSession,
-    setSteer,
+    setModelSelection: s.setModelSelection,
+    setFreshSession: s.setFreshSession,
+    setSteer: s.setSteer,
     onSubmit: () => {
       void submit();
     },

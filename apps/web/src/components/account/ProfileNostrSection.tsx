@@ -27,7 +27,7 @@ interface ProfileNostrSectionProps {
   ) => void;
 }
 
-export function ProfileNostrSection({ profile, refreshAuth, onApplyFetchedFields }: ProfileNostrSectionProps) {
+function useNostrSync({ profile, refreshAuth, onApplyFetchedFields }: ProfileNostrSectionProps) {
   const [nostrBusy, setNostrBusy] = useState(false);
   const [nostrMessage, setNostrMessage] = useState<string | null>(null);
   const [nostrError, setNostrError] = useState<string | null>(null);
@@ -49,6 +49,12 @@ export function ProfileNostrSection({ profile, refreshAuth, onApplyFetchedFields
     }
   }
 
+  return { nostrBusy, nostrMessage, nostrError, handleFetchFromNostr };
+}
+
+export function ProfileNostrSection(props: ProfileNostrSectionProps) {
+  const { nostrBusy, nostrMessage, nostrError, handleFetchFromNostr } = useNostrSync(props);
+
   return (
     <section
       aria-labelledby="profile-nostr-heading"
@@ -64,10 +70,10 @@ export function ProfileNostrSection({ profile, refreshAuth, onApplyFetchedFields
       <p className="m-0 mb-4 text-xs text-ink-3">
         Fill empty fields (display name, avatar, verified NIP-05) from your Nostr profile. Fields you already set stay
         as they are.
-        {profile.nip05 && (
+        {props.profile.nip05 && (
           <>
             {" "}
-            NIP-05: <strong className="font-semibold text-ink-2">{formatNip05(profile.nip05)}</strong>.
+            NIP-05: <strong className="font-semibold text-ink-2">{formatNip05(props.profile.nip05)}</strong>.
           </>
         )}
       </p>

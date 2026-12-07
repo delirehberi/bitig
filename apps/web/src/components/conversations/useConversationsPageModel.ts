@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useContext, useEffect } from "react";
 import type {
   Project,
   ProjectT3Thread,
@@ -8,13 +8,11 @@ import type {
   UpdateProjectT3ThreadInput,
 } from "@bitig/core";
 import { TaskMentionsContext, type MentionResolver } from "../../domain/task-mentions";
-import { navigate, useLocationHref, type ConversationsRoute } from "../../routing/router";
+import { useLocationHref, type ConversationsRoute } from "../../routing/router";
 import type { ConversationDetailsProps } from "./ConversationDetails";
 import {
-  DEFAULT_CONVERSATION_FILTERS,
   findProjectByRouteKey,
   markConversationSeen,
-  newConversationHref,
   parseConversationLaunchParams,
   readConversationSeen,
   type ConversationFilters,
@@ -31,11 +29,11 @@ import {
   resolveEffectiveFilters,
   resolveEmptyListMessage,
   resolveProjectSelection,
-  type ProjectSelectionState,
 } from "./conversation-page-helpers";
 import { useConversationTaskSync } from "./useConversationTaskSync";
 import { createConversationsPageActions } from "./useConversationsPageActions";
 import { useConversationThreads, type ConversationThreadsState } from "./useConversationThreads";
+import { createUiCallbacks, useConversationsUiState } from "./useConversationsUiState";
 import { useT3Capabilities } from "./useT3Capabilities";
 import type { ConversationTaskSource } from "./useTaskReview";
 
@@ -93,91 +91,23 @@ export interface ConversationsPageModel {
   readonly handleDistillThread: (row: ConversationRow, archive: boolean) => Promise<ProjectT3Thread>;
 }
 
-function useConversationsUiState() {
-  const [isComposing, setIsComposing] = useState(false);
-  const [isRailOpen, setIsRailOpen] = useState(true);
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const [filters, setFilters] = useState<ConversationFilters>(DEFAULT_CONVERSATION_FILTERS);
-  const [projectFilterHref, setProjectFilterHref] = useState<string | null>(null);
-  const [activeMessages, setActiveMessages] = useState<{
-    readonly threadId: string;
-    readonly messages: readonly T3ThreadMessage[];
-  } | null>(null);
-  const [composingProjectState, setComposingProjectState] = useState<{
-    readonly panelKey: string;
-    readonly project: Project | undefined;
-  } | null>(null);
-  const handleMessagesChange = useCallback((loadedThreadId: string, messages: readonly T3ThreadMessage[]) => {
-    setActiveMessages({ threadId: loadedThreadId, messages });
-  }, []);
-
-  return {
-    isComposing,
-    setIsComposing,
-    isRailOpen,
-    setIsRailOpen,
-    isSheetOpen,
-    setIsSheetOpen,
-    filters,
-    setFilters,
-    projectFilterHref,
-    setProjectFilterHref,
-    activeMessages,
-    handleMessagesChange,
-    composingProjectState,
-    setComposingProjectState,
-  };
-}
-
-function createUiCallbacks(options: {
-  readonly route: ConversationsRoute;
-  readonly discussRef: string | undefined;
-  readonly selection: ProjectSelectionState;
-  readonly panelKey: string;
-  readonly ui: ReturnType<typeof useConversationsUiState>;
-}) {
-  const { ui, selection } = options;
-  return {
-    toggleRail: () => {
-      ui.setIsRailOpen((open) => !open);
-    },
-    openSheet: () => {
-      ui.setIsSheetOpen(true);
-    },
-    closeSheet: () => {
-      ui.setIsSheetOpen(false);
-    },
-    setComposingProject: (project: Project | undefined) => {
-      ui.setComposingProjectState({ panelKey: options.panelKey, project });
-    },
-    handleMessagesChange: ui.handleMessagesChange,
-    handleFiltersChange: (next: ConversationFilters) => {
-      ui.setFilters(next);
-      if (next.projectId === "all") ui.setProjectFilterHref(null);
-    },
-    handleStartNew: () => {
-      ui.setIsComposing(true);
-      if (options.route.threadId !== undefined || options.discussRef !== undefined) {
-        const nextHref = newConversationHref(selection.selectedProject);
-        if (selection.isNoProjectSelected) ui.setProjectFilterHref(nextHref);
-        navigate(nextHref);
-      }
-    },
-    handleSelectExisting: () => {
-      ui.setIsComposing(false);
-    },
-  };
-}
-
-function deriveConversationsContext(options: {
+interface ConversationsContextSeed {
   readonly input: ConversationsPageModelInput;
   readonly locationHref: string;
   readonly launch: ReturnType<typeof parseConversationLaunchParams>;
   readonly resolveMention: MentionResolver | undefined;
   readonly threads: ConversationThreadsState;
   readonly ui: ReturnType<typeof useConversationsUiState>;
-}) {
-  const { input, locationHref, launch, resolveMention, threads, ui } = options;
+}
+
+function deriveConversationsContext({
+  input,
+  locationHref,
+  launch,
+  resolveMention,
+  threads,
+  ui,
+}: ConversationsContextSeed) {
   const scopedProject =
     input.route.name === "project_conversations"
       ? findProjectByRouteKey(input.projects, input.route.projectKey)
@@ -218,13 +148,7 @@ function deriveConversationsContext(options: {
   return { scopedProject, projectsById, effectiveFilters, threadView, selection, composingView };
 }
 
-interface AssemblePageModelOptions {
-  readonly input: ConversationsPageModelInput;
-  readonly locationHref: string;
-  readonly launch: ReturnType<typeof parseConversationLaunchParams>;
-  readonly resolveMention: MentionResolver | undefined;
-  readonly threads: ConversationThreadsState;
-  readonly ui: ReturnType<typeof useConversationsUiState>;
+interface AssemblePageModelOptions extends ConversationsContextSeed {
   readonly ctx: ReturnType<typeof deriveConversationsContext>;
   readonly capabilities: readonly T3ModelCapability[];
 }
@@ -265,10 +189,7 @@ function assemblePageModel(options: AssemblePageModelOptions): ConversationsPage
     resolveMention,
   });
   return {
-    route: input.route,
-    projects: input.projects,
-    isProjectsLoading: input.isProjectsLoading,
-    taskSource: input.taskSource,
+    ...input,
     threads,
     rows: ctx.threadView.rows,
     totalCount: ctx.threadView.allRows.length,

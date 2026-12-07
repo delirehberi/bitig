@@ -223,6 +223,47 @@ function SaveRunSettingsFooter({ error, notice, isSaving, canSave, onSave }: Sav
   );
 }
 
+function ProjectRunSettingsFields(props: {
+  readonly fieldId: string;
+  readonly draft: Draft;
+  readonly levels: readonly RunLevel[];
+  readonly isValidMax: boolean;
+  readonly isSaving: boolean;
+  readonly onChange: (patch: Partial<Draft>) => void;
+}) {
+  const { fieldId, draft, levels, isValidMax, isSaving, onChange } = props;
+  return (
+    <>
+      <DefaultLevelField
+        fieldId={fieldId}
+        value={draft.defaultRunLevel}
+        levels={levels}
+        disabled={isSaving}
+        onChange={(defaultRunLevel) => {
+          onChange({ defaultRunLevel });
+        }}
+      />
+      <SerialPathsField
+        fieldId={fieldId}
+        value={draft.serialPathsText}
+        disabled={isSaving}
+        onChange={(serialPathsText) => {
+          onChange({ serialPathsText });
+        }}
+      />
+      <MaxParallelField
+        fieldId={fieldId}
+        value={draft.maxParallelChildren}
+        isValid={isValidMax}
+        disabled={isSaving}
+        onChange={(maxParallelChildren) => {
+          onChange({ maxParallelChildren });
+        }}
+      />
+    </>
+  );
+}
+
 /**
  * Project run settings (#BIT-188): the default task level for tasks without one, paths whose tasks never
  * run in parallel, and how many umbrella children may run at once. Hidden when the settings cannot be
@@ -246,30 +287,14 @@ export function ProjectRunSettingsPanel({ projectId, levels }: ProjectRunSetting
         <Gauge size={12} aria-hidden="true" />
         Run settings
       </h3>
-      <DefaultLevelField
+      <ProjectRunSettingsFields
         fieldId={fieldId}
-        value={draft.defaultRunLevel}
+        draft={draft}
         levels={levels}
-        disabled={isSaving}
-        onChange={(defaultRunLevel) => {
-          setDraft({ ...draft, defaultRunLevel });
-        }}
-      />
-      <SerialPathsField
-        fieldId={fieldId}
-        value={draft.serialPathsText}
-        disabled={isSaving}
-        onChange={(serialPathsText) => {
-          setDraft({ ...draft, serialPathsText });
-        }}
-      />
-      <MaxParallelField
-        fieldId={fieldId}
-        value={draft.maxParallelChildren}
-        isValid={maxParallel !== undefined}
-        disabled={isSaving}
-        onChange={(maxParallelChildren) => {
-          setDraft({ ...draft, maxParallelChildren });
+        isValidMax={maxParallel !== undefined}
+        isSaving={isSaving}
+        onChange={(patch) => {
+          setDraft({ ...draft, ...patch });
         }}
       />
       <SaveRunSettingsFooter

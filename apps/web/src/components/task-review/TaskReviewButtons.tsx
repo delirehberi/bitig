@@ -15,28 +15,30 @@ const APPROVE_CLASSES = `${BUTTON_CLASSES} border-ok/30 bg-ok-soft text-ok`;
 const PLAIN_CLASSES = `${BUTTON_CLASSES} border-rule bg-paper text-ink-2 hover:bg-paper-3`;
 const REJECT_CLASSES = `${BUTTON_CLASSES} border-danger/30 bg-danger-soft text-danger`;
 
-/** Edit for any task still in play; approval and rejection only while it awaits review. */
-export function TaskReviewButtons({ task, actions, isBusy, onEdit }: TaskReviewButtonsProps) {
-  if (task.state === "rejected") return null;
+function PendingApproveButtons({
+  task,
+  actions,
+  isBusy,
+}: {
+  readonly task: ReviewTask;
+  readonly actions: ReviewActions;
+  readonly isBusy: boolean;
+}) {
   const { onApproveAndQueue } = actions;
-  const isPending = task.state === "pending";
-
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {isPending && (
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => {
-            actions.onApprove([task.id]);
-          }}
-          className={APPROVE_CLASSES}
-        >
-          <ShieldCheck size={ICON_SIZE} aria-hidden="true" />
-          Approve
-        </button>
-      )}
-      {isPending && onApproveAndQueue && task.code && (
+    <>
+      <button
+        type="button"
+        disabled={isBusy}
+        onClick={() => {
+          actions.onApprove([task.id]);
+        }}
+        className={APPROVE_CLASSES}
+      >
+        <ShieldCheck size={ICON_SIZE} aria-hidden="true" />
+        Approve
+      </button>
+      {onApproveAndQueue && task.code && (
         <button
           type="button"
           disabled={isBusy}
@@ -49,6 +51,18 @@ export function TaskReviewButtons({ task, actions, isBusy, onEdit }: TaskReviewB
           Approve and queue
         </button>
       )}
+    </>
+  );
+}
+
+/** Edit for any task still in play; approval and rejection only while it awaits review. */
+export function TaskReviewButtons({ task, actions, isBusy, onEdit }: TaskReviewButtonsProps) {
+  if (task.state === "rejected") return null;
+  const isPending = task.state === "pending";
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {isPending && <PendingApproveButtons task={task} actions={actions} isBusy={isBusy} />}
       <button type="button" disabled={isBusy} onClick={onEdit} className={PLAIN_CLASSES}>
         <Pencil size={ICON_SIZE} aria-hidden="true" />
         Edit

@@ -69,31 +69,41 @@ function useTaskLevelsData(orgSlug: string) {
   return { drafts, setDrafts, savedKeys, setSavedKeys, error, setError };
 }
 
+function createDraftMutations(
+  setDrafts: React.Dispatch<React.SetStateAction<LevelDraft[] | null>>,
+  clearNotice: () => void,
+) {
+  return {
+    update: (rowId: string, patch: Partial<LevelDraft>) => {
+      setDrafts((prev) => (prev ? prev.map((d) => (d.rowId === rowId ? { ...d, ...patch } : d)) : prev));
+      clearNotice();
+    },
+    move: (index: number, direction: -1 | 1) => {
+      setDrafts((prev) => moveDraftRow(prev, index, direction));
+      clearNotice();
+    },
+    remove: (rowId: string) => {
+      setDrafts((prev) => (prev ? prev.filter((d) => d.rowId !== rowId) : prev));
+      clearNotice();
+    },
+    add: () => {
+      setDrafts((prev) => [
+        ...(prev ?? []),
+        { rowId: nextRowId(), key: undefined, label: NEW_LEVEL_LABEL, description: "" },
+      ]);
+      clearNotice();
+    },
+  };
+}
+
 function useTaskLevelsEditor(orgSlug: string, onSaved: TaskLevelsEditorProps["onSaved"]) {
   const data = useTaskLevelsData(orgSlug);
   const [isSaving, setIsSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [replacement, setReplacement] = useState<ReplacementPrompt | null>(null);
-
-  const update = (rowId: string, patch: Partial<LevelDraft>) => {
-    data.setDrafts((prev) => (prev ? prev.map((d) => (d.rowId === rowId ? { ...d, ...patch } : d)) : prev));
+  const mutations = createDraftMutations(data.setDrafts, () => {
     setNotice(null);
-  };
-  const move = (index: number, direction: -1 | 1) => {
-    data.setDrafts((prev) => moveDraftRow(prev, index, direction));
-    setNotice(null);
-  };
-  const remove = (rowId: string) => {
-    data.setDrafts((prev) => (prev ? prev.filter((d) => d.rowId !== rowId) : prev));
-    setNotice(null);
-  };
-  const add = () => {
-    data.setDrafts((prev) => [
-      ...(prev ?? []),
-      { rowId: nextRowId(), key: undefined, label: NEW_LEVEL_LABEL, description: "" },
-    ]);
-    setNotice(null);
-  };
+  });
 
   async function save(currentDrafts: LevelDraft[], replacementKeys?: Record<string, string>) {
     setIsSaving(true);
@@ -125,10 +135,7 @@ function useTaskLevelsEditor(orgSlug: string, onSaved: TaskLevelsEditorProps["on
     notice,
     replacement,
     setReplacement,
-    update,
-    move,
-    remove,
-    add,
+    ...mutations,
     save,
   };
 }
@@ -212,6 +219,37 @@ function TaskLevelsFooter({ isSaving, disableSave, onAdd, onSave }: TaskLevelsFo
   );
 }
 
+function TaskLevelsList({
+  drafts,
+  editor,
+}: {
+  readonly drafts: readonly LevelDraft[];
+  readonly editor: ReturnType<typeof useTaskLevelsEditor>;
+}) {
+  return (
+    <ol className="m-0 flex list-none flex-col gap-3 p-0">
+      {drafts.map((draft, index) => (
+        <TaskLevelRow
+          key={draft.rowId}
+          draft={draft}
+          index={index}
+          total={drafts.length}
+          isSaving={editor.isSaving}
+          onUpdate={(patch) => {
+            editor.update(draft.rowId, patch);
+          }}
+          onMove={(dir) => {
+            editor.move(index, dir);
+          }}
+          onRemove={() => {
+            editor.remove(draft.rowId);
+          }}
+        />
+      ))}
+    </ol>
+  );
+}
+
 /**
  * Organisation Task levels editor (#BIT-188, owners only): add, rename, reorder and remove levels, and
  * write each level's "when to use" description (what the AI router reads). Which models run at each
@@ -233,26 +271,7 @@ export function TaskLevelsEditor({ orgSlug, onSaved }: TaskLevelsEditorProps) {
       className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs"
     >
       <TaskLevelsSectionHeader error={editor.error} notice={editor.notice} />
-      <ol className="m-0 flex list-none flex-col gap-3 p-0">
-        {currentDrafts.map((draft, index) => (
-          <TaskLevelRow
-            key={draft.rowId}
-            draft={draft}
-            index={index}
-            total={currentDrafts.length}
-            isSaving={editor.isSaving}
-            onUpdate={(patch) => {
-              editor.update(draft.rowId, patch);
-            }}
-            onMove={(dir) => {
-              editor.move(index, dir);
-            }}
-            onRemove={() => {
-              editor.remove(draft.rowId);
-            }}
-          />
-        ))}
-      </ol>
+      <TaskLevelsList drafts={currentDrafts} editor={editor} />
       {editor.replacement && (
         <TaskLevelReplacementGroup
           replacement={editor.replacement}

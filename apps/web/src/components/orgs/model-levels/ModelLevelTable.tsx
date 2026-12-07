@@ -161,6 +161,26 @@ function UnassignedModelsList({ unassigned, levels, disabled, ctrl }: Unassigned
   );
 }
 
+function ModelLevelHeaderRow({ draft }: { readonly draft: ModelLevelDraft }) {
+  return (
+    <thead>
+      <tr>
+        <th scope="col" className="w-32 border-b border-rule p-2 font-semibold text-ink-2">
+          Level
+        </th>
+        {draft.providers.map((provider, index) => (
+          <th key={provider} scope="col" className="border-b border-rule p-2 font-mono font-semibold text-ink-2">
+            {provider}
+            {draft.hostId && index >= draft.chainLength && (
+              <span className="ml-1 font-sans font-normal text-ink-3">(not in failover)</span>
+            )}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
+
 /**
  * Models by level (rows) and provider (columns, in failover order). Within a cell the first model ranks
  * highest. Drag a model to another level or position in its provider's column, or use its buttons.
@@ -172,21 +192,7 @@ export function ModelLevelTable({ draft, levels, catalog, disabled, onEdit }: Mo
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left text-xs">
-        <thead>
-          <tr>
-            <th scope="col" className="w-32 border-b border-rule p-2 font-semibold text-ink-2">
-              Level
-            </th>
-            {draft.providers.map((provider, index) => (
-              <th key={provider} scope="col" className="border-b border-rule p-2 font-mono font-semibold text-ink-2">
-                {provider}
-                {draft.hostId && index >= draft.chainLength && (
-                  <span className="ml-1 font-sans font-normal text-ink-3">(not in failover)</span>
-                )}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        <ModelLevelHeaderRow draft={draft} />
         <tbody>
           {levels.map((level) => (
             <tr key={level.key} data-testid="model-level-row">

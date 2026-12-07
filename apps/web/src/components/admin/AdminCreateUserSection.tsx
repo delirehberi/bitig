@@ -15,44 +15,58 @@ interface CreateUserInputsProps {
   readonly onRoleChange: (v: PlatformRole) => void;
 }
 
+function TextInput(props: {
+  readonly type: "email" | "text";
+  readonly label: string;
+  readonly placeholder: string;
+  readonly value: string;
+  readonly disabled: boolean;
+  readonly mono?: boolean | undefined;
+  readonly onChange: (v: string) => void;
+}) {
+  return (
+    <input
+      type={props.type}
+      required
+      aria-label={props.label}
+      placeholder={props.placeholder}
+      value={props.value}
+      onChange={(e) => {
+        props.onChange(e.target.value);
+      }}
+      className={`rounded-md border border-rule bg-paper-2 px-3 py-1.5 text-xs text-ink${props.mono ? " font-mono" : ""}`}
+      disabled={props.disabled}
+    />
+  );
+}
+
 function CreateUserInputs(props: CreateUserInputsProps) {
   return (
     <>
-      <input
+      <TextInput
         type="email"
-        required
-        aria-label="New user email"
+        label="New user email"
         placeholder="email@example.com"
         value={props.email}
-        onChange={(e) => {
-          props.onEmailChange(e.target.value);
-        }}
-        className="rounded-md border border-rule bg-paper-2 px-3 py-1.5 text-xs text-ink"
         disabled={props.creating}
+        onChange={props.onEmailChange}
       />
-      <input
+      <TextInput
         type="text"
-        required
-        aria-label="New user username"
+        label="New user username"
         placeholder="username"
         value={props.username}
-        onChange={(e) => {
-          props.onUsernameChange(e.target.value);
-        }}
-        className="rounded-md border border-rule bg-paper-2 px-3 py-1.5 font-mono text-xs text-ink"
         disabled={props.creating}
+        mono
+        onChange={props.onUsernameChange}
       />
-      <input
+      <TextInput
         type="text"
-        required
-        aria-label="New user display name"
+        label="New user display name"
         placeholder="Display Name"
         value={props.displayName}
-        onChange={(e) => {
-          props.onDisplayNameChange(e.target.value);
-        }}
-        className="rounded-md border border-rule bg-paper-2 px-3 py-1.5 text-xs text-ink"
         disabled={props.creating}
+        onChange={props.onDisplayNameChange}
       />
       <select
         aria-label="New user platform role"
@@ -75,7 +89,7 @@ interface AdminCreateUserSectionProps {
   readonly onError: (message: string | null) => void;
 }
 
-export function AdminCreateUserSection({ onUserCreated, onError }: AdminCreateUserSectionProps) {
+function useCreateAdminUserForm({ onUserCreated, onError }: AdminCreateUserSectionProps) {
   const [newEmail, setNewEmail] = useState("");
   const [newUsername, setNewUsername] = useState("");
   const [newDisplayName, setNewDisplayName] = useState("");
@@ -106,30 +120,47 @@ export function AdminCreateUserSection({ onUserCreated, onError }: AdminCreateUs
     }
   }
 
+  return {
+    newEmail,
+    setNewEmail,
+    newUsername,
+    setNewUsername,
+    newDisplayName,
+    setNewDisplayName,
+    newRole,
+    setNewRole,
+    creating,
+    handleSubmit,
+  };
+}
+
+export function AdminCreateUserSection(props: AdminCreateUserSectionProps) {
+  const form = useCreateAdminUserForm(props);
+
   return (
     <section className="mb-6 rounded-lg border border-rule bg-paper p-5 shadow-xs">
       <h2 className="m-0 mb-3 flex items-center gap-2 font-display text-base font-bold text-ink">
         <UserPlus size={16} aria-hidden="true" className="text-accent-ink" />
         Create User
       </h2>
-      <form onSubmit={(e) => void handleSubmit(e)} className="grid grid-cols-1 gap-3 sm:grid-cols-5">
+      <form onSubmit={(e) => void form.handleSubmit(e)} className="grid grid-cols-1 gap-3 sm:grid-cols-5">
         <CreateUserInputs
-          email={newEmail}
-          username={newUsername}
-          displayName={newDisplayName}
-          role={newRole}
-          creating={creating}
-          onEmailChange={setNewEmail}
-          onUsernameChange={setNewUsername}
-          onDisplayNameChange={setNewDisplayName}
-          onRoleChange={setNewRole}
+          email={form.newEmail}
+          username={form.newUsername}
+          displayName={form.newDisplayName}
+          role={form.newRole}
+          creating={form.creating}
+          onEmailChange={form.setNewEmail}
+          onUsernameChange={form.setNewUsername}
+          onDisplayNameChange={form.setNewDisplayName}
+          onRoleChange={form.setNewRole}
         />
         <button
           type="submit"
-          disabled={creating}
+          disabled={form.creating}
           className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50"
         >
-          {creating ? "Creating\u2026" : "Create user"}
+          {form.creating ? "Creating\u2026" : "Create user"}
         </button>
       </form>
     </section>

@@ -142,14 +142,12 @@ describe("prepareModelLevelRequest (Clef)", () => {
 
 describe("HttpRunProfileRouter.suggestModelLevels", () => {
   it("posts the request with the token and returns the parsed suggestions", async () => {
-    const fetchFn = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(
-        Response.json({
-          success: true,
-          result: { response: JSON.stringify({ assignments: [{ ref: "m2", level: "strong", confidence: 0.7 }] }) },
-        }),
-      );
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        success: true,
+        result: { response: JSON.stringify({ assignments: [{ ref: "m2", level: "strong", confidence: 0.7 }] }) },
+      }),
+    );
     const router = new HttpRunProfileRouter({ baseUrl: CF_BASE, model: "@cf/meta/llama", apiToken: TOKEN, fetchFn });
 
     const outcome = await router.suggestModelLevels(MODELS, { levels: LEVELS });

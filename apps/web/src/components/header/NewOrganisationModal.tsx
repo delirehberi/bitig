@@ -42,6 +42,27 @@ function useCreateOrgForm({ onClose, selectOrg, refreshAuth }: NewOrganisationMo
   return { name, setName, slug, setSlug, error, creating, handleSubmit };
 }
 
+function NewOrgFormActions({ creating, onCancel }: { readonly creating: boolean; readonly onCancel: () => void }) {
+  return (
+    <div className="mt-2 flex justify-end gap-2">
+      <button
+        type="button"
+        onClick={onCancel}
+        className="rounded-md border border-rule px-3 py-1.5 text-xs font-medium text-ink-2"
+      >
+        Cancel
+      </button>
+      <button
+        type="submit"
+        disabled={creating}
+        className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper"
+      >
+        {creating ? "Creating\u2026" : "Create"}
+      </button>
+    </div>
+  );
+}
+
 function NewOrgForm({
   form,
   onCancel,
@@ -85,22 +106,7 @@ function NewOrgForm({
           disabled={form.creating}
         />
       </div>
-      <div className="mt-2 flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-md border border-rule px-3 py-1.5 text-xs font-medium text-ink-2"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={form.creating}
-          className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper"
-        >
-          {form.creating ? "Creating\u2026" : "Create"}
-        </button>
-      </div>
+      <NewOrgFormActions creating={form.creating} onCancel={onCancel} />
     </form>
   );
 }

@@ -147,6 +147,38 @@ function NotificationsHeader({ permission }: { readonly permission: Notification
   );
 }
 
+function NotificationStatusNotes({
+  error,
+  permission,
+}: {
+  readonly error: string | null;
+  readonly permission: NotificationSupport;
+}) {
+  return (
+    <>
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
+        >
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+      {permission === "unsupported" && (
+        <p role="note" className="m-0 text-sm text-ink-2">
+          {UNSUPPORTED_HELP}
+        </p>
+      )}
+      {permission === "denied" && (
+        <p role="note" className="m-0 text-sm text-ink-2">
+          {DENIED_HELP}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Browser notification permission and per-event toggles (#BIT-169). */
 export function NotificationsPanel() {
   const { permission, preferences, setPreferences, requestPermission, sendTestNotification } =
@@ -176,25 +208,7 @@ export function NotificationsPanel() {
       className="flex flex-col gap-5 rounded-lg border border-rule bg-paper p-6 shadow-xs"
     >
       <NotificationsHeader permission={permission} />
-      {error && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
-        >
-          <AlertTriangle size={16} aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
-      {permission === "unsupported" && (
-        <p role="note" className="m-0 text-sm text-ink-2">
-          {UNSUPPORTED_HELP}
-        </p>
-      )}
-      {permission === "denied" && (
-        <p role="note" className="m-0 text-sm text-ink-2">
-          {DENIED_HELP}
-        </p>
-      )}
+      <NotificationStatusNotes error={error} permission={permission} />
       <NotificationActionButtons
         isOn={isOn}
         isRequesting={isRequesting}

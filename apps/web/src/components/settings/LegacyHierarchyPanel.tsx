@@ -243,6 +243,29 @@ function useImportEdges(
   return { isSubmitting, importResult, setImportResult, confirmImport };
 }
 
+function createSelectionHandlers(
+  canImport: boolean,
+  isSubmitting: boolean,
+  candidates: readonly LegacyHierarchyCandidate[],
+  setSelectedKeys: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>,
+) {
+  return {
+    onToggle: (c: LegacyHierarchyCandidate) => {
+      if (c.importable && canImport && !isSubmitting) {
+        setSelectedKeys((prev) => toggleCandidateSelection(prev, c, candidates));
+      }
+    },
+    onSelectClean: () => {
+      if (canImport && !isSubmitting) {
+        setSelectedKeys(buildCleanSelection(candidates.filter((c) => c.importable)));
+      }
+    },
+    onClear: () => {
+      setSelectedKeys(new Set());
+    },
+  };
+}
+
 /**
  * Read-only inventory and human-confirmed import panel for legacy inferred parent-child links (#BIT-195).
  */
@@ -254,6 +277,12 @@ export function LegacyHierarchyPanel({ projects, role }: LegacyHierarchyPanelPro
   const state = useHierarchyInventory(projectId);
   const candidates = state.inventory?.candidates ?? [];
   const importer = useImportEdges(canImport, projectId, candidates, state);
+  const selectionHandlers = createSelectionHandlers(
+    canImport,
+    importer.isSubmitting,
+    candidates,
+    state.setSelectedKeys,
+  );
 
   return (
     <section
@@ -283,18 +312,7 @@ export function LegacyHierarchyPanel({ projects, role }: LegacyHierarchyPanelPro
         selectedKeys={state.selectedKeys}
         canImport={canImport}
         isSubmitting={importer.isSubmitting}
-        onToggle={(c) => {
-          if (c.importable && canImport && !importer.isSubmitting) {
-            state.setSelectedKeys((prev) => toggleCandidateSelection(prev, c, candidates));
-          }
-        }}
-        onSelectClean={() => {
-          if (canImport && !importer.isSubmitting)
-            state.setSelectedKeys(buildCleanSelection(candidates.filter((c) => c.importable)));
-        }}
-        onClear={() => {
-          state.setSelectedKeys(new Set());
-        }}
+        {...selectionHandlers}
         onConfirm={() => void importer.confirmImport()}
       />
     </section>

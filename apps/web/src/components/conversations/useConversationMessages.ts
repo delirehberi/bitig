@@ -115,15 +115,7 @@ export interface ConversationMessagesState {
   readonly reload: () => void;
 }
 
-/**
- * Reads a conversation's messages forward from the last position, and polls while the agent works.
- * `onThreadUpdated` receives the reconciled thread state (including `stopReason`) from every read.
- * Callers key the component by thread so a switch starts from an empty message list.
- */
-export function useConversationMessages(
-  thread: ProjectT3Thread,
-  onThreadUpdated: (updated: ProjectT3Thread) => void,
-): ConversationMessagesState {
+function useMessageLoader(thread: ProjectT3Thread, onThreadUpdated: (updated: ProjectT3Thread) => void) {
   const [messages, setMessages] = useState<T3ThreadMessage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -164,13 +156,27 @@ export function useConversationMessages(
     [projectId, threadId, hostId],
   );
 
+  return { messages, isLoading, error, hasLoadedInitialRef, load };
+}
+
+/**
+ * Reads a conversation's messages forward from the last position, and polls while the agent works.
+ * `onThreadUpdated` receives the reconciled thread state (including `stopReason`) from every read.
+ * Callers key the component by thread so a switch starts from an empty message list.
+ */
+export function useConversationMessages(
+  thread: ProjectT3Thread,
+  onThreadUpdated: (updated: ProjectT3Thread) => void,
+): ConversationMessagesState {
+  const { messages, isLoading, error, hasLoadedInitialRef, load } = useMessageLoader(thread, onThreadUpdated);
+
   useEffect(() => {
     const controller = new AbortController();
     void load({ initial: !hasLoadedInitialRef.current, signal: controller.signal });
     return () => {
       controller.abort();
     };
-  }, [load]);
+  }, [load, hasLoadedInitialRef]);
 
   const poll = useCallback(
     (signal: AbortSignal) => {

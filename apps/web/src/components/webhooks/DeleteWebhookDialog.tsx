@@ -37,6 +37,55 @@ function DeleteDialogHeader({ onClose }: { readonly onClose: () => void }) {
   );
 }
 
+function DeleteWebhookBodyAndActions({
+  webhookName,
+  error,
+  isDeleting,
+  onClose,
+  onConfirmDelete,
+}: {
+  readonly webhookName: string;
+  readonly error: string | null;
+  readonly isDeleting: boolean;
+  readonly onClose: () => void;
+  readonly onConfirmDelete: () => void;
+}) {
+  return (
+    <>
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
+        >
+          {error}
+        </div>
+      )}
+      <p className="m-0 mb-4 text-sm text-ink-2">
+        Are you sure you want to delete <strong className="text-ink">{webhookName}</strong>? External services posting
+        to its URL will immediately receive <code>404 Not Found</code>.
+      </p>
+      <div className="flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={isDeleting}
+          className="rounded-md border border-rule px-3 py-2 text-xs font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onConfirmDelete}
+          disabled={isDeleting}
+          className="rounded-md bg-danger px-4 py-2 text-xs font-semibold text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {isDeleting ? "Deleting…" : "Delete Webhook"}
+        </button>
+      </div>
+    </>
+  );
+}
+
 export function DeleteWebhookDialog({ isOpen, webhook, onClose, onConfirm }: DeleteWebhookDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,36 +115,13 @@ export function DeleteWebhookDialog({ isOpen, webhook, onClose, onConfirm }: Del
     >
       <div className="relative w-full max-w-sm rounded-lg border border-rule bg-paper p-6 shadow-lg">
         <DeleteDialogHeader onClose={onClose} />
-        {error && (
-          <div
-            role="alert"
-            className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
-          >
-            {error}
-          </div>
-        )}
-        <p className="m-0 mb-4 text-sm text-ink-2">
-          Are you sure you want to delete <strong className="text-ink">{webhook.name}</strong>? External services
-          posting to its URL will immediately receive <code>404 Not Found</code>.
-        </p>
-        <div className="flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isDeleting}
-            className="rounded-md border border-rule px-3 py-2 text-xs font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleDelete()}
-            disabled={isDeleting}
-            className="rounded-md bg-danger px-4 py-2 text-xs font-semibold text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
-          >
-            {isDeleting ? "Deleting…" : "Delete Webhook"}
-          </button>
-        </div>
+        <DeleteWebhookBodyAndActions
+          webhookName={webhook.name}
+          error={error}
+          isDeleting={isDeleting}
+          onClose={onClose}
+          onConfirmDelete={() => void handleDelete()}
+        />
       </div>
     </div>
   );

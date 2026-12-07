@@ -14,6 +14,17 @@ import {
 import { AdminCreateUserSection } from "./AdminCreateUserSection";
 import { AdminUsersListSection } from "./AdminUsersListSection";
 
+async function fetchAdminSnapshot(search: string, roleFilter: "" | PlatformRole, statusFilter: "" | UserStatus) {
+  return Promise.all([
+    listAdminUsers({
+      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(roleFilter ? { platformRole: roleFilter } : {}),
+      ...(statusFilter ? { status: statusFilter } : {}),
+    }),
+    listAdminOrganisations(),
+  ]);
+}
+
 function useAdminData(isAdmin: boolean, search: string, roleFilter: "" | PlatformRole, statusFilter: "" | UserStatus) {
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [orgs, setOrgs] = useState<AdminOrganisationItem[]>([]);
@@ -23,14 +34,7 @@ function useAdminData(isAdmin: boolean, search: string, roleFilter: "" | Platfor
   useEffect(() => {
     if (!isAdmin) return;
     let active = true;
-    Promise.all([
-      listAdminUsers({
-        ...(search.trim() ? { search: search.trim() } : {}),
-        ...(roleFilter ? { platformRole: roleFilter } : {}),
-        ...(statusFilter ? { status: statusFilter } : {}),
-      }),
-      listAdminOrganisations(),
-    ]).then(
+    fetchAdminSnapshot(search, roleFilter, statusFilter).then(
       ([userRes, orgRes]) => {
         if (!active) return;
         setUsers(userRes.users);
@@ -109,6 +113,30 @@ function AdminOrganisationsSection({ orgs }: { readonly orgs: readonly AdminOrga
   );
 }
 
+function AdminPageHeader({ error }: { readonly error: string | null }) {
+  return (
+    <>
+      <div className="mb-6">
+        <h1 className="m-0 flex items-center gap-2 font-display text-2xl font-bold text-ink">
+          <Shield size={22} aria-hidden="true" className="text-accent-ink" />
+          Platform Administration
+        </h1>
+        <p className="m-0 mt-1 text-sm text-ink-3">
+          Manage platform users, administrator roles, account status, and organisations.
+        </p>
+      </div>
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
+        >
+          {error}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function AdminUsersView() {
   const { isAdmin, profile } = useAuth();
   const [search, setSearch] = useState("");
@@ -126,23 +154,7 @@ export function AdminUsersView() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="mb-6">
-        <h1 className="m-0 flex items-center gap-2 font-display text-2xl font-bold text-ink">
-          <Shield size={22} aria-hidden="true" className="text-accent-ink" />
-          Platform Administration
-        </h1>
-        <p className="m-0 mt-1 text-sm text-ink-3">
-          Manage platform users, administrator roles, account status, and organisations.
-        </p>
-      </div>
-      {state.error && (
-        <div
-          role="alert"
-          className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
-        >
-          {state.error}
-        </div>
-      )}
+      <AdminPageHeader error={state.error} />
       <AdminCreateUserSection
         onUserCreated={(u) => {
           state.setUsers((prev) => [u, ...prev]);

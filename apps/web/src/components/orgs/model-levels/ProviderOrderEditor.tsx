@@ -9,6 +9,73 @@ interface ProviderOrderEditorProps {
 
 const ICON_BUTTON = "rounded p-0.5 text-ink-3 hover:bg-paper-3 hover:text-ink disabled:opacity-40";
 
+function ChainIconButton({
+  ariaLabel,
+  disabled,
+  onClick,
+  children,
+}: {
+  readonly ariaLabel: string;
+  readonly disabled: boolean;
+  readonly onClick: () => void;
+  readonly children: React.ReactNode;
+}) {
+  return (
+    <button type="button" aria-label={ariaLabel} disabled={disabled} onClick={onClick} className={ICON_BUTTON}>
+      {children}
+    </button>
+  );
+}
+
+function ChainProviderItem({
+  provider,
+  index,
+  chainLength,
+  disabled,
+  onEdit,
+}: {
+  readonly provider: string;
+  readonly index: number;
+  readonly chainLength: number;
+  readonly disabled: boolean;
+  readonly onEdit: ProviderOrderEditorProps["onEdit"];
+}) {
+  return (
+    <li className="flex items-center gap-0.5 rounded-md border border-rule bg-paper-2 px-1.5 py-0.5">
+      <span className="font-mono text-ink">
+        {String(index + 1)}. {provider}
+      </span>
+      <ChainIconButton
+        ariaLabel={`Move ${provider} earlier`}
+        disabled={disabled || index === 0}
+        onClick={() => {
+          onEdit((current) => moveProvider(current, provider, -1));
+        }}
+      >
+        <ArrowLeft size={12} />
+      </ChainIconButton>
+      <ChainIconButton
+        ariaLabel={`Move ${provider} later`}
+        disabled={disabled || index === chainLength - 1}
+        onClick={() => {
+          onEdit((current) => moveProvider(current, provider, 1));
+        }}
+      >
+        <ArrowRight size={12} />
+      </ChainIconButton>
+      <ChainIconButton
+        ariaLabel={`Remove ${provider} from failover`}
+        disabled={disabled}
+        onClick={() => {
+          onEdit((current) => toggleProviderInChain(current, provider));
+        }}
+      >
+        <Minus size={12} />
+      </ChainIconButton>
+    </li>
+  );
+}
+
 /** The host's failover chain: a stopped run continues on the next provider in this order. */
 export function ProviderOrderEditor({ draft, disabled, onEdit }: ProviderOrderEditorProps) {
   const chain = draft.providers.slice(0, draft.chainLength);
@@ -19,47 +86,14 @@ export function ProviderOrderEditor({ draft, disabled, onEdit }: ProviderOrderEd
       {chain.length === 0 && <span className="text-ink-3">No provider</span>}
       <ol className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
         {chain.map((provider, index) => (
-          <li
+          <ChainProviderItem
             key={provider}
-            className="flex items-center gap-0.5 rounded-md border border-rule bg-paper-2 px-1.5 py-0.5"
-          >
-            <span className="font-mono text-ink">
-              {String(index + 1)}. {provider}
-            </span>
-            <button
-              type="button"
-              aria-label={`Move ${provider} earlier`}
-              disabled={disabled || index === 0}
-              onClick={() => {
-                onEdit((current) => moveProvider(current, provider, -1));
-              }}
-              className={ICON_BUTTON}
-            >
-              <ArrowLeft size={12} />
-            </button>
-            <button
-              type="button"
-              aria-label={`Move ${provider} later`}
-              disabled={disabled || index === chain.length - 1}
-              onClick={() => {
-                onEdit((current) => moveProvider(current, provider, 1));
-              }}
-              className={ICON_BUTTON}
-            >
-              <ArrowRight size={12} />
-            </button>
-            <button
-              type="button"
-              aria-label={`Remove ${provider} from failover`}
-              disabled={disabled}
-              onClick={() => {
-                onEdit((current) => toggleProviderInChain(current, provider));
-              }}
-              className={ICON_BUTTON}
-            >
-              <Minus size={12} />
-            </button>
-          </li>
+            provider={provider}
+            index={index}
+            chainLength={chain.length}
+            disabled={disabled}
+            onEdit={onEdit}
+          />
         ))}
       </ol>
       {others.map((provider) => (

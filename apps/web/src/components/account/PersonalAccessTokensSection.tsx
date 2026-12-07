@@ -38,7 +38,7 @@ interface TokenCreateFormProps {
   readonly onError: (message: string | null) => void;
 }
 
-function TokenCreateForm({ memberships, defaultOrgId, onCreated, onError }: TokenCreateFormProps) {
+function useTokenCreateForm({ defaultOrgId, onCreated, onError }: Omit<TokenCreateFormProps, "memberships">) {
   const [tokenName, setTokenName] = useState("");
   const [tokenOrgId, setTokenOrgId] = useState(defaultOrgId);
   const [creating, setCreating] = useState(false);
@@ -60,8 +60,49 @@ function TokenCreateForm({ memberships, defaultOrgId, onCreated, onError }: Toke
     }
   }
 
+  return { tokenName, setTokenName, selectedOrgId, setTokenOrgId, creating, handleSubmit };
+}
+
+function TokenOrgSelect({
+  memberships,
+  value,
+  disabled,
+  onChange,
+}: {
+  readonly memberships: TokenCreateFormProps["memberships"];
+  readonly value: string;
+  readonly disabled: boolean;
+  readonly onChange: (orgId: string) => void;
+}) {
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="mb-6 rounded-md border border-rule bg-paper-2 p-4">
+    <div>
+      <label htmlFor="token-org" className="block text-xs font-semibold text-ink-2">
+        Organisation
+      </label>
+      <select
+        id="token-org"
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+        className="mt-1 w-full rounded-md border border-rule bg-paper px-3 py-1.5 text-sm text-ink"
+        disabled={disabled}
+      >
+        {memberships.map((m) => (
+          <option key={m.organisation.id} value={m.organisation.id}>
+            {m.organisation.name} (/{m.organisation.slug})
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+function TokenCreateForm({ memberships, defaultOrgId, onCreated, onError }: TokenCreateFormProps) {
+  const form = useTokenCreateForm({ defaultOrgId, onCreated, onError });
+
+  return (
+    <form onSubmit={(e) => void form.handleSubmit(e)} className="mb-6 rounded-md border border-rule bg-paper-2 p-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="token-name" className="block text-xs font-semibold text-ink-2">
@@ -72,46 +113,77 @@ function TokenCreateForm({ memberships, defaultOrgId, onCreated, onError }: Toke
             type="text"
             required
             placeholder="Claude Code MCP"
-            value={tokenName}
+            value={form.tokenName}
             onChange={(e) => {
-              setTokenName(e.target.value);
+              form.setTokenName(e.target.value);
             }}
             className="mt-1 w-full rounded-md border border-rule bg-paper px-3 py-1.5 text-sm text-ink"
-            disabled={creating}
+            disabled={form.creating}
           />
         </div>
-        <div>
-          <label htmlFor="token-org" className="block text-xs font-semibold text-ink-2">
-            Organisation
-          </label>
-          <select
-            id="token-org"
-            value={selectedOrgId}
-            onChange={(e) => {
-              setTokenOrgId(e.target.value);
-            }}
-            className="mt-1 w-full rounded-md border border-rule bg-paper px-3 py-1.5 text-sm text-ink"
-            disabled={creating}
-          >
-            {memberships.map((m) => (
-              <option key={m.organisation.id} value={m.organisation.id}>
-                {m.organisation.name} (/{m.organisation.slug})
-              </option>
-            ))}
-          </select>
-        </div>
+        <TokenOrgSelect
+          memberships={memberships}
+          value={form.selectedOrgId}
+          disabled={form.creating}
+          onChange={form.setTokenOrgId}
+        />
       </div>
       <div className="mt-3 flex justify-end">
         <button
           type="submit"
-          disabled={creating || !tokenName.trim()}
+          disabled={form.creating || !form.tokenName.trim()}
           className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50"
         >
           <Plus size={14} aria-hidden="true" />
-          {creating ? "Creating\u2026" : "Generate token"}
+          {form.creating ? "Creating\u2026" : "Generate token"}
         </button>
       </div>
     </form>
+  );
+}
+
+function TokenListRow({
+  token,
+  onRevoke,
+}: {
+  readonly token: AccessTokenItem;
+  readonly onRevoke: (id: string) => void;
+}) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule bg-paper-2 px-4 py-2.5 text-xs">
+      <div>
+        <div className="flex items-center gap-2">
+          <span className="font-semibold text-ink">{token.name}</span>
+          <code className="rounded bg-paper px-1.5 py-0.5 font-mono text-2xs text-ink-3">{token.prefix}…</code>
+          <span className="font-mono text-2xs text-ink-3">/{token.orgSlug}</span>
+        </div>
+        <div className="mt-0.5 text-2xs text-ink-3">
+          Created{" "}
+          <time dateTime={token.createdAt} title={formatFullTimestamp(token.createdAt)}>
+            {formatTimeAgo(token.createdAt)}
+          </time>
+          {token.lastUsedAt && (
+            <>
+              {" \u00b7 Last used "}
+              <time dateTime={token.lastUsedAt} title={formatFullTimestamp(token.lastUsedAt)}>
+                {formatTimeAgo(token.lastUsedAt)}
+              </time>
+            </>
+          )}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          onRevoke(token.id);
+        }}
+        aria-label={`Revoke token ${token.name}`}
+        className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger-soft"
+      >
+        <Trash2 size={12} aria-hidden="true" />
+        Revoke
+      </button>
+    </li>
   );
 }
 
@@ -125,43 +197,7 @@ function TokenList({
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">
       {tokens.map((token) => (
-        <li
-          key={token.id}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule bg-paper-2 px-4 py-2.5 text-xs"
-        >
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-ink">{token.name}</span>
-              <code className="rounded bg-paper px-1.5 py-0.5 font-mono text-2xs text-ink-3">{token.prefix}…</code>
-              <span className="font-mono text-2xs text-ink-3">/{token.orgSlug}</span>
-            </div>
-            <div className="mt-0.5 text-2xs text-ink-3">
-              Created{" "}
-              <time dateTime={token.createdAt} title={formatFullTimestamp(token.createdAt)}>
-                {formatTimeAgo(token.createdAt)}
-              </time>
-              {token.lastUsedAt && (
-                <>
-                  {" \u00b7 Last used "}
-                  <time dateTime={token.lastUsedAt} title={formatFullTimestamp(token.lastUsedAt)}>
-                    {formatTimeAgo(token.lastUsedAt)}
-                  </time>
-                </>
-              )}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              onRevoke(token.id);
-            }}
-            aria-label={`Revoke token ${token.name}`}
-            className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger-soft"
-          >
-            <Trash2 size={12} aria-hidden="true" />
-            Revoke
-          </button>
-        </li>
+        <TokenListRow key={token.id} token={token} onRevoke={onRevoke} />
       ))}
     </ul>
   );

@@ -76,21 +76,16 @@ function BlockedTaskActions({ verb, isSaving, onClose, onOverride }: BlockedTask
   );
 }
 
-export function BlockedTaskDialog({ change, onClose }: BlockedTaskDialogProps) {
+function useBlockedOverride(change: BlockedStatusChange | null, onClose: () => void) {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(panelRef, change !== null);
-
-  if (!change) return null;
-  const activeChange = change;
-  const verb = activeChange.status === "done" ? "Complete" : "Start";
 
   async function handleOverride() {
+    if (!change) return;
     setIsSaving(true);
     setError(null);
     try {
-      await activeChange.override();
+      await change.override();
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to update task");
@@ -98,6 +93,17 @@ export function BlockedTaskDialog({ change, onClose }: BlockedTaskDialogProps) {
       setIsSaving(false);
     }
   }
+
+  return { isSaving, error, handleOverride };
+}
+
+export function BlockedTaskDialog({ change, onClose }: BlockedTaskDialogProps) {
+  const { isSaving, error, handleOverride } = useBlockedOverride(change, onClose);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, change !== null);
+
+  if (!change) return null;
+  const verb = change.status === "done" ? "Complete" : "Start";
 
   return (
     <div
@@ -121,9 +127,9 @@ export function BlockedTaskDialog({ change, onClose }: BlockedTaskDialogProps) {
           </div>
         )}
         <p className="m-0 mb-4 text-sm text-ink-2">
-          <strong className="text-ink">{activeChange.task.title}</strong> waits on{" "}
-          <strong className="font-mono text-ink">{activeChange.blockedBy.join(", ")}</strong>. {verb} it anyway? The
-          override is recorded in the task&apos;s activity.
+          <strong className="text-ink">{change.task.title}</strong> waits on{" "}
+          <strong className="font-mono text-ink">{change.blockedBy.join(", ")}</strong>. {verb} it anyway? The override
+          is recorded in the task&apos;s activity.
         </p>
         <BlockedTaskActions
           verb={verb}

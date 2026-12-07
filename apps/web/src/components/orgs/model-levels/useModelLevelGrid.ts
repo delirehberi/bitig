@@ -47,6 +47,11 @@ function useLoadGrid(
   }, [orgSlug, hostId, apply, setError]);
 }
 
+async function persistModelLevelDraft(orgSlug: string, draft: ModelLevelDraft, grid: ModelLevelGrid) {
+  const levelKeys = grid.levels.map((level) => level.key);
+  return saveModelLevelGrid(orgSlug, toSaveInput(draft, levelKeys));
+}
+
 /**
  * Loads, edits, suggests and saves one scope of the model level grid (BIT-296). The caller remounts it
  * (a `key` per scope) when the scope changes, so no state leaks between scopes.
@@ -78,15 +83,7 @@ export function useModelLevelGrid(orgSlug: string, hostId: string | null) {
     setBusy("saving");
     setError(null);
     try {
-      apply(
-        await saveModelLevelGrid(
-          orgSlug,
-          toSaveInput(
-            draft,
-            grid.levels.map((level) => level.key),
-          ),
-        ),
-      );
+      apply(await persistModelLevelDraft(orgSlug, draft, grid));
       setNotice("Model levels saved.");
     } catch (err) {
       setError(errorMessage(err, "Could not save model levels."));

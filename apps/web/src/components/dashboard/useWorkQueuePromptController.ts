@@ -124,20 +124,36 @@ function useAbortableSignal() {
   };
 }
 
+function useWorkQueuePlanSelection() {
+  const [approvals, setApprovals] = useState<ReadonlySet<string>>(new Set());
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, RowOverrideDraft>>(new Map());
+
+  function resetSelections() {
+    setApprovals(new Set());
+    setDrafts(new Map());
+  }
+
+  function pruneToPlan(next: WorkQueuePlanView) {
+    const planned = new Set(next.rows.map((row) => row.code));
+    setApprovals((prev) => new Set([...prev].filter((code) => planned.has(code))));
+    setDrafts((prev) => new Map([...prev].filter(([code]) => planned.has(code))));
+  }
+
+  return { approvals, setApprovals, drafts, setDrafts, resetSelections, pruneToPlan };
+}
+
 function useWorkQueueRequests() {
   const [plan, setPlan] = useState<WorkQueuePlanView | null>(null);
   const [busy, setBusy] = useState<Busy>("idle");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [approvals, setApprovals] = useState<ReadonlySet<string>>(new Set());
-  const [drafts, setDrafts] = useState<ReadonlyMap<string, RowOverrideDraft>>(new Map());
+  const selection = useWorkQueuePlanSelection();
   const req = useAbortableSignal();
 
   function clearPlanState() {
     req.abort();
     setPlan(null);
-    setApprovals(new Set());
-    setDrafts(new Map());
+    selection.resetSelections();
   }
 
   async function runPlan(input: PlanWorkQueueInput) {
@@ -149,9 +165,7 @@ function useWorkQueueRequests() {
       const next = await planWorkQueue(input, signal);
       if (signal.aborted) return;
       setPlan(next);
-      const planned = new Set(next.rows.map((row) => row.code));
-      setApprovals((prev) => new Set([...prev].filter((code) => planned.has(code))));
-      setDrafts((prev) => new Map([...prev].filter(([code]) => planned.has(code))));
+      selection.pruneToPlan(next);
       if (next.rows.length === 0 && next.parse.unknownKeys.length === 0) setError(NO_CODES_MESSAGE);
     } catch (err: unknown) {
       if (!signal.aborted && !isAbort(err)) setError(errorMessage(err, PLAN_FAILURE));
@@ -169,10 +183,7 @@ function useWorkQueueRequests() {
     setError,
     notice,
     setNotice,
-    approvals,
-    setApprovals,
-    drafts,
-    setDrafts,
+    ...selection,
     startRequest: req.start,
     clearPlanState,
     runPlan,

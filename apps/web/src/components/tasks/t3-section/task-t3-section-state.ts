@@ -47,8 +47,8 @@ function useLatestRef<T>(value: T) {
   return ref;
 }
 
-export function useTaskT3RunController(props: TaskT3SectionProps) {
-  const [run, setRun] = useState<AgentRun | null>(props.initialRun ?? null);
+function useT3RunRawState(initialRun: AgentRun | null | undefined) {
+  const [run, setRun] = useState<AgentRun | null>(initialRun ?? null);
   const [pendingRequestId, setPendingRequestId] = useState<string | undefined>(undefined);
   const [pendingQuestions, setPendingQuestions] = useState<T3PendingQuestion[]>([]);
   const [stopReason, setStopReason] = useState<string | undefined>(undefined);
@@ -62,39 +62,6 @@ export function useTaskT3RunController(props: TaskT3SectionProps) {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const onTaskUpdatedRef = useLatestRef(props.onTaskUpdated);
-
-  const applyContinueOptions = useCallback((options: readonly T3ContinueModelOption[] | undefined) => {
-    const next = options ? [...options] : [];
-    setContinueOptions(next);
-    setSelectedContinueKey((prev) => defaultContinueKey(next, prev));
-  }, []);
-
-  const applyLiveRun = useCallback(
-    (live: T3TaskRunLiveResponse) => {
-      setRun(live.run);
-      setPendingRequestId(live.pendingRequestId);
-      setPendingQuestions(live.pendingQuestions);
-      setStopReason(live.stopReason);
-      applyContinueOptions(live.continueOptions);
-      if (live.task) onTaskUpdatedRef.current?.(live.task);
-    },
-    [applyContinueOptions, onTaskUpdatedRef],
-  );
-
-  const applyLiveRunRef = useLatestRef(applyLiveRun);
-
-  const refreshRunStatus = useCallback(
-    async (signal?: AbortSignal) => {
-      try {
-        applyLiveRun(await fetchTaskT3Run(props.task.id, signal));
-      } catch (err) {
-        if (!signal?.aborted) setError(err instanceof Error ? err.message : "Could not check T3 thread status.");
-      }
-    },
-    [applyLiveRun, props.task.id],
-  );
-
   return {
     run,
     setRun,
@@ -105,6 +72,7 @@ export function useTaskT3RunController(props: TaskT3SectionProps) {
     stopReason,
     setStopReason,
     continueOptions,
+    setContinueOptions,
     selectedContinueKey,
     setSelectedContinueKey,
     resumeNotice,
@@ -121,6 +89,56 @@ export function useTaskT3RunController(props: TaskT3SectionProps) {
     setIsBusy,
     error,
     setError,
+  };
+}
+
+function useApplyContinueOptions(
+  setContinueOptions: ReturnType<typeof useT3RunRawState>["setContinueOptions"],
+  setSelectedContinueKey: ReturnType<typeof useT3RunRawState>["setSelectedContinueKey"],
+) {
+  return useCallback(
+    (options: readonly T3ContinueModelOption[] | undefined) => {
+      const next = options ? [...options] : [];
+      setContinueOptions(next);
+      setSelectedContinueKey((prev) => defaultContinueKey(next, prev));
+    },
+    [setContinueOptions, setSelectedContinueKey],
+  );
+}
+
+export function useTaskT3RunController(props: TaskT3SectionProps) {
+  const raw = useT3RunRawState(props.initialRun);
+  const { setRun, setPendingRequestId, setPendingQuestions, setStopReason, setError } = raw;
+  const onTaskUpdatedRef = useLatestRef(props.onTaskUpdated);
+  const applyContinueOptions = useApplyContinueOptions(raw.setContinueOptions, raw.setSelectedContinueKey);
+
+  const applyLiveRun = useCallback(
+    (live: T3TaskRunLiveResponse) => {
+      setRun(live.run);
+      setPendingRequestId(live.pendingRequestId);
+      setPendingQuestions(live.pendingQuestions);
+      setStopReason(live.stopReason);
+      applyContinueOptions(live.continueOptions);
+      if (live.task) onTaskUpdatedRef.current?.(live.task);
+    },
+    [applyContinueOptions, onTaskUpdatedRef, setPendingQuestions, setPendingRequestId, setRun, setStopReason],
+  );
+
+  const applyLiveRunRef = useLatestRef(applyLiveRun);
+
+  const refreshRunStatus = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        applyLiveRun(await fetchTaskT3Run(props.task.id, signal));
+      } catch (err) {
+        if (!signal?.aborted) setError(err instanceof Error ? err.message : "Could not check T3 thread status.");
+      }
+    },
+    [applyLiveRun, props.task.id, setError],
+  );
+
+  return {
+    ...raw,
     onTaskUpdatedRef,
     applyContinueOptions,
     applyLiveRun,

@@ -1,7 +1,8 @@
-import type { Project, TaskPriority, Webhook, WebhookProvider } from "@bitig/core";
-import { Activity, Check, Copy, Edit2, Eye, EyeOff, FolderKanban, Power, RefreshCw, Tag, Trash2 } from "lucide-react";
+import type { Project, TaskPriority, Webhook } from "@bitig/core";
+import { Activity, Check, Copy, Eye, EyeOff, Tag } from "lucide-react";
 import { useState } from "react";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
+import { WebhookCardHeader } from "./WebhookCardHeader";
 
 interface WebhookCardProps {
   readonly webhook: Webhook;
@@ -13,20 +14,6 @@ interface WebhookCardProps {
   readonly onRegenerateToken: (webhook: Webhook) => void;
   readonly onSelectProject?: ((projectId: string) => void) | undefined;
 }
-
-const PROVIDER_LABELS: Record<WebhookProvider, string> = {
-  sentry: "Sentry",
-  jira: "Jira",
-  github: "GitHub",
-  generic: "Generic JSON",
-};
-
-const PROVIDER_COLORS: Record<WebhookProvider, string> = {
-  sentry: "bg-danger-soft text-danger",
-  jira: "bg-accent-soft text-accent-ink",
-  github: "bg-paper-3 text-ink",
-  generic: "bg-paper-3 text-ink-2",
-};
 
 const PRIORITY_LABELS: Record<TaskPriority, string> = {
   trivial: "Trivial",
@@ -41,103 +28,6 @@ const ICON_SIZE = 14;
 function maskToken(token: string): string {
   if (token.length <= 12) return "••••••••";
   return `${token.slice(0, 8)}••••••••${token.slice(-4)}`;
-}
-
-function WebhookCardHeader({
-  webhook,
-  project,
-  showProjectBadge,
-  onSelectProject,
-  onToggleEnabled,
-  onRegenerateToken,
-  onEdit,
-  onDelete,
-}: {
-  readonly webhook: Webhook;
-  readonly project: Project | undefined;
-  readonly showProjectBadge: boolean;
-  readonly onSelectProject: ((projectId: string) => void) | undefined;
-  readonly onToggleEnabled: (webhook: Webhook) => void;
-  readonly onRegenerateToken: (webhook: Webhook) => void;
-  readonly onEdit: (webhook: Webhook) => void;
-  readonly onDelete: (webhook: Webhook) => void;
-}) {
-  const toggleClass = webhook.enabled ? "text-ok hover:bg-paper-2" : "text-ink-3 hover:bg-paper-2 hover:text-ink";
-  return (
-    <div className="flex items-start justify-between gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <span
-          className={`rounded-pill px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider ${PROVIDER_COLORS[webhook.provider]}`}
-        >
-          {PROVIDER_LABELS[webhook.provider]}
-        </span>
-        <span
-          className={`rounded-pill px-2 py-0.5 text-2xs font-semibold uppercase tracking-wider ${webhook.enabled ? "bg-ok-soft text-ok" : "bg-paper-3 text-ink-3"}`}
-        >
-          {webhook.enabled ? "Enabled" : "Disabled"}
-        </span>
-        {showProjectBadge && project && (
-          <button
-            type="button"
-            onClick={() => {
-              onSelectProject?.(project.id);
-            }}
-            title="View project tasks"
-            className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper-2 px-2 py-0.5 text-2xs font-semibold text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink focus-visible:outline-focus"
-          >
-            <FolderKanban size={11} />
-            <span>{project.key ? `${project.key} · ${project.name}` : project.name}</span>
-          </button>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <button
-          type="button"
-          onClick={() => {
-            onToggleEnabled(webhook);
-          }}
-          title={webhook.enabled ? "Disable webhook" : "Enable webhook"}
-          aria-label={webhook.enabled ? `Disable ${webhook.name}` : `Enable ${webhook.name}`}
-          className={`rounded-md p-1.5 transition-colors focus-visible:outline-focus ${toggleClass}`}
-        >
-          <Power size={ICON_SIZE} />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            onRegenerateToken(webhook);
-          }}
-          title="Regenerate webhook token"
-          aria-label={`Regenerate token for ${webhook.name}`}
-          className="rounded-md p-1.5 text-ink-3 transition-colors hover:bg-paper-2 hover:text-ink focus-visible:outline-focus"
-        >
-          <RefreshCw size={ICON_SIZE} />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            onEdit(webhook);
-          }}
-          title="Edit webhook"
-          aria-label={`Edit ${webhook.name}`}
-          className="rounded-md p-1.5 text-ink-3 transition-colors hover:bg-paper-2 hover:text-ink focus-visible:outline-focus"
-        >
-          <Edit2 size={ICON_SIZE} />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            onDelete(webhook);
-          }}
-          title="Delete webhook"
-          aria-label={`Delete ${webhook.name}`}
-          className="rounded-md p-1.5 text-ink-3 transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-focus"
-        >
-          <Trash2 size={ICON_SIZE} />
-        </button>
-      </div>
-    </div>
-  );
 }
 
 function WebhookUrlBox({ webhook }: { readonly webhook: Webhook }) {
@@ -233,16 +123,34 @@ function WebhookMetadataBadges({ webhook }: { readonly webhook: Webhook }) {
   );
 }
 
-export function WebhookCard({
-  webhook,
-  project,
-  showProjectBadge = true,
-  onEdit,
-  onDelete,
-  onToggleEnabled,
-  onRegenerateToken,
-  onSelectProject,
-}: WebhookCardProps) {
+function WebhookCardFooter({ webhook }: { readonly webhook: Webhook }) {
+  return (
+    <div className="mt-5 flex items-center justify-between border-t border-rule pt-3 text-xs text-ink-3">
+      <div className="flex items-center gap-1.5">
+        <Activity size={ICON_SIZE} />
+        <span>
+          <strong className="font-semibold text-ink">{webhook.triggerCount}</strong>{" "}
+          {webhook.triggerCount === 1 ? "delivery" : "deliveries"}
+        </span>
+      </div>
+      <span>
+        {webhook.lastTriggeredAt ? (
+          <>
+            Last triggered{" "}
+            <time dateTime={webhook.lastTriggeredAt} title={formatFullTimestamp(webhook.lastTriggeredAt)}>
+              {formatTimeAgo(webhook.lastTriggeredAt)}
+            </time>
+          </>
+        ) : (
+          "Never triggered"
+        )}
+      </span>
+    </div>
+  );
+}
+
+export function WebhookCard(props: WebhookCardProps) {
+  const { webhook, project, showProjectBadge = true } = props;
   const borderClass = webhook.enabled ? "border-rule" : "border-rule/60 opacity-75";
 
   return (
@@ -254,37 +162,17 @@ export function WebhookCard({
           webhook={webhook}
           project={project}
           showProjectBadge={showProjectBadge}
-          onSelectProject={onSelectProject}
-          onToggleEnabled={onToggleEnabled}
-          onRegenerateToken={onRegenerateToken}
-          onEdit={onEdit}
-          onDelete={onDelete}
+          onSelectProject={props.onSelectProject}
+          onToggleEnabled={props.onToggleEnabled}
+          onRegenerateToken={props.onRegenerateToken}
+          onEdit={props.onEdit}
+          onDelete={props.onDelete}
         />
         <h3 className="m-0 mt-3 font-display text-base font-bold text-ink">{webhook.name}</h3>
         <WebhookUrlBox webhook={webhook} />
         <WebhookMetadataBadges webhook={webhook} />
       </div>
-      <div className="mt-5 flex items-center justify-between border-t border-rule pt-3 text-xs text-ink-3">
-        <div className="flex items-center gap-1.5">
-          <Activity size={ICON_SIZE} />
-          <span>
-            <strong className="font-semibold text-ink">{webhook.triggerCount}</strong>{" "}
-            {webhook.triggerCount === 1 ? "delivery" : "deliveries"}
-          </span>
-        </div>
-        <span>
-          {webhook.lastTriggeredAt ? (
-            <>
-              Last triggered{" "}
-              <time dateTime={webhook.lastTriggeredAt} title={formatFullTimestamp(webhook.lastTriggeredAt)}>
-                {formatTimeAgo(webhook.lastTriggeredAt)}
-              </time>
-            </>
-          ) : (
-            "Never triggered"
-          )}
-        </span>
-      </div>
+      <WebhookCardFooter webhook={webhook} />
     </article>
   );
 }

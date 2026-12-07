@@ -161,8 +161,101 @@ function useOverviewData(props: {
   };
 }
 
+function OverviewCloudflareColumn({
+  projects,
+  tasks,
+  now,
+  t3Connected,
+  conversations,
+  workQueues,
+  data,
+  actions,
+}: {
+  readonly projects: readonly Project[];
+  readonly tasks: readonly Task[];
+  readonly now: Date;
+  readonly t3Connected: boolean | undefined;
+  readonly conversations: OverviewProps["conversations"];
+  readonly workQueues: ReturnType<typeof useOverviewWorkQueues>;
+  readonly data: ReturnType<typeof useOverviewData>;
+  readonly actions: ReturnType<typeof useDashboardRunActions>;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-8">
+      <WorkingNow
+        sessions={data.working}
+        projects={projects}
+        tasks={tasks}
+        now={now}
+        isLoading={data.isLoading}
+        error={data.error}
+        hostErrors={data.hostErrors}
+        onRetry={() => {
+          void data.refreshRuns();
+        }}
+        onDispatchQueuedRun={actions.dispatchQueuedRun}
+        onCancelQueuedRun={actions.cancelQueuedRun}
+        onStopRun={actions.stopRun}
+      />
+      <QueueSummary queues={workQueues} />
+      <DashboardConversations enabled projects={projects} t3Connected={t3Connected} threads={conversations} now={now} />
+    </div>
+  );
+}
+
+function OverviewProjectsBody({
+  props,
+  projects,
+  tasks,
+  now,
+  t3Available,
+  workQueues,
+  data,
+  actions,
+}: {
+  readonly props: OverviewProps;
+  readonly projects: readonly Project[];
+  readonly tasks: readonly Task[];
+  readonly now: Date;
+  readonly t3Available: boolean;
+  readonly workQueues: ReturnType<typeof useOverviewWorkQueues>;
+  readonly data: ReturnType<typeof useOverviewData>;
+  readonly actions: ReturnType<typeof useDashboardRunActions>;
+}) {
+  return (
+    <>
+      <StatusChips needsYou={data.needsYouCounts} working={data.working.length} queues={workQueues} />
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
+        <div className="flex min-w-0 flex-col gap-8">
+          <NeedsYou
+            items={data.attention}
+            stalled={data.stalled}
+            now={now}
+            onArchiveTask={props.onArchiveTask}
+            onApproveTask={props.onApproveTask}
+            onStartT3Thread={actions.startT3Thread}
+          />
+        </div>
+        {t3Available && (
+          <OverviewCloudflareColumn
+            projects={projects}
+            tasks={tasks}
+            now={now}
+            t3Connected={props.t3Connected}
+            conversations={props.conversations}
+            workQueues={workQueues}
+            data={data}
+            actions={actions}
+          />
+        )}
+      </div>
+      <WhereYouLeftOff projects={projects} tasks={tasks} />
+    </>
+  );
+}
+
 export function Overview(props: OverviewProps) {
-  const { mode, projects = [], tasks = [], conversations, queues, now = new Date(), t3Connected } = props;
+  const { mode, projects = [], tasks = [], queues, now = new Date(), t3Connected } = props;
   const t3Available = mode === "cloudflare";
   const connection = useT3Connected(t3Available, t3Connected);
   const workQueues = useOverviewWorkQueues(t3Available, queues);
@@ -192,49 +285,16 @@ export function Overview(props: OverviewProps) {
       {projects.length === 0 ? (
         <NoProjectsSection />
       ) : (
-        <>
-          <StatusChips needsYou={data.needsYouCounts} working={data.working.length} queues={workQueues} />
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
-            <div className="flex min-w-0 flex-col gap-8">
-              <NeedsYou
-                items={data.attention}
-                stalled={data.stalled}
-                now={now}
-                onArchiveTask={props.onArchiveTask}
-                onApproveTask={props.onApproveTask}
-                onStartT3Thread={actions.startT3Thread}
-              />
-            </div>
-            {t3Available && (
-              <div className="flex min-w-0 flex-col gap-8">
-                <WorkingNow
-                  sessions={data.working}
-                  projects={projects}
-                  tasks={tasks}
-                  now={now}
-                  isLoading={data.isLoading}
-                  error={data.error}
-                  hostErrors={data.hostErrors}
-                  onRetry={() => {
-                    void data.refreshRuns();
-                  }}
-                  onDispatchQueuedRun={actions.dispatchQueuedRun}
-                  onCancelQueuedRun={actions.cancelQueuedRun}
-                  onStopRun={actions.stopRun}
-                />
-                <QueueSummary queues={workQueues} />
-                <DashboardConversations
-                  enabled={t3Available}
-                  projects={projects}
-                  t3Connected={t3Connected}
-                  threads={conversations}
-                  now={now}
-                />
-              </div>
-            )}
-          </div>
-          <WhereYouLeftOff projects={projects} tasks={tasks} />
-        </>
+        <OverviewProjectsBody
+          props={props}
+          projects={projects}
+          tasks={tasks}
+          now={now}
+          t3Available={t3Available}
+          workQueues={workQueues}
+          data={data}
+          actions={actions}
+        />
       )}
     </div>
   );

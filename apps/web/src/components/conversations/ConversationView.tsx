@@ -170,30 +170,62 @@ function StopReasonBanner({ reason }: { readonly reason: string | undefined }) {
   );
 }
 
-/**
- * One conversation: header, scrolling messages, and the composer dock. Keyed by thread by the caller,
- * so switching conversations starts with an empty message list and a fresh draft.
- */
-export function ConversationView(props: ConversationViewProps) {
-  const { thread, onThreadUpdated, onMessagesChange } = props;
-  const { messages, isLoading, error: messagesError, reload } = useConversationMessages(thread, onThreadUpdated);
-  const [isRunLogOpen, setIsRunLogOpen] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const link = safeHttpUrl(thread.link);
+function ConversationTopBanners(props: {
+  readonly thread: ProjectT3Thread;
+  readonly isRunLogOpen: boolean;
+  readonly onCloseRunLog: () => void;
+  readonly onThreadUpdated: (thread: ProjectT3Thread) => void;
+  readonly onProjectCreated: ConversationViewProps["onProjectCreated"];
+}) {
+  const { thread } = props;
+  return (
+    <>
+      {props.isRunLogOpen && <ConversationRunLogDrawer thread={thread} onClose={props.onCloseRunLog} />}
+      <ConversationSummary thread={thread} />
+      {thread.projectId === undefined && (
+        <ProjectDraftPanel
+          thread={thread}
+          onThreadUpdated={props.onThreadUpdated}
+          onProjectCreated={props.onProjectCreated}
+        />
+      )}
+      {hasThreadStopReason(thread) && <StopReasonBanner reason={thread.stopReason} />}
+    </>
+  );
+}
 
+function useConversationScrollSync(
+  thread: ConversationViewProps["thread"],
+  messages: ReturnType<typeof useConversationMessages>["messages"],
+  taskCount: number,
+  onMessagesChange: ConversationViewProps["onMessagesChange"],
+) {
+  const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     onMessagesChange?.(thread.id, messages);
   }, [thread.id, messages, onMessagesChange]);
-
   useEffect(() => {
     const element = scrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [messages.length, thread.state, props.tasks.length]);
+  }, [messages.length, thread.state, taskCount]);
+  return scrollRef;
+}
 
+function ConversationHeaderAndBanners({
+  props,
+  link,
+  isRunLogOpen,
+  setIsRunLogOpen,
+}: {
+  readonly props: ConversationViewProps;
+  readonly link: string | undefined;
+  readonly isRunLogOpen: boolean;
+  readonly setIsRunLogOpen: (open: boolean) => void;
+}) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <>
       <ConversationHeader
-        thread={thread}
+        thread={props.thread}
         project={props.project}
         link={link}
         isRailOpen={props.isRailOpen}
@@ -207,23 +239,38 @@ export function ConversationView(props: ConversationViewProps) {
         onDistill={props.onDistill}
         onBack={props.onBack}
       />
-      {isRunLogOpen && (
-        <ConversationRunLogDrawer
-          thread={thread}
-          onClose={() => {
-            setIsRunLogOpen(false);
-          }}
-        />
-      )}
-      <ConversationSummary thread={thread} />
-      {thread.projectId === undefined && (
-        <ProjectDraftPanel
-          thread={thread}
-          onThreadUpdated={onThreadUpdated}
-          onProjectCreated={props.onProjectCreated}
-        />
-      )}
-      {hasThreadStopReason(thread) && <StopReasonBanner reason={thread.stopReason} />}
+      <ConversationTopBanners
+        thread={props.thread}
+        isRunLogOpen={isRunLogOpen}
+        onCloseRunLog={() => {
+          setIsRunLogOpen(false);
+        }}
+        onThreadUpdated={props.onThreadUpdated}
+        onProjectCreated={props.onProjectCreated}
+      />
+    </>
+  );
+}
+
+/**
+ * One conversation: header, scrolling messages, and the composer dock. Keyed by thread by the caller,
+ * so switching conversations starts with an empty message list and a fresh draft.
+ */
+export function ConversationView(props: ConversationViewProps) {
+  const { thread, onThreadUpdated, onMessagesChange } = props;
+  const { messages, isLoading, error: messagesError, reload } = useConversationMessages(thread, onThreadUpdated);
+  const [isRunLogOpen, setIsRunLogOpen] = useState(false);
+  const scrollRef = useConversationScrollSync(thread, messages, props.tasks.length, onMessagesChange);
+  const link = safeHttpUrl(thread.link);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ConversationHeaderAndBanners
+        props={props}
+        link={link}
+        isRunLogOpen={isRunLogOpen}
+        setIsRunLogOpen={setIsRunLogOpen}
+      />
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
         <ConversationMessages
           thread={thread}

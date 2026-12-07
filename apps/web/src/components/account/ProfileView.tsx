@@ -90,6 +90,18 @@ interface MembershipItemProps {
   readonly selectOrg: (slug: string) => void;
 }
 
+function MembershipActionButton({ label, onClick }: { readonly label: string; readonly onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink-2 hover:text-ink"
+    >
+      {label}
+    </button>
+  );
+}
+
 function MembershipItem({ membership, isActive, selectOrg }: MembershipItemProps) {
   const { organisation, role } = membership;
   const openRoute = (name: "org_members" | "org_settings") => {
@@ -114,36 +126,54 @@ function MembershipItem({ membership, isActive, selectOrg }: MembershipItemProps
       </div>
       <div className="flex items-center gap-2">
         {!isActive && (
-          <button
-            type="button"
+          <MembershipActionButton
+            label="Switch to org"
             onClick={() => {
               selectOrg(organisation.slug);
             }}
-            className="rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink-2 hover:text-ink"
-          >
-            Switch to org
-          </button>
+          />
         )}
-        <button
-          type="button"
+        <MembershipActionButton
+          label="Members"
           onClick={() => {
             openRoute("org_members");
           }}
-          className="rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink-2 hover:text-ink"
-        >
-          Members
-        </button>
-        <button
-          type="button"
+        />
+        <MembershipActionButton
+          label="Settings"
           onClick={() => {
             openRoute("org_settings");
           }}
-          className="rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink-2 hover:text-ink"
-        >
-          Settings
-        </button>
+        />
       </div>
     </li>
+  );
+}
+
+function ProfileHeader() {
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 className="m-0 font-display text-2xl font-bold text-ink">Profile</h1>
+        <p className="m-0 mt-1 text-sm text-ink-3">Your account details and organisation memberships.</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Link
+          href={hrefFor({ name: "settings_profile" })}
+          className="inline-flex items-center gap-1.5 rounded-md border border-rule bg-paper-2 px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-paper-3"
+        >
+          <Settings size={14} aria-hidden="true" />
+          Edit profile
+        </Link>
+        <Link
+          href={hrefFor({ name: "settings_security" })}
+          className="inline-flex items-center gap-1.5 rounded-md border border-rule bg-paper-2 px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-paper-3"
+        >
+          <KeyRound size={14} aria-hidden="true" />
+          Sessions & tokens
+        </Link>
+      </div>
+    </div>
   );
 }
 
@@ -152,31 +182,8 @@ export function ProfileView() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="m-0 font-display text-2xl font-bold text-ink">Profile</h1>
-          <p className="m-0 mt-1 text-sm text-ink-3">Your account details and organisation memberships.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={hrefFor({ name: "settings_profile" })}
-            className="inline-flex items-center gap-1.5 rounded-md border border-rule bg-paper-2 px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-paper-3"
-          >
-            <Settings size={14} aria-hidden="true" />
-            Edit profile
-          </Link>
-          <Link
-            href={hrefFor({ name: "settings_security" })}
-            className="inline-flex items-center gap-1.5 rounded-md border border-rule bg-paper-2 px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-paper-3"
-          >
-            <KeyRound size={14} aria-hidden="true" />
-            Sessions & tokens
-          </Link>
-        </div>
-      </div>
-
+      <ProfileHeader />
       <ProfileSummaryCard profile={profile} user={user} />
-
       <section aria-labelledby="profile-orgs-heading" className="rounded-lg border border-rule bg-paper p-6 shadow-xs">
         <h2
           id="profile-orgs-heading"

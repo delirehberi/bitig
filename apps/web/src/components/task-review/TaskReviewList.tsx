@@ -42,19 +42,10 @@ function DraftedTasksHeader({
   );
 }
 
-/**
- * Tasks drafted together (#BIT-275). A single task is just its card; several become one review list
- * where pending tasks start selected and are approved in one step.
- */
-export function TaskReviewList({ tasks, actions, progress }: TaskReviewListProps) {
+function usePendingTaskSelection(tasks: readonly ReviewTask[]) {
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
-  const [first] = tasks;
-  if (!first) return null;
-  if (tasks.length === 1) return <TaskReviewCard task={first} actions={actions} progress={progress} />;
-
   const pending = tasks.filter((task) => task.state === "pending");
   const selected = pending.filter((task) => !unticked.has(task.id)).map((task) => task.id);
-  const isApproveDisabled = selected.length === 0 || selected.some((id) => progress.busyIds.has(id));
 
   function toggle(id: string) {
     setUnticked((previous) => {
@@ -63,6 +54,21 @@ export function TaskReviewList({ tasks, actions, progress }: TaskReviewListProps
       return next;
     });
   }
+
+  return { unticked, pending, selected, toggle };
+}
+
+/**
+ * Tasks drafted together (#BIT-275). A single task is just its card; several become one review list
+ * where pending tasks start selected and are approved in one step.
+ */
+export function TaskReviewList({ tasks, actions, progress }: TaskReviewListProps) {
+  const { unticked, pending, selected, toggle } = usePendingTaskSelection(tasks);
+  const [first] = tasks;
+  if (!first) return null;
+  if (tasks.length === 1) return <TaskReviewCard task={first} actions={actions} progress={progress} />;
+
+  const isApproveDisabled = selected.length === 0 || selected.some((id) => progress.busyIds.has(id));
 
   return (
     <section

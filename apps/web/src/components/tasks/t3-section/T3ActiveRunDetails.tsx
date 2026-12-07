@@ -121,6 +121,38 @@ export function WaitingSubagentBanner({
   );
 }
 
+function PendingQuestionSelect({
+  inputId,
+  options,
+  value,
+  onChange,
+}: {
+  readonly inputId: string;
+  readonly options: NonNullable<T3PendingQuestion["options"]>;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}) {
+  return (
+    <select
+      id={inputId}
+      value={value}
+      onChange={(e) => {
+        onChange(e.target.value);
+      }}
+      required
+      className="rounded-md border border-rule bg-paper px-2.5 py-1.5 text-xs text-ink"
+    >
+      <option value="">Select an answer…</option>
+      {options.map((opt) => (
+        <option key={opt.label} value={opt.label}>
+          {opt.label}
+          {opt.description ? ` — ${opt.description}` : ""}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function PendingQuestionField({
   question,
   value,
@@ -131,31 +163,15 @@ function PendingQuestionField({
   readonly onChange: (value: string) => void;
 }) {
   const inputId = `t3-pending-q-${question.id}`;
-  const hasOptions = Boolean(question.options && question.options.length > 0);
+  const options = question.options && question.options.length > 0 ? question.options : null;
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={inputId} className="text-xs font-medium text-ink">
         {question.header ? `${question.header}: ` : ""}
         {question.question}
       </label>
-      {hasOptions ? (
-        <select
-          id={inputId}
-          value={value}
-          onChange={(e) => {
-            onChange(e.target.value);
-          }}
-          required
-          className="rounded-md border border-rule bg-paper px-2.5 py-1.5 text-xs text-ink"
-        >
-          <option value="">Select an answer…</option>
-          {question.options?.map((opt) => (
-            <option key={opt.label} value={opt.label}>
-              {opt.label}
-              {opt.description ? ` — ${opt.description}` : ""}
-            </option>
-          ))}
-        </select>
+      {options ? (
+        <PendingQuestionSelect inputId={inputId} options={options} value={value} onChange={onChange} />
       ) : (
         <input
           id={inputId}

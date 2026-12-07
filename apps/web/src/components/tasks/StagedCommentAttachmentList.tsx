@@ -69,6 +69,42 @@ export function StagedCommentAttachmentList({
   );
 }
 
+export interface CommentDraftAndFileFieldsProps {
+  readonly inputId: string;
+  readonly labelText: string;
+  readonly draft: string;
+  readonly placeholder: string;
+  readonly textareaClassName: string;
+  readonly fileInputRef: RefObject<HTMLInputElement | null>;
+  readonly onDraftChange: (value: string) => void;
+  readonly onStageFiles: (files: FileList | readonly File[]) => void;
+  readonly onSubmitShortcut: () => void;
+}
+
+function HiddenCommentFileInput({
+  fileInputRef,
+  onStageFiles,
+}: {
+  readonly fileInputRef: RefObject<HTMLInputElement | null>;
+  readonly onStageFiles: (files: FileList | readonly File[]) => void;
+}) {
+  return (
+    <input
+      ref={fileInputRef}
+      type="file"
+      multiple
+      aria-label="Attach files to comment"
+      className="hidden"
+      onChange={(e) => {
+        if (e.target.files) {
+          onStageFiles(e.target.files);
+          e.target.value = "";
+        }
+      }}
+    />
+  );
+}
+
 export function CommentDraftAndFileFields({
   inputId,
   labelText,
@@ -79,32 +115,10 @@ export function CommentDraftAndFileFields({
   onDraftChange,
   onStageFiles,
   onSubmitShortcut,
-}: {
-  readonly inputId: string;
-  readonly labelText: string;
-  readonly draft: string;
-  readonly placeholder: string;
-  readonly textareaClassName: string;
-  readonly fileInputRef: RefObject<HTMLInputElement | null>;
-  readonly onDraftChange: (value: string) => void;
-  readonly onStageFiles: (files: FileList | readonly File[]) => void;
-  readonly onSubmitShortcut: () => void;
-}) {
+}: CommentDraftAndFileFieldsProps) {
   return (
     <>
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        aria-label="Attach files to comment"
-        className="hidden"
-        onChange={(e) => {
-          if (e.target.files) {
-            onStageFiles(e.target.files);
-            e.target.value = "";
-          }
-        }}
-      />
+      <HiddenCommentFileInput fileInputRef={fileInputRef} onStageFiles={onStageFiles} />
       <label htmlFor={inputId} className="sr-only">
         {labelText}
       </label>

@@ -141,15 +141,31 @@ function TasksViewUpperSection(props: {
   );
 }
 
-function TasksViewDialogsBlock({
-  props,
-  c,
-  viewTask,
-}: {
+interface TasksViewDialogsBlockProps {
   readonly props: TasksViewProps;
   readonly c: TasksViewController;
   readonly viewTask: Task | null;
-}) {
+}
+
+function buildDialogCloseHandlers(props: TasksViewProps, c: TasksViewController) {
+  return {
+    onCloseViewTask: () => {
+      props.onViewTaskChange(undefined);
+    },
+    onCloseMerge: () => {
+      c.fb.setMergeSource(null);
+    },
+    onCloseBlocked: () => {
+      c.mut.setBlockedChange(null);
+    },
+    onCloseDelete: () => {
+      c.mut.setDeleteTarget(null);
+    },
+  };
+}
+
+function TasksViewDialogsBlock({ props, c, viewTask }: TasksViewDialogsBlockProps) {
+  const closeHandlers = buildDialogCloseHandlers(props, c);
   return (
     <TasksViewDialogs
       viewTask={viewTask}
@@ -166,9 +182,6 @@ function TasksViewDialogsBlock({
       modalState={c.modal.modalState}
       onCloseModal={c.modal.closeTaskModal}
       onModalSubmit={c.mut.handleModalSubmit}
-      onCloseViewTask={() => {
-        props.onViewTaskChange(undefined);
-      }}
       onOpenEditModal={c.modal.openTaskModal}
       onRequestDelete={c.mut.setDeleteTarget}
       onComplete={c.mut.handleComplete}
@@ -177,19 +190,11 @@ function TasksViewDialogsBlock({
       onApprove={c.mut.handleApprove}
       onMoveToBacklog={c.mut.handleMoveToBacklog}
       mergeSource={c.fb.mergeSource}
-      onCloseMerge={() => {
-        c.fb.setMergeSource(null);
-      }}
       onConfirmMerge={c.fb.mergeFeedback}
       blockedChange={c.mut.blockedChange}
-      onCloseBlocked={() => {
-        c.mut.setBlockedChange(null);
-      }}
       deleteTarget={c.mut.deleteTarget}
-      onCloseDelete={() => {
-        c.mut.setDeleteTarget(null);
-      }}
       onConfirmDelete={props.onDeleteTask}
+      {...closeHandlers}
     />
   );
 }

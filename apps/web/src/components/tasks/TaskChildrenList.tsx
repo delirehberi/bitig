@@ -86,31 +86,18 @@ function computeChildRunBadge(opts: {
   });
 }
 
-function ChildRowChips({
-  status,
-  runBadge,
-  effectiveNow,
+function ChildAttentionChips({
   needsHuman,
   blockedBy,
   isPendingApproval,
 }: {
-  readonly status: TaskStatus;
-  readonly runBadge: RunBadge;
-  readonly effectiveNow: Date;
   readonly needsHuman: string | undefined;
   readonly blockedBy: readonly string[];
   readonly isPendingApproval: boolean;
 }) {
   const needsHumanText = needsHuman ? `Needs you: ${needsHuman}` : "Needs you";
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      <span
-        data-testid="child-status-chip"
-        className={`inline-flex shrink-0 items-center rounded-pill border px-1.5 py-0.5 text-2xs font-semibold ${STATUS_BADGE_CLASSES[status]}`}
-      >
-        {STATUS_LABELS[status]}
-      </span>
-      {runBadge !== undefined && <TaskRunBadge badge={runBadge} now={effectiveNow} />}
+    <>
       {needsHuman !== undefined && (
         <span
           data-testid="child-needs-human-chip"
@@ -141,6 +128,35 @@ function ChildRowChips({
           Awaiting approval
         </span>
       )}
+    </>
+  );
+}
+
+function ChildRowChips({
+  status,
+  runBadge,
+  effectiveNow,
+  needsHuman,
+  blockedBy,
+  isPendingApproval,
+}: {
+  readonly status: TaskStatus;
+  readonly runBadge: RunBadge;
+  readonly effectiveNow: Date;
+  readonly needsHuman: string | undefined;
+  readonly blockedBy: readonly string[];
+  readonly isPendingApproval: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <span
+        data-testid="child-status-chip"
+        className={`inline-flex shrink-0 items-center rounded-pill border px-1.5 py-0.5 text-2xs font-semibold ${STATUS_BADGE_CLASSES[status]}`}
+      >
+        {STATUS_LABELS[status]}
+      </span>
+      {runBadge !== undefined && <TaskRunBadge badge={runBadge} now={effectiveNow} />}
+      <ChildAttentionChips needsHuman={needsHuman} blockedBy={blockedBy} isPendingApproval={isPendingApproval} />
     </div>
   );
 }

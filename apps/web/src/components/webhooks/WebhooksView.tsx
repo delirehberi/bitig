@@ -1,17 +1,10 @@
-import {
-  WEBHOOK_PROVIDERS,
-  type CreateWebhookInput,
-  type Project,
-  type UpdateWebhookInput,
-  type Webhook,
-  type WebhookProvider,
-} from "@bitig/core";
-import { Plus, Search, Webhook as WebhookIcon } from "lucide-react";
+import type { CreateWebhookInput, Project, UpdateWebhookInput, Webhook, WebhookProvider } from "@bitig/core";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { DeleteWebhookDialog } from "./DeleteWebhookDialog";
-import { WEBHOOK_PROVIDER_LABELS } from "./webhook-constants";
 import { WebhookCard } from "./WebhookCard";
 import { WebhookModal } from "./WebhookModal";
+import { WebhooksEmptyState, WebhooksFilterBar } from "./WebhooksFilterAndEmpty";
 
 interface WebhooksViewProps {
   readonly webhooks: Webhook[];
@@ -45,109 +38,6 @@ function filterWebhooksList(options: {
     const projectName = projectMap.get(w.projectId)?.name.toLowerCase() ?? "";
     return w.name.toLowerCase().includes(q) || w.provider.toLowerCase().includes(q) || projectName.includes(q);
   });
-}
-
-interface FilterBarProps {
-  readonly totalCount: number;
-  readonly activeProjects: readonly Project[];
-  readonly selectedProjectId: string | undefined;
-  readonly providerFilter: WebhookProvider | "";
-  readonly onSelectProjectFilter: (projectId: string | undefined) => void;
-  readonly onProviderChange: (provider: WebhookProvider | "") => void;
-}
-
-function WebhooksFilterBar(props: FilterBarProps) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rule bg-paper p-3 shadow-xs">
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-xs font-semibold text-ink-2">
-          <span>Project:</span>
-          <select
-            value={props.selectedProjectId ?? ""}
-            onChange={(e) => {
-              props.onSelectProjectFilter(e.target.value || undefined);
-            }}
-            className="rounded-md border border-rule bg-paper-2 px-3 py-1.5 text-xs text-ink focus-visible:outline-focus"
-          >
-            <option value="">All Projects ({props.totalCount})</option>
-            {props.activeProjects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 text-xs font-semibold text-ink-2">
-          <span>Provider:</span>
-          <select
-            value={props.providerFilter}
-            onChange={(e) => {
-              props.onProviderChange(e.target.value as WebhookProvider | "");
-            }}
-            className="rounded-md border border-rule bg-paper-2 px-3 py-1.5 text-xs text-ink focus-visible:outline-focus"
-          >
-            <option value="">All Providers</option>
-            {WEBHOOK_PROVIDERS.map((p) => (
-              <option key={p} value={p}>
-                {WEBHOOK_PROVIDER_LABELS[p]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-    </div>
-  );
-}
-
-function emptyWebhooksDescription(searchQuery: string, hasActiveFilters: boolean, hasProjects: boolean): string {
-  if (searchQuery) return `No webhooks matched "${searchQuery}". Try a different search term.`;
-  if (hasActiveFilters) return "No webhooks matched the selected filters.";
-  if (!hasProjects) return "Create a project first so you can attach incoming webhooks to it.";
-  return "Create an incoming webhook to automatically turn Sentry, Jira, or GitHub events into tasks.";
-}
-
-interface EmptyStateProps {
-  readonly searchQuery: string;
-  readonly hasActiveFilters: boolean;
-  readonly hasDropdownFilters: boolean;
-  readonly hasProjects: boolean;
-  readonly onCreateFirst: () => void;
-  readonly onClearFilters: () => void;
-}
-
-function WebhooksEmptyState(props: EmptyStateProps) {
-  return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-rule bg-paper-2 p-12 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-paper text-ink-3">
-        {props.hasActiveFilters ? <Search size={24} /> : <WebhookIcon size={24} />}
-      </div>
-      <h3 className="m-0 mt-4 font-display text-base font-bold text-ink">
-        {props.hasActiveFilters ? "No matching webhooks found" : "No webhooks yet"}
-      </h3>
-      <p className="m-0 mt-1 max-w-sm text-xs text-ink-2">
-        {emptyWebhooksDescription(props.searchQuery, props.hasActiveFilters, props.hasProjects)}
-      </p>
-      {!props.hasActiveFilters && props.hasProjects && (
-        <button
-          type="button"
-          onClick={props.onCreateFirst}
-          className="mt-5 inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-paper hover:opacity-90 focus-visible:outline-focus"
-        >
-          <Plus size={ICON_SIZE} />
-          Create your first webhook
-        </button>
-      )}
-      {props.hasDropdownFilters && (
-        <button
-          type="button"
-          onClick={props.onClearFilters}
-          className="mt-4 inline-flex items-center gap-2 rounded-md border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink focus-visible:outline-focus"
-        >
-          Clear filters
-        </button>
-      )}
-    </div>
-  );
 }
 
 interface GridProps {
@@ -219,104 +109,201 @@ function WebhooksPageHeader({ disableNew, onNew }: { readonly disableNew: boolea
   );
 }
 
-export function WebhooksView(props: WebhooksViewProps) {
-  const { webhooks, projects, isLoading, error, selectedProjectId, searchQuery } = props;
+interface WebhooksMainContentProps {
+  readonly isLoading: boolean;
+  readonly filtered: readonly Webhook[];
+  readonly projectMap: ReadonlyMap<string, Project>;
+  readonly selectedProjectId: string | undefined;
+  readonly searchQuery: string;
+  readonly hasDropdownFilters: boolean;
+  readonly hasProjects: boolean;
+  readonly openModal: (w: Webhook | null) => void;
+  readonly onClearFilters: () => void;
+  readonly onDelete: (w: Webhook) => void;
+  readonly onUpdateWebhook: (id: string, patch: UpdateWebhookInput) => Promise<Webhook>;
+  readonly onOpenProjectTasks: (projectId: string) => void;
+}
+
+function WebhooksMainContent(props: WebhooksMainContentProps) {
+  if (props.isLoading) {
+    return (
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="h-44 animate-pulse rounded-lg border border-rule bg-paper-2" />
+        ))}
+      </div>
+    );
+  }
+  if (props.filtered.length === 0) {
+    return (
+      <WebhooksEmptyState
+        searchQuery={props.searchQuery}
+        hasActiveFilters={props.hasDropdownFilters || Boolean(props.searchQuery)}
+        hasDropdownFilters={props.hasDropdownFilters}
+        hasProjects={props.hasProjects}
+        onCreateFirst={() => {
+          props.openModal(null);
+        }}
+        onClearFilters={props.onClearFilters}
+      />
+    );
+  }
+  return (
+    <WebhooksGrid
+      webhooks={props.filtered}
+      projectMap={props.projectMap}
+      showProjectBadge={!props.selectedProjectId}
+      onEdit={props.openModal}
+      onDelete={props.onDelete}
+      onUpdateWebhook={props.onUpdateWebhook}
+      onOpenProjectTasks={props.onOpenProjectTasks}
+    />
+  );
+}
+
+function useWebhooksController(props: WebhooksViewProps) {
   const [providerFilter, setProviderFilter] = useState<WebhookProvider | "">("");
-  const [modalState, setModalState] = useState<{ isOpen: boolean; webhook: Webhook | null; openKey: number }>({
-    isOpen: false,
-    webhook: null,
-    openKey: 0,
-  });
+  const [modalState, setModalState] = useState({ isOpen: false, webhook: null as Webhook | null, openKey: 0 });
   const [deleteTarget, setDeleteTarget] = useState<Webhook | null>(null);
 
-  const activeProjects = projects.filter((p) => !p.archived);
-  const projectMap = new Map(projects.map((p) => [p.id, p]));
-  const hasDropdownFilters = Boolean(selectedProjectId) || Boolean(providerFilter);
-  const filtered = filterWebhooksList({ webhooks, selectedProjectId, providerFilter, searchQuery, projectMap });
   const openModal = (webhook: Webhook | null) => {
     setModalState((prev) => ({ isOpen: true, webhook, openKey: prev.openKey + 1 }));
   };
-
+  const closeModal = () => {
+    setModalState((prev) => ({ ...prev, isOpen: false, webhook: null }));
+  };
   async function handleModalSubmit(input: CreateWebhookInput) {
     if (!modalState.webhook) await props.onCreateWebhook(input);
     else await props.onUpdateWebhook(modalState.webhook.id, toWebhookUpdatePatch(input));
   }
 
+  return {
+    providerFilter,
+    setProviderFilter,
+    modalState,
+    deleteTarget,
+    setDeleteTarget,
+    openModal,
+    closeModal,
+    handleModalSubmit,
+  };
+}
+
+function WebhooksDialogs(props: {
+  readonly ctrl: ReturnType<typeof useWebhooksController>;
+  readonly activeProjects: Project[];
+  readonly selectedProjectId: string | undefined;
+  readonly onDeleteWebhook: WebhooksViewProps["onDeleteWebhook"];
+}) {
+  const { ctrl } = props;
   return (
-    <div className="flex flex-col gap-6">
+    <>
+      <WebhookModal
+        key={`${ctrl.modalState.webhook?.id ?? "new"}-${String(ctrl.modalState.openKey)}`}
+        isOpen={ctrl.modalState.isOpen}
+        webhook={ctrl.modalState.webhook}
+        projects={props.activeProjects}
+        defaultProjectId={props.selectedProjectId}
+        onClose={ctrl.closeModal}
+        onSubmit={ctrl.handleModalSubmit}
+      />
+      <DeleteWebhookDialog
+        isOpen={Boolean(ctrl.deleteTarget)}
+        webhook={ctrl.deleteTarget}
+        onClose={() => {
+          ctrl.setDeleteTarget(null);
+        }}
+        onConfirm={props.onDeleteWebhook}
+      />
+    </>
+  );
+}
+
+function WebhooksTopSection({
+  props,
+  ctrl,
+  activeProjects,
+  hasDropdownFilters,
+}: {
+  readonly props: WebhooksViewProps;
+  readonly ctrl: ReturnType<typeof useWebhooksController>;
+  readonly activeProjects: Project[];
+  readonly hasDropdownFilters: boolean;
+}) {
+  return (
+    <>
       <WebhooksPageHeader
         disableNew={activeProjects.length === 0}
         onNew={() => {
-          openModal(null);
+          ctrl.openModal(null);
         }}
       />
-      {(webhooks.length > 0 || hasDropdownFilters) && (
+      {(props.webhooks.length > 0 || hasDropdownFilters) && (
         <WebhooksFilterBar
-          totalCount={webhooks.length}
+          totalCount={props.webhooks.length}
           activeProjects={activeProjects}
-          selectedProjectId={selectedProjectId}
-          providerFilter={providerFilter}
+          selectedProjectId={props.selectedProjectId}
+          providerFilter={ctrl.providerFilter}
           onSelectProjectFilter={props.onSelectProjectFilter}
-          onProviderChange={setProviderFilter}
+          onProviderChange={ctrl.setProviderFilter}
         />
       )}
-      {error && (
+      {props.error && (
         <div
           role="alert"
           className="rounded-md border border-danger/30 bg-danger-soft p-4 text-sm font-medium text-danger"
         >
-          {error}
+          {props.error}
         </div>
       )}
-      {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-44 animate-pulse rounded-lg border border-rule bg-paper-2" />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <WebhooksEmptyState
-          searchQuery={searchQuery}
-          hasActiveFilters={hasDropdownFilters || Boolean(searchQuery)}
-          hasDropdownFilters={hasDropdownFilters}
-          hasProjects={activeProjects.length > 0}
-          onCreateFirst={() => {
-            openModal(null);
-          }}
-          onClearFilters={() => {
-            props.onSelectProjectFilter(undefined);
-            setProviderFilter("");
-          }}
-        />
-      ) : (
-        <WebhooksGrid
-          webhooks={filtered}
-          projectMap={projectMap}
-          showProjectBadge={!selectedProjectId}
-          onEdit={openModal}
-          onDelete={setDeleteTarget}
-          onUpdateWebhook={props.onUpdateWebhook}
-          onOpenProjectTasks={props.onOpenProjectTasks}
-        />
-      )}
-      <WebhookModal
-        key={`${modalState.webhook?.id ?? "new"}-${String(modalState.openKey)}`}
-        isOpen={modalState.isOpen}
-        webhook={modalState.webhook}
-        projects={activeProjects}
-        defaultProjectId={selectedProjectId}
-        onClose={() => {
-          setModalState((prev) => ({ ...prev, isOpen: false, webhook: null }));
-        }}
-        onSubmit={handleModalSubmit}
+    </>
+  );
+}
+
+export function WebhooksView(props: WebhooksViewProps) {
+  const { webhooks, projects, isLoading, selectedProjectId, searchQuery } = props;
+  const ctrl = useWebhooksController(props);
+  const activeProjects = projects.filter((p) => !p.archived);
+  const projectMap = new Map(projects.map((p) => [p.id, p]));
+  const hasDropdownFilters = Boolean(selectedProjectId) || Boolean(ctrl.providerFilter);
+  const filtered = filterWebhooksList({
+    webhooks,
+    selectedProjectId,
+    providerFilter: ctrl.providerFilter,
+    searchQuery,
+    projectMap,
+  });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <WebhooksTopSection
+        props={props}
+        ctrl={ctrl}
+        activeProjects={activeProjects}
+        hasDropdownFilters={hasDropdownFilters}
       />
-      <DeleteWebhookDialog
-        isOpen={Boolean(deleteTarget)}
-        webhook={deleteTarget}
-        onClose={() => {
-          setDeleteTarget(null);
+      <WebhooksMainContent
+        isLoading={isLoading}
+        filtered={filtered}
+        projectMap={projectMap}
+        selectedProjectId={selectedProjectId}
+        searchQuery={searchQuery}
+        hasDropdownFilters={hasDropdownFilters}
+        hasProjects={activeProjects.length > 0}
+        openModal={ctrl.openModal}
+        onClearFilters={() => {
+          props.onSelectProjectFilter(undefined);
+          ctrl.setProviderFilter("");
         }}
-        onConfirm={props.onDeleteWebhook}
+        onDelete={ctrl.setDeleteTarget}
+        onUpdateWebhook={props.onUpdateWebhook}
+        onOpenProjectTasks={props.onOpenProjectTasks}
+      />
+      <WebhooksDialogs
+        ctrl={ctrl}
+        activeProjects={activeProjects}
+        selectedProjectId={selectedProjectId}
+        onDeleteWebhook={props.onDeleteWebhook}
       />
     </div>
   );
