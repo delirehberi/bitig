@@ -87,19 +87,55 @@ const MIGRATIONS: readonly string[] = [
   m0041,
 ];
 
+/** Runs a migration-style SQL script one statement at a time. */
+export async function runStatements(db: D1Database, script: string): Promise<void> {
+  const statements = script
+    .split("--> statement-breakpoint")
+    .map((statement) => statement.trim())
+    .filter((statement) => statement.length > 0);
+  for (const statement of statements) {
+    await db.prepare(statement).run();
+  }
+}
+
 /** Applies all migrations once per isolated test storage; a no-op when the schema is already there. */
 export async function applyD1Migrations(db: D1Database): Promise<void> {
   const existing = await db
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'model_levels'")
     .first<{ name: string }>();
   if (existing) return;
-  for (const migration of MIGRATIONS) {
-    const statements = migration
-      .split("--> statement-breakpoint")
-      .map((statement) => statement.trim())
-      .filter((statement) => statement.length > 0);
-    for (const statement of statements) {
-      await db.prepare(statement).run();
-    }
+  for (const migration of MIGRATIONS) await runStatements(db, migration);
+}
+
+const USER_TABLES =
+  "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'";
+
+/** Table names ordered so that every table is dropped before the tables its foreign keys point at. */
+async function tablesInDropOrder(db: D1Database): Promise<string[]> {
+  const { results: tables } = await db.prepare(USER_TABLES).all<{ name: string }>();
+  const { results: references } = await db
+    .prepare(`SELECT t.name AS child, f."table" AS parent FROM (${USER_TABLES}) t, pragma_foreign_key_list(t.name) f`)
+    .all<{ child: string; parent: string }>();
+  const remaining = new Set(tables.map((table) => table.name));
+  const ordered: string[] = [];
+  while (remaining.size > 0) {
+    const free = [...remaining].filter(
+      (name) => !references.some((ref) => ref.parent === name && ref.child !== name && remaining.has(ref.child)),
+    );
+    if (free.length === 0) throw new Error(`Foreign key cycle among ${[...remaining].join(", ")}`);
+    for (const name of free) remaining.delete(name);
+    ordered.push(...free);
   }
+  return ordered;
+}
+
+export async function dropAllTables(db: D1Database): Promise<void> {
+  const tables = await tablesInDropOrder(db);
+  if (tables.length > 0) await db.batch(tables.map((name) => db.prepare(`DROP TABLE \`${name}\``)));
+}
+
+/** Drops every table and re-applies the migrations, so a test starts from an empty database. */
+export async function resetD1Schema(db: D1Database): Promise<void> {
+  await dropAllTables(db);
+  await applyD1Migrations(db);
 }

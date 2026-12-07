@@ -4,168 +4,11 @@ import type { Comment, Organisation, Project, Task, User } from "@bitig/core";
 import { createApp } from "../src/index";
 import { FakeMailer } from "../src/mailer";
 import { TEST_AUTH_HEADER, TEST_BOOTSTRAP_EMAIL } from "./constants";
+import { dropAllTables, resetD1Schema, runStatements } from "./helpers/d1-migrations";
+import legacySchema from "./helpers/legacy-single-user-schema.sql?raw";
+import legacyUpgrade from "./helpers/legacy-single-user-upgrade.sql?raw";
 
 const BASE_URL = "https://bitig.test";
-
-const STATEMENTS = [
-  "DROP TABLE IF EXISTS `feedback_entries`",
-  "DROP TABLE IF EXISTS `feedback_forms`",
-  "DROP TABLE IF EXISTS `webhooks`",
-  "DROP TABLE IF EXISTS `attachments`",
-  "DROP TABLE IF EXISTS `checkpoints`",
-  "DROP TABLE IF EXISTS `comments`",
-  "DROP TABLE IF EXISTS `tasks`",
-  "DROP TABLE IF EXISTS `projects`",
-  "DROP TABLE IF EXISTS `invitations`",
-  "DROP TABLE IF EXISTS `access_tokens`",
-  "DROP TABLE IF EXISTS `auth_codes`",
-  "DROP TABLE IF EXISTS `sessions`",
-  "DROP TABLE IF EXISTS `memberships`",
-  "DROP TABLE IF EXISTS `organisations`",
-  "DROP TABLE IF EXISTS `users`",
-  `CREATE TABLE \`projects\` (
-    \`id\` text PRIMARY KEY NOT NULL,
-    \`org_id\` text DEFAULT '01a10000-0000-7000-8000-000000000001' NOT NULL,
-    \`name\` text NOT NULL,
-    \`description\` text DEFAULT '' NOT NULL,
-    \`kind\` text DEFAULT 'hobby' NOT NULL,
-    \`resources\` text,
-    \`key\` text,
-    \`archived\` integer,
-    \`run_notification_level\` text,
-    \`created_at\` integer NOT NULL,
-    \`updated_at\` integer NOT NULL
-  )`,
-  `CREATE TABLE \`tasks\` (
-    \`id\` text PRIMARY KEY NOT NULL,
-    \`project_id\` text NOT NULL,
-    \`title\` text NOT NULL,
-    \`description\` text DEFAULT '' NOT NULL,
-    \`status\` text DEFAULT 'todo' NOT NULL,
-    \`is_public\` integer DEFAULT 0 NOT NULL,
-    \`due_date\` text,
-    \`priority\` text,\`labels\` text,
-    \`order\` real,
-    \`checklist\` text,
-    \`needs_human\` text,
-    \`pending_approval\` integer,
-    \`depends_on\` text,
-    \`run_notification_level\` text,
-    \`source_thread_id\` text,
-    \`parent_id\` text,
-    \`number\` integer,
-    \`started_at\` integer,
-    \`completed_at\` integer,
-    \`created_by\` text,
-    \`started_by\` text,
-    \`completed_by\` text,
-    \`updated_by\` text,
-    \`activity\` text,
-    \`created_at\` integer NOT NULL,
-    \`updated_at\` integer NOT NULL,
-    FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`) ON UPDATE no action ON DELETE cascade
-  )`,
-  `CREATE TABLE \`comments\` (
-    \`id\` text PRIMARY KEY NOT NULL,
-    \`task_id\` text NOT NULL,
-    \`body\` text NOT NULL,
-    \`author_type\` text NOT NULL,
-    \`author\` text,
-    \`author_id\` text,
-    \`author_avatar_url\` text,
-    \`created_at\` integer NOT NULL,
-    FOREIGN KEY (\`task_id\`) REFERENCES \`tasks\`(\`id\`) ON UPDATE no action ON DELETE cascade
-  )`,
-  `CREATE TABLE \`attachments\` (
-    \`id\` text PRIMARY KEY NOT NULL,
-    \`task_id\` text NOT NULL,
-    \`name\` text NOT NULL,
-    \`mime_type\` text NOT NULL,
-    \`size\` integer NOT NULL,
-    \`created_at\` integer NOT NULL,
-    \`created_by\` text,
-    FOREIGN KEY (\`task_id\`) REFERENCES \`tasks\`(\`id\`) ON UPDATE no action ON DELETE cascade
-  )`,
-  `CREATE TABLE \`checkpoints\` (
-    \`id\` text PRIMARY KEY NOT NULL,
-    \`task_id\` text NOT NULL,
-    \`step_index\` integer NOT NULL,
-    \`status\` text NOT NULL,
-    \`state_snapshot\` text NOT NULL,
-    \`created_at\` integer NOT NULL,
-    \`created_by\` text,
-    FOREIGN KEY (\`task_id\`) REFERENCES \`tasks\`(\`id\`) ON UPDATE no action ON DELETE cascade
-  )`,
-  `CREATE TABLE \`webhooks\` (
-    \`id\` text PRIMARY KEY NOT NULL,
-    \`project_id\` text NOT NULL,
-    \`name\` text NOT NULL,
-    \`source\` text NOT NULL,
-    \`token\` text NOT NULL,
-    \`secret\` text,
-    \`enabled\` integer DEFAULT 1 NOT NULL,
-    \`default_status\` text DEFAULT 'todo' NOT NULL,
-    \`default_priority\` text,
-    \`default_labels\` text,
-    \`trigger_count\` integer DEFAULT 0 NOT NULL,
-    \`last_triggered_at\` integer,
-    \`created_at\` integer NOT NULL,
-    \`updated_at\` integer NOT NULL,
-    FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`) ON UPDATE no action ON DELETE cascade
-  )`,
-  `CREATE TABLE \`feedback_forms\` (
-    \`id\` text PRIMARY KEY NOT NULL,
-    \`org_id\` text DEFAULT '01a10000-0000-7000-8000-000000000001' NOT NULL,
-    \`project_id\` text NOT NULL,
-    \`public_id\` text NOT NULL,
-    \`name\` text NOT NULL,
-    \`title\` text NOT NULL,
-    \`intro\` text DEFAULT '' NOT NULL,
-    \`enabled\` integer DEFAULT 1 NOT NULL,
-    \`fields\` text NOT NULL,
-    \`allowed_origins\` text NOT NULL,
-    \`turnstile\` integer DEFAULT 1 NOT NULL,
-    \`default_labels\` text,
-    \`default_priority\` text,
-    \`thank_you_text\` text DEFAULT 'Thank you for your feedback.' NOT NULL,
-    \`accent_color\` text,
-    \`banned_words\` text,
-    \`submission_count\` integer DEFAULT 0 NOT NULL,
-    \`last_submitted_at\` integer,
-    \`created_by\` text,
-    \`created_at\` integer NOT NULL,
-    \`updated_at\` integer NOT NULL,
-    FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`) ON UPDATE no action ON DELETE cascade
-  )`,
-  "CREATE UNIQUE INDEX `feedback_forms_public_id_unique` ON `feedback_forms` (`public_id`)",
-  "CREATE INDEX `feedback_forms_org_id_idx` ON `feedback_forms` (`org_id`)",
-  "CREATE INDEX `feedback_forms_project_id_idx` ON `feedback_forms` (`project_id`)",
-  `CREATE TABLE \`feedback_entries\` (
-    \`id\` text PRIMARY KEY NOT NULL,
-    \`task_id\` text,
-    \`form_id\` text NOT NULL,
-    \`org_id\` text DEFAULT '01a10000-0000-7000-8000-000000000001' NOT NULL,
-    \`project_id\` text NOT NULL,
-    \`outcome\` text DEFAULT 'pending' NOT NULL,
-    \`category\` text,
-    \`submitter_email\` text,
-    \`submitter_name\` text,
-    \`page_url\` text,
-    \`ip_hash\` text,
-    \`body_hash\` text,
-    \`user_agent\` text,
-    \`spam_score\` integer DEFAULT 0 NOT NULL,
-    \`reviewed_by\` text,
-    \`reviewed_at\` integer,
-    \`created_at\` integer NOT NULL,
-    FOREIGN KEY (\`task_id\`) REFERENCES \`tasks\`(\`id\`) ON UPDATE no action ON DELETE set null,
-    FOREIGN KEY (\`form_id\`) REFERENCES \`feedback_forms\`(\`id\`) ON UPDATE no action ON DELETE cascade,
-    FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`) ON UPDATE no action ON DELETE cascade
-  )`,
-  "CREATE INDEX `feedback_entries_form_outcome_idx` ON `feedback_entries` (`form_id`, `outcome`)",
-  "CREATE INDEX `feedback_entries_task_id_idx` ON `feedback_entries` (`task_id`)",
-  "CREATE INDEX `feedback_entries_duplicate_idx` ON `feedback_entries` (`form_id`, `ip_hash`, `body_hash`, `created_at`)",
-];
 
 let ipCounter = 0;
 function uniqueIp(): string {
@@ -184,7 +27,7 @@ describe("multi-user organisations, permissions, tokens, invitations, profile an
   beforeEach(async () => {
     mailer = new FakeMailer();
     app = createApp({ mailer });
-    await env.DB.batch(STATEMENTS.map((sql) => env.DB.prepare(sql)));
+    await resetD1Schema(env.DB);
   });
 
   function req(
@@ -599,138 +442,8 @@ describe("multi-user organisations, permissions, tokens, invitations, profile an
 
   it("migrates an existing single-user D1 schema in-place into Default Organisation without losing any data", async () => {
     // 1. Simulate the pre-0020 single-user schema (no org_id on projects, no author_id on comments)
-    await env.DB.batch([
-      env.DB.prepare("DROP TABLE IF EXISTS `feedback_entries`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `feedback_forms`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `t3_oauth_states`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `t3_connections`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `mcp_tokens`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `webhooks`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `attachments`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `checkpoints`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `comments`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `tasks`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `projects`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `invitations`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `access_tokens`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `auth_codes`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `sessions`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `memberships`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `organisations`"),
-      env.DB.prepare("DROP TABLE IF EXISTS `users`"),
-      env.DB.prepare("CREATE TABLE `attachments` (`id` text PRIMARY KEY NOT NULL, `task_id` text NOT NULL, `name` text NOT NULL, `mime_type` text NOT NULL, `size` integer NOT NULL, `created_at` integer NOT NULL, `created_by` text)"),
-      env.DB.prepare(`CREATE TABLE \`projects\` (
-        \`id\` text PRIMARY KEY NOT NULL,
-        \`name\` text NOT NULL,
-        \`description\` text DEFAULT '' NOT NULL,
-        \`kind\` text DEFAULT 'hobby' NOT NULL,
-        \`resources\` text,
-        \`key\` text,
-        \`archived\` integer,
-        \`run_notification_level\` text,
-        \`created_at\` integer NOT NULL,
-        \`updated_at\` integer NOT NULL
-      )`),
-      env.DB.prepare(`CREATE TABLE \`tasks\` (
-        \`id\` text PRIMARY KEY NOT NULL,
-        \`project_id\` text NOT NULL,
-        \`title\` text NOT NULL,
-        \`description\` text DEFAULT '' NOT NULL,
-        \`status\` text DEFAULT 'todo' NOT NULL,
-        \`is_public\` integer DEFAULT 0 NOT NULL,
-        \`due_date\` text,
-        \`priority\` text,
-        \`labels\` text,
-        \`order\` real,
-        \`checklist\` text,
-        \`needs_human\` text,
-        \`pending_approval\` integer,
-        \`depends_on\` text,
-        \`run_notification_level\` text,
-        \`source_thread_id\` text,
-        \`parent_id\` text,
-        \`number\` integer,
-        \`started_at\` integer,
-        \`completed_at\` integer,
-        \`created_by\` text,
-        \`started_by\` text,
-        \`completed_by\` text,
-        \`updated_by\` text,
-        \`activity\` text,
-        \`created_at\` integer NOT NULL,
-        \`updated_at\` integer NOT NULL,
-        FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`) ON UPDATE no action ON DELETE cascade
-      )`),
-      env.DB.prepare(`CREATE TABLE \`comments\` (
-        \`id\` text PRIMARY KEY NOT NULL,
-        \`task_id\` text NOT NULL,
-        \`body\` text NOT NULL,
-        \`author_type\` text NOT NULL,
-        \`author\` text,
-        \`created_at\` integer NOT NULL,
-        FOREIGN KEY (\`task_id\`) REFERENCES \`tasks\`(\`id\`) ON UPDATE no action ON DELETE cascade
-      )`),
-      env.DB.prepare(`CREATE TABLE \`checkpoints\` (
-        \`id\` text PRIMARY KEY NOT NULL,
-        \`task_id\` text NOT NULL,
-        \`step_index\` integer NOT NULL,
-        \`status\` text NOT NULL,
-        \`state_snapshot\` text NOT NULL,
-        \`created_at\` integer NOT NULL,
-        \`created_by\` text,
-        FOREIGN KEY (\`task_id\`) REFERENCES \`tasks\`(\`id\`) ON UPDATE no action ON DELETE cascade
-      )`),
-      env.DB.prepare(`CREATE TABLE \`webhooks\` (
-        \`id\` text PRIMARY KEY NOT NULL,
-        \`project_id\` text NOT NULL,
-        \`name\` text NOT NULL,
-        \`source\` text NOT NULL,
-        \`token\` text NOT NULL,
-        \`secret\` text,
-        \`enabled\` integer DEFAULT 1 NOT NULL,
-        \`default_status\` text DEFAULT 'todo' NOT NULL,
-        \`default_priority\` text,
-        \`default_labels\` text,
-        \`trigger_count\` integer DEFAULT 0 NOT NULL,
-        \`last_triggered_at\` integer,
-        \`created_at\` integer NOT NULL,
-        \`updated_at\` integer NOT NULL,
-        FOREIGN KEY (\`project_id\`) REFERENCES \`projects\`(\`id\`) ON UPDATE no action ON DELETE cascade
-      )`),
-      env.DB.prepare(`CREATE TABLE \`t3_connections\` (
-        \`id\` text PRIMARY KEY NOT NULL,
-        \`mcp_url\` text NOT NULL,
-        \`issuer\` text NOT NULL,
-        \`client_id\` text NOT NULL,
-        \`encrypted_access_token\` text NOT NULL,
-        \`token_iv\` text NOT NULL,
-        \`scope\` text NOT NULL,
-        \`expires_at\` integer NOT NULL,
-        \`connected_at\` integer NOT NULL,
-        \`updated_at\` integer NOT NULL,
-        \`max_parallel_runs\` integer
-      )`),
-      env.DB.prepare(`CREATE TABLE \`t3_oauth_states\` (
-        \`state\` text PRIMARY KEY NOT NULL,
-        \`mcp_url\` text NOT NULL,
-        \`issuer\` text NOT NULL,
-        \`token_endpoint\` text NOT NULL,
-        \`client_id\` text NOT NULL,
-        \`code_verifier\` text NOT NULL,
-        \`redirect_uri\` text NOT NULL,
-        \`created_at\` integer NOT NULL,
-        \`expires_at\` integer NOT NULL
-      )`),
-      env.DB.prepare(`CREATE TABLE \`mcp_tokens\` (
-        \`id\` text PRIMARY KEY NOT NULL,
-        \`label\` text NOT NULL,
-        \`transport\` text NOT NULL,
-        \`digest\` text NOT NULL UNIQUE,
-        \`created_at\` text NOT NULL,
-        \`expires_at\` text,
-        \`revoked_at\` text
-      )`),
-    ]);
+    await dropAllTables(env.DB);
+    await runStatements(env.DB, legacySchema);
 
     const legacyProjectId = "01a14ecf-281e-7436-8c52-a524c5fabc2f";
     const legacyTaskId = "01a15b6b-1111-7000-8000-000000000041";
@@ -759,38 +472,7 @@ describe("multi-user organisations, permissions, tokens, invitations, profile an
 
     // 2. Apply the 0020_multi_user.sql migration statements in-place
     await req("/api/auth/code", { method: "POST", bodyJson: { email: TEST_BOOTSTRAP_EMAIL } });
-    await env.DB.batch([
-      env.DB.prepare(
-        "ALTER TABLE `projects` ADD `org_id` text DEFAULT '01a10000-0000-7000-8000-000000000001' NOT NULL",
-      ),
-      env.DB.prepare("CREATE INDEX IF NOT EXISTS `projects_org_id_idx` ON `projects` (`org_id`)"),
-      env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS `projects_org_key_unique` ON `projects` (`org_id`,`key`)"),
-      env.DB.prepare("ALTER TABLE `comments` ADD `author_id` text"),
-      env.DB.prepare("ALTER TABLE `comments` ADD `author_avatar_url` text"),
-      env.DB.prepare(
-        "ALTER TABLE `t3_connections` ADD `org_id` text DEFAULT '01a10000-0000-7000-8000-000000000001' NOT NULL",
-      ),
-      env.DB.prepare("ALTER TABLE `t3_connections` ADD `label` text"),
-      env.DB.prepare("ALTER TABLE `t3_connections` ADD `kind` text DEFAULT 'user' NOT NULL"),
-      env.DB.prepare("ALTER TABLE `t3_connections` ADD `projects_root` text DEFAULT '~/www' NOT NULL"),
-      env.DB.prepare(
-        "CREATE INDEX IF NOT EXISTS `t3_connections_org_id_idx` ON `t3_connections` (`org_id`)",
-      ),
-      env.DB.prepare(
-        "CREATE UNIQUE INDEX IF NOT EXISTS `t3_connections_org_mcp_url_unique` ON `t3_connections` (`org_id`, `mcp_url`)",
-      ),
-      env.DB.prepare(
-        "ALTER TABLE `t3_oauth_states` ADD `org_id` text DEFAULT '01a10000-0000-7000-8000-000000000001' NOT NULL",
-      ),
-      env.DB.prepare("ALTER TABLE `t3_oauth_states` ADD `host_id` text"),
-      env.DB.prepare("ALTER TABLE `t3_oauth_states` ADD `label` text"),
-      env.DB.prepare("ALTER TABLE `t3_oauth_states` ADD `kind` text DEFAULT 'user' NOT NULL"),
-      env.DB.prepare("ALTER TABLE `t3_oauth_states` ADD `projects_root` text DEFAULT '~/www' NOT NULL"),
-      env.DB.prepare(
-        "ALTER TABLE `mcp_tokens` ADD `org_id` text DEFAULT '01a10000-0000-7000-8000-000000000001' NOT NULL",
-      ),
-      env.DB.prepare("CREATE INDEX IF NOT EXISTS `mcp_tokens_org_id_idx` ON `mcp_tokens` (`org_id`)"),
-    ]);
+    await runStatements(env.DB, legacyUpgrade);
 
     // 3. Sign in as bootstrap admin and verify existing project, task, comment, t3_connections, and mcp_tokens are bound to Default Organisation
     await req("/api/auth/code", { method: "POST", bodyJson: { email: TEST_BOOTSTRAP_EMAIL } });

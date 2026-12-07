@@ -1155,9 +1155,6 @@
   "apps/worker/test/background-reconcile.spec.ts": {
     "complexity": {
       "count": 1
-    },
-    "max-lines": {
-      "count": 1
     }
   },
   "apps/worker/test/failover.spec.ts": {
@@ -1182,11 +1179,6 @@
     }
   },
   "apps/worker/test/multi-user.spec.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "apps/worker/test/realtime.spec.ts": {
     "max-lines": {
       "count": 1
     }
