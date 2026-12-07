@@ -105,6 +105,7 @@ export function planLaunch(
     readonly promptContext: LaunchPromptContext;
     readonly selection: LaunchSelection;
     readonly role: RunRole | undefined;
+    readonly projectBrief: string | undefined;
     /** The confirmed handoff from the previous role; it replaces the comment history (#BIT-235). */
     readonly handoffPacket: string | undefined;
     readonly reservation: { readonly runId: string; readonly clientRequestId: string } | undefined;
@@ -129,7 +130,7 @@ export function planLaunch(
     role: runRoleFields(resolved.role),
     thread: {
       title,
-      prompt: withRolePrompt(resolved.role, prompt, resolved.handoffPacket),
+      prompt: withRolePrompt(resolved.role, prompt, resolved),
       workspaceStrategy,
       ...(parent ? umbrellaWorktree(parent) : {}),
       branch,

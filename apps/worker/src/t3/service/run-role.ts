@@ -39,6 +39,19 @@ export function runRoleFields(role: RunRole | undefined): RunRoleFields {
 }
 
 /** The prompt a session starts with: the role's own prompt ahead of the task's. */
-export function withRolePrompt(role: RunRole | undefined, taskPrompt: string, handoffPacket?: string): string {
-  return role ? composeRunPrompt({ role, taskPrompt, handoffPacket }) : taskPrompt;
+export function withRolePrompt(
+  role: RunRole | undefined,
+  taskPrompt: string,
+  context: { readonly projectBrief?: string | undefined; readonly handoffPacket?: string | undefined },
+): string {
+  return role ? composeRunPrompt({ ...context, role, taskPrompt }) : taskPrompt;
+}
+
+/** Only a role-bound run's prompt starts with the project brief (#BIT-239). */
+export async function loadRoleProjectBrief(
+  deps: Pick<T3ServiceDeps, "projectBrief">,
+  role: RunRole | undefined,
+  projectId: string,
+): Promise<string | undefined> {
+  return role ? deps.projectBrief?.(projectId) : undefined;
 }

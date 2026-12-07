@@ -14,7 +14,7 @@ import {
   resolveLaunchTarget,
 } from "./launch-target";
 import { assertRootWorkspaceFree, assertRootWorkspaceFreeOffline } from "./root-workspace";
-import { requireTaskRunRole } from "./run-role";
+import { loadRoleProjectBrief, requireTaskRunRole } from "./run-role";
 
 /**
  * Connects to the host, or resolves `undefined` when it is offline and the launch may be queued.
@@ -72,6 +72,8 @@ export async function launchTaskInT3(
     return { run: reservation.existing, task, ...omitFalsy({ code }) };
   }
 
-  const plan = planLaunch(target, options, { promptContext, selection, role, handoffPacket, reservation });
+  const projectBrief = await loadRoleProjectBrief(deps, role, task.projectId);
+  const resolved = { promptContext, selection, role, projectBrief, handoffPacket, reservation };
+  const plan = planLaunch(target, options, resolved);
   return requireActiveConnection && mcpClient ? launchNow(deps, mcpClient, plan) : queueLaunch(deps, mcpClient, plan);
 }

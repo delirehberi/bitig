@@ -28,6 +28,7 @@ export {
   type CurationOutcome,
   type CurationRecord,
 } from "./memory-curation-store";
+export { D1ProjectBriefStore } from "./project-brief-store";
 export { McpTokenStore } from "./mcp-token-store";
 export { D1UserStore } from "./user-store";
 export { D1OrganisationStore } from "./organisation-store";

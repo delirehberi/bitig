@@ -20,6 +20,8 @@ export interface T3ServiceDeps {
   runProfileRouter?: RunProfileRouter | undefined;
   /** Optional project knowledge base provider hook (#BIT-271, #BIT-276). */
   knowledgeProvider?: ProjectKnowledgeProvider | undefined;
+  /** Returns the project brief a role-bound run prompt starts with (#BIT-239). */
+  projectBrief?: ((projectId: string) => Promise<string | undefined>) | undefined;
   publishRealtime?: ((event: RealtimeEvent) => Promise<void>) | undefined;
   now?: (() => number) | undefined;
   /** D1 and organisation of the work queues (#BIT-203); resolved from the Workers binding when omitted. */

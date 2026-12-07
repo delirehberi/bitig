@@ -7,6 +7,7 @@ import { publishRealtimeEvent, withRealtimeBroadcast } from "./realtime";
 import { createT3Fetch } from "./t3/client";
 import { dispatchWorkQueues, hasWorkQueuesNeedingDispatch } from "./work-queue/dispatcher";
 import { listT3RunsLive, type T3ServiceDeps } from "./t3/service";
+import { createProjectBriefLoader } from "./project-memory/project-brief";
 
 /**
  * Runs background work via `executionCtx.waitUntil` on Workers, or awaits it directly when no
@@ -52,6 +53,7 @@ export async function runScheduledWorkQueues(env: Env): Promise<void> {
       store: new T3D1Store(env.DB, orgId),
       storage: withRealtimeBroadcast(new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId }), publishRealtime),
       encryptionKey: config.T3_ENCRYPTION_KEY,
+      projectBrief: createProjectBriefLoader(env),
       hierarchyMode: config.HIERARCHY_MODE,
       workQueue: { db: env.DB, orgId },
       dispatchingWorkQueue: true,
@@ -125,6 +127,7 @@ export async function runScheduledActiveRunReconciliation(
       store: new T3D1Store(env.DB, orgId),
       storage: withRealtimeBroadcast(new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId }), publishRealtime),
       encryptionKey: config.T3_ENCRYPTION_KEY,
+      projectBrief: createProjectBriefLoader(env),
       hierarchyMode: config.HIERARCHY_MODE,
       // These organisations have no open work queue, so a run change has nothing to dispatch.
       dispatchingWorkQueue: true,
@@ -194,6 +197,7 @@ export async function dispatchRequestWorkQueues(env: Env, input: RequestWorkQueu
         store: new T3D1Store(env.DB, orgId),
         storage: input.storage,
         encryptionKey: input.config.T3_ENCRYPTION_KEY,
+        projectBrief: createProjectBriefLoader(env),
         hierarchyMode: input.config.HIERARCHY_MODE,
         fetchFn: input.t3Fetch,
         publishRealtime: (event) => publishRealtimeEvent(env, event, orgId),

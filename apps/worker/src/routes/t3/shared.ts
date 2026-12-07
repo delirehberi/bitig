@@ -6,6 +6,7 @@ import { hasMinimumOrgRole, T3WorkspaceBusyError } from "@bitig/core";
 import { T3D1Store } from "@bitig/storage-d1";
 import { ForbiddenRoleError } from "../../auth";
 import { FailoverConflictError } from "../../failover/continue";
+import { createProjectBriefLoader } from "../../project-memory/project-brief";
 import { publishRealtimeEvent } from "../../realtime";
 import { T3McpError, T3OAuthError } from "../../t3/client/errors";
 import { type HostFolderDeps, HostFolderError } from "../../t3/host-folders";
@@ -69,6 +70,7 @@ export function buildServiceDeps(c: Context<AppEnv>): T3ServiceDeps {
     hierarchyMode: c.get("config").HIERARCHY_MODE,
     fetchFn: c.get("t3Fetch"),
     publishRealtime: (event) => publishRealtimeEvent(c.env, event, orgId),
+    projectBrief: createProjectBriefLoader(c.env),
   };
 }
 
