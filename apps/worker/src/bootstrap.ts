@@ -113,17 +113,9 @@ async function getTestTokenHash(): Promise<string> {
   return cachedTestTokenHash;
 }
 
-/**
- * Ensures multi-user tables and the bootstrap platform admin + default
- * organisation exist in D1. Safe and idempotent to call before auth lookups.
- */
-export async function ensureBootstrap(db: D1Database, config: AppConfig): Promise<void> {
-  const adminEmail = config.BOOTSTRAP_ADMIN_EMAIL || "admin@bitig.local";
-  const now = Date.now();
-  const testTokenHash = await getTestTokenHash();
-
-  await db.batch([
-    ...MULTI_USER_DDL.map((sql) => db.prepare(sql)),
+/** The bootstrap admin, the default organisation and the admin's ownership of it. */
+function ownerStatements(db: D1Database, adminEmail: string, now: number): D1PreparedStatement[] {
+  return [
     db
       .prepare(
         `INSERT OR IGNORE INTO \`users\` (\`id\`, \`email\`, \`username\`, \`display_name\`, \`platform_role\`, \`status\`, \`email_verified_at\`, \`created_at\`, \`updated_at\`)
@@ -142,8 +134,12 @@ export async function ensureBootstrap(db: D1Database, config: AppConfig): Promis
          VALUES (?, ?, 'owner', ?)`,
       )
       .bind(DEFAULT_ORGANISATION_ID, BOOTSTRAP_ADMIN_USER_ID, now),
-    ...(config.BOOTSTRAP_ADMIN_EMAIL
-      ? [
+  ];
+}
+
+/** Moves the bootstrap admin to the configured email and makes that account an admin and owner. */
+function adminEmailStatements(db: D1Database, email: string, now: number): D1PreparedStatement[] {
+  return [
           db
             .prepare(
               `UPDATE \`users\` SET \`email\` = ?, \`updated_at\` = ?
@@ -151,26 +147,28 @@ export async function ensureBootstrap(db: D1Database, config: AppConfig): Promis
                AND NOT EXISTS (SELECT 1 FROM \`users\` WHERE \`email\` = ?)`,
             )
             .bind(
-              config.BOOTSTRAP_ADMIN_EMAIL,
+              email,
               now,
               BOOTSTRAP_ADMIN_USER_ID,
-              config.BOOTSTRAP_ADMIN_EMAIL,
+              email,
             ),
           db
             .prepare(
               `UPDATE \`users\` SET \`platform_role\` = 'admin', \`updated_at\` = ?
                WHERE \`email\` = ? AND \`deleted_at\` IS NULL`,
             )
-            .bind(now, config.BOOTSTRAP_ADMIN_EMAIL),
+            .bind(now, email),
           db
             .prepare(
               `INSERT OR IGNORE INTO \`memberships\` (\`org_id\`, \`user_id\`, \`role\`, \`created_at\`)
                SELECT ?, \`id\`, 'owner', ? FROM \`users\` WHERE \`email\` = ? AND \`deleted_at\` IS NULL`,
             )
-            .bind(DEFAULT_ORGANISATION_ID, now, config.BOOTSTRAP_ADMIN_EMAIL),
-        ]
-      : []),
-    db
+            .bind(DEFAULT_ORGANISATION_ID, now, email),
+  ];
+}
+
+function testTokenStatement(db: D1Database, testTokenHash: string, now: number): D1PreparedStatement {
+  return db
       .prepare(
         `INSERT OR IGNORE INTO \`access_tokens\` (\`id\`, \`user_id\`, \`org_id\`, \`name\`, \`token_hash\`, \`prefix\`, \`created_at\`)
          VALUES (?, ?, ?, 'Bootstrap Token', ?, ?, ?)`,
@@ -182,6 +180,22 @@ export async function ensureBootstrap(db: D1Database, config: AppConfig): Promis
         testTokenHash,
         TEST_BOOTSTRAP_ACCESS_TOKEN.slice(0, 12),
         now,
-      ),
+      );
+}
+
+/**
+ * Ensures multi-user tables and the bootstrap platform admin + default
+ * organisation exist in D1. Safe and idempotent to call before auth lookups.
+ */
+export async function ensureBootstrap(db: D1Database, config: AppConfig): Promise<void> {
+  const adminEmail = config.BOOTSTRAP_ADMIN_EMAIL || "admin@bitig.local";
+  const now = Date.now();
+  const testTokenHash = await getTestTokenHash();
+
+  await db.batch([
+    ...MULTI_USER_DDL.map((sql) => db.prepare(sql)),
+    ...ownerStatements(db, adminEmail, now),
+    ...(config.BOOTSTRAP_ADMIN_EMAIL ? adminEmailStatements(db, config.BOOTSTRAP_ADMIN_EMAIL, now) : []),
+    testTokenStatement(db, testTokenHash, now),
   ]);
 }

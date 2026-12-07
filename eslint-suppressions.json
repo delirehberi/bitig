@@ -1147,30 +1147,6 @@
       "count": 2
     }
   },
-  "apps/worker/src/auth.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 5
-    }
-  },
-  "apps/worker/src/bootstrap.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/csrf.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/worker/src/failover/continue.ts": {
     "complexity": {
       "count": 5
@@ -1183,42 +1159,6 @@
     },
     "max-params": {
       "count": 2
-    }
-  },
-  "apps/worker/src/index.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/mailer.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/nostr-profile.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/realtime.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/routes/admin.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/routes/embed.ts": {
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "apps/worker/src/routes/mcp.ts": {
@@ -1237,11 +1177,6 @@
       "count": 1
     }
   },
-  "apps/worker/src/routes/org-access.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "apps/worker/src/routes/orgs.ts": {
     "complexity": {
       "count": 6
@@ -1251,16 +1186,6 @@
     },
     "max-lines-per-function": {
       "count": 4
-    }
-  },
-  "apps/worker/src/routes/projects.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/routes/run-controls.ts": {
-    "complexity": {
-      "count": 1
     }
   },
   "apps/worker/src/routes/session.ts": {
@@ -1285,14 +1210,6 @@
       "count": 1
     },
     "max-params": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/routes/webhooks.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },

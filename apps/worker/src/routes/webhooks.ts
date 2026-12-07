@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import {
   CreateWebhookInputSchema,
@@ -9,6 +9,8 @@ import {
   resolveSentryTasks,
   shouldSkipWebhookForTask,
   withTaskCodes,
+  type StorageProvider,
+  type Webhook,
 } from "@bitig/core";
 import { D1Storage } from "@bitig/storage-d1";
 import type { AppEnv } from "../index";
@@ -109,33 +111,53 @@ export const webhooksApiRouter = new Hono<AppEnv>()
     return c.json(updated);
   });
 
+async function unknownToken(c: Context<AppEnv>) {
+  await recordAuthFailure(c);
+  return c.json({ error: "not_found" }, HTTP_NOT_FOUND);
+}
+
+/** The storage of the organisation owning the token, or `null` when no webhook has it. */
+async function storageForToken(c: Context<AppEnv>, token: string) {
+  if (c.get("customStorageFactory")) return c.get("storage");
+  const lookup = new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS });
+  const orgId = await lookup.findWebhookOrgId(token);
+  if (!orgId) return null;
+  return withRealtimeBroadcast(
+    new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }),
+    (event) => publishRealtimeEvent(c.env, event, orgId),
+  );
+}
+
+async function handlePayload(
+  c: Context<AppEnv>,
+  { storage, webhook, payload }: { storage: StorageProvider; webhook: Webhook; payload: unknown },
+) {
+  const action = classifyWebhookPayload(webhook, payload);
+  if (action === "ignore") return c.json({ status: "ignored" });
+  if (action === "resolve") {
+    const result = await resolveSentryTasks(storage, webhook, payload, { signal: c.req.raw.signal });
+    return c.json(result);
+  }
+
+  const taskInput = extractTaskFromWebhookPayload(webhook, payload);
+  if (shouldSkipWebhookForTask(webhook, taskInput)) {
+    return c.json({ status: "ignored", reason: "pending_feedback_skipped" });
+  }
+  const task = await storage.saveTask(taskInput);
+  await storage.recordWebhookTrigger(webhook.id);
+  const project = await storage.getProject(task.projectId);
+  const taskWithCode = withTaskCodes([task], project === null ? [] : [project])[0] ?? task;
+
+  return c.json(taskWithCode, HTTP_CREATED);
+}
+
 export const webhookReceiverRouter = new Hono<AppEnv>().post("/:token", async (c) => {
-  const rawToken = c.req.param("token");
-  const parsedToken = WebhookTokenSchema.safeParse(rawToken);
-  if (!parsedToken.success) {
-    await recordAuthFailure(c);
-    return c.json({ error: "not_found" }, HTTP_NOT_FOUND);
-  }
+  const parsedToken = WebhookTokenSchema.safeParse(c.req.param("token"));
+  if (!parsedToken.success) return unknownToken(c);
 
-  let storage = c.get("storage");
-  if (!c.get("customStorageFactory")) {
-    const lookup = new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS });
-    const orgId = await lookup.findWebhookOrgId(parsedToken.data);
-    if (!orgId) {
-      await recordAuthFailure(c);
-      return c.json({ error: "not_found" }, HTTP_NOT_FOUND);
-    }
-    storage = withRealtimeBroadcast(
-      new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }),
-      (event) => publishRealtimeEvent(c.env, event, orgId),
-    );
-  }
-
-  const webhook = await storage.getWebhookByToken(parsedToken.data);
-  if (!webhook) {
-    await recordAuthFailure(c);
-    return c.json({ error: "not_found" }, HTTP_NOT_FOUND);
-  }
+  const storage = await storageForToken(c, parsedToken.data);
+  const webhook = await storage?.getWebhookByToken(parsedToken.data);
+  if (!storage || !webhook) return unknownToken(c);
 
   if (!webhook.enabled) {
     return c.json(
@@ -154,21 +176,5 @@ export const webhookReceiverRouter = new Hono<AppEnv>().post("/:token", async (c
     );
   }
 
-  const action = classifyWebhookPayload(webhook, payload);
-  if (action === "ignore") return c.json({ status: "ignored" });
-  if (action === "resolve") {
-    const result = await resolveSentryTasks(storage, webhook, payload, { signal: c.req.raw.signal });
-    return c.json(result);
-  }
-
-  const taskInput = extractTaskFromWebhookPayload(webhook, payload);
-  if (shouldSkipWebhookForTask(webhook, taskInput)) {
-    return c.json({ status: "ignored", reason: "pending_feedback_skipped" });
-  }
-  const task = await storage.saveTask(taskInput);
-  await storage.recordWebhookTrigger(webhook.id);
-  const project = await storage.getProject(task.projectId);
-  const taskWithCode = withTaskCodes([task], project === null ? [] : [project])[0] ?? task;
-
-  return c.json(taskWithCode, HTTP_CREATED);
+  return handlePayload(c, { storage, webhook, payload });
 });

@@ -8,11 +8,8 @@ import {
 } from "@bitig/core";
 import { T3D1Store } from "@bitig/storage-d1";
 import type { AppEnv } from "../index";
-import {
-  createProjectFromHostFolder,
-  registerHostFolder,
-  unregisterHostFolder,
-} from "../t3/host-folders";
+import { createProjectFromHostFolder } from "../t3/host-folders";
+import { applyHostFolderPatch } from "./project-host-folder";
 import {
   PutProjectRunSettingsBodySchema,
   buildHostFolderDeps,
@@ -111,40 +108,8 @@ export const projectsRouter = new Hono<AppEnv>()
         return c.json(updated);
       }
       requireOrgOwner(c);
-      const hasProjectPatch = Object.values(projectPatch).some((value) => value !== undefined);
       try {
-        if (workspaceRoot === null || workspaceRoot === undefined) {
-          const detached = await unregisterHostFolder(buildHostFolderDeps(c), id, { force });
-          const project = hasProjectPatch
-            ? await storage.updateProject(id, projectPatch)
-            : await storage.getProject(id);
-          if (!project) {
-            throw new NotFoundError("project", id);
-          }
-          return c.json({
-            ...project,
-            mapping: null,
-            unregistered: detached.unregistered,
-          });
-        }
-        const updatedProject = hasProjectPatch
-          ? await storage.updateProject(id, projectPatch)
-          : undefined;
-        const attached = await registerHostFolder(
-          buildHostFolderDeps(c),
-          id,
-          workspaceRoot,
-          hostId ?? undefined,
-        );
-        const project = updatedProject ?? (await storage.getProject(id));
-        if (!project) {
-          throw new NotFoundError("project", id);
-        }
-        return c.json({
-          ...project,
-          mapping: attached.mapping,
-          created: attached.created,
-        });
+        return c.json(await applyHostFolderPatch(c, id, { hostId, workspaceRoot, force, projectPatch }));
       } catch (err) {
         return hostFolderErrorResponse(err, c);
       }

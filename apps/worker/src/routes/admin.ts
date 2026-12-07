@@ -48,17 +48,27 @@ export const adminRouter = new Hono<AppEnv>();
 
 adminRouter.use("*", requireAdmin());
 
-adminRouter.get("/users", async (c) => {
-  const search = c.req.query("search") ?? c.req.query("q") ?? undefined;
-  const roleParam = c.req.query("platformRole") ?? c.req.query("role") ?? undefined;
-  const statusParam = c.req.query("status") ?? undefined;
-  const limitParam = c.req.query("limit");
-  const offsetParam = c.req.query("offset");
+const DEFAULT_PAGE_SIZE = 50;
+const MAX_PAGE_SIZE = 200;
 
-  const platformRole = roleParam ? PlatformRoleSchema.safeParse(roleParam).data : undefined;
-  const status = statusParam ? UserStatusSchema.safeParse(statusParam).data : undefined;
-  const limit = limitParam ? Math.min(200, Math.max(1, Number.parseInt(limitParam, 10) || 50)) : 50;
-  const offset = offsetParam ? Math.max(0, Number.parseInt(offsetParam, 10) || 0) : 0;
+function parseListQuery(query: (name: string) => string | undefined) {
+  const roleParam = query("platformRole") ?? query("role");
+  const statusParam = query("status");
+  const limitParam = query("limit");
+  const offsetParam = query("offset");
+  return {
+    search: query("search") ?? query("q"),
+    platformRole: roleParam ? PlatformRoleSchema.safeParse(roleParam).data : undefined,
+    status: statusParam ? UserStatusSchema.safeParse(statusParam).data : undefined,
+    limit: limitParam
+      ? Math.min(MAX_PAGE_SIZE, Math.max(1, Number.parseInt(limitParam, 10) || DEFAULT_PAGE_SIZE))
+      : DEFAULT_PAGE_SIZE,
+    offset: offsetParam ? Math.max(0, Number.parseInt(offsetParam, 10) || 0) : 0,
+  };
+}
+
+adminRouter.get("/users", async (c) => {
+  const { search, platformRole, status, limit, offset } = parseListQuery((name) => c.req.query(name));
 
   const userStore = new D1UserStore(c.env.DB);
   const orgStore = new D1OrganisationStore(c.env.DB);

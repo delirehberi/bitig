@@ -188,6 +188,32 @@ export interface CreateMailerInput {
   readonly fetchFn?: typeof fetch | undefined;
 }
 
+function cloudflareMailer(binding: SendEmail | undefined, from: string): Mailer | null {
+  if (!binding || typeof binding.send !== "function") return null;
+  return new CloudflareEmailMailer({ binding, from });
+}
+
+function resendMailerFor(input: CreateMailerInput, from: string): Mailer | null {
+  const apiKey = input.resendApiKey?.trim();
+  return apiKey ? new ResendMailer({ apiKey, from, fetchFn: input.fetchFn }) : null;
+}
+
+function withFallback(primary: Mailer, fallback: Mailer): Mailer {
+  return {
+    async send(email: TransactionalEmail): Promise<void> {
+      try {
+        await primary.send(email);
+      } catch (cfError) {
+        console.warn("Cloudflare Email Sending failed, falling back to Resend", {
+          to: email.to,
+          error: cfError,
+        });
+        await fallback.send(email);
+      }
+    },
+  };
+}
+
 /**
  * Selects the production or development Mailer:
  * 1. Native Cloudflare Email Sending binding (`env.EMAIL`) when configured,
@@ -196,42 +222,13 @@ export interface CreateMailerInput {
  * 3. `ConsoleMailer` fallback in local dev when neither is configured.
  */
 export function createMailer(input: CreateMailerInput): Mailer {
-  const from = input.mailFrom !== undefined && input.mailFrom.trim().length > 0 ? input.mailFrom.trim() : DEFAULT_MAIL_FROM;
-  const cfMailer =
-    input.emailBinding && typeof input.emailBinding.send === "function"
-      ? new CloudflareEmailMailer({
-          binding: input.emailBinding,
-          from,
-        })
-      : null;
-  const resendKey = input.resendApiKey?.trim();
-  const resendMailer =
-    resendKey && resendKey.length > 0
-      ? new ResendMailer({
-          apiKey: resendKey,
-          from,
-          fetchFn: input.fetchFn,
-        })
-      : null;
+  const mailFrom = input.mailFrom?.trim() ?? "";
+  const from = mailFrom.length > 0 ? mailFrom : DEFAULT_MAIL_FROM;
+  const cfMailer = cloudflareMailer(input.emailBinding, from);
+  const resendMailer = resendMailerFor(input, from);
 
-  if (cfMailer && resendMailer) {
-    return {
-      async send(email: TransactionalEmail): Promise<void> {
-        try {
-          await cfMailer.send(email);
-        } catch (cfError) {
-          console.warn("Cloudflare Email Sending failed, falling back to Resend", {
-            to: email.to,
-            error: cfError,
-          });
-          await resendMailer.send(email);
-        }
-      },
-    };
-  }
-  if (cfMailer) return cfMailer;
-  if (resendMailer) return resendMailer;
-  return new ConsoleMailer();
+  if (cfMailer && resendMailer) return withFallback(cfMailer, resendMailer);
+  return cfMailer ?? resendMailer ?? new ConsoleMailer();
 }
 
 function escapeHtml(value: string): string {

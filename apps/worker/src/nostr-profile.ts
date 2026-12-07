@@ -179,6 +179,64 @@ export async function verifyNip05(
   }
 }
 
+function parseRelayFrame(data: string, relayUrl: string): unknown {
+  try {
+    return JSON.parse(data);
+  } catch (error) {
+    console.warn("ignoring malformed relay frame", { relayUrl, error });
+    return null;
+  }
+}
+
+interface Subscription {
+  readonly relayUrl: string;
+  readonly filter: RelayFilter;
+  readonly signal: AbortSignal;
+}
+
+/** Collects events until EOSE, closure, the event cap or abort. */
+function collectSubscription(socket: WebSocket, { relayUrl, filter, signal }: Subscription): Promise<unknown[]> {
+  const subscriptionId = crypto.randomUUID().replaceAll("-", "").slice(0, SUBSCRIPTION_ID_CHARS);
+  const events: unknown[] = [];
+
+  return new Promise<unknown[]>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener("abort", finish);
+      try {
+        socket.close(WS_NORMAL_CLOSURE, "done");
+      } catch (error) {
+        console.warn("closing relay socket failed", { relayUrl, error });
+      }
+      resolve(events);
+    };
+    socket.addEventListener("message", (message) => {
+      if (typeof message.data !== "string") return;
+      const frame = parseRelayFrame(message.data, relayUrl);
+      if (!Array.isArray(frame) || frame[1] !== subscriptionId) return;
+      if (frame[0] === "EVENT") {
+        events.push(frame[2]);
+        if (events.length >= MAX_EVENTS_PER_RELAY) finish();
+      } else if (frame[0] === "EOSE" || frame[0] === "CLOSED") {
+        finish();
+      }
+    });
+    socket.addEventListener("close", finish);
+    socket.addEventListener("error", (event) => {
+      console.warn("relay socket error", { relayUrl, type: event.type });
+      finish();
+    });
+    if (signal.aborted) {
+      finish();
+      return;
+    }
+    signal.addEventListener("abort", finish);
+    socket.send(JSON.stringify(["REQ", subscriptionId, filter]));
+  });
+}
+
 /** Opens a relay WebSocket via the Workers fetch-upgrade API and runs a single subscription. */
 export const workersRelayClient: RelayClient = {
   async query(relayUrl, filter, signal) {
@@ -187,51 +245,7 @@ export const workersRelayClient: RelayClient = {
     const socket = response.webSocket;
     if (!socket) throw new Error(`relay ${relayUrl} refused the WebSocket upgrade (HTTP ${String(response.status)})`);
     socket.accept();
-    const subscriptionId = crypto.randomUUID().replaceAll("-", "").slice(0, SUBSCRIPTION_ID_CHARS);
-    const events: unknown[] = [];
-
-    return new Promise<unknown[]>((resolve) => {
-      let settled = false;
-      const finish = () => {
-        if (settled) return;
-        settled = true;
-        signal.removeEventListener("abort", finish);
-        try {
-          socket.close(WS_NORMAL_CLOSURE, "done");
-        } catch (error) {
-          console.warn("closing relay socket failed", { relayUrl, error });
-        }
-        resolve(events);
-      };
-      socket.addEventListener("message", (message) => {
-        if (typeof message.data !== "string") return;
-        let frame: unknown;
-        try {
-          frame = JSON.parse(message.data);
-        } catch (error) {
-          console.warn("ignoring malformed relay frame", { relayUrl, error });
-          return;
-        }
-        if (!Array.isArray(frame) || frame[1] !== subscriptionId) return;
-        if (frame[0] === "EVENT") {
-          events.push(frame[2]);
-          if (events.length >= MAX_EVENTS_PER_RELAY) finish();
-        } else if (frame[0] === "EOSE" || frame[0] === "CLOSED") {
-          finish();
-        }
-      });
-      socket.addEventListener("close", finish);
-      socket.addEventListener("error", (event) => {
-        console.warn("relay socket error", { relayUrl, type: event.type });
-        finish();
-      });
-      if (signal.aborted) {
-        finish();
-        return;
-      }
-      signal.addEventListener("abort", finish);
-      socket.send(JSON.stringify(["REQ", subscriptionId, filter]));
-    });
+    return collectSubscription(socket, { relayUrl, filter, signal });
   },
 };
 

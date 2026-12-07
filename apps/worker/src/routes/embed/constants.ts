@@ -1,0 +1,22 @@
+export const EMBED_SCRIPT_PATH = "/embed.js";
+export const EMBED_SCRIPT_CONTENT_TYPE = "text/javascript; charset=utf-8";
+export const EMBED_SCRIPT_CACHE_CONTROL = "public, max-age=300";
+export const EMBED_SCRIPT_CORP_VALUE = "cross-origin";
+export const EMBED_CROSS_ORIGIN_RESOURCE_POLICY_HEADER = "Cross-Origin-Resource-Policy";
+export const EMBED_RESIZE_MESSAGE_TYPE = "bitig:feedback:resize";
+export const EMBED_DATA_FORM_ATTRIBUTE = "data-form";
+export const EMBED_LABEL = "Feedback";
+export const EMBED_PANEL_TITLE = "Send feedback";
+
+export const EMBED_DEFAULT_HEIGHT_PX = 600;
+export const EMBED_MIN_HEIGHT_PX = 160;
+export const EMBED_MAX_HEIGHT_PX = 4000;
+export const EMBED_VIEWPORT_RESERVE_PX = 110;
+export const EMBED_PANEL_WIDTH_PX = 400;
+export const EMBED_EDGE_OFFSET_PX = 16;
+export const EMBED_BUTTON_OFFSET_PX = 72;
+export const EMBED_Z_INDEX = 2147483000;
+export const EMBED_ROOT_ID = "bitig-feedback-widget";
+export const EMBED_STYLE_ID = "bitig-feedback-widget-style";
+export const EMBED_PANEL_ID = "bitig-feedback-panel";
+export const EMBED_ERROR_PREFIX = "[bitig] embed.js:";

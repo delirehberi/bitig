@@ -1,4 +1,4 @@
-import { RunControlInputSchema, hasMinimumOrgRole } from "@bitig/core";
+import { RunControlInputSchema, hasMinimumOrgRole, type OrganisationRole, type RunControlInput } from "@bitig/core";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { ForbiddenRoleError } from "../auth";
@@ -9,6 +9,13 @@ import { buildServiceDeps, handleT3RouteError } from "./t3";
 const HTTP_BAD_REQUEST = 400;
 const HTTP_CONFLICT = 409;
 
+/** Answering an approval needs the editor role. */
+function assertMayControl(action: RunControlInput["action"], role: OrganisationRole | undefined): void {
+  if (action !== "approve" && action !== "reject") return;
+  if (role && hasMinimumOrgRole(role, "editor")) return;
+  throw new ForbiddenRoleError("Forbidden: editor role required to answer an approval");
+}
+
 export const taskRunControlsRouter = new Hono<AppEnv>().post(
   "/:id/t3-run/control",
   zValidator("json", RunControlInputSchema, (result, c) => {
@@ -17,14 +24,11 @@ export const taskRunControlsRouter = new Hono<AppEnv>().post(
   }),
   async (c) => {
     const input = c.req.valid("json");
-    const role = c.get("orgRole");
-    if ((input.action === "approve" || input.action === "reject") && (!role || !hasMinimumOrgRole(role, "editor"))) {
-      throw new ForbiddenRoleError("Forbidden: editor role required to answer an approval");
-    }
-    const actor = c.get("user")?.displayName ?? c.req.header("X-Bitig-Actor")?.trim() ?? "API user";
+    assertMayControl(input.action, c.get("orgRole"));
+    const actor = c.get("user")?.displayName ?? c.req.header("X-Bitig-Actor")?.trim() ?? "";
     try {
       return c.json(await controlTaskRun(buildServiceDeps(c), c.req.param("id"), input, {
-        actor: actor || "API user", signal: c.req.raw.signal,
+        actor: actor.length > 0 ? actor : "API user", signal: c.req.raw.signal,
       }));
     } catch (error) {
       if (error instanceof RunControlConflict) return c.json({ error: "run_control_conflict", message: error.message }, HTTP_CONFLICT);
