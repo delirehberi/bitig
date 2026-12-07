@@ -40,6 +40,8 @@ export * from "./approval-gate-schema";
 export { D1ApprovalGateStore, type SaveApprovalGatesInput } from "./approval-gate-store";
 export { D1RunMilestoneStore, type SaveRunMilestoneInput } from "./run-milestone-store";
 export * from "./org-role-schema";
+export * from "./project-memory-schema";
+export { D1ProjectMemoryStore } from "./project-memory-store";
 export { D1OrgRoleStore } from "./org-role-store";
 export { D1TaskHandoffStore } from "./task-handoff-store";
 export { McpTokenStore } from "./mcp-token-store";

@@ -34,6 +34,18 @@
       "name": "EMAIL"
     }
   ],
+  // Workers AI runs the project memory embedding model (@cf/baai/bge-m3, 1024 dimensions).
+  "ai": {
+    "binding": "AI"
+  },
+  // Vectorize index for project memory: one namespace per project, metadata indexes on kind, status and role_scope.
+  // Create the index and its metadata indexes before the first insert (see BIT-230).
+  "vectorize": [
+    {
+      "binding": "PROJECT_MEMORY_INDEX",
+      "index_name": "bitig-project-memory"
+    }
+  ],
   // The dashboard (apps/web) is served as static assets. API routes run the
   // Worker first; every other path falls back to the SPA's index.html.
   // Rate limit counters (one object per policy + client IP) and the workspace

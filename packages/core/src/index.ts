@@ -48,6 +48,7 @@ export * from "./domain/feedback";
 export * from "./domain/org-roles";
 export * from "./domain/run-prompt";
 export * from "./domain/task-handoff";
+export * from "./domain/project-memory";
 export * from "./domain/role-template-seeds";
 export type * from "./domain/types";
 export { buildCheckpoint, compareCheckpoints, buildExecutionContext } from "./domain/checkpoints";
