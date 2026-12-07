@@ -50,6 +50,10 @@ interface ProjectsViewProps {
   readonly feedbackFormsEnabled?: boolean;
   /** Lets editors and above manage feedback forms; viewers see the tab read-only. */
   readonly canEditFeedbackForms?: boolean;
+  /** Shows the project Memory tab (cloudflare mode, #BIT-234). */
+  readonly memoryEnabled?: boolean;
+  /** Lets editors and above manage project memory; viewers see the tab read-only. */
+  readonly canEditMemory?: boolean;
 }
 
 interface HostFolderNotice {
@@ -87,6 +91,8 @@ export function ProjectsView({
   hostFolderEnabled = false,
   feedbackFormsEnabled = false,
   canEditFeedbackForms = false,
+  memoryEnabled = false,
+  canEditMemory = false,
 }: ProjectsViewProps) {
   const [localArchivedView, setLocalArchivedView] = useState(false);
   const isArchivedView = archivedView ?? localArchivedView;
@@ -614,6 +620,8 @@ export function ProjectsView({
         canManageHostFolder={hostFolderEnabled}
         feedbackFormsEnabled={feedbackFormsEnabled}
         canEditFeedbackForms={canEditFeedbackForms}
+        memoryEnabled={memoryEnabled}
+        canEditMemory={canEditMemory}
         onMappingChange={(projectId, nextMapping) => {
           setMappings((prev) =>
             nextMapping

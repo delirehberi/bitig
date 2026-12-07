@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { NotFoundError, ValidationError } from "@bitig/core";
-import migration from "../migrations/0045_tearful_cargill.sql?raw";
+import migration0045 from "../migrations/0045_tearful_cargill.sql?raw";
+import migration0046 from "../migrations/0046_project_memory_authoritative_contradiction.sql?raw";
 import { D1ProjectMemoryStore } from "./project-memory-store";
 
 const PROJECT_A = "project-a";
@@ -16,7 +17,8 @@ const STATEMENTS = [
   "DROP TABLE IF EXISTS `projects`",
   "CREATE TABLE `projects` (`id` text PRIMARY KEY NOT NULL)",
   "CREATE TABLE `tasks` (`id` text PRIMARY KEY NOT NULL)",
-  ...migration.split("--> statement-breakpoint").map((statement) => statement.trim()),
+  ...migration0045.split("--> statement-breakpoint").map((statement) => statement.trim()),
+  ...migration0046.split("--> statement-breakpoint").map((statement) => statement.trim()),
 ];
 
 function newStore(): D1ProjectMemoryStore {
@@ -116,5 +118,106 @@ describe("D1ProjectMemoryStore", () => {
 
     expect(await store.searchKeyword(PROJECT_A, `"unbalanced OR NEAR(`)).toEqual([]);
     expect(await store.searchKeyword(PROJECT_A, "   ")).toEqual([]);
+  });
+
+  it("lists entries with kind, status, tag, and contradiction filters and deletes cleanly", async () => {
+    const store = newStore();
+    const first = await store.create(PROJECT_A, {
+      kind: "architecture",
+      title: "API Layer",
+      body: "Hono routes in worker.",
+      tags: ["worker", "api"],
+      authoritative: true,
+      anchors: ["apps/worker/src/index.ts"],
+    });
+    const second = await store.create(PROJECT_A, {
+      kind: "gotcha",
+      title: "Needs check",
+      body: "Old assumption.",
+      tags: ["d1"],
+    });
+    await store.update(PROJECT_A, second.id, { status: "needs_verify" });
+    await store.create(PROJECT_B, { kind: "gotcha", title: "Other project", body: "Isolated.", tags: ["d1"] });
+
+    expect(first.authoritative).toBe(true);
+    expect((await store.list(PROJECT_A)).map((entry) => entry.id)).toEqual([first.id, second.id]);
+    expect((await store.list(PROJECT_A, { kind: "gotcha" })).map((entry) => entry.id)).toEqual([second.id]);
+    expect((await store.list(PROJECT_A, { status: "needs_verify" })).map((entry) => entry.id)).toEqual([second.id]);
+    expect((await store.list(PROJECT_A, { tag: "API" })).map((entry) => entry.id)).toEqual([first.id]);
+
+    const verified = await store.markVerified(PROJECT_A, second.id);
+    expect(verified.status).toBe("active");
+    expect(verified.verifiedAt).toBe("2026-12-07T00:00:00.000Z");
+
+    await store.delete(PROJECT_A, second.id);
+    expect(await store.get(PROJECT_A, second.id)).toBeNull();
+    expect(await store.searchKeyword(PROJECT_A, "assumption")).toEqual([]);
+    await expect(store.delete(PROJECT_A, second.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("flags and resolves contradictions via keep_existing, apply_proposed, and supersede_with_proposed", async () => {
+    const store = newStore();
+    const contradiction = {
+      proposedTitle: "New title",
+      proposedBody: "Updated body from curator.",
+      proposedTags: ["updated"],
+      proposedAnchors: ["apps/web/src/App.tsx"],
+      reason: "Newer handoff conflicts with existing note.",
+      sourceTaskId: null,
+      sourceRoleId: "developer",
+      sourceCommit: "abc1234",
+      flaggedAt: "2026-12-07T00:00:00.000Z",
+    };
+
+    const e1 = await store.create(PROJECT_A, { kind: "decision", title: "Old 1", body: "Keep me.", tags: ["orig"] });
+    await store.flagContradiction(PROJECT_A, e1.id, contradiction);
+    expect((await store.list(PROJECT_A, { hasContradiction: true })).map((item) => item.id)).toEqual([e1.id]);
+
+    const kept = await store.resolveContradiction(PROJECT_A, e1.id, { action: "keep_existing" });
+    expect(kept.superseded).toBeNull();
+    expect(kept.entry).toMatchObject({
+      id: e1.id,
+      title: "Old 1",
+      body: "Keep me.",
+      authoritative: true,
+      contradiction: null,
+      status: "active",
+      verifiedAt: "2026-12-07T00:00:00.000Z",
+    });
+
+    const e2 = await store.create(PROJECT_A, { kind: "decision", title: "Old 2", body: "Replace me.", tags: ["orig"] });
+    await store.flagContradiction(PROJECT_A, e2.id, contradiction);
+    const applied = await store.resolveContradiction(PROJECT_A, e2.id, { action: "apply_proposed" });
+    expect(applied.superseded).toBeNull();
+    expect(applied.entry).toMatchObject({
+      id: e2.id,
+      title: "New title",
+      body: "Updated body from curator.",
+      tags: ["updated"],
+      anchors: ["apps/web/src/App.tsx"],
+      authoritative: true,
+      contradiction: null,
+      status: "active",
+    });
+
+    const e3 = await store.create(PROJECT_A, { kind: "decision", title: "Old 3", body: "Supersede me.", tags: ["orig"] });
+    await store.flagContradiction(PROJECT_A, e3.id, contradiction);
+    const superseded = await store.resolveContradiction(PROJECT_A, e3.id, {
+      action: "supersede_with_proposed",
+      title: "Human merged title",
+    });
+    expect(superseded.superseded).toMatchObject({
+      id: e3.id,
+      status: "superseded",
+      supersededBy: superseded.entry.id,
+      contradiction: null,
+    });
+    expect(superseded.entry).toMatchObject({
+      title: "Human merged title",
+      body: "Updated body from curator.",
+      authoritative: true,
+      status: "active",
+      verifiedAt: "2026-12-07T00:00:00.000Z",
+    });
   });
 });

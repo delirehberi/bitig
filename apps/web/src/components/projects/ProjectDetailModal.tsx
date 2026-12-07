@@ -36,14 +36,19 @@ import { ApprovalGatesSettings } from "../tasks/ApprovalGatesSettings";
 import { useRunProfiles } from "../../domain/run-profiles";
 import { ResourceLinks } from "./Resources";
 import { ProjectFeedbackPanel } from "./ProjectFeedbackPanel";
+import { ProjectMemoryPanel } from "./ProjectMemoryPanel";
 
-type ProjectDetailTab = "details" | "feedback";
+type ProjectDetailTab = "details" | "memory" | "feedback";
 
 interface ProjectDetailModalProps {
   /** Shows the Feedback tab (cloudflare mode only, the Worker's feedback form routes). */
   readonly feedbackFormsEnabled?: boolean | undefined;
   /** Lets editors and above manage feedback forms; viewers see the tab read-only. */
   readonly canEditFeedbackForms?: boolean | undefined;
+  /** Shows the Memory tab (cloudflare mode, backed by D1 project memory #BIT-234). */
+  readonly memoryEnabled?: boolean | undefined;
+  /** Lets editors and above manage project memory entries; viewers see the tab read-only. */
+  readonly canEditMemory?: boolean | undefined;
   readonly project: Project | null;
   readonly tasks: readonly Task[];
   readonly activeSessions?: readonly ResolvedProjectActiveSession[];
@@ -98,6 +103,8 @@ export function ProjectDetailModal({
   canManageHostFolder = false,
   feedbackFormsEnabled = false,
   canEditFeedbackForms = false,
+  memoryEnabled = false,
+  canEditMemory = false,
   onMappingChange,
   onNotificationLevelChange,
   onClose,
@@ -116,7 +123,13 @@ export function ProjectDetailModal({
     projectId: "",
     tab: "details",
   });
-  const activeTab: ProjectDetailTab = tabState.projectId === project?.id ? tabState.tab : "details";
+  const tabs: readonly (readonly [ProjectDetailTab, string])[] = [
+    ["details", "Details"],
+    ...(memoryEnabled ? ([["memory", "Memory"]] as const) : []),
+    ...(feedbackFormsEnabled ? ([["feedback", "Feedback"]] as const) : []),
+  ];
+  const requestedTab: ProjectDetailTab = tabState.projectId === project?.id ? tabState.tab : "details";
+  const activeTab: ProjectDetailTab = tabs.some(([tab]) => tab === requestedTab) ? requestedTab : "details";
 
   useEffect(() => {
     if (!isOpen) return;
@@ -147,7 +160,9 @@ export function ProjectDetailModal({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-rule bg-paper p-6 shadow-lg outline-none"
+        className={`relative max-h-[90vh] w-full overflow-y-auto rounded-lg border border-rule bg-paper p-6 shadow-lg outline-none ${
+          activeTab === "memory" ? "max-w-2xl" : "max-w-lg"
+        }`}
         onClick={(e) => {
           e.stopPropagation();
         }}
@@ -181,14 +196,9 @@ export function ProjectDetailModal({
           </h2>
         </div>
 
-        {feedbackFormsEnabled && (
+        {tabs.length > 1 && (
           <div role="tablist" aria-label="Project sections" className="mb-4 flex gap-1 border-b border-rule">
-            {(
-              [
-                ["details", "Details"],
-                ["feedback", "Feedback"],
-              ] as const
-            ).map(([tab, label]) => (
+            {tabs.map(([tab, label]) => (
               <button
                 key={tab}
                 type="button"
@@ -207,7 +217,16 @@ export function ProjectDetailModal({
           </div>
         )}
 
-        {activeTab === "feedback" ? (
+        {activeTab === "memory" ? (
+          <ProjectMemoryPanel
+            key={`memory-${project.id}`}
+            projectId={project.id}
+            projectKey={project.key}
+            tasks={projectTasks}
+            canEdit={canEditMemory}
+            onNavigateTask={onClose}
+          />
+        ) : activeTab === "feedback" ? (
           <ProjectFeedbackPanel key={`feedback-${project.id}`} projectId={project.id} canEdit={canEditFeedbackForms} />
         ) : (
         <>
