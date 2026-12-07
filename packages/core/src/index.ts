@@ -49,6 +49,7 @@ export * from "./domain/org-roles";
 export * from "./domain/run-prompt";
 export * from "./domain/task-handoff";
 export * from "./domain/project-memory";
+export * from "./domain/project-brief";
 export * from "./domain/memory-curation";
 export * from "./domain/role-template-seeds";
 export type * from "./domain/types";

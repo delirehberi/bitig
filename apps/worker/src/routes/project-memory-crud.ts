@@ -3,14 +3,16 @@ import { zValidator } from "@hono/zod-validator";
 import {
   CreateProjectMemoryInputSchema,
   NotFoundError,
+  ProjectBriefEditInputSchema,
   ProjectMemoryKindSchema,
   ProjectMemoryStatusSchema,
   ResolveProjectMemoryContradictionInputSchema,
   UpdateProjectMemoryInputSchema,
   hasMinimumOrgRole,
+  isProjectBriefStale,
   type ProjectMemoryEntry,
 } from "@bitig/core";
-import { D1ProjectMemoryStore, type ProjectMemoryListFilters } from "@bitig/storage-d1";
+import { D1ProjectBriefStore, D1ProjectMemoryStore, type ProjectMemoryListFilters } from "@bitig/storage-d1";
 import type { AppEnv } from "../app-env";
 import { ForbiddenRoleError } from "../auth";
 import {
@@ -270,4 +272,45 @@ export const projectMemoryCrudRouter = new Hono<AppEnv>()
       }
       return c.json(result);
     },
-  );
+  )
+  .get("/:id/brief", async (c) => {
+    const projectId = c.req.param("id");
+    await requireProject(c, projectId);
+    const stored = await new D1ProjectBriefStore(c.env.DB).get(projectId);
+    if (!stored) {
+      return c.json({ brief: null });
+    }
+    return c.json({
+      brief: {
+        body: stored.body,
+        pinned: stored.pinned,
+        generatedAt: new Date(stored.generatedAt).toISOString(),
+        // A pinned brief is never regenerated, so it is not reported as stale.
+        stale: !stored.pinned && isProjectBriefStale(stored.dirtyAt, stored.generatedAt),
+      },
+    });
+  })
+  .put(
+    "/:id/brief",
+    zValidator("json", ProjectBriefEditInputSchema, (result, c) => {
+      if (!result.success) {
+        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
+      }
+      return undefined;
+    }),
+    async (c) => {
+      requireHumanEditor(c, "edit the project brief");
+      const projectId = c.req.param("id");
+      await requireProject(c, projectId);
+      const input = c.req.valid("json");
+      await new D1ProjectBriefStore(c.env.DB).savePinned(projectId, input.body, Date.now());
+      return c.json({ brief: { body: input.body, pinned: true } });
+    },
+  )
+  .delete("/:id/brief", async (c) => {
+    requireHumanEditor(c, "unpin the project brief");
+    const projectId = c.req.param("id");
+    await requireProject(c, projectId);
+    await new D1ProjectBriefStore(c.env.DB).unpin(projectId);
+    return c.body(null, HTTP_NO_CONTENT);
+  });

@@ -362,4 +362,38 @@ describe("memory_search and memory_get MCP tools and REST endpoints (#BIT-233)",
     );
     expect(badLimit.status).toBe(400);
   });
+
+  it("lets only a human editor pin, read and unpin the project brief (#BIT-239)", async () => {
+    const fx = await seedFixture();
+    const briefUrl = `https://bitig.test/api/projects/${fx.projectA.id}/brief`;
+    const jsonHeaders = { "Content-Type": "application/json" };
+
+    const initial = await fx.app.request(briefUrl, { headers: { Authorization: TEST_AUTH_HEADER } }, env);
+    expect(await initial.json()).toEqual({ brief: null });
+
+    const agentEdit = await fx.app.request(
+      briefUrl,
+      {
+        method: "PUT",
+        headers: { Authorization: TEST_AUTH_HEADER, "X-Bitig-Agent": "1", ...jsonHeaders },
+        body: JSON.stringify({ body: "Agent text." }),
+      },
+      env,
+    );
+    expect(agentEdit.status).toBe(403);
+
+    const humanEdit = await fx.app.request(
+      briefUrl,
+      { method: "PUT", headers: { Authorization: TEST_AUTH_HEADER, ...jsonHeaders }, body: JSON.stringify({ body: "  Person's brief.  " }) },
+      env,
+    );
+    expect(humanEdit.status).toBe(200);
+    const pinned = await fx.app.request(briefUrl, { headers: { Authorization: TEST_AUTH_HEADER } }, env);
+    expect(await pinned.json()).toMatchObject({ brief: { body: "Person's brief.", pinned: true, stale: false } });
+
+    const unpin = await fx.app.request(briefUrl, { method: "DELETE", headers: { Authorization: TEST_AUTH_HEADER } }, env);
+    expect(unpin.status).toBe(204);
+    const afterUnpin = await fx.app.request(briefUrl, { headers: { Authorization: TEST_AUTH_HEADER } }, env);
+    expect(await afterUnpin.json()).toEqual({ brief: null });
+  });
 });
