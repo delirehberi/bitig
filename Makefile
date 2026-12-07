@@ -17,7 +17,7 @@ NODE_ENV_SETUP := if [ -z "$$CI" ] && [ -s "$(NVM_SCRIPT)" ]; then source "$(NVM
 # Local Worker credentials; the browser tests sign in with them.
 WORKER_DEV_VARS := apps/worker/.dev.vars
 
-.PHONY: help install lockfile version bump-major bump-minor bump-patch release-major release-minor release-patch dev migrate-local migrate-remote build test e2e lint lint-prune typecheck check deploy clean
+.PHONY: help install lockfile version bump-major bump-minor bump-patch release-major release-minor release-patch dev migrate-local migrate-remote build test e2e lint lint-prune knip typecheck check deploy clean
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -78,10 +78,13 @@ lint: ## Lint the whole workspace
 lint-prune: ## Remove eslint-suppressions.json entries for violations that were fixed
 	@$(NODE_ENV_SETUP) pnpm exec eslint . --prune-suppressions
 
+knip: ## Find dead code, unused exports and unused dependencies
+	@$(NODE_ENV_SETUP) pnpm run knip
+
 typecheck: ## Typecheck the whole workspace (tsc -b)
 	@$(NODE_ENV_SETUP) pnpm run typecheck
 
-check: lint typecheck build test ## Run everything CI runs, building before tests like CI (the CLI and worker tests need the bundles)
+check: lint knip typecheck build test ## Run everything CI runs, building before tests like CI (the CLI and worker tests need the bundles)
 
 cli: ## Run local CLI (e.g. make cli ARGS="tasks list")
 	@$(NODE_ENV_SETUP) node apps/cli/dist/bitig.js $(ARGS)
