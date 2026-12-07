@@ -75,6 +75,8 @@ export interface ProjectsDialogsProps {
   readonly hostFolderEnabled: boolean;
   readonly feedbackFormsEnabled: boolean;
   readonly canEditFeedbackForms: boolean;
+  readonly memoryEnabled: boolean;
+  readonly canEditMemory: boolean;
   readonly modalAndHosts: ReturnType<typeof useProjectsModalAndHosts>;
   readonly onCloseView: () => void;
   readonly onCloseDelete: () => void;
@@ -95,6 +97,8 @@ function BoundProjectDetailModal(props: ProjectsDialogsProps) {
       canManageHostFolder={props.hostFolderEnabled}
       feedbackFormsEnabled={props.feedbackFormsEnabled}
       canEditFeedbackForms={props.canEditFeedbackForms}
+      memoryEnabled={props.memoryEnabled}
+      canEditMemory={props.canEditMemory}
       onMappingChange={(projectId, nextMapping) => {
         modalAndHosts.setMappings((prev) =>
           nextMapping

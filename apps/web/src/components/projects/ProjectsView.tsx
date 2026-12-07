@@ -47,6 +47,10 @@ interface ProjectsViewProps {
   readonly feedbackFormsEnabled?: boolean;
   /** Lets editors and above manage feedback forms; viewers see the tab read-only. */
   readonly canEditFeedbackForms?: boolean;
+  /** Shows the project Memory tab (cloudflare mode, #BIT-234). */
+  readonly memoryEnabled?: boolean;
+  /** Lets editors and above manage project memory; viewers see the tab read-only. */
+  readonly canEditMemory?: boolean;
 }
 
 function useProjectFilters() {
@@ -272,6 +276,8 @@ export function ProjectsView(props: ProjectsViewProps) {
         hostFolderEnabled={Boolean(props.hostFolderEnabled)}
         feedbackFormsEnabled={Boolean(props.feedbackFormsEnabled)}
         canEditFeedbackForms={Boolean(props.canEditFeedbackForms)}
+        memoryEnabled={Boolean(props.memoryEnabled)}
+        canEditMemory={Boolean(props.canEditMemory)}
         modalAndHosts={ctrl.modalAndHosts}
         onCloseView={() => {
           setViewProjectId(null);

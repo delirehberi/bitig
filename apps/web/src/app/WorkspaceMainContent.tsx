@@ -70,6 +70,8 @@ function ConnectedProjectsView({ state }: { readonly state: WorkspaceState }) {
       hostFolderEnabled={mode === "cloudflare" && currentRole === "owner"}
       feedbackFormsEnabled={feedbackForms}
       canEditFeedbackForms={currentRole !== "viewer"}
+      memoryEnabled={mode === "cloudflare"}
+      canEditMemory={currentRole !== "viewer"}
       searchQuery={searchQuery}
       archivedView={routeFlags.archivedProjectsOnly}
       onArchivedViewChange={nav.handleArchivedProjectsChange}

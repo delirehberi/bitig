@@ -45,6 +45,7 @@ import m0042 from "../../../../packages/storage-d1/migrations/0042_futuristic_da
 import m0043 from "../../../../packages/storage-d1/migrations/0043_romantic_tarot.sql?raw";
 import m0044 from "../../../../packages/storage-d1/migrations/0044_task_handoffs.sql?raw";
 import m0045 from "../../../../packages/storage-d1/migrations/0045_tearful_cargill.sql?raw";
+import m0046 from "../../../../packages/storage-d1/migrations/0046_project_memory_authoritative_contradiction.sql?raw";
 
 const MIGRATIONS: readonly string[] = [
   m0000,
@@ -93,6 +94,7 @@ const MIGRATIONS: readonly string[] = [
   m0043,
   m0044,
   m0045,
+  m0046,
 ];
 
 /** Runs a migration-style SQL script one statement at a time. */

@@ -8,14 +8,19 @@ import { newConversationHref } from "../conversations/conversation-model";
 import type { ResolvedProjectActiveSession } from "./activeSessions";
 import { ProjectDetailBody } from "./ProjectDetailBody";
 import { ProjectFeedbackPanel } from "./ProjectFeedbackPanel";
+import { ProjectMemoryPanel } from "./ProjectMemoryPanel";
 
-type ProjectDetailTab = "details" | "feedback";
+type ProjectDetailTab = "details" | "memory" | "feedback";
 
 interface ProjectDetailModalProps {
   /** Shows the Feedback tab (cloudflare mode only, the Worker's feedback form routes). */
   readonly feedbackFormsEnabled?: boolean | undefined;
   /** Lets editors and above manage feedback forms; viewers see the tab read-only. */
   readonly canEditFeedbackForms?: boolean | undefined;
+  /** Shows the Memory tab (cloudflare mode, backed by D1 project memory #BIT-234). */
+  readonly memoryEnabled?: boolean | undefined;
+  /** Lets editors and above manage project memory entries; viewers see the tab read-only. */
+  readonly canEditMemory?: boolean | undefined;
   readonly project: Project | null;
   readonly tasks: readonly Task[];
   readonly activeSessions?: readonly ResolvedProjectActiveSession[];
@@ -43,10 +48,28 @@ const KIND_COLORS: Record<ProjectKind, string> = {
   internal: "bg-rule-strong text-ink",
 };
 
-const DETAIL_TABS = [
-  ["details", "Details"],
-  ["feedback", "Feedback"],
-] as const;
+type TabLabel = readonly [ProjectDetailTab, string];
+
+/** The tabs this project offers, and the selected one; the selection resets when another project opens. */
+function useProjectDetailTabs({ project, memoryEnabled, feedbackFormsEnabled }: ProjectDetailModalProps) {
+  const [tabState, setTabState] = useState<{ readonly projectId: string; readonly tab: ProjectDetailTab }>({
+    projectId: "",
+    tab: "details",
+  });
+  const tabs: readonly TabLabel[] = [
+    ["details", "Details"],
+    ...(memoryEnabled ? [["memory", "Memory"] as const] : []),
+    ...(feedbackFormsEnabled ? [["feedback", "Feedback"] as const] : []),
+  ];
+  const requested = tabState.projectId === project?.id ? tabState.tab : "details";
+  return {
+    tabs,
+    activeTab: tabs.some(([tab]) => tab === requested) ? requested : "details",
+    selectTab: (tab: ProjectDetailTab) => {
+      setTabState({ projectId: project?.id ?? "", tab });
+    },
+  };
+}
 
 function useEscapeClose(isOpen: boolean, onClose: () => void) {
   useEffect(() => {
@@ -83,23 +106,17 @@ function ProjectDetailHeader({ project }: { readonly project: Project }) {
   );
 }
 
-function ProjectDetailTabs({
-  activeTab,
-  onSelectTab,
-}: {
-  readonly activeTab: ProjectDetailTab;
-  readonly onSelectTab: (tab: ProjectDetailTab) => void;
-}) {
+function ProjectDetailTabs({ tabs, activeTab, selectTab }: ReturnType<typeof useProjectDetailTabs>) {
   return (
     <div role="tablist" aria-label="Project sections" className="mb-4 flex gap-1 border-b border-rule">
-      {DETAIL_TABS.map(([tab, label]) => (
+      {tabs.map(([tab, label]) => (
         <button
           key={tab}
           type="button"
           role="tab"
           aria-selected={activeTab === tab}
           onClick={() => {
-            onSelectTab(tab);
+            selectTab(tab);
           }}
           className={`-mb-px border-b-2 px-3 py-1.5 text-xs font-semibold ${
             activeTab === tab ? "border-accent text-accent-ink" : "border-transparent text-ink-3 hover:text-ink"
@@ -205,46 +222,46 @@ function ProjectDetailFooter(props: ProjectDetailModalProps & { readonly project
 function ProjectDetailTabContent({
   props,
   project,
+  activeTab,
 }: {
   readonly props: ProjectDetailModalProps;
   readonly project: Project;
+  readonly activeTab: ProjectDetailTab;
 }) {
   const { levels: runLevels } = useRunProfiles();
-  const [tabState, setTabState] = useState<{ readonly projectId: string; readonly tab: ProjectDetailTab }>({
-    projectId: "",
-    tab: "details",
-  });
-  const activeTab: ProjectDetailTab = tabState.projectId === project.id ? tabState.tab : "details";
 
+  if (activeTab === "memory") {
+    return (
+      <ProjectMemoryPanel
+        key={`memory-${project.id}`}
+        projectId={project.id}
+        projectKey={project.key}
+        tasks={props.tasks.filter((task) => task.projectId === project.id)}
+        canEdit={Boolean(props.canEditMemory)}
+        onNavigateTask={props.onClose}
+      />
+    );
+  }
+  if (activeTab === "feedback") {
+    return (
+      <ProjectFeedbackPanel
+        key={`feedback-${project.id}`}
+        projectId={project.id}
+        canEdit={Boolean(props.canEditFeedbackForms)}
+      />
+    );
+  }
   return (
-    <>
-      {props.feedbackFormsEnabled && (
-        <ProjectDetailTabs
-          activeTab={activeTab}
-          onSelectTab={(tab) => {
-            setTabState({ projectId: project.id, tab });
-          }}
-        />
-      )}
-      {activeTab === "feedback" ? (
-        <ProjectFeedbackPanel
-          key={`feedback-${project.id}`}
-          projectId={project.id}
-          canEdit={Boolean(props.canEditFeedbackForms)}
-        />
-      ) : (
-        <ProjectDetailBody
-          project={project}
-          tasks={props.tasks}
-          activeSessions={props.activeSessions ?? []}
-          runLevels={runLevels}
-          canManageHostFolder={Boolean(props.canManageHostFolder)}
-          onMappingChange={props.onMappingChange}
-          onNotificationLevelChange={props.onNotificationLevelChange}
-          onClose={props.onClose}
-        />
-      )}
-    </>
+    <ProjectDetailBody
+      project={project}
+      tasks={props.tasks}
+      activeSessions={props.activeSessions ?? []}
+      runLevels={runLevels}
+      canManageHostFolder={Boolean(props.canManageHostFolder)}
+      onMappingChange={props.onMappingChange}
+      onNotificationLevelChange={props.onNotificationLevelChange}
+      onClose={props.onClose}
+    />
   );
 }
 
@@ -254,6 +271,7 @@ export function ProjectDetailModal(props: ProjectDetailModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   useFocusTrap(panelRef, isOpen);
   useEscapeClose(isOpen, onClose);
+  const tabs = useProjectDetailTabs(props);
   if (!project) return null;
 
   return (
@@ -267,7 +285,9 @@ export function ProjectDetailModal(props: ProjectDetailModalProps) {
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-rule bg-paper p-6 shadow-lg outline-none"
+        className={`relative max-h-[90vh] w-full overflow-y-auto rounded-lg border border-rule bg-paper p-6 shadow-lg outline-none ${
+          tabs.activeTab === "memory" ? "max-w-2xl" : "max-w-lg"
+        }`}
         onClick={(e) => {
           e.stopPropagation();
         }}
@@ -281,7 +301,8 @@ export function ProjectDetailModal(props: ProjectDetailModalProps) {
           <X size={ICON_SIZE} />
         </button>
         <ProjectDetailHeader project={project} />
-        <ProjectDetailTabContent props={props} project={project} />
+        {tabs.tabs.length > 1 && <ProjectDetailTabs {...tabs} />}
+        <ProjectDetailTabContent props={props} project={project} activeTab={tabs.activeTab} />
         <ProjectDetailFooter {...props} project={project} />
       </div>
     </div>
