@@ -127,15 +127,16 @@ export function runMilestoneKey(detail: RunMilestoneDetail): string {
     case "checks_result":
       return `${detail.kind}:${detail.command}`;
     case "blocked":
-      return detail.approval ? approvalMilestoneKey(detail.approval.id) : `${detail.kind}:${detail.reason}`;
+      return blockedMilestoneKey(detail);
     case "question":
       return `${detail.kind}:${detail.question}`;
-    case "plan_set":
-    case "plan_changed":
-    case "checkpoint":
-    case "run_summary":
+    default:
       return detail.kind;
   }
+}
+
+function blockedMilestoneKey(detail: Extract<RunMilestoneDetail, { kind: "blocked" }>): string {
+  return detail.approval ? approvalMilestoneKey(detail.approval.id) : `${detail.kind}:${detail.reason}`;
 }
 
 export interface SkippedStep {

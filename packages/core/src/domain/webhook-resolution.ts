@@ -29,7 +29,7 @@ export async function resolveSentryTasks(
     const lines = task.description.split("\n");
     if (!references.some((reference) => lines.includes(reference))) continue;
     try {
-      await checkStatusChange(storage, task.id, "done", "Sentry resolution", { signal: opts?.signal });
+      await checkStatusChange({ storage: storage, id: task.id, status: "done", context: "Sentry resolution", opts: { signal: opts?.signal } });
     } catch (error: unknown) {
       if (blockedByFromError(error) === undefined) throw error;
       result.blockedTaskIds.push(task.id);

@@ -83,12 +83,20 @@ export function blockedByFromError(err: unknown): string[] | undefined {
  * which the caller passes on as `overrideBlockedBy`; empty when nothing blocks the change.
  * Leaving a status, keeping it, or an unknown ID (left for storage to report) is never refused.
  */
+interface StatusChangeInput {
+  readonly storage: StorageProvider;
+  readonly id: string;
+  readonly status: TaskStatus;
+  readonly context: string;
+  readonly opts?: StatusChangeOptions | undefined;
+}
+
+function statusDependencies(task: Task, opts?: StatusChangeOptions): Pick<Task, "dependsOn"> {
+  return opts?.dependsOn === undefined ? task : { dependsOn: [...(opts.dependsOn ?? [])] };
+}
+
 export async function checkStatusChange(
-  storage: StorageProvider,
-  id: string,
-  status: TaskStatus,
-  context: string,
-  opts?: StatusChangeOptions,
+  { storage, id, status, context, opts }: StatusChangeInput,
 ): Promise<string[]> {
   if (!GATED_STATUSES.has(status)) return [];
   const readOpts = opts?.signal === undefined ? undefined : { signal: opts.signal };
@@ -97,7 +105,7 @@ export async function checkStatusChange(
   if (opts?.requireApproval === true && task.pendingApproval === true) {
     throw new ValidationError(context, [{ code: "custom", path: ["status"], message: AWAITING_APPROVAL_MESSAGE }]);
   }
-  const dependencies = opts?.dependsOn === undefined ? task : { dependsOn: [...(opts.dependsOn ?? [])] };
+  const dependencies = statusDependencies(task, opts);
   const blockedBy = (await findBlockingTasks(storage, dependencies, readOpts)).map(blockerLabel);
   if (blockedBy.length > 0 && opts?.overrideBlocked !== true) throw blockedTaskError(context, blockedBy, status);
   return blockedBy;

@@ -33,10 +33,10 @@ async function statusChangeOptions(
   dependsOn?: readonly string[] | null,
 ): Promise<OperationOptions | undefined> {
   if (status === undefined) return actor === "you" ? undefined : { actor };
-  const overrideBlockedBy = await checkStatusChange(storage, id, status, context, {
+  const overrideBlockedBy = await checkStatusChange({ storage: storage, id: id, status: status, context: context, opts: {
     overrideBlocked: choice?.overrideBlocked === true,
     dependsOn,
-  });
+  } });
   return { actor, ...(overrideBlockedBy.length > 0 ? { overrideBlockedBy } : {}) };
 }
 

@@ -9,7 +9,7 @@ function setup() {
   const runtime = createTestRuntime();
   const project = buildProject({ name: "Bitig", key: "BIT" }, runtime, []);
   const task = (overrides: Partial<Task> = {}): Task => ({
-    ...buildTask({ projectId: project.id, title: "Work" }, runtime, 1), ...overrides,
+    ...buildTask({ input: { projectId: project.id, title: "Work" }, deps: runtime, number: 1 }), ...overrides,
   });
   return { runtime, project, task };
 }

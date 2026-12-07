@@ -96,6 +96,10 @@ export function findHostFolderPathIssue(rawPath: string): HostFolderPathIssue | 
   }
   if (rest.length === 0) return "root";
 
+  return findHostFolderSegmentIssue(rest);
+}
+
+function findHostFolderSegmentIssue(rest: string): HostFolderPathIssue | undefined {
   for (const segment of rest.split(PATH_SEPARATOR)) {
     if (segment.length === 0) return "empty_segment";
     if (segment === CURRENT_DIR_SEGMENT || segment === PARENT_DIR_SEGMENT) return "dot_segment";

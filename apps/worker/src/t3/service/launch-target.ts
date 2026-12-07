@@ -80,10 +80,10 @@ async function assertLaunchGates(
   parent: UmbrellaParent | undefined,
 ): Promise<void> {
   const ignoredParentId = parent?.effectiveMode === "legacy" ? parent.task.id : undefined;
-  await checkStatusChange(deps.storage, task.id, "in_progress", "startT3Thread", {
+  await checkStatusChange({ storage: deps.storage, id: task.id, status: "in_progress", context: "startT3Thread", opts: {
     requireApproval: true,
     ...(ignoredParentId ? { dependsOn: (task.dependsOn ?? []).filter((id) => id !== ignoredParentId) } : {}),
-  });
+  } });
 }
 
 async function requireLaunchHost(

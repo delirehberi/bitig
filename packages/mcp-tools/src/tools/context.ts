@@ -118,11 +118,11 @@ export function createToolContext(
       return blockedBy.length > 0 ? { ...coded, blockedBy } : coded;
     },
     assertAgentMayMove: async (move, opts) => {
-      await checkStatusChange(storage, move.id, move.status, move.context, {
+      await checkStatusChange({ storage: storage, id: move.id, status: move.status, context: move.context, opts: {
         signal: opts.signal,
         requireApproval: true,
         dependsOn: await dependenciesWithoutUmbrella(deps, move, opts),
-      });
+      } });
     },
   };
 }

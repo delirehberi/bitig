@@ -59,10 +59,10 @@ async function statusChangeOptions(
   dependsOn?: readonly string[] | null,
 ): Promise<OperationOptions | undefined> {
   if (status === undefined) return undefined;
-  const overrideBlockedBy = await checkStatusChange(storage, id, status, context, {
+  const overrideBlockedBy = await checkStatusChange({ storage: storage, id: id, status: status, context: context, opts: {
     overrideBlocked: overrideBlocked === true,
     dependsOn,
-  });
+  } });
   return overrideBlockedBy.length > 0 ? { overrideBlockedBy } : undefined;
 }
 
@@ -627,4 +627,3 @@ export function registerTasksCommands(
       console.log(output);
     });
 }
-

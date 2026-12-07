@@ -7,7 +7,7 @@ import { createTestRuntime } from "../testing/fixtures";
 function setup() {
   const runtime = createTestRuntime();
   const project = buildProject({ name: "Bitig" }, runtime, []);
-  const task = buildTask({ projectId: project.id, title: "Durable execution" }, runtime, 1);
+  const task = buildTask({ input: { projectId: project.id, title: "Durable execution" }, deps: runtime, number: 1 });
   const input = {
     taskId: task.id, stepIndex: 0, status: "COMPLETED" as const,
     stateSnapshot: { summary: "Saved progress", modifiedArtifacts: [], decisionsMade: [], nextStepInstructions: "Run validation" },

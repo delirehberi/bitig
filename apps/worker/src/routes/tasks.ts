@@ -163,10 +163,10 @@ async function statusChangeOptions(
       }
     }
   }
-  const overrideBlockedBy = await checkStatusChange(storage, id, status, context, {
+  const overrideBlockedBy = await checkStatusChange({ storage: storage, id: id, status: status, context: context, opts: {
     overrideBlocked: c.req.query(OVERRIDE_BLOCKED_PARAM) === "true",
     dependsOn: effectiveDependsOn,
-  });
+  } });
   return {
     ...(actor ? { actor } : {}),
     ...(overrideBlockedBy.length > 0 ? { overrideBlockedBy } : {}),

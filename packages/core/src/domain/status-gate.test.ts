@@ -62,7 +62,7 @@ describe("checkStatusChange", () => {
   it("refuses to start or complete a blocked task and names the blockers", async () => {
     const { storage, c } = await setup();
     for (const status of ["in_progress", "done"] as const) {
-      const error: unknown = await checkStatusChange(storage, c.id, status, "updateTask").catch((e: unknown) => e);
+      const error: unknown = await checkStatusChange({ storage: storage, id: c.id, status: status, context: "updateTask" }).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ValidationError);
       expect((error as ValidationError).message).toContain("BIT-1, OTH-1");
       expect(blockedByFromError(error)).toEqual(["BIT-1", "OTH-1"]);
@@ -71,25 +71,25 @@ describe("checkStatusChange", () => {
 
   it("allows other statuses, an unchanged status and an unknown task", async () => {
     const { storage, c } = await setup();
-    expect(await checkStatusChange(storage, c.id, "todo", "updateTask")).toEqual([]);
-    expect(await checkStatusChange(storage, c.id, "archived", "updateTask")).toEqual([]);
-    expect(await checkStatusChange(storage, "01a15ba1-dbc7-703e-8c18-286c229c2c41", "done", "x")).toEqual([]);
+    expect(await checkStatusChange({ storage: storage, id: c.id, status: "todo", context: "updateTask" })).toEqual([]);
+    expect(await checkStatusChange({ storage: storage, id: c.id, status: "archived", context: "updateTask" })).toEqual([]);
+    expect(await checkStatusChange({ storage: storage, id: "01a15ba1-dbc7-703e-8c18-286c229c2c41", status: "done", context: "x" })).toEqual([]);
     await storage.updateTask(c.id, { status: "in_progress" });
-    expect(await checkStatusChange(storage, c.id, "in_progress", "updateTask")).toEqual([]);
+    expect(await checkStatusChange({ storage: storage, id: c.id, status: "in_progress", context: "updateTask" })).toEqual([]);
   });
 
   it("lets the change through once every dependency is done or archived", async () => {
     const { storage, a, b, c } = await setup();
     await storage.completeTask(a.id);
-    await expect(checkStatusChange(storage, c.id, "done", "completeTask")).rejects.toBeInstanceOf(ValidationError);
+    await expect(checkStatusChange({ storage: storage, id: c.id, status: "done", context: "completeTask" })).rejects.toBeInstanceOf(ValidationError);
     await storage.updateTask(b.id, { status: "archived" });
-    expect(await checkStatusChange(storage, c.id, "done", "completeTask")).toEqual([]);
+    expect(await checkStatusChange({ storage: storage, id: c.id, status: "done", context: "completeTask" })).toEqual([]);
   });
 
   it("returns the overridden blockers when a person overrides", async () => {
     const { storage, a, c } = await setup();
     await storage.completeTask(a.id);
-    expect(await checkStatusChange(storage, c.id, "done", "completeTask", { overrideBlocked: true })).toEqual([
+    expect(await checkStatusChange({ storage: storage, id: c.id, status: "done", context: "completeTask", opts: { overrideBlocked: true } })).toEqual([
       "OTH-1",
     ]);
   });
@@ -102,13 +102,13 @@ describe("checkStatusChange", () => {
       dependsOn: [a.id, b.id],
       pendingApproval: true,
     });
-    const error: unknown = await checkStatusChange(storage, c.id, "done", "complete_task", {
+    const error: unknown = await checkStatusChange({ storage: storage, id: c.id, status: "done", context: "complete_task", opts: {
       requireApproval: true,
       overrideBlocked: true,
-    }).catch((e: unknown) => e);
+    } }).catch((e: unknown) => e);
     expect((error as ValidationError).message).toContain(AWAITING_APPROVAL_MESSAGE);
     expect(blockedByFromError(error)).toBeUndefined();
-    expect(await checkStatusChange(storage, c.id, "done", "x", { overrideBlocked: true })).toHaveLength(2);
+    expect(await checkStatusChange({ storage: storage, id: c.id, status: "done", context: "x", opts: { overrideBlocked: true } })).toHaveLength(2);
   });
 });
 
@@ -127,11 +127,11 @@ describe("blockedByFromError", () => {
 describe("dependencies set by the same change", () => {
   it("checks the new dependencies in place of the stored ones", async () => {
     const { storage, a, b, c } = await setup();
-    await expect(checkStatusChange(storage, c.id, "in_progress", "update", { dependsOn: null })).resolves.toEqual([]);
-    await expect(checkStatusChange(storage, c.id, "in_progress", "update", { dependsOn: [b.id] })).rejects.toThrow(
+    await expect(checkStatusChange({ storage: storage, id: c.id, status: "in_progress", context: "update", opts: { dependsOn: null } })).resolves.toEqual([]);
+    await expect(checkStatusChange({ storage: storage, id: c.id, status: "in_progress", context: "update", opts: { dependsOn: [b.id] } })).rejects.toThrow(
       "blocked by unfinished dependencies: OTH-1",
     );
-    await expect(checkStatusChange(storage, a.id, "done", "update", { dependsOn: [b.id] })).rejects.toThrow("OTH-1");
+    await expect(checkStatusChange({ storage: storage, id: a.id, status: "done", context: "update", opts: { dependsOn: [b.id] } })).rejects.toThrow("OTH-1");
   });
 
   it("refuses to create a task started or done behind unfinished dependencies, with no override", async () => {

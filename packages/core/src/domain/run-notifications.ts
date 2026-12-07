@@ -59,15 +59,7 @@ export function shouldNotifyRunMilestone(
       return true;
     case "run_summary":
       return detail.state === "failed";
-    case "steered":
-    case "pause_requested":
-    case "resumed":
-    case "stopped":
-    case "plan_set":
-    case "plan_changed":
-    case "step_done":
-    case "checks_result":
-    case "checkpoint":
+    default:
       return false;
   }
 }
@@ -137,6 +129,13 @@ export function describeRunMilestone(detail: RunMilestoneDetail): RunMilestoneNo
             : "Agent run stopped";
       return { titleSuffix, body: formatRunSummaryBody(detail) };
     }
+    default:
+      return describeProgressMilestone(detail);
+  }
+}
+
+function describeProgressMilestone(detail: Exclude<RunMilestoneDetail, { kind: "stuck" | "blocked" | "question" | "run_summary" }>): RunMilestoneNotificationCopy {
+  switch (detail.kind) {
     case "plan_set":
       return {
         titleSuffix: "Plan created",
@@ -164,6 +163,13 @@ export function describeRunMilestone(detail: RunMilestoneDetail): RunMilestoneNo
         titleSuffix: `Checkpoint ${String(detail.stepIndex)}`,
         body: detail.summary.trim() || detail.status,
       };
+    default:
+      return describeRequestMilestone(detail);
+  }
+}
+
+function describeRequestMilestone(detail: Extract<RunMilestoneDetail, { kind: "steered" | "pause_requested" | "resumed" | "stopped" }>): RunMilestoneNotificationCopy {
+  switch (detail.kind) {
     case "steered":
       return { titleSuffix: "Run steered", body: detail.text };
     case "pause_requested":

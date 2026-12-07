@@ -68,6 +68,14 @@ export function assertTaskContainment(
     );
   }
 
+  assertAcyclicParentChain(task, byId, context);
+}
+
+function assertAcyclicParentChain(
+  task: ContainmentNode,
+  byId: ReadonlyMap<string, ContainmentNode>,
+  context: string,
+): void {
   const path: string[] = [task.id];
   const visited = new Set<string>([task.id]);
   let current: string | undefined = task.parentId;

@@ -1475,11 +1475,6 @@
       "count": 1
     }
   },
-  "packages/core/src/domain/containment.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/core/src/domain/entities.ts": {
     "complexity": {
       "count": 5
@@ -1492,11 +1487,6 @@
     },
     "max-params": {
       "count": 5
-    }
-  },
-  "packages/core/src/domain/feedback.test.ts": {
-    "max-lines": {
-      "count": 1
     }
   },
   "packages/core/src/domain/host-folder.ts": {
@@ -1538,38 +1528,11 @@
       "count": 1
     }
   },
-  "packages/core/src/domain/run-profile.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/core/src/domain/run-profile.ts": {
-    "complexity": {
-      "count": 5
-    },
-    "max-depth": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
   "packages/core/src/domain/status-gate.ts": {
     "complexity": {
       "count": 1
     },
     "max-params": {
-      "count": 1
-    }
-  },
-  "packages/core/src/domain/t3.test.ts": {
-    "max-lines": {
       "count": 1
     }
   },
@@ -1582,11 +1545,6 @@
     },
     "max-lines-per-function": {
       "count": 3
-    }
-  },
-  "packages/core/src/domain/umbrella.test.ts": {
-    "max-lines": {
-      "count": 1
     }
   },
   "packages/core/src/domain/umbrella.ts": {

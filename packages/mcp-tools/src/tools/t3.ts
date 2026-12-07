@@ -161,10 +161,10 @@ async function startT3Thread(context: ToolContext, args: StartT3ThreadArgs, extr
     await assertChildOfUmbrella(context, args, { taskId, parentTaskId }, opts);
   }
   const dependsOn = await launchDependencies(context, { taskId, parentTaskId }, opts, isLegacyMode);
-  await checkStatusChange(storage, taskId, "in_progress", "start_t3_thread", {
+  await checkStatusChange({ storage: storage, id: taskId, status: "in_progress", context: "start_t3_thread", opts: {
     signal: opts.signal,
     ...(dependsOn ? { dependsOn } : {}),
-  });
+  } });
   if (!options?.startT3Thread) throw t3NotConfigured("start_t3_thread", args.taskId);
   const { workspaceStrategy, providerInstanceId, model, level } = args;
   const result = await options.startT3Thread({

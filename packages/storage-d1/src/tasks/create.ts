@@ -116,7 +116,7 @@ async function assertNewTaskAllowed(ctx: D1Context, task: Task, opts?: Operation
 export async function saveTask(ctx: D1Context, input: CreateTaskInput, opts?: OperationOptions): Promise<Task> {
   throwIfAborted(opts?.signal);
   const projectId = parseOrThrow(IdSchema, input.projectId, "saveTask");
-  const draft = buildTask(input, ctx.deps, await nextTaskNumber(ctx, projectId), opts?.actor, userIdentity(opts));
+  const draft = buildTask({ input: input, deps: ctx.deps, number: await nextTaskNumber(ctx, projectId), actor: opts?.actor, user: userIdentity(opts) });
   await assertNewTaskAllowed(ctx, draft, opts);
   const task = await insertWithNumberRetry(ctx, draft, opts);
   throwIfAborted(opts?.signal);

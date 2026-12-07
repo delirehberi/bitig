@@ -196,13 +196,7 @@ export class InMemoryStorage implements StorageProvider {
   saveTask(input: CreateTaskInput, opts?: OperationOptions): Promise<Task> {
     return run(opts?.signal, () => {
       const projectId = parseOrThrow(IdSchema, input.projectId, "saveTask");
-      const task = buildTask(
-        input,
-        this.#deps,
-        nextTaskNumber(this.#tasksOf(projectId)),
-        opts?.actor,
-        opts ? { userId: opts.userId, userAvatarUrl: opts.userAvatarUrl } : undefined,
-      );
+      const task = buildTask({ input: input, deps: this.#deps, number: nextTaskNumber(this.#tasksOf(projectId)), actor: opts?.actor, user: opts ? { userId: opts.userId, userAvatarUrl: opts.userAvatarUrl } : undefined });
       this.#requireProject(task.projectId);
       if (task.parentId !== undefined) assertTaskContainment(task, this.#tasks.values(), "saveTask");
       if (hasNewDependencies(undefined, task)) assertTaskDependencies(task, this.#tasks.values(), "saveTask");
@@ -214,14 +208,7 @@ export class InMemoryStorage implements StorageProvider {
   updateTask(id: string, patch: UpdateTaskInput, opts?: OperationOptions): Promise<Task> {
     return run(opts?.signal, () => {
       const existing = this.#requireTask(parseId(id, "updateTask"));
-      let next = applyTaskPatch(
-        existing,
-        patch,
-        this.#deps.clock(),
-        opts?.actor,
-        opts?.overrideBlockedBy,
-        opts ? { userId: opts.userId, userAvatarUrl: opts.userAvatarUrl } : undefined,
-      );
+      let next = applyTaskPatch({ task: existing, patch: patch, now: this.#deps.clock(), actor: opts?.actor, overrideBlockedBy: opts?.overrideBlockedBy, user: opts ? { userId: opts.userId, userAvatarUrl: opts.userAvatarUrl } : undefined });
       if (next.projectId !== existing.projectId) {
         this.#requireProject(next.projectId);
         assertTaskProjectMoveAllowed(existing, next.projectId, this.#tasks.values(), "updateTask");
@@ -248,13 +235,7 @@ export class InMemoryStorage implements StorageProvider {
   completeTask(id: string, opts?: OperationOptions): Promise<Task> {
     return run(opts?.signal, () => {
       const existing = this.#requireTask(parseId(id, "completeTask"));
-      const next = completeTaskEntity(
-        existing,
-        this.#deps.clock(),
-        opts?.actor,
-        opts?.overrideBlockedBy,
-        opts ? { userId: opts.userId, userAvatarUrl: opts.userAvatarUrl } : undefined,
-      );
+      const next = completeTaskEntity({ task: existing, now: this.#deps.clock(), actor: opts?.actor, overrideBlockedBy: opts?.overrideBlockedBy, user: opts ? { userId: opts.userId, userAvatarUrl: opts.userAvatarUrl } : undefined });
       this.#tasks.set(next.id, next);
       return this.#withTaskCounts(next);
     });

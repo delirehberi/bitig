@@ -197,6 +197,18 @@ function parseClockTime(hourText: string, minuteText: string | undefined, meridi
 
 /** Reads a reset time from the text. Returns undefined when the text names no time Bitig can place. */
 function parseResetAt(text: string, now: Date): string | undefined {
+  const relative = parseRelativeResetAt(text, now);
+  if (relative !== undefined) return relative;
+  const clock = CLOCK_RESET_PATTERN.exec(text);
+  if (clock?.[1] === undefined) return undefined;
+  const timeZone = clock[4] ?? clock[5];
+  if (timeZone === undefined) return undefined;
+  const time = parseClockTime(clock[1], clock[2], clock[3]);
+  if (!time) return undefined;
+  return nextZonedTime(time.hour, time.minute, timeZone, now)?.toISOString();
+}
+
+function parseRelativeResetAt(text: string, now: Date): string | undefined {
   const relative = RELATIVE_RESET_PATTERN.exec(text);
   if (relative) {
     const hours = Number(relative[1] ?? 0);
@@ -205,13 +217,7 @@ function parseResetAt(text: string, now: Date): string | undefined {
       return new Date(now.getTime() + hours * MS_PER_HOUR + minutes * MS_PER_MINUTE).toISOString();
     }
   }
-  const clock = CLOCK_RESET_PATTERN.exec(text);
-  if (clock?.[1] === undefined) return undefined;
-  const timeZone = clock[4] ?? clock[5];
-  if (timeZone === undefined) return undefined;
-  const time = parseClockTime(clock[1], clock[2], clock[3]);
-  if (!time) return undefined;
-  return nextZonedTime(time.hour, time.minute, timeZone, now)?.toISOString();
+  return undefined;
 }
 
 function describeClass(
@@ -230,7 +236,7 @@ function describeClass(
     case "provider_sign_in":
       return `${label} needs to be signed in again.`;
     case "model_unavailable":
-      return model === undefined ? `${label} rejected the requested model or an option.` : `${label} has no model ${model}.`;
+      return describeUnavailableModel(label, model);
     case "provider_entity_not_found":
       return `${label} answered "Requested entity was not found."`;
     case "context_limit":
@@ -240,6 +246,10 @@ function describeClass(
     case "unknown":
       return UNKNOWN_MESSAGE;
   }
+}
+
+function describeUnavailableModel(label: string, model: string | undefined): string {
+  return model === undefined ? `${label} rejected the requested model or an option.` : `${label} has no model ${model}.`;
 }
 
 /**

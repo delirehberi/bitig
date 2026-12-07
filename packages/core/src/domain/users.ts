@@ -149,27 +149,43 @@ export function buildUser(input: CreateUserInput, deps: RuntimeDeps = defaultRun
   return parseOrThrow(UserSchema, user, "createUser result");
 }
 
+function clearableUserField(value: string | null | undefined, current: string | undefined): string | undefined {
+  return value === undefined ? current : value ?? undefined;
+}
+
+function patchedUserIdentity(user: User, patch: UpdateUserInput): Pick<User, "email" | "username" | "displayName" | "platformRole" | "status"> {
+  return {
+    email: patch.email ?? user.email,
+    username: patch.username ?? user.username,
+    displayName: patch.displayName ?? user.displayName,
+    platformRole: patch.platformRole ?? user.platformRole,
+    status: patch.status ?? user.status,
+  };
+}
+
+function checkLastAdmin(user: User, patch: UpdateUserInput, users: readonly User[]): void {
+  if (user.platformRole !== "admin") return;
+  const demoting = patch.platformRole !== undefined && patch.platformRole !== "admin";
+  const disabling = patch.status === "disabled" && user.status === "active";
+  if (!demoting && !disabling) return;
+  const adminCount = users.filter((candidate) => candidate.platformRole === "admin" && candidate.status === "active").length;
+  if (adminCount > 1) return;
+  if (demoting) parseOrThrow(z.never(), patch.platformRole, "updateUser: cannot demote the last platform admin");
+  if (disabling) parseOrThrow(z.never(), patch.status, "updateUser: cannot disable the last platform admin");
+}
+
 export function applyUserPatch(user: User, patch: UpdateUserInput, now: Date): User {
   const parsed = parseOrThrow(UpdateUserInputSchema, patch, "updateUser");
   const candidate = toTimestamp(now);
   const updatedAt = Date.parse(candidate) >= Date.parse(user.updatedAt) ? candidate : user.updatedAt;
-  const avatarUrl =
-    parsed.avatarUrl === undefined ? user.avatarUrl : (parsed.avatarUrl ?? undefined);
-  const nip05 = parsed.nip05 === undefined ? user.nip05 : (parsed.nip05 ?? undefined);
-  const emailVerifiedAt =
-    parsed.emailVerifiedAt === undefined
-      ? user.emailVerifiedAt
-      : (parsed.emailVerifiedAt ?? undefined);
-  const lastLoginAt =
-    parsed.lastLoginAt === undefined ? user.lastLoginAt : (parsed.lastLoginAt ?? undefined);
+  const avatarUrl = clearableUserField(parsed.avatarUrl, user.avatarUrl);
+  const nip05 = clearableUserField(parsed.nip05, user.nip05);
+  const emailVerifiedAt = clearableUserField(parsed.emailVerifiedAt, user.emailVerifiedAt);
+  const lastLoginAt = clearableUserField(parsed.lastLoginAt, user.lastLoginAt);
 
   const next: User = {
     id: user.id,
-    email: parsed.email ?? user.email,
-    username: parsed.username ?? user.username,
-    displayName: parsed.displayName ?? user.displayName,
-    platformRole: parsed.platformRole ?? user.platformRole,
-    status: parsed.status ?? user.status,
+    ...patchedUserIdentity(user, parsed),
     createdAt: user.createdAt,
     updatedAt,
   };
@@ -282,18 +298,7 @@ export class InMemoryUserStore implements UserStore {
       const validId = parseOrThrow(IdSchema, id, "updateUser");
       const existing = this.#users.get(validId);
       if (!existing) throw new NotFoundError("user", validId);
-      if (patch.platformRole !== undefined && existing.platformRole === "admin" && patch.platformRole !== "admin") {
-        const adminCount = [...this.#users.values()].filter((u) => u.platformRole === "admin" && u.status === "active").length;
-        if (adminCount <= 1) {
-          parseOrThrow(z.never(), patch.platformRole, "updateUser: cannot demote the last platform admin");
-        }
-      }
-      if (patch.status === "disabled" && existing.platformRole === "admin" && existing.status === "active") {
-        const adminCount = [...this.#users.values()].filter((u) => u.platformRole === "admin" && u.status === "active").length;
-        if (adminCount <= 1) {
-          parseOrThrow(z.never(), patch.status, "updateUser: cannot disable the last platform admin");
-        }
-      }
+      checkLastAdmin(existing, patch, [...this.#users.values()]);
       const next = applyUserPatch(existing, patch, this.#deps.clock());
       for (const other of this.#users.values()) {
         if (other.id === validId) continue;
