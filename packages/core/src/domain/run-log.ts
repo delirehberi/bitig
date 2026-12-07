@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { IdSchema, TimestampSchema } from "./schemas";
 
-export const RUN_LOG_KINDS = [
+const RUN_LOG_KINDS = [
   "user",
   "assistant",
   "command",

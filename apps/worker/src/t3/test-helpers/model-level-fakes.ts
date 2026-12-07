@@ -9,7 +9,7 @@ import type { ModelLevelEntry, ReplaceModelLevelEntry, T3ConnectionRecord } from
 import type { ModelLevelGridDeps } from "../model-level-grid";
 
 export const HOST_ID = "build-host";
-export const NOW = Date.parse("2026-12-03T06:00:00.000Z");
+const NOW = Date.parse("2026-12-03T06:00:00.000Z");
 export const CLAUDE = "claudeAgent";
 export const CODEX = "codex";
 export const GEMINI = "antigravity";
@@ -38,7 +38,7 @@ export const LEVELS: RunLevel[] = [
   { key: "strong", label: "Strong", description: "Hard work", order: 2 },
 ];
 
-export const CATALOG: RuntimeModel[] = [
+const CATALOG: RuntimeModel[] = [
   { providerInstanceId: CLAUDE, driverKind: "claudeAgent", model: "claude-opus-5-5" },
   { providerInstanceId: CLAUDE, driverKind: "claudeAgent", model: "claude-haiku-5-5" },
   { providerInstanceId: CODEX, driverKind: "codex", model: "gpt-5-codex" },

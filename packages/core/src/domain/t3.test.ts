@@ -1272,8 +1272,8 @@ describe("comment attachments and T3 prompt context (BIT-170)", () => {
     const {
       appendAttachmentsToCommentBody,
       extractCommentAttachmentReferences,
+      formatCommentAttachmentContext,
       formatCommentAttachmentMarkdown,
-      formatT3CommentAttachmentContext,
     } = await import("./attachments");
 
     expect(
@@ -1310,7 +1310,7 @@ describe("comment attachments and T3 prompt context (BIT-170)", () => {
       { id: "att-file-1", name: "spec.md" },
     ]);
 
-    const context = formatT3CommentAttachmentContext(bodyWithTextAndAtt, [
+    const context = formatCommentAttachmentContext(bodyWithTextAndAtt, [
       { id: "att-img-1", name: "screen.png", mimeType: "image/png", size: 1024 },
     ]);
     expect(context).toContain('`screen.png` (id: `att-img-1`, image/png, 1024 bytes) — inspect with `get_attachment({ id: "att-img-1" })`');

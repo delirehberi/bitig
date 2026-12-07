@@ -17,11 +17,11 @@ import { AgentRunUsageSchema, T3GitMetadataSchema } from "./t3";
 import type { Checkpoint, ChecklistItem } from "./types";
 import { RunStuckSchema } from "./run-stuck";
 
-export const CHECK_STATUSES = ["passed", "failed"] as const;
-export const CHECK_COMMAND_MAX = 200;
-export const CHECK_SUMMARY_MAX = 2000;
-export const RUN_MILESTONE_NOTE_MAX = 2000;
-export const RUN_END_STATES = ["finished", "failed", "stopped"] as const;
+const CHECK_STATUSES = ["passed", "failed"] as const;
+const CHECK_COMMAND_MAX = 200;
+const CHECK_SUMMARY_MAX = 2000;
+const RUN_MILESTONE_NOTE_MAX = 2000;
+const RUN_END_STATES = ["finished", "failed", "stopped"] as const;
 export type RunEndState = (typeof RUN_END_STATES)[number];
 
 export function isRunEndState(state: string): state is RunEndState {

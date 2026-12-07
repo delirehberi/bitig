@@ -28,24 +28,24 @@ import { sanitizeSingleLinePlainText } from "./text";
 // Feedback Submission Input Schema
 // ---------------------------------------------------------------------------
 
-export const FeedbackSubmissionTitleSchema = PlainSingleLineSchema(
+const FeedbackSubmissionTitleSchema = PlainSingleLineSchema(
   FEEDBACK_SUBMISSION_TITLE_MAX,
   "Title",
 );
 
-export const FeedbackSubmissionBodySchema = PlainMultiLineSchema(
+const FeedbackSubmissionBodySchema = PlainMultiLineSchema(
   FEEDBACK_SUBMISSION_BODY_MAX,
   "Details",
 );
 
-export const FeedbackSubmitterEmailSchema = z
+const FeedbackSubmitterEmailSchema = z
   .string()
   .trim()
   .toLowerCase()
   .max(FEEDBACK_SUBMITTER_EMAIL_MAX)
   .pipe(z.email());
 
-export const FeedbackSubmitterNameSchema = PlainSingleLineSchema(
+const FeedbackSubmitterNameSchema = PlainSingleLineSchema(
   FEEDBACK_SUBMITTER_NAME_MAX,
   "Name",
 );

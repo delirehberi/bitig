@@ -3,7 +3,7 @@ import { PROJECT_T3_CONTEXT_CLOSE_TAG, PROJECT_T3_CONTEXT_OPEN_TAG } from "./pro
 import { DEFAULT_PROJECT_T3_THREAD_MODE, type ProjectT3ThreadMode } from "./project-thread";
 
 /** A label for the project in prompts, e.g. `"Bitig" (BIT)`. */
-export function formatProjectT3Label(project: { readonly name: string; readonly key?: string | undefined }): string {
+function formatProjectT3Label(project: { readonly name: string; readonly key?: string | undefined }): string {
   return project.key ? `"${project.name}" (${project.key})` : `"${project.name}"`;
 }
 

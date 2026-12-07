@@ -132,7 +132,7 @@ function extractTextOrAdf(value: unknown): string | undefined {
 }
 
 /** Maps common external priority / severity names to Bitig's `TaskPriority`. */
-export function normalizeExternalPriority(value: unknown): TaskPriority | undefined {
+function normalizeExternalPriority(value: unknown): TaskPriority | undefined {
   const raw = isRecord(value) ? asNonEmptyString(value.name ?? value.id ?? value.level) : asNonEmptyString(value);
   if (raw === undefined) return undefined;
   const lower = raw.toLowerCase();

@@ -74,7 +74,7 @@ export class WorkQueueCapReachedError extends WorkQueueHeldError {
  * Existing REST/MCP callers share the Workers binding; explicit context is used by cron/tests.
  * `T3D1Store` is organisation-scoped, so its connections carry the caller's organisation id.
  */
-export async function workQueueContext(deps: T3ServiceDeps): Promise<WorkQueueContext | undefined> {
+async function workQueueContext(deps: T3ServiceDeps): Promise<WorkQueueContext | undefined> {
   if (deps.workQueue) return deps.workQueue;
   const table = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'work_queues'").first();
   if (!table) return undefined;

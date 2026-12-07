@@ -37,7 +37,6 @@ import type * as schema from "./schema";
 import * as tasks from "./tasks";
 import * as webhooks from "./webhooks";
 
-export type { AttachmentBlobObject, AttachmentBlobStore } from "./blob-store";
 export { findWebhookOrgId } from "./webhooks/queries";
 
 export interface D1StorageOptions {

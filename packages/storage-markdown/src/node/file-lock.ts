@@ -9,8 +9,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { LockOptions, LockPort } from "../lock/port";
 
-export const DEFAULT_LOCK_TIMEOUT_MS = 5000;
-export const LOCK_POLL_INTERVAL_MS = 50;
+const DEFAULT_LOCK_TIMEOUT_MS = 5000;
+const LOCK_POLL_INTERVAL_MS = 50;
 
 export interface FileLockOptions {
   /** Absolute path to the primary lock file (e.g. in XDG_RUNTIME_DIR). */

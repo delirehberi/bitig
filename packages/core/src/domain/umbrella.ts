@@ -395,7 +395,7 @@ export interface LegacyHierarchyInventoryResponse {
   readonly candidates: readonly LegacyHierarchyCandidate[];
 }
 
-export const HierarchyImportPairSchema = z.strictObject({
+const HierarchyImportPairSchema = z.strictObject({
   childTaskId: IdSchema,
   parentTaskId: IdSchema,
 });
@@ -648,7 +648,7 @@ export function buildLegacyHierarchyInventory(input: {
 // Umbrella Children API Contracts (#BIT-191)
 // ---------------------------------------------------------------------------
 
-export interface UmbrellaChildWaitingReason {
+interface UmbrellaChildWaitingReason {
   readonly reason: ParallelSkipReason;
   readonly detail: string;
   readonly blockingTaskId?: string | undefined;

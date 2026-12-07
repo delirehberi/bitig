@@ -40,13 +40,13 @@ const PromptSchema = z.string().trim().min(1).max(WORK_QUEUE_PROMPT_MAX);
 const TicketCodeSchema = z.string().trim().regex(TICKET_CODE_PATTERN);
 const TicketCodesSchema = z.array(TicketCodeSchema).max(MAX_WORK_QUEUE_ITEMS);
 
-export const PlanWorkQueueBodySchema = z.strictObject({
+const PlanWorkQueueBodySchema = z.strictObject({
   prompt: PromptSchema,
   /** Edited code list from the preview; when present the prompt is not parsed again. */
   items: TicketCodesSchema.min(1).exactOptional(),
 });
 
-export const ConfirmWorkQueueBodySchema = z.strictObject({
+const ConfirmWorkQueueBodySchema = z.strictObject({
   prompt: PromptSchema,
   items: TicketCodesSchema.min(1),
   /** Codes of pending tasks the person ticked "Approve" for. */
@@ -64,7 +64,7 @@ export const ConfirmWorkQueueBodySchema = z.strictObject({
     .default([]),
 });
 
-export const RetryWorkQueueItemBodySchema = z.strictObject({
+const RetryWorkQueueItemBodySchema = z.strictObject({
   level: RunLevelKeySchema.exactOptional(),
 });
 

@@ -12,10 +12,10 @@ import {
 import type { AgentRunRecord } from "../schema";
 import { omitNullish, parseModelOptions } from "./values";
 
-export const ProviderHistorySchema = AgentRunProviderVisitSchema.array().min(1);
+const ProviderHistorySchema = AgentRunProviderVisitSchema.array().min(1);
 
 /** Failover fields (#BIT-297); defaults are omitted so runs that never failed over keep their shape. */
-export function failoverFromRow(row: AgentRunRecord): AgentRunFailover {
+function failoverFromRow(row: AgentRunRecord): AgentRunFailover {
   const history = row.providerHistory == null ? undefined : ProviderHistorySchema.safeParse(row.providerHistory);
   if (history && !history.success) console.warn("ignoring invalid agent run provider history", row.id);
   return {
@@ -27,7 +27,7 @@ export function failoverFromRow(row: AgentRunRecord): AgentRunFailover {
 }
 
 /** A stored approval that no longer parses is dropped rather than failing the whole run read. */
-export function awaitingApproval(raw: unknown): { awaitingApproval?: PendingApproval } {
+function awaitingApproval(raw: unknown): { awaitingApproval?: PendingApproval } {
   if (raw == null) return {};
   const parsed = PendingApprovalSchema.safeParse(raw);
   return parsed.success ? { awaitingApproval: parsed.data } : {};

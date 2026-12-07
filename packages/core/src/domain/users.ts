@@ -3,25 +3,25 @@ import { parseOrThrow, NotFoundError } from "./errors";
 import { IdSchema, TimestampSchema } from "./schemas";
 import { defaultRuntimeDeps, toTimestamp, type RuntimeDeps } from "../runtime/ids";
 
-export const PLATFORM_ROLES = ["admin", "user"] as const;
+const PLATFORM_ROLES = ["admin", "user"] as const;
 export const PlatformRoleSchema = z.enum(PLATFORM_ROLES);
 export type PlatformRole = z.output<typeof PlatformRoleSchema>;
 export const DEFAULT_PLATFORM_ROLE: PlatformRole = "user";
 
-export const USER_STATUSES = ["active", "disabled"] as const;
+const USER_STATUSES = ["active", "disabled"] as const;
 export const UserStatusSchema = z.enum(USER_STATUSES);
 export type UserStatus = z.output<typeof UserStatusSchema>;
 export const DEFAULT_USER_STATUS: UserStatus = "active";
 
-export const USERNAME_MIN = 2;
-export const USERNAME_MAX = 40;
-export const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9_-]{0,38}[a-z0-9])?$/;
+const USERNAME_MIN = 2;
+const USERNAME_MAX = 40;
+const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9_-]{0,38}[a-z0-9])?$/;
 export const DISPLAY_NAME_MAX = 120;
-export const EMAIL_MAX = 320;
-export const AVATAR_URL_MAX = 2048;
-export const NIP05_MAX = 320;
+const EMAIL_MAX = 320;
+const AVATAR_URL_MAX = 2048;
+const NIP05_MAX = 320;
 /** NIP-05 identifier `<local-part>@<domain>`; the local part is limited to a-z0-9-_. per the NIP. */
-export const NIP05_PATTERN =
+const NIP05_PATTERN =
   /^[a-z0-9._-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 export const EmailSchema = z
@@ -53,7 +53,7 @@ export const Nip05Schema = z
   .max(NIP05_MAX)
   .regex(NIP05_PATTERN, "NIP-05 identifier must look like name@example.com");
 
-export const UserSchema = z.strictObject({
+const UserSchema = z.strictObject({
   id: IdSchema,
   email: EmailSchema,
   username: UsernameSchema,
@@ -70,7 +70,7 @@ export const UserSchema = z.strictObject({
 
 export type User = z.output<typeof UserSchema>;
 
-export const CreateUserInputSchema = z.strictObject({
+const CreateUserInputSchema = z.strictObject({
   id: IdSchema.optional(),
   email: EmailSchema,
   username: UsernameSchema,
@@ -85,7 +85,7 @@ export const CreateUserInputSchema = z.strictObject({
 
 export type CreateUserInput = z.input<typeof CreateUserInputSchema>;
 
-export const UpdateUserInputSchema = z
+const UpdateUserInputSchema = z
   .strictObject({
     email: EmailSchema.optional(),
     username: UsernameSchema.optional(),

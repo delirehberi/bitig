@@ -37,7 +37,7 @@ export type ToolExtra = Pick<RequestHandlerExtra<ServerRequest, ServerNotificati
 export type ToolArgs<S extends z.ZodRawShape> = z.output<z.ZodObject<S>>;
 
 /** A status change an agent asks for, checked by `assertAgentMayMove`. */
-export interface AgentMove {
+interface AgentMove {
   readonly id: string;
   readonly status: Task["status"];
   readonly context: string;

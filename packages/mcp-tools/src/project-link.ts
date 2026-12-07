@@ -7,7 +7,7 @@ import { z } from "zod";
 
 export const PROJECT_LINK_FILE_NAME = ".bitig";
 
-export const ProjectLinkSchema = z.strictObject({
+const ProjectLinkSchema = z.strictObject({
   project_id: IdSchema,
 });
 

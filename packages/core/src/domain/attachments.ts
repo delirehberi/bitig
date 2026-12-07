@@ -378,7 +378,7 @@ export interface PromptAttachment extends PromptAttachmentInfo {
 /** Maximum size in bytes of a single text attachment inlined in a launch prompt (32 KiB, #BIT-304). */
 export const PROMPT_ATTACHMENT_INLINE_MAX_BYTES = 32 * 1024;
 /** Maximum combined UTF-8 bytes of all text attachments inlined in one launch prompt (64 KiB, #BIT-304). */
-export const PROMPT_ATTACHMENT_INLINE_TOTAL_MAX_BYTES = 64 * 1024;
+const PROMPT_ATTACHMENT_INLINE_TOTAL_MAX_BYTES = 64 * 1024;
 
 export interface FormatPromptAttachmentsOptions {
   /** Max byte size of a single text attachment to inline. Defaults to `PROMPT_ATTACHMENT_INLINE_MAX_BYTES`. */
@@ -532,11 +532,6 @@ export function formatCommentAttachmentContext(
     ...lines,
   ].join("\n");
 }
-
-/**
- * Backwards-compatible alias for `formatCommentAttachmentContext` (#BIT-170, #BIT-304).
- */
-export const formatT3CommentAttachmentContext = formatCommentAttachmentContext;
 
 const TEXT_ATTACHMENT_FENCE_LANG: Readonly<Record<string, string>> = {
   "text/markdown": "markdown",

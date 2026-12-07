@@ -28,6 +28,7 @@ jobs:
 
       - run: make install
       - run: make lint
+      - run: make knip
       - run: make typecheck
       # Build before test: the worker test runtime loads the web app's
       # static assets directory declared in wrangler.jsonc.

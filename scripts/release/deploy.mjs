@@ -23,9 +23,9 @@ import { git, isWorkingTreeClean } from "./git.mjs";
 import { ROOT_PACKAGE_PATH, readRootVersion } from "./version.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
-export const DEPLOY_FILE = ".deploy";
-export const DEPLOY_COMMIT_PREFIX = "chore(deploy): ";
-export const DEFAULT_D1_DATABASE = "bitig-db";
+const DEPLOY_FILE = ".deploy";
+const DEPLOY_COMMIT_PREFIX = "chore(deploy): ";
+const DEFAULT_D1_DATABASE = "bitig-db";
 const COMMIT_HASH_PATTERN = /^[0-9a-f]{7,64}$/i;
 const SHORT_HASH_LENGTH = 7;
 
@@ -47,7 +47,7 @@ export function writeDeployCommit(deployPath, commitHash) {
 
 // Resolves the baseline ref to compare against HEAD: .deploy first, then the nearest vX.Y.Z tag,
 // then null (whole history) for a repository with neither.
-export function resolveDeployBaseline({ cwd = REPO_ROOT, deployPath = join(cwd, DEPLOY_FILE), to = "HEAD" }) {
+function resolveDeployBaseline({ cwd = REPO_ROOT, deployPath = join(cwd, DEPLOY_FILE), to = "HEAD" }) {
   const recorded = readDeployCommit(deployPath);
   if (recorded !== null) {
     try {
@@ -83,7 +83,7 @@ export function parseNumstat(raw) {
   return { filesChanged, insertions, deletions };
 }
 
-export function readDiffStat(cwd, { from, to = "HEAD" }) {
+function readDiffStat(cwd, { from, to = "HEAD" }) {
   if (from === null) {
     const emptyTree = execFileSync("git", ["hash-object", "-t", "tree", "--stdin"], {
       cwd,
@@ -173,7 +173,7 @@ export function planDeploy({
 
 // Writes package.json and .deploy and creates a local deploy commit. Returns a rollback function
 // that restores the repository to its exact pre-deploy state if deployment fails.
-export function commitDeployBump(
+function commitDeployBump(
   plan,
   { cwd = REPO_ROOT, packagePath = ROOT_PACKAGE_PATH, deployPath = join(cwd, DEPLOY_FILE) } = {},
 ) {
@@ -223,7 +223,7 @@ export function commitDeployBump(
   return { commit, rollback };
 }
 
-export function defaultDeploySteps({ cwd = REPO_ROOT, d1Database = DEFAULT_D1_DATABASE } = {}) {
+function defaultDeploySteps({ cwd = REPO_ROOT, d1Database = DEFAULT_D1_DATABASE } = {}) {
   const steps = [
     { label: "build web app", command: "pnpm", args: ["--filter", "@bitig/web", "run", "build"] },
     {

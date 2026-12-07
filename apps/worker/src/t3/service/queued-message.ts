@@ -1,5 +1,5 @@
 import { type AgentRun, buildT3ModelSwitchNotice } from "@bitig/core";
-import { T3_MODEL_SWITCH_COMMENT_AUTHOR } from "./comment-author";
+import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
 import { publishRun, type T3ServiceDeps } from "./deps";
 import { addModelSwitchComment, switchT3ThreadModel } from "./model-switch";
 import { isQueuedThreadId, type QueuedMessagePayload } from "./queue-payloads";
@@ -21,7 +21,7 @@ async function switchQueuedModel(
     deps,
     run.taskId,
     switched,
-    payload.actor ?? T3_MODEL_SWITCH_COMMENT_AUTHOR,
+    payload.actor ?? T3_BITIG_COMMENT_AUTHOR,
   );
   return switched.to;
 }

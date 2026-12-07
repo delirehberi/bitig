@@ -1,13 +1,7 @@
 export {
-  T3_HOST_KINDS,
   T3HostKindSchema,
-  T3_HOST_ID_MAX,
-  T3_HOST_LABEL_MAX,
   T3HostIdSchema,
-  T3HostLabelSchema,
   defaultT3HostProjectsRoot,
-  T3ConnectionStatusSchema,
-  T3HostConnectionStatusSchema,
   UpdateT3HostInputSchema,
   T3StartOAuthInputSchema,
   type T3HostKind,
@@ -18,56 +12,38 @@ export {
 } from "./host";
 export {
   AGENT_RUN_STATES,
-  AgentRunStateSchema,
   ACTIVE_AGENT_RUN_STATES,
   isActiveAgentRunState,
   T3_ACTIVE_THREAD_STATUSES,
-  T3_MODEL_SWITCH_ALLOWED_STATES,
   canSwitchT3Model,
   type AgentRunState,
   type ActiveAgentRunState,
 } from "./run-states";
 export {
-  T3_WORKSPACE_STRATEGIES,
   T3WorkspaceStrategySchema,
-  T3_RUNTIME_MODES,
-  T3RuntimeModeSchema,
-  T3_INTERACTION_MODES,
-  T3InteractionModeSchema,
   type T3WorkspaceStrategy,
   type T3RuntimeMode,
   type T3InteractionMode,
 } from "./launch-modes";
 export {
   T3_ALLOWED_MCP_TOOLS,
-  T3_EXPIRY_WARNING_DAYS,
-  T3_EXPIRY_WARNING_MS,
-  T3_PROMPT_COMMENTS_LIMIT,
   type T3AllowedMcpTool,
 } from "./constants";
 export {
-  T3ModelOptionValueSchema,
   T3ModelOptionSchema,
-  T3ModelSelectionOptionSchema,
   T3ModelSelectionOptionsSchema,
   T3ModelSelectionSchema,
   T3ModelCapabilitySchema,
   isSameT3ModelSelection,
   formatT3ModelSelection,
   type T3ModelOptionValue,
-  type T3ModelOption,
   type T3ModelSelectionOption,
   type T3ModelSelection,
   type T3ModelCapability,
 } from "./models";
 export {
-  T3_GIT_TEXT_MAX,
-  T3_PR_URL_MAX,
-  T3_PR_COUNT_MAX,
   T3_SHORT_SHA_LENGTH,
   T3PullRequestUrlSchema,
-  T3DiffStatSchema,
-  T3GitCommitShaSchema,
   T3GitMetadataSchema,
   ReportT3GitMetadataInputSchema,
   ReportChildMergeInputSchema,
@@ -77,11 +53,8 @@ export {
 } from "./git";
 export {
   AgentRunUsageSchema,
-  AGENT_RUN_FAILOVER_REASONS,
   AgentRunProviderVisitSchema,
-  AgentRunFailoverSchema,
   AgentRunSchema,
-  type AgentRunUsage,
   type AgentRunFailoverReason,
   type AgentRunProviderVisit,
   type AgentRunFailover,
@@ -93,19 +66,13 @@ export {
   UpsertT3ProjectMappingInputSchema,
   type T3RemoteProject,
   type T3ProjectMapping,
-  type UpsertT3ProjectMappingInput,
 } from "./project-mapping";
 export {
-  T3PendingQuestionOptionSchema,
-  T3PendingQuestionItemSchema,
   T3PendingQuestionSchema,
-  T3_PULL_REQUEST_WATCH_TASK_PREFIX,
   isPullRequestWatchBackgroundTaskId,
   T3_STOP_REASON_MAX,
   ContinueT3RunInputSchema,
   T3WorkspaceBusyError,
-  T3PendingQuestionRequestSchema,
-  AgentRunLiveStatusSchema,
   type T3PendingQuestion,
   type TaskActor,
   type T3PendingBackgroundTask,
@@ -115,45 +82,27 @@ export {
   type T3TaskRunLiveResponse,
   type T3ResumeRunResponse,
   type T3ProviderHealthResponse,
-  type ContinueT3RunInput,
   type T3ThreadListItem,
   type T3ProjectActiveSession,
   type T3WorkspaceBusySession,
   type T3RunsLiveHostError,
   type T3RunsLiveResponse,
-  type T3PendingQuestionRequest,
-  type AgentRunLiveStatus,
 } from "./live";
 export {
-  StartT3RunInputSchema,
   StartT3ThreadInputSchema,
-  SendT3MessageInputSchema,
   ReplyToT3RunInputSchema,
-  StopT3RunInputSchema,
-  RespondT3QuestionInputSchema,
   RespondT3PendingRequestInputSchema,
-  type StartT3RunInput,
   type StartT3ThreadInput,
-  type SendT3MessageInput,
   type ReplyToT3RunInput,
-  type StopT3RunInput,
-  type RespondT3QuestionInput,
-  type RespondT3PendingRequestInput,
 } from "./run-input";
 export { parseT3RunCommentCommand, type ParsedT3RunCommand } from "./run-command";
 export {
-  PROJECT_T3_PROMPT_MAX,
   PROJECT_T3_THREAD_TITLE_MAX,
   PROJECT_T3_DISTILL_SUMMARY_MAX,
   DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY,
-  PROJECT_T3_THREAD_MODES,
-  ProjectT3ThreadModeSchema,
   DEFAULT_PROJECT_T3_THREAD_MODE,
-  PROJECT_T3_THREAD_TITLE_SOURCES,
-  ProjectT3ThreadTitleSourceSchema,
   DEFAULT_PROJECT_T3_THREAD_TITLE_SOURCE,
   PROJECT_T3_SHORT_TITLE_MAX_WORDS,
-  PROJECT_T3_SHORT_TITLE_MAX_CHARS,
   ProjectT3ThreadSchema,
   StartProjectT3ThreadInputSchema,
   T3IdeasWorkspaceSchema,
@@ -176,16 +125,12 @@ export {
   type SendProjectT3MessageInput,
 } from "./project-thread";
 export {
-  PROJECT_T3_CONTEXT_OPEN_TAG,
-  PROJECT_T3_CONTEXT_CLOSE_TAG,
   PROJECT_T3_CONTEXT_MAX_CHARS,
   buildProjectT3PlanningContext,
   type ProjectPlanningKnowledgeEntry,
   type ProjectPlanningRecentNote,
-  type BuildProjectT3PlanningContextInput,
 } from "./project-context";
 export {
-  formatProjectT3Label,
   buildProjectT3LaunchPrompt,
   buildIdeaT3LaunchPrompt,
   buildProjectT3ModelSwitchNotice,
@@ -194,8 +139,6 @@ export {
 } from "./project-prompt";
 export { buildProjectT3ThreadTitle, deriveProjectT3ShortTitle } from "./project-title";
 export {
-  T3_THREAD_MESSAGE_ROLES,
-  T3ThreadMessageRoleSchema,
   PROJECT_T3_MESSAGES_PAGE_LIMIT,
   PROJECT_T3_MESSAGE_MAX_CHARS,
   T3ThreadMessageSchema,
@@ -212,12 +155,7 @@ export {
   type BuiltT3LaunchPrompt,
 } from "./launch-prompt";
 export { deriveLiveAgentRunState } from "./live-state";
-export {
-  T3_HANDBACK_TEXT_MAX,
-  T3_HANDBACK_CHECKLIST_MAX,
-  type T3SubagentHandbackInput,
-  type T3SubagentEndedInput,
-} from "./handback-context";
+export { T3_HANDBACK_CHECKLIST_MAX } from "./handback-context";
 export {
   formatT3PendingQuestionsNeedsHuman,
   buildT3SubagentStartedComment,
@@ -230,5 +168,4 @@ export {
   buildT3SubagentBatchHandbackComment,
   buildT3SubagentBatchHandbackPrompt,
   type T3SubagentBatchHandbackChildItem,
-  type T3SubagentBatchHandbackInput,
 } from "./handback-batch";

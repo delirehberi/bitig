@@ -22,7 +22,7 @@ export interface DashboardRunActions {
   readonly stopRun: ((taskId: string) => Promise<void>) | undefined;
 }
 
-export async function startT3ThreadFromDashboard(task: Task): Promise<void> {
+async function startT3ThreadFromDashboard(task: Task): Promise<void> {
   // Default model and an isolated worktree; the task view offers the full launch options.
   const launched = await startTaskT3Run(task.id);
   // Feed the result through the same channel as server pushes so every view updates at once.
@@ -30,21 +30,21 @@ export async function startT3ThreadFromDashboard(task: Task): Promise<void> {
   dispatchRealtimeEvent({ type: "agent_run.updated", run: launched.run });
 }
 
-export async function dispatchQueuedRunFromDashboard(taskId: string): Promise<void> {
+async function dispatchQueuedRunFromDashboard(taskId: string): Promise<void> {
   const updated = await dispatchTaskT3Run(taskId);
   if (updated.run) {
     dispatchRealtimeEvent({ type: "agent_run.updated", run: updated.run });
   }
 }
 
-export async function cancelQueuedRunFromDashboard(taskId: string): Promise<void> {
+async function cancelQueuedRunFromDashboard(taskId: string): Promise<void> {
   const updated = await stopTaskT3Run(taskId);
   if (updated.run) {
     dispatchRealtimeEvent({ type: "agent_run.updated", run: updated.run });
   }
 }
 
-export async function stopRunFromDashboard(taskId: string): Promise<void> {
+async function stopRunFromDashboard(taskId: string): Promise<void> {
   const updated = await stopTaskT3Run(taskId);
   if (updated.run) {
     dispatchRealtimeEvent({ type: "agent_run.updated", run: updated.run });

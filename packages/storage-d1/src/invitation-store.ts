@@ -11,7 +11,7 @@ import {
 import * as schema from "./schema";
 import { invitations, organisations, type InvitationRecord } from "./schema";
 
-export const DEFAULT_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const DEFAULT_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface InvitationInfo {
   id: string;

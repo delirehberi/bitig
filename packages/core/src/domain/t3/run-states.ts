@@ -47,7 +47,7 @@ export const T3_ACTIVE_THREAD_STATUSES = ["running", "starting", "preparing", "q
  * (finished, stopped, or failed, which covers usage-limit stops). Never mid-turn (`working`), and
  * never `offline`, where the host cannot be reached.
  */
-export const T3_MODEL_SWITCH_ALLOWED_STATES: readonly AgentRunState[] = [
+const T3_MODEL_SWITCH_ALLOWED_STATES: readonly AgentRunState[] = [
   "waiting_for_approval",
   "finished",
   "stopped",

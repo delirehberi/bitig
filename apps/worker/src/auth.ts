@@ -53,7 +53,7 @@ function assertMinRole(actual: OrganisationRole | undefined, min: OrganisationRo
   }
 }
 
-export interface StorageGuardOptions {
+interface StorageGuardOptions {
   readonly user?: User | undefined;
   readonly orgRole?: OrganisationRole | undefined;
   readonly strictHumanAttribution?: boolean | undefined;
@@ -86,7 +86,7 @@ function applyUserOpts(
   return opts;
 }
 
-export function withUserAndRoleGuard(
+function withUserAndRoleGuard(
   storage: StorageProvider,
   guard: StorageGuardOptions,
 ): StorageProvider {
@@ -275,20 +275,6 @@ export function requireAdmin(): MiddlewareHandler<AppEnv> {
     const user = c.get("user");
     if (user?.platformRole !== "admin") {
       return c.json({ error: "forbidden", message: "Platform admin access required" }, HTTP_FORBIDDEN);
-    }
-    return next();
-  };
-}
-
-export function requireOrgRole(minRole: OrganisationRole): MiddlewareHandler<AppEnv> {
-  return async (c, next) => {
-    const orgId = c.get("orgId");
-    const role = c.get("orgRole");
-    if (!orgId || !role) {
-      return c.json({ error: "not_found" }, HTTP_NOT_FOUND);
-    }
-    if (!hasMinimumOrgRole(role, minRole)) {
-      return c.json({ error: "forbidden", message: `Requires ${minRole} role` }, HTTP_FORBIDDEN);
     }
     return next();
   };

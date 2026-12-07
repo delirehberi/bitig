@@ -22,7 +22,7 @@ export interface SetRunLevelModelInput {
   now?: number | undefined;
 }
 
-export function toRunLevelSelection(row: RunLevelModelRecord): T3ModelSelection | undefined {
+function toRunLevelSelection(row: RunLevelModelRecord): T3ModelSelection | undefined {
   const parsed = T3ModelSelectionSchema.safeParse({
     providerInstanceId: row.providerInstanceId,
     model: row.model,

@@ -6,16 +6,16 @@ import { RunLevelKeySchema, type RunLevel } from "./run-profile";
 import { T3ModelSelectionOptionsSchema, type T3ModelSelectionOption } from "./t3";
 
 /** Upper bound on one scope's mappings; a host catalog is a few dozen models. */
-export const MODEL_LEVEL_GRID_MAX_ENTRIES = 500;
+const MODEL_LEVEL_GRID_MAX_ENTRIES = 500;
 /** Upper bound on a host's provider chain. */
-export const MODEL_LEVEL_GRID_MAX_PROVIDERS = 50;
+const MODEL_LEVEL_GRID_MAX_PROVIDERS = 50;
 
 const ProviderInstanceIdSchema = z.string().trim().min(1).max(200);
 
-export const ModelLevelStatusSchema = z.enum(MODEL_LEVEL_STATUSES);
+const ModelLevelStatusSchema = z.enum(MODEL_LEVEL_STATUSES);
 
 /** One mapping as the Settings grid saves it. Its position among entries of the same level is its rank. */
-export const ModelLevelGridEntryInputSchema = z.strictObject({
+const ModelLevelGridEntryInputSchema = z.strictObject({
   providerInstanceId: ProviderInstanceIdSchema,
   model: z.string().trim().min(1).max(200),
   options: T3ModelSelectionOptionsSchema.nullable().exactOptional(),

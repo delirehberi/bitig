@@ -53,8 +53,8 @@ const OptionalPlainMultiLineSchema = (max: number) =>
 // Form Field Toggles & Schemas
 // ---------------------------------------------------------------------------
 
-export const FeedbackEmailModeSchema = z.enum(FEEDBACK_EMAIL_MODES);
-export const FeedbackNameModeSchema = z.enum(FEEDBACK_NAME_MODES);
+const FeedbackEmailModeSchema = z.enum(FEEDBACK_EMAIL_MODES);
+const FeedbackNameModeSchema = z.enum(FEEDBACK_NAME_MODES);
 export const FeedbackEntryOutcomeSchema = z.enum(FEEDBACK_ENTRY_OUTCOMES);
 
 /**
@@ -63,7 +63,7 @@ export const FeedbackEntryOutcomeSchema = z.enum(FEEDBACK_ENTRY_OUTCOMES);
  * while preserving `"required"` when used via `FeedbackNameFieldToggleSchema`.
  * Wait: let's store `boolean` on `FeedbackFields.name` (default `false`) and also accept `"off" | "optional" | "required"` on input!
  */
-export const FeedbackNameToggleInputSchema = z
+const FeedbackNameToggleInputSchema = z
   .union([z.boolean(), FeedbackNameModeSchema])
   .transform((val): boolean => (typeof val === "boolean" ? val : val !== "off"));
 
@@ -72,7 +72,7 @@ export const FeedbackCategoryOptionSchema = PlainSingleLineSchema(
   "Category option",
 );
 
-export const FeedbackCategoriesSchema = z
+const FeedbackCategoriesSchema = z
   .array(FeedbackCategoryOptionSchema)
   .max(FEEDBACK_CATEGORIES_MAX_COUNT)
   .refine(
@@ -80,7 +80,7 @@ export const FeedbackCategoriesSchema = z
     { message: "Category options must be unique" },
   );
 
-export const FeedbackBannedWordSchema = PlainSingleLineSchema(
+const FeedbackBannedWordSchema = PlainSingleLineSchema(
   FEEDBACK_BANNED_WORD_MAX,
   "Banned word",
 ).transform((w) => w.toLowerCase());
@@ -124,7 +124,7 @@ export const FeedbackPublicIdSchema = z
     "Feedback public ID must be 16-64 URL-safe characters (letters, digits, '-' or '_')",
   );
 
-export const FeedbackAllowedOriginSchema = z
+const FeedbackAllowedOriginSchema = z
   .string()
   .transform((raw, ctx): string => {
     const normalized = normalizeAllowedOrigin(raw);

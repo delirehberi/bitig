@@ -3,8 +3,8 @@
  * from the registered `McpServer` tool definitions so documentation cannot drift from `register.ts`.
  */
 
-export const MCP_DOCS_BEGIN = "<!-- BEGIN GENERATED MCP TOOLS -->";
-export const MCP_DOCS_END = "<!-- END GENERATED MCP TOOLS -->";
+const MCP_DOCS_BEGIN = "<!-- BEGIN GENERATED MCP TOOLS -->";
+const MCP_DOCS_END = "<!-- END GENERATED MCP TOOLS -->";
 
 export interface DocToolEntry {
   readonly name: string;
@@ -34,7 +34,7 @@ const CATEGORY_RULES: readonly { readonly label: (typeof CATEGORY_ORDER)[number]
   { label: "Work Queues", pattern: /(?:work_queues?|queue_tasks)/ },
 ];
 
-export function summarizeToolDescription(description = ""): string {
+function summarizeToolDescription(description = ""): string {
   const firstSentence = description.trim().split(/(?<!\be\.g|\bi\.e)\.\s+/)[0]?.trim() ?? "";
   if (firstSentence.length === 0) return "";
   return firstSentence.endsWith(".") ? firstSentence : `${firstSentence}.`;

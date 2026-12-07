@@ -4,17 +4,17 @@ import type { Task } from "../types";
 import type { ProviderHealthEntry, T3ContinueModelOption } from "../provider-failover";
 import { BitigError, ERROR_CODES } from "../errors";
 import type { AgentRunChild } from "../run-profile";
-import { type AgentRun, AgentRunSchema } from "./agent-run";
+import type { AgentRun } from "./agent-run";
 import type { T3GitMetadata } from "./git";
 import { type T3ModelSelection, T3ModelSelectionSchema } from "./models";
-import { type ActiveAgentRunState, AgentRunStateSchema } from "./run-states";
+import type { ActiveAgentRunState } from "./run-states";
 
-export const T3PendingQuestionOptionSchema = z.strictObject({
+const T3PendingQuestionOptionSchema = z.strictObject({
   label: z.string().trim().min(1).max(500),
   description: z.string().trim().max(1000).exactOptional(),
 });
 
-export const T3PendingQuestionItemSchema = z.strictObject({
+export const T3PendingQuestionSchema = z.strictObject({
   id: z.string().trim().min(1).max(200),
   header: z.string().trim().max(200).exactOptional(),
   question: z.string().trim().min(1).max(4000),
@@ -23,13 +23,11 @@ export const T3PendingQuestionItemSchema = z.strictObject({
   allowCustomAnswer: z.boolean().exactOptional(),
   required: z.boolean().exactOptional(),
 });
-
-export const T3PendingQuestionSchema = T3PendingQuestionItemSchema;
-export type T3PendingQuestion = z.output<typeof T3PendingQuestionItemSchema>;
+export type T3PendingQuestion = z.output<typeof T3PendingQuestionSchema>;
 export type TaskActor = z.output<typeof TaskActorSchema>;
 
 /** Prefix T3 gives synthetic PR-watch entries in `pendingBackgroundTasks` (#BIT-280). */
-export const T3_PULL_REQUEST_WATCH_TASK_PREFIX = "pull-request-watch:";
+const T3_PULL_REQUEST_WATCH_TASK_PREFIX = "pull-request-watch:";
 
 /** Whether a `pendingBackgroundTasks` entry ID is a synthetic T3 pull-request watch (#BIT-280). */
 export function isPullRequestWatchBackgroundTaskId(taskId: string): boolean {
@@ -113,7 +111,6 @@ export interface T3ProviderHealthResponse {
 export const ContinueT3RunInputSchema = z.strictObject({
   selection: T3ModelSelectionSchema,
 });
-export type ContinueT3RunInput = z.input<typeof ContinueT3RunInputSchema>;
 
 export interface T3ThreadListItem {
   readonly threadId: string;
@@ -199,22 +196,3 @@ export interface T3RunsLiveResponse {
   /** Hosts that failed this poll; their sessions are last known values marked `stale` (#BIT-218). */
   readonly hostErrors?: T3RunsLiveHostError[] | undefined;
 }
-
-export const T3PendingQuestionRequestSchema = z.strictObject({
-  requestId: z.string().trim().min(1).max(256),
-  questions: z.array(T3PendingQuestionItemSchema),
-});
-
-export type T3PendingQuestionRequest = z.output<typeof T3PendingQuestionRequestSchema>;
-
-export const AgentRunLiveStatusSchema = z.strictObject({
-  run: AgentRunSchema.nullable(),
-  liveState: AgentRunStateSchema.exactOptional(),
-  threadStatus: z.string().exactOptional(),
-  pendingQuestions: z.array(T3PendingQuestionRequestSchema).exactOptional(),
-  hasPendingApproval: z.boolean().exactOptional(),
-  lastAssistantMessage: z.string().exactOptional(),
-  error: z.string().exactOptional(),
-});
-
-export type AgentRunLiveStatus = z.output<typeof AgentRunLiveStatusSchema>;

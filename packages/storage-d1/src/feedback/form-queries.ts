@@ -53,10 +53,8 @@ export async function findFormByPublicId(
   return lookupFormOrgIdByPublicId(toFeedbackDb(dbInput), publicId);
 }
 
-export const findFeedbackFormOrgId = findFormByPublicId;
-
 /** Selects a form row by (already validated) ID within an organisation. */
-export async function selectFormRow(
+async function selectFormRow(
   db: FeedbackDb,
   id: string,
   orgId: string,

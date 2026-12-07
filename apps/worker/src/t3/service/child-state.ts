@@ -12,7 +12,7 @@ export const ENDED_CHILD_RUN_STATES: ReadonlySet<AgentRunState> = new Set<AgentR
  * is usually waiting on a person (a question in a comment), so the batch treats it like
  * `needsHuman` instead of waiting on it forever.
  */
-export function childPausedMidTask(task: Task, run: AgentRun | null | undefined): boolean {
+function childPausedMidTask(task: Task, run: AgentRun | null | undefined): boolean {
   return run?.state === "finished" && !FINISHED_TASK_STATUSES.has(task.status);
 }
 

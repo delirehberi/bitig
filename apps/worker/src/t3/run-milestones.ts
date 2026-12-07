@@ -65,7 +65,7 @@ export async function reportRunChecks(
 }
 
 /** The end-of-run summary, from the run's timing and the git metadata its session reported. */
-export function buildRunSummary(run: AgentRun): RunMilestoneDetail | undefined {
+function buildRunSummary(run: AgentRun): RunMilestoneDetail | undefined {
   if (!isRunEndState(run.state)) return undefined;
   const elapsedMs = run.elapsedMs ?? Math.max(0, Date.parse(run.updatedAt) - Date.parse(run.startedAt));
   return {

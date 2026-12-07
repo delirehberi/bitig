@@ -10,7 +10,7 @@ import { taskRunProfileRouter } from "./task-run-profile";
 import { taskRunsRouter } from "./task-runs";
 import { threadsRouter } from "./threads";
 
-export { PutProjectRunSettingsBodySchema, PutTaskRunProfileBodySchema } from "./body-schemas";
+export { PutProjectRunSettingsBodySchema } from "./body-schemas";
 export { t3OauthCallbackRouter } from "./oauth-callback";
 export {
   buildHostFolderDeps,

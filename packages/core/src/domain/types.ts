@@ -20,7 +20,6 @@ import type {
   ProjectSchema,
   ResourceTypeSchema,
   RunNotificationLevelSchema,
-  TaskActivityActionSchema,
   TaskActivityEntrySchema,
   TaskFilterSchema,
   TaskPrioritySchema,
@@ -47,7 +46,6 @@ export type Task = z.output<typeof TaskSchema>;
 export type TaskStatus = z.output<typeof TaskStatusSchema>;
 export type TaskPriority = z.output<typeof TaskPrioritySchema>;
 export type RunNotificationLevel = z.output<typeof RunNotificationLevelSchema>;
-export type TaskActivityAction = z.output<typeof TaskActivityActionSchema>;
 export type TaskActivityEntry = z.output<typeof TaskActivityEntrySchema>;
 export type ProjectKind = z.output<typeof ProjectKindSchema>;
 export type ChecklistItem = z.output<typeof ChecklistItemSchema>;
@@ -80,12 +78,5 @@ export type UpdateWebhookInput = z.input<typeof UpdateWebhookInputSchema>;
 export type WebhookFilter = z.input<typeof WebhookFilterSchema>;
 
 /** Inputs after validation and defaulting. */
-export type ParsedCreateProjectInput = z.output<typeof CreateProjectInputSchema>;
-export type ParsedUpdateProjectInput = z.output<typeof UpdateProjectInputSchema>;
-export type ParsedCreateTaskInput = z.output<typeof CreateTaskInputSchema>;
 export type ParsedUpdateTaskInput = z.output<typeof UpdateTaskInputSchema>;
-export type ParsedCreateCommentInput = z.output<typeof CreateCommentInputSchema>;
-export type ParsedCreateAttachmentInput = z.output<typeof CreateAttachmentInputSchema>;
-export type ParsedCreateWebhookInput = z.output<typeof CreateWebhookInputSchema>;
-export type ParsedUpdateWebhookInput = z.output<typeof UpdateWebhookInputSchema>;
 

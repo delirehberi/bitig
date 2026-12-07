@@ -4,9 +4,9 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AgentId } from "./agents";
 
-export const DEFAULT_REMOTE_SKILL_URL = "https://bitig.emre.xyz/skills/bitig/SKILL.md";
+const DEFAULT_REMOTE_SKILL_URL = "https://bitig.emre.xyz/skills/bitig/SKILL.md";
 
-export const BUNDLED_SKILL_MD = `---
+const BUNDLED_SKILL_MD = `---
 name: bitig
 description: Connect to Bitig MCP to read tasks, update checklists, manage branch/worktree status, and submit review summaries.
 ---
@@ -39,7 +39,7 @@ Use the \`bitig\` MCP server tools whenever you are working on a Bitig task or t
   4. Move the task status to \`in_review\` (or mark \`done\` via \`complete_task({ id: "<TICKET_CODE>" })\` when the schema uses \`todo\` / \`in_progress\` / \`done\` and all work is verified). Never move a task directly to \`archived\`.
 `;
 
-export function loadLocalSkillTemplate(): string {
+function loadLocalSkillTemplate(): string {
   try {
     const currentDir = path.dirname(fileURLToPath(import.meta.url));
     const candidates = [

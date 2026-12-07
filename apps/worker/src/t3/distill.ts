@@ -21,7 +21,7 @@ const DistillItemSchema = z
  * The JSON block the agent replies with. `requestedAt` echoes the pending request so a reply to an
  * older distill is never captured as the current one (#BIT-276).
  */
-export const DistillResultSchema = z.object({
+const DistillResultSchema = z.object({
   requestedAt: z.string().trim().min(1),
   summary: z
     .string()

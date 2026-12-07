@@ -8,7 +8,6 @@ import type { CreateTaskInput } from "../types";
 import type {
   FEEDBACK_EMAIL_MODES,
   FEEDBACK_ENTRY_OUTCOMES,
-  FEEDBACK_NAME_MODES,
 } from "./constants";
 import type { FeedbackFieldsSchema } from "./field-schemas";
 import type {
@@ -20,7 +19,6 @@ import type {
   CreateFeedbackEntryInputSchema,
   FeedbackEntrySchema,
   FeedbackSubmissionInputSchema,
-  MergeTaskFeedbackInputSchema,
 } from "./submission-schemas";
 
 // ---------------------------------------------------------------------------
@@ -28,7 +26,6 @@ import type {
 // ---------------------------------------------------------------------------
 
 export type FeedbackEmailMode = (typeof FEEDBACK_EMAIL_MODES)[number];
-export type FeedbackNameMode = (typeof FEEDBACK_NAME_MODES)[number];
 export type FeedbackEntryOutcome = (typeof FEEDBACK_ENTRY_OUTCOMES)[number];
 
 // ---------------------------------------------------------------------------
@@ -36,7 +33,6 @@ export type FeedbackEntryOutcome = (typeof FEEDBACK_ENTRY_OUTCOMES)[number];
 // ---------------------------------------------------------------------------
 
 export type FeedbackFields = z.output<typeof FeedbackFieldsSchema>;
-export type FeedbackFieldsInput = z.input<typeof FeedbackFieldsSchema>;
 
 export type FeedbackForm = z.output<typeof FeedbackFormSchema>;
 export type CreateFeedbackFormInput = z.input<typeof CreateFeedbackFormInputSchema>;
@@ -49,9 +45,6 @@ export type FeedbackSubmission = z.output<typeof FeedbackSubmissionInputSchema>;
 
 export type FeedbackEntry = z.output<typeof FeedbackEntrySchema>;
 export type CreateFeedbackEntryInput = z.input<typeof CreateFeedbackEntryInputSchema>;
-export type ParsedCreateFeedbackEntryInput = z.output<typeof CreateFeedbackEntryInputSchema>;
-
-export type MergeTaskFeedbackInput = z.input<typeof MergeTaskFeedbackInputSchema>;
 
 // ---------------------------------------------------------------------------
 // Spam scoring

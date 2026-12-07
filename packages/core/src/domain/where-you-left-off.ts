@@ -13,9 +13,9 @@ export const LEFT_OFF_IN_PROGRESS_LIMIT = 5;
 export const LEFT_OFF_RECENT_LIMIT = 8;
 
 /** What the last touch on a task did, as far as its timestamps tell. */
-export type TaskTouchKind = "created" | "started" | "completed" | "updated";
+type TaskTouchKind = "created" | "started" | "completed" | "updated";
 
-export interface LeftOffProject {
+interface LeftOffProject {
   readonly project: Project;
   /** The newest `updatedAt` among the project and its tasks. */
   readonly lastActiveAt: string;
@@ -24,7 +24,7 @@ export interface LeftOffProject {
   readonly openCount: number;
 }
 
-export interface LeftOffTask {
+interface LeftOffTask {
   readonly task: Task;
   readonly project: Project | undefined;
   /** The first unchecked subtask: usually the next thing to pick up. */

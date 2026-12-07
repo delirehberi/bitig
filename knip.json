@@ -1,0 +1,45 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "includeEntryExports": true,
+  "treatConfigHintsAsErrors": true,
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/release/{bump,release,deploy}.mjs"],
+      "project": ["scripts/**/*.mjs"]
+    },
+    "apps/cli": {
+      "entry": ["src/main.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "apps/web": {
+      "entry": ["src/main.tsx"],
+      "project": ["src/**/*.{ts,tsx,css}", "e2e/**/*.ts"]
+    },
+    "apps/worker": {
+      "includeEntryExports": false,
+      "project": ["src/**/*.ts", "test/**/*.ts"]
+    },
+    "packages/api-client": {
+      "project": ["src/**/*.ts"]
+    },
+    "packages/cli": {
+      "entry": ["src/index.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/core": {
+      "project": ["src/**/*.ts"],
+      "ignoreIssues": {
+        "src/testing/{index,fixtures}.ts": ["exports", "types"]
+      }
+    },
+    "packages/mcp-tools": {
+      "project": ["src/**/*.ts"]
+    },
+    "packages/storage-d1": {
+      "project": ["src/**/*.ts"]
+    },
+    "packages/storage-markdown": {
+      "project": ["src/**/*.ts"]
+    }
+  }
+}

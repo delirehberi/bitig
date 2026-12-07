@@ -19,7 +19,7 @@ export interface StartReadyChildrenInput {
   actor: string;
 }
 
-export interface StartedReadyChildSummary {
+interface StartedReadyChildSummary {
   taskId: string;
   code?: string | undefined;
   title: string;

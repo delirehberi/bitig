@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, Info, ShieldAlert } from "lucide-react";
 
-export type TaskRunBannerTone = "info" | "warning" | "danger";
+type TaskRunBannerTone = "info" | "warning" | "danger";
 
-export type TaskRunBannerActionVariant = "primary" | "secondary" | "danger";
+type TaskRunBannerActionVariant = "primary" | "secondary" | "danger";
 
 /** Declarative action button rendered inside `TaskRunBanner` (reusable by failover and #BIT-312 failure actions). */
 export interface TaskRunBannerAction {

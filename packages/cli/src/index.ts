@@ -32,7 +32,7 @@ export interface CliRuntimeDeps {
   readonly preferCliForClaude?: boolean | undefined;
 }
 
-export async function runConnectCommand(
+async function runConnectCommand(
   opts: {
     token?: string | undefined;
     url?: string | undefined;
@@ -133,7 +133,7 @@ export async function runConnectCommand(
   return 0;
 }
 
-export async function runStatusCommand(
+async function runStatusCommand(
   opts: {
     url?: string | undefined;
     token?: string | undefined;
@@ -215,7 +215,7 @@ export async function runStatusCommand(
   return endpointReachable ? 0 : 1;
 }
 
-export async function runDisconnectCommand(
+async function runDisconnectCommand(
   opts: {
     yes?: boolean | undefined;
   },
@@ -316,10 +316,6 @@ export async function runCli(
     return 1;
   }
 }
-
-export * from "./agents";
-export * from "./auth";
-export * from "./skills";
 
 if (
   import.meta.url.startsWith("file:") &&

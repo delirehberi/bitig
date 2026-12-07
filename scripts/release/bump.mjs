@@ -8,7 +8,7 @@ import { isWorkingTreeClean } from "./git.mjs";
 import { ROOT_PACKAGE_PATH, SEMVER_CORE_PATTERN, readRootVersion } from "./version.mjs";
 
 export const BUMP_LEVELS = ["major", "minor", "patch"];
-export const CURRENT_COMMAND = "current";
+const CURRENT_COMMAND = "current";
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const JSON_INDENT = 2;
 

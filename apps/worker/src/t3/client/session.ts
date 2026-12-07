@@ -7,7 +7,7 @@ import { Client } from "@modelcontextprotocol/sdk/client";
 import { isRecord, omitUndefined, parseItems } from "../records";
 
 /** JSON-RPC code the MCP SDK uses when a request exceeds its `timeout`. */
-export const MCP_REQUEST_TIMEOUT_CODE: number = ErrorCode.RequestTimeout;
+const MCP_REQUEST_TIMEOUT_CODE: number = ErrorCode.RequestTimeout;
 
 export interface T3CallOptions {
   /** Aborts the session, e.g. when the browser request that started it is cancelled. */
@@ -23,7 +23,7 @@ export interface T3McpClientOptions {
   fetchFn?: typeof fetch | undefined;
 }
 
-export function assertAllowedTool(name: string): asserts name is T3AllowedMcpTool {
+function assertAllowedTool(name: string): asserts name is T3AllowedMcpTool {
   if (!(T3_ALLOWED_MCP_TOOLS as readonly string[]).includes(name)) {
     throw new T3McpError(
       "forbidden_tool",
@@ -32,7 +32,7 @@ export function assertAllowedTool(name: string): asserts name is T3AllowedMcpToo
   }
 }
 
-export class StreamableHttpAdapter implements Transport {
+class StreamableHttpAdapter implements Transport {
   readonly inner: StreamableHTTPClientTransport;
 
   constructor(url: URL, options: ConstructorParameters<typeof StreamableHTTPClientTransport>[1]) {
@@ -86,7 +86,7 @@ function parseJsonRecord(text: string): Record<string, unknown> | undefined {
   }
 }
 
-export function extractToolPayload(result: {
+function extractToolPayload(result: {
   isError?: boolean | undefined;
   structuredContent?: unknown;
   content?: unknown;

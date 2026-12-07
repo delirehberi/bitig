@@ -16,19 +16,19 @@ export interface AgentContext {
   readonly preferCliForClaude?: boolean | undefined;
 }
 
-export interface AgentConnectionConfig {
+interface AgentConnectionConfig {
   readonly url: string;
   readonly token: string;
 }
 
-export interface AgentConfigureResult {
+interface AgentConfigureResult {
   readonly agentId: AgentId;
   readonly configPath: string;
   readonly backupPath: string | null;
   readonly usedCliCommand: boolean;
 }
 
-export interface AgentDisconnectResult {
+interface AgentDisconnectResult {
   readonly agentId: AgentId;
   readonly configPath: string;
   readonly backupPath: string | null;
@@ -47,7 +47,7 @@ export interface AgentAdapter {
   disconnect(ctx: AgentContext): Promise<AgentDisconnectResult>;
 }
 
-export function isBinaryInPath(
+function isBinaryInPath(
   binary: string,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): boolean {
@@ -73,7 +73,7 @@ export function isBinaryInPath(
   return false;
 }
 
-export function stripJsonCommentsAndTrailingCommas(input: string): string {
+function stripJsonCommentsAndTrailingCommas(input: string): string {
   let out = "";
   let inString = false;
   let stringQuote = '"';
@@ -129,7 +129,7 @@ export function stripJsonCommentsAndTrailingCommas(input: string): string {
   return out.replace(/,\s*([}\]])/g, "$1");
 }
 
-export function parseJsonOrJsoncObject(content: string, filePath: string): Record<string, unknown> {
+function parseJsonOrJsoncObject(content: string, filePath: string): Record<string, unknown> {
   const trimmed = content.trim();
   if (trimmed.length === 0) {
     return {};
@@ -154,7 +154,7 @@ export function parseJsonOrJsoncObject(content: string, filePath: string): Recor
   return { ...(parsed as Record<string, unknown>) };
 }
 
-export function backupFileIfExists(filePath: string): string | null {
+function backupFileIfExists(filePath: string): string | null {
   if (!existsSync(filePath)) {
     return null;
   }
@@ -613,8 +613,4 @@ export const ALL_AGENT_ADAPTERS: readonly AgentAdapter[] = [
 
 export function detectInstalledAgents(ctx: AgentContext): AgentAdapter[] {
   return ALL_AGENT_ADAPTERS.filter((adapter) => adapter.isDetected(ctx));
-}
-
-export function getAgentAdapter(id: AgentId): AgentAdapter | undefined {
-  return ALL_AGENT_ADAPTERS.find((a) => a.id === id);
 }

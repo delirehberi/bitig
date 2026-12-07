@@ -50,7 +50,7 @@ async function sha256Hex(message: string): Promise<string> {
  * Uses `FEEDBACK_IP_SECRET` when configured; otherwise derives a domain-separated
  * secret from `SESSION_SECRET` (with a deterministic fallback in local/test envs).
  */
-export function resolveFeedbackHmacSecret(config?: FeedbackSecretConfig): string {
+function resolveFeedbackHmacSecret(config?: FeedbackSecretConfig): string {
   const ipSecret = config ? config.FEEDBACK_IP_SECRET.trim() : "";
   if (ipSecret.length > 0) {
     return ipSecret;

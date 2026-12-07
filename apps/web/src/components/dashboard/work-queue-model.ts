@@ -62,7 +62,7 @@ export function describeRowStatus(row: WorkQueuePlanRow): string {
 }
 
 /** `BIT` for `BIT-92`. */
-export function projectKeyOf(code: string): string {
+function projectKeyOf(code: string): string {
   const dash = code.lastIndexOf("-");
   return dash > 0 ? code.slice(0, dash) : code;
 }
@@ -223,7 +223,7 @@ export const ENTRY_STATE_LABELS: Record<WorkQueueEntryState, string> = {
 };
 
 /** Longest prompt shown as a queue's title before it is cut. */
-export const QUEUE_TITLE_MAX_LENGTH = 80;
+const QUEUE_TITLE_MAX_LENGTH = 80;
 const ELLIPSIS = "…";
 
 /** Which queue-level controls a queue in this state accepts; mirrors the worker's queue transitions. */

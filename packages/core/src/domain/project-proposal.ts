@@ -4,7 +4,7 @@ import { DescriptionSchema, ProjectKeySchema, ProjectKindSchema, ProjectNameSche
 /** Most first tasks one project proposal carries (#BIT-277). */
 export const PROJECT_PROPOSAL_TASKS_MAX = 20;
 
-export const ProjectProposalTaskSchema = z.strictObject({
+const ProjectProposalTaskSchema = z.strictObject({
   title: TaskTitleSchema,
   description: DescriptionSchema,
   priority: TaskPrioritySchema.exactOptional(),

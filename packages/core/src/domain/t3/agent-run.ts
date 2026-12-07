@@ -13,10 +13,9 @@ export const AgentRunUsageSchema = z.strictObject({
   /** Wall-clock milliseconds from the run's start to its completion, derived from T3 timestamps (#BIT-163). */
   elapsedMs: z.number().int().nonnegative().max(T3_ELAPSED_MS_MAX).exactOptional(),
 });
-export type AgentRunUsage = z.output<typeof AgentRunUsageSchema>;
 
 /** Why a run left a provider during failover (#BIT-297). */
-export const AGENT_RUN_FAILOVER_REASONS = ["usage_limit", "transient", "entity_not_found", "stale_session"] as const;
+const AGENT_RUN_FAILOVER_REASONS = ["usage_limit", "transient", "entity_not_found", "stale_session"] as const;
 export type AgentRunFailoverReason = (typeof AGENT_RUN_FAILOVER_REASONS)[number];
 
 /**
@@ -47,7 +46,7 @@ export const AgentRunProviderVisitSchema = T3ModelSelectionSchema.extend({
 });
 export type AgentRunProviderVisit = z.output<typeof AgentRunProviderVisitSchema>;
 
-export const AgentRunFailoverSchema = z.strictObject({
+const AgentRunFailoverSchema = z.strictObject({
   /**
    * While `limited`: when Bitig next acts on the run. That is a scheduled same-provider retry or a
    * continuation lease (#BIT-297), or the nearest provider reset (#BIT-299).

@@ -4,7 +4,7 @@ import { resolveActiveT3ConnectionAndClient } from "./connection";
 import type { T3ServiceDeps } from "./deps";
 
 /** How long the model list from `orchestrator_capabilities` is reused before T3 is asked again. */
-export const T3_CAPABILITIES_CACHE_TTL_SECONDS = 5 * 60;
+const T3_CAPABILITIES_CACHE_TTL_SECONDS = 5 * 60;
 
 /** Synthetic origin for Cache API keys; it is never fetched. */
 const T3_CAPABILITIES_CACHE_ORIGIN = "https://t3-capabilities.bitig.internal";

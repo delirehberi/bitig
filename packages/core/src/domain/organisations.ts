@@ -3,11 +3,11 @@ import { parseOrThrow, NotFoundError } from "./errors";
 import { IdSchema, TimestampSchema } from "./schemas";
 import { defaultRuntimeDeps, toTimestamp, type RuntimeDeps } from "../runtime/ids";
 
-export const ORGANISATION_ROLES = ["viewer", "editor", "owner"] as const;
+const ORGANISATION_ROLES = ["viewer", "editor", "owner"] as const;
 export const OrganisationRoleSchema = z.enum(ORGANISATION_ROLES);
 export type OrganisationRole = z.output<typeof OrganisationRoleSchema>;
 
-export const ORGANISATION_ROLE_WEIGHT: Record<OrganisationRole, number> = {
+const ORGANISATION_ROLE_WEIGHT: Record<OrganisationRole, number> = {
   viewer: 1,
   editor: 2,
   owner: 3,
@@ -17,10 +17,10 @@ export function hasMinimumOrgRole(actual: OrganisationRole, minimum: Organisatio
   return ORGANISATION_ROLE_WEIGHT[actual] >= ORGANISATION_ROLE_WEIGHT[minimum];
 }
 
-export const ORGANISATION_NAME_MAX = 120;
-export const ORGANISATION_SLUG_MIN = 2;
-export const ORGANISATION_SLUG_MAX = 60;
-export const ORGANISATION_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
+const ORGANISATION_NAME_MAX = 120;
+const ORGANISATION_SLUG_MIN = 2;
+const ORGANISATION_SLUG_MAX = 60;
+const ORGANISATION_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
 
 export const DEFAULT_ORGANISATION_ID = "01a10000-0000-7000-8000-000000000001";
 export const DEFAULT_ORGANISATION_SLUG = "default";
@@ -39,7 +39,7 @@ export const OrganisationSlugSchema = z
     "Organisation slug must be 2-60 lowercase letters, digits or hyphens, and start and end with a letter or digit",
   );
 
-export const OrganisationSchema = z.strictObject({
+const OrganisationSchema = z.strictObject({
   id: IdSchema,
   name: OrganisationNameSchema,
   slug: OrganisationSlugSchema,
@@ -64,7 +64,7 @@ export interface UserOrganisationMembership {
   readonly joinedAt: string;
 }
 
-export const CreateOrganisationInputSchema = z.strictObject({
+const CreateOrganisationInputSchema = z.strictObject({
   id: IdSchema.optional(),
   name: OrganisationNameSchema,
   slug: OrganisationSlugSchema.optional(),
@@ -72,7 +72,7 @@ export const CreateOrganisationInputSchema = z.strictObject({
 
 export type CreateOrganisationInput = z.input<typeof CreateOrganisationInputSchema>;
 
-export const UpdateOrganisationInputSchema = z
+const UpdateOrganisationInputSchema = z
   .strictObject({
     name: OrganisationNameSchema.optional(),
     slug: OrganisationSlugSchema.optional(),
@@ -83,7 +83,7 @@ export const UpdateOrganisationInputSchema = z
 
 export type UpdateOrganisationInput = z.input<typeof UpdateOrganisationInputSchema>;
 
-export function deriveOrganisationSlug(name: string, takenSlugs: Iterable<string> = []): string {
+function deriveOrganisationSlug(name: string, takenSlugs: Iterable<string> = []): string {
   const taken = new Set(takenSlugs);
   const cleaned = name
     .trim()

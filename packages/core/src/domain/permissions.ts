@@ -1,32 +1,29 @@
 import { hasMinimumOrgRole, type OrganisationRole } from "./organisations";
 
-export const ORG_PERMISSIONS = [
-  "project:read",
-  "project:write",
-  "task:read",
-  "task:write",
-  "comment:read",
-  "comment:write",
-  "attachment:read",
-  "attachment:write",
-  "checkpoint:read",
-  "checkpoint:write",
-  "webhook:read",
-  "webhook:write",
-  "backup:export",
-  "backup:import",
-  "t3:read",
-  "t3:write",
-  "org:read",
-  "org:manage",
-  "org:members:read",
-  "org:members:manage",
-] as const;
-
-export type OrgPermission = (typeof ORG_PERMISSIONS)[number];
+export type OrgPermission =
+  | "project:read"
+  | "project:write"
+  | "task:read"
+  | "task:write"
+  | "comment:read"
+  | "comment:write"
+  | "attachment:read"
+  | "attachment:write"
+  | "checkpoint:read"
+  | "checkpoint:write"
+  | "webhook:read"
+  | "webhook:write"
+  | "backup:export"
+  | "backup:import"
+  | "t3:read"
+  | "t3:write"
+  | "org:read"
+  | "org:manage"
+  | "org:members:read"
+  | "org:members:manage";
 
 /** Minimum organisation role required for each permission. */
-export const ORG_PERMISSION_ROLES: Record<OrgPermission, OrganisationRole> = {
+const ORG_PERMISSION_ROLES: Record<OrgPermission, OrganisationRole> = {
   "project:read": "viewer",
   "project:write": "editor",
   "task:read": "viewer",
@@ -54,7 +51,7 @@ export function canPerformOrgAction(role: OrganisationRole, permission: OrgPermi
 }
 
 /** MCP tools that modify state and therefore require at least `editor` role. */
-export const MCP_WRITE_TOOLS = new Set<string>([
+const MCP_WRITE_TOOLS = new Set<string>([
   "create_project",
   "update_project",
   "delete_project",

@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
-export const BitigConfigSchema = z.strictObject({
+const BitigConfigSchema = z.strictObject({
   data_dir: z.string().min(1).optional(),
 });
 

@@ -4,7 +4,6 @@ import type {
   OrganisationRole,
   PlatformRole,
   User,
-  UserOrganisationMembership,
   UserStatus,
 } from "@bitig/core";
 
@@ -103,14 +102,6 @@ async function apiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function getMeProfile(): Promise<{
-  readonly user: User;
-  readonly memberships: UserOrganisationMembership[];
-  readonly stats: { readonly openTasks: number; readonly completedTasks: number };
-}> {
-  return apiJson("/api/me");
-}
-
 export async function updateMyProfile(patch: {
   readonly displayName?: string;
   readonly username?: string;
@@ -203,12 +194,6 @@ export async function confirmAccountDelete(code: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code }),
   });
-}
-
-export async function listMyOrganisations(): Promise<{
-  readonly organisations: UserOrganisationMembership[];
-}> {
-  return apiJson("/api/orgs");
 }
 
 export async function createOrganisation(input: {

@@ -17,22 +17,22 @@
  */
 import { IdSchema } from "@bitig/core";
 
-export const PROJECT_FILE_NAME = "_project.yaml";
-export const TASK_FILE_EXTENSION = ".md";
-export const COMMENT_FILE_EXTENSION = ".md";
-export const WEBHOOK_FILE_EXTENSION = ".yaml";
-export const CHECKPOINT_FILE_EXTENSION = ".json";
-export const ATTACHMENT_META_EXTENSION = ".json";
-export const ATTACHMENT_BLOB_EXTENSION = ".bin";
+const PROJECT_FILE_NAME = "_project.yaml";
+const TASK_FILE_EXTENSION = ".md";
+const COMMENT_FILE_EXTENSION = ".md";
+const WEBHOOK_FILE_EXTENSION = ".yaml";
+const CHECKPOINT_FILE_EXTENSION = ".json";
+const ATTACHMENT_META_EXTENSION = ".json";
+const ATTACHMENT_BLOB_EXTENSION = ".bin";
 /** A task's execution checkpoints live in a directory next to its file, one file per step. */
-export const CHECKPOINTS_DIR_SUFFIX = ".checkpoints";
+const CHECKPOINTS_DIR_SUFFIX = ".checkpoints";
 /** A task's comments live in a directory next to its file, one file per comment. */
-export const COMMENTS_DIR_SUFFIX = ".comments";
+const COMMENTS_DIR_SUFFIX = ".comments";
 /** A task's attachments live in a directory next to its file (`<id>.json` metadata + `<id>.bin` payload). */
-export const ATTACHMENTS_DIR_SUFFIX = ".files";
+const ATTACHMENTS_DIR_SUFFIX = ".files";
 /** A project's webhooks live in `_webhooks/<webhookId>.yaml` inside its directory. */
-export const WEBHOOKS_DIR_NAME = "_webhooks";
-export const PATH_SEPARATOR = "/";
+const WEBHOOKS_DIR_NAME = "_webhooks";
+const PATH_SEPARATOR = "/";
 
 /** Relative path of the data directory itself. */
 export const ROOT_PATH = "";

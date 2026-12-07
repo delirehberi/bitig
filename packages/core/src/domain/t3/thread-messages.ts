@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { ProjectT3Thread } from "./project-thread";
 
-export const T3_THREAD_MESSAGE_ROLES = ["user", "assistant"] as const;
+const T3_THREAD_MESSAGE_ROLES = ["user", "assistant"] as const;
 export type T3ThreadMessageRole = (typeof T3_THREAD_MESSAGE_ROLES)[number];
-export const T3ThreadMessageRoleSchema = z.enum(T3_THREAD_MESSAGE_ROLES);
+const T3ThreadMessageRoleSchema = z.enum(T3_THREAD_MESSAGE_ROLES);
 
 /** Max messages returned in a single page when reading a project T3 thread (#BIT-131). */
 export const PROJECT_T3_MESSAGES_PAGE_LIMIT = 100;

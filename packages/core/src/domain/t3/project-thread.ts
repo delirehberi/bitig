@@ -8,7 +8,7 @@ import { T3ModelSelectionOptionsSchema, T3ModelSelectionSchema } from "./models"
 import { AgentRunStateSchema } from "./run-states";
 
 /** Longest prompt or follow-up a person can send to a project-level T3 thread (#BIT-127). */
-export const PROJECT_T3_PROMPT_MAX = 20_000;
+const PROJECT_T3_PROMPT_MAX = 20_000;
 /** Longest title Bitig gives a project-level T3 thread, taken from the prompt's first line. */
 export const PROJECT_T3_THREAD_TITLE_MAX = 120;
 /** Longest distilled summary kept on a project-level T3 thread (#BIT-276). */
@@ -17,15 +17,15 @@ export const PROJECT_T3_DISTILL_SUMMARY_MAX = 2_000;
 export const DEFAULT_PROJECT_T3_WORKSPACE_STRATEGY: T3WorkspaceStrategy = "root";
 
 /** Mode of a project-level T3 thread: read-only planning partner vs coding/environment work (#BIT-270). */
-export const PROJECT_T3_THREAD_MODES = ["planning", "work"] as const;
+const PROJECT_T3_THREAD_MODES = ["planning", "work"] as const;
 export type ProjectT3ThreadMode = (typeof PROJECT_T3_THREAD_MODES)[number];
-export const ProjectT3ThreadModeSchema = z.enum(PROJECT_T3_THREAD_MODES);
+const ProjectT3ThreadModeSchema = z.enum(PROJECT_T3_THREAD_MODES);
 export const DEFAULT_PROJECT_T3_THREAD_MODE: ProjectT3ThreadMode = "work";
 
 /** How a conversation's title was set: automatically by Bitig or renamed manually (#BIT-273). */
-export const PROJECT_T3_THREAD_TITLE_SOURCES = ["auto", "manual"] as const;
+const PROJECT_T3_THREAD_TITLE_SOURCES = ["auto", "manual"] as const;
 export type ProjectT3ThreadTitleSource = (typeof PROJECT_T3_THREAD_TITLE_SOURCES)[number];
-export const ProjectT3ThreadTitleSourceSchema = z.enum(PROJECT_T3_THREAD_TITLE_SOURCES);
+const ProjectT3ThreadTitleSourceSchema = z.enum(PROJECT_T3_THREAD_TITLE_SOURCES);
 export const DEFAULT_PROJECT_T3_THREAD_TITLE_SOURCE: ProjectT3ThreadTitleSource = "auto";
 export const PROJECT_T3_SHORT_TITLE_MAX_WORDS = 6;
 export const PROJECT_T3_SHORT_TITLE_MAX_CHARS = 60;

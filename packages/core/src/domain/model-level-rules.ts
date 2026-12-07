@@ -20,7 +20,7 @@ function word(alternatives: string): RegExp {
  * `gpt-5-codex-mini` is low, `gpt-5-codex-max` is high, `gpt-5-codex` is mid. These only suggest a
  * level; a person confirms it in Settings.
  */
-export const MODEL_FAMILY_RULES: readonly { readonly tier: ModelTier; readonly pattern: RegExp }[] = [
+const MODEL_FAMILY_RULES: readonly { readonly tier: ModelTier; readonly pattern: RegExp }[] = [
   { tier: "low", pattern: /haiku/i },
   { tier: "low", pattern: word("mini|nano|flash|lite") },
   { tier: "high", pattern: /opus/i },

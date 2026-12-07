@@ -63,13 +63,13 @@ export async function runScheduledWorkQueues(env: Env): Promise<void> {
 }
 
 /** Organisations the active-run pass reconciles per cron tick; the ones untouched longest go first. */
-export const MAX_ACTIVE_RUN_ORGS_PER_TICK = 25;
+const MAX_ACTIVE_RUN_ORGS_PER_TICK = 25;
 
 /** Work-queue states that `runScheduledWorkQueues` already reconciles, so the active-run pass skips them. */
 const WORK_QUEUE_RECONCILED_STATES = ["active", "paused", "cancelled"] as const;
 
 /** Reconciles one organisation's live T3 runs. Injectable so tests can fail a single organisation. */
-export type ReconcileOrgRuns = (orgId: string, deps: T3ServiceDeps) => Promise<unknown>;
+type ReconcileOrgRuns = (orgId: string, deps: T3ServiceDeps) => Promise<unknown>;
 
 export interface ScheduledActiveRunOptions {
   readonly fetchFn?: typeof fetch | undefined;

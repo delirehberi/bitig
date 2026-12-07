@@ -23,7 +23,7 @@ export const PUBLIC_ID_COLLISION_MAX_RETRIES = 5;
 
 const STORE_ORG_ID_CONTEXT = "D1FeedbackStore orgId";
 
-export function isD1Database(db: unknown): db is D1Database {
+function isD1Database(db: unknown): db is D1Database {
   return (
     typeof db === "object" &&
     db !== null &&

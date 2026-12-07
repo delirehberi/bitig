@@ -77,10 +77,10 @@ const INVITE_PARAM = "invite";
 const NEW_PARAM = "new";
 const NEW_QUEUE_VALUE = "1";
 
-export const LOGIN_PATH = "/login";
-export const REGISTER_PATH = "/register";
+const LOGIN_PATH = "/login";
+const REGISTER_PATH = "/register";
 /** The dashboard's home; `/` is the public landing page. */
-export const APP_PATH = "/app";
+const APP_PATH = "/app";
 /** Time spent and completion reports, moved off the dashboard (#BIT-140). */
 const REPORTS_PATH = "/reports";
 const CONVERSATIONS_PATH = "/conversations";
@@ -111,7 +111,7 @@ function trimTrailingSlash(pathname: string): string {
  * Accepts only same-origin absolute paths, so `?next=` can't send someone to
  * another site after sign-in (`//evil.test` and `/\evil.test` are rejected).
  */
-export function safeNextPath(next: string | null | undefined): string | undefined {
+function safeNextPath(next: string | null | undefined): string | undefined {
   if (!next?.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return undefined;
   return next;
 }

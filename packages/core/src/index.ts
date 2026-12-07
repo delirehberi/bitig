@@ -47,11 +47,9 @@ export * from "./domain/permissions";
 export * from "./domain/feedback";
 export type * from "./domain/types";
 export { buildCheckpoint, compareCheckpoints, buildExecutionContext } from "./domain/checkpoints";
-export { PROJECT_WORK_LIMITS, selectProjectWork, buildProjectWorkContext } from "./domain/project-work";
+export { selectProjectWork, buildProjectWorkContext } from "./domain/project-work";
 export type { ProjectWorkSummary, ProjectWorkContext } from "./domain/project-work";
 export {
-  PROMPT_ATTACHMENT_INLINE_MAX_BYTES,
-  PROMPT_ATTACHMENT_INLINE_TOTAL_MAX_BYTES,
   appendAttachmentsToCommentBody,
   assertTaskAttachmentQuota,
   buildAttachment,
@@ -63,12 +61,7 @@ export {
   encodeBase64,
   encodeUtf8,
   extractCommentAttachmentReferences,
-  formatAttachmentReferenceLine,
-  formatCommentAttachmentContext,
-  formatCommentAttachmentMarkdown,
-  formatLaunchPromptAttachmentSections,
-  formatPromptAttachmentsSection,
-  formatT3CommentAttachmentContext,
+  formatCommentAttachmentContext as formatT3CommentAttachmentContext,
   inferAttachmentMimeType,
   isImageAttachmentMimeType,
   isMarkdownAttachment,
@@ -77,35 +70,17 @@ export {
   normalizeAttachmentMimeType,
   stripAttachmentData,
 } from "./domain/attachments";
-export type {
-  CommentAttachmentReference,
-  FormatLaunchPromptAttachmentsInput,
-  FormatPromptAttachmentsOptions,
-  FormattedLaunchPromptAttachments,
-  LaunchPromptAttachments,
-  LoadPromptAttachmentsInput,
-  LoadPromptAttachmentsOptions,
-  PromptAttachment,
-  PromptAttachmentInfo,
-  T3CommentAttachmentInfo,
-} from "./domain/attachments";
+export type { T3CommentAttachmentInfo } from "./domain/attachments";
 export {
   BitigError,
-  ERROR_CODES,
   NotFoundError,
   ProjectBusyError,
-  STORAGE_ERROR_REASONS,
   StorageError,
   ValidationError,
   isBitigError,
   parseOrThrow,
 } from "./domain/errors";
-export type {
-  EntityKind,
-  ErrorCode,
-  StorageErrorOptions,
-  StorageErrorReason,
-} from "./domain/errors";
+export type { EntityKind } from "./domain/errors";
 export {
   applyProjectPatch,
   applyTaskPatch,
@@ -130,17 +105,13 @@ export {
   withTaskAttachmentCount,
   withTaskCommentCount,
 } from "./domain/entities";
-export type { ActorUserContext } from "./domain/entities";
 export {
   classifyWebhookPayload,
   extractTaskFromWebhookPayload,
-  normalizeExternalPriority,
   resolveJsonPath,
 } from "./domain/webhooks";
 export { resolveSentryTasks } from "./domain/webhook-resolution";
 export {
-  assertProjectKeyAvailable,
-  assignMissingTicketCodes,
   backfillTicketCodes,
   deriveProjectKey,
   findTaskByCode,
@@ -153,12 +124,11 @@ export {
   taskCode,
   withTaskCodes,
 } from "./domain/ticket-codes";
-export type { ParsedTaskCode, TaskWithCode, TicketCodeBackfillResult } from "./domain/ticket-codes";
-export { extractTaskMentions, taskMentions } from "./domain/mentions";
+export type { TaskWithCode } from "./domain/ticket-codes";
+export { extractTaskMentions } from "./domain/mentions";
 export { MAX_WORK_QUEUE_ITEMS, parseWorkQueuePrompt } from "./domain/work-queue-parse";
 export type {
   WorkQueueItem,
-  WorkQueueItem as WorkQueueParsedItem,
   WorkQueueParseResult,
   WorkQueueProjectRef,
   WorkQueueUnknownKey,
@@ -181,18 +151,13 @@ export {
   withoutDependencies,
 } from "./domain/dependencies";
 export {
-  AWAITING_APPROVAL_MESSAGE,
-  GATED_STATUSES,
   blockedByFromError,
-  blockedTaskError,
   checkNewTaskStatus,
   checkStatusChange,
   findBlockingTasks,
 } from "./domain/status-gate";
-export type { StatusChangeOptions } from "./domain/status-gate";
 export type { DependencyNode } from "./domain/dependencies";
-export type { MentionRange, TaskMention } from "./domain/mentions";
-export type { DependencyLinks, HierarchyLinks, MentionIndex, TaskLinks, TaskLinkSummary } from "./domain/task-links";
+export type { DependencyLinks, HierarchyLinks, TaskLinks, TaskLinkSummary } from "./domain/task-links";
 export {
   addChecklistItem,
   checklistProgress,
@@ -204,7 +169,7 @@ export {
   setChecklistItemStatus,
   startChecklistItem,
 } from "./domain/checklist";
-export type { ChecklistProgress, PlanStepStatus } from "./domain/checklist";
+export type { ChecklistProgress } from "./domain/checklist";
 export {
   aggregateTimeByProject,
   aggregateTimeByProjectAndWeek,
@@ -212,37 +177,15 @@ export {
   formatDuration,
   getSubtaskTimings,
   getTaskTiming,
-  isoWeekKey,
-  listTaskTimeRows,
 } from "./domain/time-tracking";
-export type {
-  ProjectTimeSummary,
-  SubtaskTiming,
-  TaskTimeRow,
-  TaskTiming,
-  TimeCsvExportMode,
-  WeeklyProjectTimeRow,
-} from "./domain/time-tracking";
-export {
-  LEFT_OFF_IN_PROGRESS_LIMIT,
-  LEFT_OFF_RECENT_LIMIT,
-  lastTouch,
-  whereYouLeftOff,
-} from "./domain/where-you-left-off";
-export type {
-  LeftOffProject,
-  LeftOffTask,
-  LeftOffTouch,
-  TaskTouchKind,
-  WhereYouLeftOff,
-} from "./domain/where-you-left-off";
+export type { TimeCsvExportMode } from "./domain/time-tracking";
+export { whereYouLeftOff } from "./domain/where-you-left-off";
 export {
   defaultIdGenerator,
   defaultRuntimeDeps,
-  systemClock,
   toTimestamp,
 } from "./runtime/ids";
-export type { Clock, IdGenerator, RuntimeDeps } from "./runtime/ids";
+export type { RuntimeDeps } from "./runtime/ids";
 export { throwIfAborted } from "./storage/abort";
 export type { AbortSignalLike } from "./storage/abort";
 export type { OperationOptions, StorageProvider } from "./storage/provider";

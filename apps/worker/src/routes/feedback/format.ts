@@ -13,7 +13,7 @@ export function buildFeedbackPublicPath(publicId: string): string {
   return `/f/${encodeURIComponent(publicId)}`;
 }
 
-export function buildFeedbackPublicUrl(c: Context<AppEnv>, publicId: string): string {
+function buildFeedbackPublicUrl(c: Context<AppEnv>, publicId: string): string {
   const reqOrigin = new URL(c.req.url).origin;
   const publicPath = buildFeedbackPublicPath(publicId);
   return `${reqOrigin}${publicPath}`;
@@ -35,7 +35,7 @@ export function formatFeedbackFormResponse(
   };
 }
 
-export interface TaskFeedbackFormSummary {
+interface TaskFeedbackFormSummary {
   readonly id: string;
   readonly name: string;
   readonly title: string;

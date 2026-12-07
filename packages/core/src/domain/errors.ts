@@ -77,8 +77,7 @@ export class ValidationError extends BitigError {
  * - `lock`: exclusive access could not be obtained in time.
  * - `unsupported`: the adapter does not support this operation (e.g. file attachments).
  */
-export const STORAGE_ERROR_REASONS = ["corrupt", "io", "lock", "unsupported"] as const;
-export type StorageErrorReason = (typeof STORAGE_ERROR_REASONS)[number];
+export type StorageErrorReason = "corrupt" | "io" | "lock" | "unsupported";
 
 export interface StorageErrorOptions extends ErrorOptions {
   /** Adapter-relative location of the offending record (file path, row key). */

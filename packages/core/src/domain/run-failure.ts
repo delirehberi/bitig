@@ -4,69 +4,22 @@
  * only ECMAScript built-ins, no Node, DOM or Workers APIs.
  */
 
-export const RUN_FAILURE_STAGES = ["prelaunch", "launch", "run", "merge"] as const;
-export type RunFailureStage = (typeof RUN_FAILURE_STAGES)[number];
-
-export const RUN_FAILURE_SOURCES = ["runtime", "parsed", "bitig"] as const;
-export type RunFailureSource = (typeof RUN_FAILURE_SOURCES)[number];
-
 /** Classes a provider reports. Failover acts on these. */
-export const PROVIDER_RUN_FAILURE_CLASSES = [
-  "usage_limit",
-  "transient",
-  "credit",
-  "provider_sign_in",
-  "provider_entity_not_found",
-] as const;
+type ProviderRunFailureClass =
+  | "usage_limit"
+  | "transient"
+  | "credit"
+  | "provider_sign_in"
+  | "provider_entity_not_found";
 
 /** Classes read from a runtime's stop text. */
-export const STOP_TEXT_RUN_FAILURE_CLASSES = ["model_unavailable", "context_limit", "agent_error", "unknown"] as const;
-
-/** Classes Bitig produces itself from thrown errors (`failureFromError` in #BIT-307). */
-export const BITIG_RUN_FAILURE_CLASSES = [
-  "config",
-  "host_offline",
-  "host_sign_in",
-  "workspace",
-  "gate",
-  "cancelled",
-  "stuck",
-  "lost",
-  "merge",
-  "incomplete",
-  "internal",
-] as const;
-
-export const RUN_FAILURE_CLASSES = [
-  ...PROVIDER_RUN_FAILURE_CLASSES,
-  ...STOP_TEXT_RUN_FAILURE_CLASSES,
-  ...BITIG_RUN_FAILURE_CLASSES,
-] as const;
-export type RunFailureClass = (typeof RUN_FAILURE_CLASSES)[number];
+type StopTextOnlyFailureClass = "model_unavailable" | "context_limit" | "agent_error" | "unknown";
 
 /** The classes `classifyRunStop` can return. */
-export type StopTextRunFailureClass =
-  | (typeof PROVIDER_RUN_FAILURE_CLASSES)[number]
-  | (typeof STOP_TEXT_RUN_FAILURE_CLASSES)[number];
+type StopTextRunFailureClass = ProviderRunFailureClass | StopTextOnlyFailureClass;
 
 export const PROVIDER_FAMILIES = ["claude", "openai", "gemini"] as const;
 export type ProviderFamily = (typeof PROVIDER_FAMILIES)[number];
-
-export interface RunFailure {
-  readonly stage: RunFailureStage;
-  readonly class: RunFailureClass;
-  /** Short sentence written by Bitig, shown to people. */
-  readonly message: string;
-  /** The runtime's own text, kept whenever it exists so an `unknown` stop stays explainable. */
-  readonly rawText?: string | undefined;
-  readonly provider?: string | undefined;
-  readonly model?: string | undefined;
-  /** ISO 8601 time the provider says it is available again. */
-  readonly resetAt?: string | undefined;
-  readonly source: RunFailureSource;
-  /** ISO 8601 time the failure was recorded. */
-  readonly at: string;
-}
 
 export interface RunStopClassification {
   readonly class: StopTextRunFailureClass;

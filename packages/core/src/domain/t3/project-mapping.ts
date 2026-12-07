@@ -29,5 +29,3 @@ export const UpsertT3ProjectMappingInputSchema = z.strictObject({
   t3ProjectTitle: z.string().trim().min(1).max(500),
   workspaceRoot: HostFolderPathSchema.exactOptional(),
 });
-
-export type UpsertT3ProjectMappingInput = z.input<typeof UpsertT3ProjectMappingInputSchema>;

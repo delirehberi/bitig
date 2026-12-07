@@ -26,10 +26,10 @@ export const ProjectKeySchema = z
   .regex(PROJECT_KEY_PATTERN, "Project key must be 2-10 letters or digits and start with a letter");
 
 /** A task's number within its project; with the project key it forms the ticket code. */
-export const TaskNumberSchema = z.int().positive();
+const TaskNumberSchema = z.int().positive();
 export const TaskTitleSchema = z.string().trim().min(1).max(TASK_TITLE_MAX);
 export const DescriptionSchema = z.string().trim().max(DESCRIPTION_MAX);
-export const LabelSchema = z.string().trim().min(1).max(LABEL_MAX);
+const LabelSchema = z.string().trim().min(1).max(LABEL_MAX);
 
 export const LabelsSchema = z
   .array(LabelSchema)
@@ -72,7 +72,7 @@ export const PlanStepsSchema = z.array(ChecklistItemSchema.shape.text).min(1).ma
 /** Why a task needs a person, e.g. a decision or an approval. Set means the task waits on a human. */
 export const NeedsHumanSchema = z.string().trim().min(1).max(NEEDS_HUMAN_MAX);
 
-export const TaskActivityActionSchema = z.enum(TASK_ACTIVITY_ACTIONS);
+const TaskActivityActionSchema = z.enum(TASK_ACTIVITY_ACTIONS);
 
 /** ID of the conversation (project T3 thread) a task was drafted in (#BIT-275). */
 export const SourceThreadIdSchema = z.string().trim().min(1).max(SOURCE_THREAD_ID_MAX);
@@ -90,12 +90,12 @@ export const TaskActivityEntrySchema = z.strictObject({
   blockedBy: z.array(z.string().trim().min(1).max(TASK_ACTOR_MAX)).min(1).max(DEPENDS_ON_MAX_COUNT).exactOptional(),
 });
 
-export const TaskActivitySchema = z.array(TaskActivityEntrySchema).max(TASK_ACTIVITY_MAX_ITEMS);
+const TaskActivitySchema = z.array(TaskActivityEntrySchema).max(TASK_ACTIVITY_MAX_ITEMS);
 
 export const ResourceTypeSchema = z.enum(RESOURCE_TYPES);
 
 /** Only web links: other schemes (javascript:, file:) are never stored or rendered. */
-export const ResourceUrlSchema = z.url({ protocol: /^https?$/ }).max(RESOURCE_URL_MAX);
+const ResourceUrlSchema = z.url({ protocol: /^https?$/ }).max(RESOURCE_URL_MAX);
 
 /** A link from a project to something outside Bitig. Its position in the list is its order. */
 export const ProjectResourceSchema = z.strictObject({
@@ -133,13 +133,13 @@ export const AttachmentNameSchema = z
   );
 
 export const AttachmentMimeTypeSchema = z.enum(ATTACHMENT_MIME_TYPES);
-export const AttachmentSizeSchema = z.int().positive().max(ATTACHMENT_MAX_BYTES);
+const AttachmentSizeSchema = z.int().positive().max(ATTACHMENT_MAX_BYTES);
 
 export const WebhookProviderSchema = z.enum(WEBHOOK_PROVIDERS);
 export const WebhookNameSchema = z.string().trim().min(1).max(WEBHOOK_NAME_MAX);
 export const WebhookTokenSchema = z.string().regex(WEBHOOK_TOKEN_PATTERN, "Invalid webhook token");
-export const WebhookMappingPathSchema = z.string().trim().min(1).max(WEBHOOK_MAPPING_PATH_MAX);
-export const WebhookTriggerCountSchema = z.int().nonnegative();
+const WebhookMappingPathSchema = z.string().trim().min(1).max(WEBHOOK_MAPPING_PATH_MAX);
+const WebhookTriggerCountSchema = z.int().nonnegative();
 
 /**
  * Custom dot-path mappings from an incoming JSON webhook payload to Bitig task fields

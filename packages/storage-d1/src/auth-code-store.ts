@@ -10,8 +10,8 @@ import {
 import * as schema from "./schema";
 import { authCodes, type AuthCodePayload, type AuthCodePurpose, type AuthCodeRecord } from "./schema";
 
-export const DEFAULT_AUTH_CODE_TTL_MS = 10 * 60 * 1000;
-export const DEFAULT_AUTH_CODE_MAX_ATTEMPTS = 5;
+const DEFAULT_AUTH_CODE_TTL_MS = 10 * 60 * 1000;
+const DEFAULT_AUTH_CODE_MAX_ATTEMPTS = 5;
 
 export interface AuthCodeInfo {
   id: string;

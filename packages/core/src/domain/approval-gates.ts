@@ -7,7 +7,7 @@ import { z } from "zod";
 import { NEEDS_HUMAN_MAX } from "./constants";
 
 export const APPROVAL_GATES = ["delete_files", "change_plan", "add_dependencies", "run_commands"] as const;
-export const ApprovalGateSchema = z.enum(APPROVAL_GATES);
+const ApprovalGateSchema = z.enum(APPROVAL_GATES);
 export type ApprovalGate = z.output<typeof ApprovalGateSchema>;
 
 export const APPROVAL_GATE_LABELS: Readonly<Record<ApprovalGate, string>> = {
@@ -52,9 +52,9 @@ export function resolveApprovalGates(
   return APPROVAL_GATES.filter((gate) => task?.[gate] ?? project?.[gate] ?? false);
 }
 
-export const APPROVAL_ACTION_MAX = 500;
-export const APPROVAL_REASON_MAX = 1000;
-export const APPROVAL_NOTE_MAX = 2000;
+const APPROVAL_ACTION_MAX = 500;
+const APPROVAL_REASON_MAX = 1000;
+const APPROVAL_NOTE_MAX = 2000;
 
 const ApprovalActionSchema = z.string().trim().min(1).max(APPROVAL_ACTION_MAX);
 const ApprovalReasonSchema = z.string().trim().min(1).max(APPROVAL_REASON_MAX);
@@ -77,10 +77,9 @@ export const PendingApprovalSchema = z.strictObject({
 });
 export type PendingApproval = z.output<typeof PendingApprovalSchema>;
 
-export const APPROVAL_OUTCOMES = ["approved", "rejected"] as const;
-export type ApprovalOutcome = (typeof APPROVAL_OUTCOMES)[number];
+const APPROVAL_OUTCOMES = ["approved", "rejected"] as const;
 
-export const ApprovalDecisionSchema = z.strictObject({
+const ApprovalDecisionSchema = z.strictObject({
   outcome: z.enum(APPROVAL_OUTCOMES),
   actor: z.string().min(1),
   note: ApprovalNoteSchema.exactOptional(),

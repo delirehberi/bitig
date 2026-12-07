@@ -4,12 +4,10 @@ import { sortRunLevels, type RunLevel } from "./run-profile";
 import type { T3ModelSelection, T3ModelSelectionOption } from "./t3";
 
 /** Why a provider is out of rotation: its usage limit, or a temporary error cooldown (plan section 3). */
-export const PROVIDER_HEALTH_STATUSES = ["limited", "degraded"] as const;
-export type ProviderHealthStatus = (typeof PROVIDER_HEALTH_STATUSES)[number];
+export type ProviderHealthStatus = "limited" | "degraded";
 
 /** Where a provider's `until` came from: the runtime, parsed from the stop text, or the default window. */
-export const PROVIDER_HEALTH_UNTIL_SOURCES = ["runtime", "parsed", "default"] as const;
-export type ProviderHealthUntilSource = (typeof PROVIDER_HEALTH_UNTIL_SOURCES)[number];
+export type ProviderHealthUntilSource = "runtime" | "parsed" | "default";
 
 /**
  * A model maps to one level as a suggestion until a person confirms it; only confirmed rows drive failover.
@@ -20,8 +18,7 @@ export const MODEL_LEVEL_STATUSES = ["suggested", "confirmed", "rejected"] as co
 export type ModelLevelStatus = (typeof MODEL_LEVEL_STATUSES)[number];
 
 /** Who assigned a model to a level: a built-in family rule, the AI router (BIT-188), or a person. */
-export const MODEL_LEVEL_SOURCES = ["rule", "router", "manual"] as const;
-export type ModelLevelSource = (typeof MODEL_LEVEL_SOURCES)[number];
+export type ModelLevelSource = "rule" | "router" | "manual";
 
 /** The failover chain when a host has no saved order: Claude, then OpenAI, then Gemini. */
 export const DEFAULT_PROVIDER_FAMILY_ORDER: readonly ProviderFamily[] = ["claude", "openai", "gemini"];
@@ -122,7 +119,7 @@ export interface ModelLevelCandidate {
 }
 
 /** A provider that is out of rotation on the host until `until` (an active `provider_health` row). */
-export interface ProviderUnavailability {
+interface ProviderUnavailability {
   providerInstanceId: string;
   /** ISO 8601 end of the limit or cooldown window. */
   until: string;

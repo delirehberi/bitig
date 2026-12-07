@@ -11,7 +11,7 @@ import { POSSIBLY_STUCK_AFTER_MS, endedRunOnOpenTask, isPossiblyStuck } from "..
 export { POSSIBLY_STUCK_AFTER_MS };
 
 /** Why a row sits in the "Needs you" inbox, most urgent first. */
-export const ATTENTION_REASONS = [
+const ATTENTION_REASONS = [
   "thread_waiting",
   "needs_human",
   "agent_stopped",
@@ -25,7 +25,7 @@ const REASON_RANK: Record<AttentionReason, number> = Object.fromEntries(
 ) as Record<AttentionReason, number>;
 
 /** An in-progress task counts as stalled once nothing has touched it for this long. */
-export const STALLED_AFTER_MS = 3_600_000;
+const STALLED_AFTER_MS = 3_600_000;
 
 export interface AttentionItem {
   /** Stable React key: the task id, or the thread id for a project-level thread. */

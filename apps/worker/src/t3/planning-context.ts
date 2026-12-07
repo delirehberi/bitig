@@ -15,11 +15,11 @@ import {
 import type { T3D1Store } from "@bitig/storage-d1";
 
 /** Number of recently updated tasks scanned for latest comments and checkpoint decisions (#BIT-271). */
-export const PLANNING_RECENT_TASKS_SCAN_LIMIT = 6;
+const PLANNING_RECENT_TASKS_SCAN_LIMIT = 6;
 /** Default top-K entries requested from the project knowledge base hook (#BIT-271). */
 export const PLANNING_KNOWLEDGE_TOP_K = 5;
 
-export interface ProjectKnowledgeQueryResult {
+interface ProjectKnowledgeQueryResult {
   readonly entries: readonly ProjectPlanningKnowledgeEntry[];
   readonly totalCount?: number | undefined;
 }
@@ -37,7 +37,7 @@ export interface ProjectKnowledgeProvider {
   }): Promise<ProjectKnowledgeQueryResult>;
 }
 
-export const noopProjectKnowledgeProvider: ProjectKnowledgeProvider = {
+const noopProjectKnowledgeProvider: ProjectKnowledgeProvider = {
   getTopEntries: () => Promise.resolve({ entries: [] }),
 };
 

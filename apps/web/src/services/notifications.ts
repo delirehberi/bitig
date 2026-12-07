@@ -107,7 +107,7 @@ export function saveNotificationPreferences(preferences: NotificationPreferences
   return true;
 }
 
-export function isNotificationSupported(): boolean {
+function isNotificationSupported(): boolean {
   return typeof window !== "undefined" && "Notification" in window;
 }
 

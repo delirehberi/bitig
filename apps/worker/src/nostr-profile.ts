@@ -13,7 +13,7 @@ import {
 export const NOSTR_EMAIL_SUFFIX = "@nostr.local";
 
 /** Public relays that index kind-0 profile metadata; NOSTR_PROFILE_RELAYS overrides them. */
-export const DEFAULT_PROFILE_RELAYS: readonly string[] = [
+const DEFAULT_PROFILE_RELAYS: readonly string[] = [
   "wss://purplepag.es",
   "wss://relay.damus.io",
   "wss://nos.lol",
@@ -21,7 +21,7 @@ export const DEFAULT_PROFILE_RELAYS: readonly string[] = [
 ];
 
 /** Overall budget for one profile lookup (relays plus NIP-05 verification). */
-export const PROFILE_FETCH_TIMEOUT_MS = 5_000;
+const PROFILE_FETCH_TIMEOUT_MS = 5_000;
 
 const METADATA_KIND = 0;
 const HEX_PUBKEY = /^[0-9a-f]{64}$/;
