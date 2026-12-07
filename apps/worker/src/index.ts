@@ -11,6 +11,7 @@ import { runScheduledActiveRunReconciliation, runScheduledWorkQueues } from "./b
 import type { AppConfig } from "./config";
 import type { Mailer } from "./mailer";
 import type { NostrProfileFetcher } from "./nostr-profile";
+import { handleCurationBatch } from "./project-memory/curation-queue";
 import type { ProjectMemoryVectorBindings } from "./project-memory/vector-index";
 import { runScheduledFeedbackCleanup } from "./routes/feedback";
 
@@ -77,4 +78,5 @@ export { LoginChallenge } from "./login-challenge-do";
 export default {
   fetch: app.fetch,
   scheduled,
+  queue: (batch: MessageBatch, env: Env) => handleCurationBatch(batch, env),
 } satisfies ExportedHandler<Env>;

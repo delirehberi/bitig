@@ -46,6 +46,22 @@
       "index_name": "bitig-project-memory",
     },
   ],
+  // Handoff learnings are curated into project memory one job at a time, so the same learning
+  // cannot be created twice (BIT-237). Create both queues before the first deploy:
+  // `wrangler queues create bitig-memory-curation` and `... bitig-memory-curation-dlq`.
+  "queues": {
+    "producers": [{ "binding": "MEMORY_QUEUE", "queue": "bitig-memory-curation" }],
+    "consumers": [
+      {
+        "queue": "bitig-memory-curation",
+        "max_batch_size": 5,
+        "max_batch_timeout": 5,
+        "max_concurrency": 1,
+        "max_retries": 3,
+        "dead_letter_queue": "bitig-memory-curation-dlq",
+      },
+    ],
+  },
   // The dashboard (apps/web) is served as static assets. API routes run the
   // Worker first; every other path falls back to the SPA's index.html.
   // Rate limit counters (one object per policy + client IP) and the workspace

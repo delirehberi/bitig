@@ -19,6 +19,15 @@ export {
 } from "./project-memory-store";
 export { D1OrgRoleStore } from "./org-role-store";
 export { D1TaskHandoffStore } from "./task-handoff-store";
+export * from "./memory-curation-schema";
+export {
+  D1MemoryCurationStore,
+  CurationConflictError,
+  type CurationItemKey,
+  type CurationMergePatch,
+  type CurationOutcome,
+  type CurationRecord,
+} from "./memory-curation-store";
 export { McpTokenStore } from "./mcp-token-store";
 export { D1UserStore } from "./user-store";
 export { D1OrganisationStore } from "./organisation-store";

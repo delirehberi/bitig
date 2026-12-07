@@ -9,6 +9,7 @@ import {
 } from "@bitig/core";
 import { ForbiddenRoleError } from "./auth";
 import { listOrgRoles, loadRunRole } from "./org-roles";
+import { enqueueCuration, type CurationQueue } from "./project-memory/curation-queue";
 import type { T3ServiceDeps } from "./t3/service";
 
 export class HandoffConflict extends Error {}
@@ -16,7 +17,7 @@ export class HandoffConflict extends Error {}
 export async function submitTaskHandoff(
   deps: T3ServiceDeps,
   input: { taskId: string; packet: HandoffPacket },
-  options: { run?: AgentRun | undefined; signal: AbortSignal },
+  options: { run?: AgentRun | undefined; signal: AbortSignal; curationQueue?: CurationQueue | undefined },
 ): Promise<TaskHandoff> {
   options.signal.throwIfAborted();
   const packet = HandoffPacketSchema.parse(input.packet);
@@ -41,6 +42,12 @@ export async function submitTaskHandoff(
   }
   options.signal.throwIfAborted();
   const handoff = await deps.store.handoffs.add({ taskId, runId: run.id, sourceRoleId: run.roleId, packet });
+  if (options.curationQueue) {
+    await enqueueCuration(options.curationQueue, handoff, {
+      orgId: deps.store.orgId,
+      sourceCommit: run.headSha ?? null,
+    });
+  }
   await deps.publishRealtime?.({ type: "sync" });
   return handoff;
 }
