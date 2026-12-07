@@ -24,15 +24,12 @@ import {
 } from "@bitig/core";
 import * as schema from "./schema";
 import {
-  accessTokens,
-  memberships,
-  organisations,
-  projects,
-  type InsertMembershipRecord,
-  type InsertOrganisationRecord,
-  type MembershipRecord,
-  type OrganisationRecord,
-} from "./schema";
+  membershipToRecord,
+  organisationToRecord,
+  recordToMembership,
+  recordToOrganisation,
+} from "./organisation-records";
+import { accessTokens, memberships, organisations, projects } from "./schema";
 
 function isD1Database(db: unknown): db is D1Database {
   return typeof db === "object" && db !== null && "prepare" in db && typeof db.prepare === "function";
@@ -40,45 +37,6 @@ function isD1Database(db: unknown): db is D1Database {
 
 function throwCustomValidation(context: string, field: string, message: string, input: unknown): never {
   throw new ValidationError(context, [{ code: "custom", path: [field], message, input }]);
-}
-
-function recordToOrganisation(row: OrganisationRecord): Organisation {
-  return {
-    id: row.id,
-    name: row.name,
-    slug: row.slug,
-    createdAt: new Date(row.createdAt).toISOString(),
-    updatedAt: new Date(row.updatedAt).toISOString(),
-  };
-}
-
-function organisationToRecord(org: Organisation): InsertOrganisationRecord {
-  return {
-    id: org.id,
-    name: org.name,
-    slug: org.slug,
-    createdAt: Date.parse(org.createdAt),
-    updatedAt: Date.parse(org.updatedAt),
-    deletedAt: null,
-  };
-}
-
-function recordToMembership(row: MembershipRecord): Membership {
-  return {
-    orgId: row.orgId,
-    userId: row.userId,
-    role: row.role,
-    createdAt: new Date(row.createdAt).toISOString(),
-  };
-}
-
-function membershipToRecord(membership: Membership): InsertMembershipRecord {
-  return {
-    orgId: membership.orgId,
-    userId: membership.userId,
-    role: membership.role,
-    createdAt: Date.parse(membership.createdAt),
-  };
 }
 
 export class D1OrganisationStore implements OrganisationStore {

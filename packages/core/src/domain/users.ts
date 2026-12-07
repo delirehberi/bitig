@@ -208,7 +208,8 @@ function matchesUserSearch(user: User, search: string | undefined): boolean {
   return [user.email, user.username, user.displayName].some((value) => value.toLowerCase().includes(query));
 }
 
-function matchesUserFilter(user: User, filter: UserListFilter | undefined): boolean {
+/** Whether a user passes `UserStore.list` filtering; shared by every user store. */
+export function matchesUserFilter(user: User, filter: UserListFilter | undefined): boolean {
   if (filter?.platformRole !== undefined && user.platformRole !== filter.platformRole) return false;
   if (filter?.status !== undefined && user.status !== filter.status) return false;
   return matchesUserSearch(user, filter?.search);

@@ -13,33 +13,69 @@ export interface T3QueuedRequest {
   attempted: number;
 }
 
+export interface EnqueueT3RequestInput {
+  id: string;
+  hostId?: string | null | undefined;
+  taskId: string;
+  kind: T3QueuedRequest["kind"];
+  payload: string;
+  now: number;
+  launch?: SaveAgentRunInput;
+}
+
+function modelOptionsJson(options: SaveAgentRunInput["modelOptions"]): string | null {
+  return options && options.length > 0 ? JSON.stringify(options) : null;
+}
+
+/** Bind values for the `agent_runs` upsert, in column order. */
+function launchRunValues(run: SaveAgentRunInput, requestHostId: string | null): unknown[] {
+  const optional = [
+    run.model,
+    run.providerInstanceId,
+    modelOptionsJson(run.modelOptions),
+    run.modelSource,
+    run.levelKey,
+    run.skippedReason,
+    run.workspaceStrategy,
+    run.parentTaskId,
+    run.startedBy,
+  ].map((value) => value ?? null);
+  return [
+    run.id,
+    run.taskId,
+    run.hostId ?? requestHostId,
+    run.t3ProjectId,
+    run.threadId,
+    ...optional,
+    run.startedAt,
+    run.updatedAt,
+  ];
+}
+
 /** The outbox and its visible run state change together in D1 transactions. */
 export class T3RequestStore {
   constructor(private readonly d1: D1Database, private readonly orgId: string) {}
 
-  async enqueue(input: {
-    id: string;
-    hostId?: string | null | undefined;
-    taskId: string;
-    kind: T3QueuedRequest["kind"];
-    payload: string;
-    now: number;
-    launch?: SaveAgentRunInput;
-  }): Promise<void> {
-    const resolvedHostId = input.hostId ?? input.launch?.hostId ?? null;
+  async enqueue(input: EnqueueT3RequestInput): Promise<void> {
+    const hostId = input.hostId ?? input.launch?.hostId ?? null;
     const insert = this.d1.prepare(`INSERT INTO t3_run_requests
       (id, org_id, host_id, task_id, kind, payload, created_at)
       SELECT ?, ?, ?, ?, ?, ?, ? WHERE ? != 'launch' OR NOT EXISTS (
         SELECT 1 FROM t3_run_requests WHERE org_id = ? AND task_id = ? AND state IN ('queued', 'dispatching')
       ) ON CONFLICT(id) DO NOTHING`).bind(
-      input.id, this.orgId, resolvedHostId, input.taskId, input.kind, input.payload, input.now,
+      input.id, this.orgId, hostId, input.taskId, input.kind, input.payload, input.now,
       input.kind, this.orgId, input.taskId,
     );
-    const run = input.launch;
-    const modelOptionsJson =
-      run?.modelOptions && run.modelOptions.length > 0 ? JSON.stringify(run.modelOptions) : null;
-    const update = run
-      ? this.d1.prepare(`INSERT INTO agent_runs
+    const update = input.launch
+      ? this.#queuedLaunchRun(input.id, input.launch, hostId)
+      : this.d1.prepare(`UPDATE agent_runs SET state = 'queued', updated_at = ? WHERE task_id = ?
+          AND EXISTS (SELECT 1 FROM t3_run_requests WHERE id = ? AND org_id = ? AND state = 'queued')`)
+        .bind(input.now, input.taskId, input.id, this.orgId);
+    await this.d1.batch([insert, update]);
+  }
+
+  #queuedLaunchRun(requestId: string, run: SaveAgentRunInput, hostId: string | null): D1PreparedStatement {
+    return this.d1.prepare(`INSERT INTO agent_runs
           (id, task_id, host_id, t3_project_id, thread_id, state, model, provider_instance_id,
            model_options, model_source, level_key, model_skip_reason, workspace_strategy,
            parent_task_id, started_by, started_at, updated_at)
@@ -55,16 +91,8 @@ export class T3RequestStore {
             parent_task_id = excluded.parent_task_id, started_by = excluded.started_by,
             started_at = excluded.started_at, updated_at = excluded.updated_at,
             link = NULL, waiting_for_task_id = NULL,
-            branch = NULL, head_sha = NULL, diff_stat = NULL, pull_request_urls = NULL`).bind(
-          run.id, run.taskId, run.hostId ?? resolvedHostId, run.t3ProjectId, run.threadId, run.model ?? null,
-          run.providerInstanceId ?? null, modelOptionsJson, run.modelSource ?? null, run.levelKey ?? null,
-          run.skippedReason ?? null, run.workspaceStrategy ?? null, run.parentTaskId ?? null,
-          run.startedBy ?? null, run.startedAt, run.updatedAt, input.id, this.orgId,
-        )
-      : this.d1.prepare(`UPDATE agent_runs SET state = 'queued', updated_at = ? WHERE task_id = ?
-          AND EXISTS (SELECT 1 FROM t3_run_requests WHERE id = ? AND org_id = ? AND state = 'queued')`)
-        .bind(input.now, input.taskId, input.id, this.orgId);
-    await this.d1.batch([insert, update]);
+            branch = NULL, head_sha = NULL, diff_stat = NULL, pull_request_urls = NULL`)
+      .bind(...launchRunValues(run, hostId), requestId, this.orgId);
   }
 
   async hasPending(taskId: string): Promise<boolean> {

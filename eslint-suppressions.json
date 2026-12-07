@@ -1469,57 +1469,6 @@
       "count": 1
     }
   },
-  "packages/storage-d1/src/auth-code-store.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/storage-d1/src/feedback-store.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/storage-d1/src/multi-user-stores.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/storage-d1/src/organisation-store.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/storage-d1/src/roundtrip.spec.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/storage-d1/src/t3-request-store.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/storage-d1/src/t3-store.test.ts": {
-    "complexity": {
-      "count": 4
-    },
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/storage-d1/src/user-store.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "packages/storage-d1/src/work-queue-store.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "packages/storage-markdown/src/node/file-lock.ts": {
     "complexity": {
       "count": 1

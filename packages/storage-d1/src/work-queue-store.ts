@@ -6,7 +6,6 @@ import {
   HostMaxParallelRunsSchema,
   NotFoundError,
   OPEN_WORK_QUEUE_STATES,
-  T3ModelSelectionSchema,
   ValidationError,
   WorkQueueEntrySchema,
   WorkQueueSchema,
@@ -15,7 +14,6 @@ import {
   isOpenWorkQueueState,
   parseOrThrow,
   resolveHostMaxParallelRuns,
-  toTimestamp,
   type T3ModelSelection,
   type WorkQueue,
   type WorkQueueEntry,
@@ -30,8 +28,8 @@ import {
   workQueueItems,
   workQueues,
   type WorkQueueItemRecord,
-  type WorkQueueRecord,
 } from "./schema";
+import { isoAt, toWorkQueue, toWorkQueueEntry } from "./work-queue-records";
 
 export interface CreateWorkQueueInput {
   id: string;
@@ -66,64 +64,8 @@ export interface TransitionWorkQueueEntryInput {
   now: number;
 }
 
-/** Converts a stored epoch-ms column to the domain's ISO 8601 timestamp. */
-function isoAt(epochMs: number): string {
-  return toTimestamp(new Date(epochMs));
-}
-
 function invalidTransition(context: string, message: string): ValidationError {
   return new ValidationError(context, [{ code: "custom", message, path: [] }]);
-}
-
-function parseStoredSelection(raw: string | null): T3ModelSelection | null {
-  if (raw === null) return null;
-  let decoded: unknown;
-  try {
-    decoded = JSON.parse(raw);
-  } catch (error: unknown) {
-    throw new ValidationError(
-      "work queue entry selection",
-      [{ code: "custom", message: "stored selection is not valid JSON", path: [] }],
-      { cause: error },
-    );
-  }
-  return parseOrThrow(T3ModelSelectionSchema, decoded, "work queue entry selection");
-}
-
-function toWorkQueue(row: WorkQueueRecord): WorkQueue {
-  return parseOrThrow(
-    WorkQueueSchema,
-    {
-      id: row.id,
-      orgId: row.orgId,
-      createdBy: row.createdBy,
-      prompt: row.prompt,
-      state: row.state,
-      createdAt: isoAt(row.createdAt),
-      updatedAt: isoAt(row.updatedAt),
-    },
-    "work queue",
-  );
-}
-
-function toWorkQueueEntry(row: WorkQueueItemRecord): WorkQueueEntry {
-  return parseOrThrow(
-    WorkQueueEntrySchema,
-    {
-      id: row.id,
-      queueId: row.queueId,
-      taskId: row.taskId,
-      position: row.position,
-      lane: row.lane,
-      state: row.state,
-      waitingReason: row.waitingReason,
-      resolvedSelection: parseStoredSelection(row.resolvedSelection),
-      umbrellaTaskId: row.umbrellaTaskId,
-      createdAt: isoAt(row.createdAt),
-      updatedAt: isoAt(row.updatedAt),
-    },
-    "work queue entry",
-  );
 }
 
 /**

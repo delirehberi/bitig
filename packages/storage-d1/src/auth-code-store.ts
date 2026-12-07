@@ -79,6 +79,10 @@ function recordToAuthCode(row: AuthCodeRecord): AuthCodeInfo {
   return info;
 }
 
+function purposeList(purpose: VerifyAuthCodeInput["purpose"]): readonly AuthCodePurpose[] | undefined {
+  return typeof purpose === "string" ? [purpose] : purpose;
+}
+
 export class D1AuthCodeStore {
   readonly #db: DrizzleD1Database<typeof schema>;
   readonly #deps: RuntimeDeps;
@@ -131,13 +135,7 @@ export class D1AuthCodeStore {
       .all();
     throwIfAborted(opts?.signal);
 
-    const allowedPurposes: readonly AuthCodePurpose[] | undefined =
-      input.purpose === undefined
-        ? undefined
-        : typeof input.purpose === "string"
-          ? [input.purpose]
-          : input.purpose;
-
+    const allowedPurposes = purposeList(input.purpose);
     const candidate = rows.find((r) => !allowedPurposes || allowedPurposes.includes(r.purpose));
     if (!candidate) {
       // Perform dummy comparison to keep timing uniform
@@ -151,14 +149,7 @@ export class D1AuthCodeStore {
     }
 
     const matched = constantTimeEqualStrings(candidate.codeHash, input.codeHash);
-    if (!matched) {
-      const nextAttempts = candidate.attempts + 1;
-      await this.#db
-        .update(authCodes)
-        .set({ attempts: nextAttempts })
-        .where(eq(authCodes.id, candidate.id));
-      return { ok: false, reason: nextAttempts >= maxAttempts ? "locked" : "invalid" };
-    }
+    if (!matched) return this.#recordFailedAttempt(candidate, maxAttempts);
 
     const updated = await this.#db
       .update(authCodes)
@@ -170,5 +161,17 @@ export class D1AuthCodeStore {
       return { ok: false, reason: "invalid" };
     }
     return { ok: true, record: recordToAuthCode(consumed) };
+  }
+
+  async #recordFailedAttempt(
+    candidate: { readonly id: string; readonly attempts: number },
+    maxAttempts: number,
+  ): Promise<VerifyAuthCodeResult> {
+    const nextAttempts = candidate.attempts + 1;
+    await this.#db
+      .update(authCodes)
+      .set({ attempts: nextAttempts })
+      .where(eq(authCodes.id, candidate.id));
+    return { ok: false, reason: nextAttempts >= maxAttempts ? "locked" : "invalid" };
   }
 }

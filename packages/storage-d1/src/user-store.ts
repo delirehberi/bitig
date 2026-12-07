@@ -8,6 +8,7 @@ import {
   buildUser,
   cloneUser,
   compareUsers,
+  matchesUserFilter,
   defaultRuntimeDeps,
   parseOrThrow,
   type CreateUserInput,
@@ -62,6 +63,13 @@ function userToRecord(user: User): InsertUserRecord {
     lastLoginAt: user.lastLoginAt !== undefined ? Date.parse(user.lastLoginAt) : null,
     deletedAt: null,
   };
+}
+
+/** Whether `patch` demotes an admin, or disables an active one. */
+function removesActiveAdmin(existing: User, patch: UpdateUserInput): boolean {
+  if (existing.platformRole !== "admin") return false;
+  const demotes = patch.platformRole !== undefined && patch.platformRole !== "admin";
+  return demotes || (patch.status === "disabled" && existing.status === "active");
 }
 
 export class D1UserStore implements UserStore {
@@ -130,22 +138,10 @@ export class D1UserStore implements UserStore {
 
   async list(filter?: UserListFilter): Promise<User[]> {
     const rows = await this.#db.select().from(users).where(isNull(users.deletedAt)).all();
-    let result = rows.map(recordToUser).sort(compareUsers);
-    if (filter?.platformRole !== undefined) {
-      result = result.filter((u) => u.platformRole === filter.platformRole);
-    }
-    if (filter?.status !== undefined) {
-      result = result.filter((u) => u.status === filter.status);
-    }
-    if (filter?.search !== undefined && filter.search.trim().length > 0) {
-      const q = filter.search.trim().toLowerCase();
-      result = result.filter(
-        (u) =>
-          u.email.toLowerCase().includes(q) ||
-          u.username.toLowerCase().includes(q) ||
-          u.displayName.toLowerCase().includes(q),
-      );
-    }
+    const result = rows
+      .map(recordToUser)
+      .sort(compareUsers)
+      .filter((user) => matchesUserFilter(user, filter));
     const offset = filter?.offset ?? 0;
     const limit = filter?.limit;
     const sliced = limit !== undefined ? result.slice(offset, offset + limit) : result.slice(offset);
@@ -162,45 +158,38 @@ export class D1UserStore implements UserStore {
     if (!existingRow) throw new NotFoundError("user", validId);
     const existing = recordToUser(existingRow);
 
-    if (
-      (patch.platformRole !== undefined && existing.platformRole === "admin" && patch.platformRole !== "admin") ||
-      (patch.status === "disabled" && existing.platformRole === "admin" && existing.status === "active")
-    ) {
-      const allAdmins = await this.#db
-        .select({ id: users.id, status: users.status })
-        .from(users)
-        .where(and(eq(users.platformRole, "admin"), isNull(users.deletedAt)))
-        .all();
-      const activeAdmins = allAdmins.filter((a) => a.status === "active");
-      if (activeAdmins.length <= 1 && activeAdmins.some((a) => a.id === validId)) {
-        throwCustomValidation("updateUser", "platformRole", "cannot demote or disable the last platform admin", validId);
-      }
-    }
+    if (removesActiveAdmin(existing, patch)) await this.#assertNotLastAdmin(validId);
 
     const next = applyUserPatch(existing, patch, this.#deps.clock());
-    if (next.email !== existing.email) {
-      const otherEmail = await this.#db
-        .select({ id: users.id })
-        .from(users)
-        .where(and(eq(users.email, next.email), isNull(users.deletedAt)))
-        .get();
-      if (otherEmail && otherEmail.id !== validId) {
-        throwCustomValidation("updateUser", "email", "email already taken", next.email);
-      }
-    }
-    if (next.username !== existing.username) {
-      const otherUsername = await this.#db
-        .select({ id: users.id })
-        .from(users)
-        .where(and(eq(users.username, next.username), isNull(users.deletedAt)))
-        .get();
-      if (otherUsername && otherUsername.id !== validId) {
-        throwCustomValidation("updateUser", "username", "username already taken", next.username);
-      }
+    for (const field of ["email", "username"] as const) {
+      if (next[field] !== existing[field]) await this.#assertUnclaimed(field, next[field], validId);
     }
 
     await this.#db.update(users).set(userToRecord(next)).where(eq(users.id, validId));
     return cloneUser(next);
+  }
+
+  async #assertNotLastAdmin(userId: string): Promise<void> {
+    const allAdmins = await this.#db
+      .select({ id: users.id, status: users.status })
+      .from(users)
+      .where(and(eq(users.platformRole, "admin"), isNull(users.deletedAt)))
+      .all();
+    const activeAdmins = allAdmins.filter((a) => a.status === "active");
+    if (activeAdmins.length <= 1 && activeAdmins.some((a) => a.id === userId)) {
+      throwCustomValidation("updateUser", "platformRole", "cannot demote or disable the last platform admin", userId);
+    }
+  }
+
+  async #assertUnclaimed(field: "email" | "username", value: string, userId: string): Promise<void> {
+    const other = await this.#db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users[field], value), isNull(users.deletedAt)))
+      .get();
+    if (other && other.id !== userId) {
+      throwCustomValidation("updateUser", field, `${field} already taken`, value);
+    }
   }
 
   async delete(id: string): Promise<void> {
