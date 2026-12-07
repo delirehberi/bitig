@@ -47,7 +47,7 @@ export const ROLE_TEMPLATE_SEEDS: readonly RoleTemplateSeed[] = [
   {
     id: "01a30000-0000-7000-8000-000000000003",
     slug: "code-reviewer",
-    version: 2,
+    version: 3,
     content: {
       name: "Code Reviewer",
       description: "Reviews changes for correctness, security and maintainability.",
@@ -56,7 +56,7 @@ export const ROLE_TEMPLATE_SEEDS: readonly RoleTemplateSeed[] = [
       capabilities: ["code-review", "security-review"],
       toolAllowlist: ["get_task", "add_comment", "update_task", "handoff_task"],
       defaultRunProfile: "strong",
-      handoffTargets: ["junior-web-developer"],
+      handoffTargets: ["junior-web-developer", "devops-engineer"],
     },
   },
   {

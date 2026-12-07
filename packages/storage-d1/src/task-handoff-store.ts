@@ -34,7 +34,10 @@ export class D1TaskHandoffStore {
     return row ? toHandoff(row) : undefined;
   }
 
-  async add(input: { taskId: string; runId: string; sourceRoleId: string; packet: HandoffPacket }): Promise<TaskHandoff> {
+  /** `nextRoleId` on an unconfirmed handoff is the router's proposal (#BIT-238). */
+  async add(input: {
+    taskId: string; runId: string; sourceRoleId: string; packet: HandoffPacket; nextRoleId?: string | undefined;
+  }): Promise<TaskHandoff> {
     const task = await this.db.select({ id: tasks.id }).from(tasks)
       .innerJoin(projects, eq(tasks.projectId, projects.id))
       .where(and(eq(tasks.id, input.taskId), eq(projects.orgId, this.orgId))).get();

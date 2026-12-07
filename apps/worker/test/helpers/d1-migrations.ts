@@ -49,6 +49,7 @@ import m0046 from "../../../../packages/storage-d1/migrations/0046_project_memor
 import m0047 from "../../../../packages/storage-d1/migrations/0047_memory_curation.sql?raw";
 import m0048 from "../../../../packages/storage-d1/migrations/0048_long_tattoo.sql?raw";
 import m0049 from "../../../../packages/storage-d1/migrations/0049_uneven_jetstream.sql?raw";
+import m0050 from "../../../../packages/storage-d1/migrations/0050_flat_speedball.sql?raw";
 
 const MIGRATIONS: readonly string[] = [
   m0000,
@@ -101,6 +102,7 @@ const MIGRATIONS: readonly string[] = [
   m0047,
   m0048,
   m0049,
+  m0050,
 ];
 
 /** Applies all migrations once per isolated test storage; a no-op when the schema is already there. */

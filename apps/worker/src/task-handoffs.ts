@@ -1,13 +1,39 @@
 import {
-  HandoffPacketSchema, NotFoundError, isActiveAgentRunState, resolveTaskRef,
-  type AgentRun, type HandoffPacket, type TaskHandoff,
+  HandoffPacketSchema, NotFoundError, ROLE_TRANSITION_ESCALATION_PREFIX, handoffNextRoleSlug,
+  isActiveAgentRunState, resolveTaskRef,
+  type AgentRun, type HandoffPacket, type RoleTransitionDecision, type TaskHandoff,
 } from "@bitig/core";
 import { ForbiddenRoleError } from "./auth";
-import { listOrgRoles, loadRunRole } from "./org-roles";
+import { listOrgRoles, loadRunRole, type RunRole } from "./org-roles";
 import { enqueueCuration, type CurationQueue } from "./project-memory/curation-queue";
+import { loadTransitionSettings, planRoleTransition, recordRoleTransition } from "./role-transitions";
 import type { T3ServiceDeps } from "./t3/service";
 
 export class HandoffConflict extends Error {}
+
+/**
+ * With automatic handoffs the router decides what to do with the suggestion; otherwise a person
+ * confirms it later, so a suggestion that could never be confirmed is rejected here.
+ */
+async function routeSuggestion(
+  deps: T3ServiceDeps,
+  input: { taskId: string; role: RunRole; suggestedSlug: string | null },
+): Promise<RoleTransitionDecision | undefined> {
+  const { taskId, role, suggestedSlug } = input;
+  const settings = await loadTransitionSettings(deps);
+  if (settings.automatic) {
+    return planRoleTransition(deps, { taskId, sourceRoleId: role.templateId, suggestedSlug, maxHops: settings.maxHops });
+  }
+  if (!suggestedSlug) return undefined;
+  if (!role.handoffTargets.includes(suggestedSlug)) {
+    throw new HandoffConflict("Suggested next role is not in the current role's handoff_targets");
+  }
+  const roles = await listOrgRoles(deps.store.orgRoles, deps.store.orgId, Date.now());
+  if (!roles.some((candidate) => candidate.slug === suggestedSlug)) {
+    throw new HandoffConflict("Suggested next role is unavailable");
+  }
+  return undefined;
+}
 
 export async function submitTaskHandoff(
   deps: T3ServiceDeps,
@@ -26,17 +52,11 @@ export async function submitTaskHandoff(
   }
   const role = await loadRunRole(deps.store.orgRoles, deps.store.orgId, run.roleId, Date.now());
   if (!role?.toolAllowlist.includes("handoff_task")) throw new ForbiddenRoleError("Role does not allow handoff_task");
-  if (packet.suggested_next_role && !role.handoffTargets.includes(packet.suggested_next_role)) {
-    throw new HandoffConflict("Suggested next role is not in the current role's handoff_targets");
-  }
-  if (packet.suggested_next_role) {
-    const roles = await listOrgRoles(deps.store.orgRoles, deps.store.orgId, Date.now());
-    if (!roles.some((candidate) => candidate.slug === packet.suggested_next_role)) {
-      throw new HandoffConflict("Suggested next role is unavailable");
-    }
-  }
+  const decision = await routeSuggestion(deps, { taskId, role, suggestedSlug: packet.suggested_next_role });
   options.signal.throwIfAborted();
-  const handoff = await deps.store.handoffs.add({ taskId, runId: run.id, sourceRoleId: run.roleId, packet });
+  const nextRoleId = decision && decision.kind !== "none" ? decision.target?.roleId : undefined;
+  const handoff = await deps.store.handoffs.add({ taskId, runId: run.id, sourceRoleId: run.roleId, packet, nextRoleId });
+  if (decision) await recordRoleTransition(deps, taskId, decision);
   if (options.curationQueue) {
     await enqueueCuration(options.curationQueue, handoff, {
       orgId: deps.store.orgId,
@@ -56,7 +76,7 @@ export async function confirmTaskHandoff(
   const latest = await deps.store.handoffs.latest(taskId);
   if (latest?.id !== input.handoffId || latest.confirmedAt) throw new HandoffConflict("Handoff is stale or already confirmed");
   const role = await loadRunRole(deps.store.orgRoles, deps.store.orgId, latest.sourceRoleId, Date.now());
-  if (latest.packet.suggested_next_role !== input.nextRole || !role?.handoffTargets.includes(input.nextRole)) {
+  if (handoffNextRoleSlug(latest) !== input.nextRole || !role?.handoffTargets.includes(input.nextRole)) {
     throw new HandoffConflict("Next role must match the packet and current handoff_targets");
   }
   const roles = await listOrgRoles(deps.store.orgRoles, deps.store.orgId, Date.now());
@@ -68,7 +88,11 @@ export async function confirmTaskHandoff(
   }
   const confirmed = await deps.store.handoffs.latest(taskId);
   if (!confirmed) throw new HandoffConflict("Confirmed handoff is no longer available");
-  const task = await deps.storage.getTask(taskId, options);
+  let task = await deps.storage.getTask(taskId, options);
+  // Confirming answers what a stopped transition asked for; any other needsHuman stays.
+  if (task?.needsHuman?.startsWith(ROLE_TRANSITION_ESCALATION_PREFIX)) {
+    task = await deps.storage.updateTask(taskId, { needsHuman: null }, { actor: options.actor });
+  }
   if (task) await deps.publishRealtime?.({ type: "task.updated", task });
   return confirmed;
 }
