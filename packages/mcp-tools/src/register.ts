@@ -76,6 +76,7 @@ import {
   withTaskCodes,
   type AgentRun,
   type AgentRunChild,
+  type CreateTaskInput,
   type HierarchyMode,
   type LegacyHierarchyInventoryResponse,
   type OperationOptions,
@@ -284,6 +285,11 @@ export interface ListWorkQueuesToolInput {
 }
 
 export interface RegisterBitigToolsOptions {
+  /**
+   * Optional replacement for `storage.saveTask` on `add_task`, so the worker can route a new task to a
+   * role before it is saved (#BIT-236).
+   */
+  readonly createTask?: ((input: CreateTaskInput, opts: OperationOptions) => Promise<Task>) | undefined;
   readonly handoffTask?: HandoffTask | undefined;
   readonly getTaskHandoffs?: ((taskId: string) => Promise<TaskHandoff[]>) | undefined;
   /**
@@ -1039,7 +1045,9 @@ export function registerBitigTools(
           ...(parentId !== undefined ? { parentId } : {}),
           ...(dependsOn.length > 0 ? { dependsOn } : {}),
         });
-        const task = await storage.saveTask(parsed, opts);
+        const task = options?.createTask
+          ? await options.createTask(parsed, opts)
+          : await storage.saveTask(parsed, opts);
         const savedProfile =
           runProfile !== undefined
             ? await saveRunProfileForTask(task.id, runProfile, actor, "add_task")
