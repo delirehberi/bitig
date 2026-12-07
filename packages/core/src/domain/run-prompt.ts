@@ -2,8 +2,7 @@
  * Composes the prompt a role-assigned task starts its T3 thread with (#BIT-231).
  *
  * Order: organisation base prompt, role prompt, project brief, task launch prompt, handoff packet.
- * The brief (#BIT-239) and the handoff packet (#BIT-235) are not produced yet, so callers leave them
- * empty; blank sections are dropped so the prompt never carries an empty heading. Environment-neutral.
+ * Blank optional sections are dropped so the prompt never carries an empty heading. Environment-neutral.
  */
 
 export interface RunPromptRole {

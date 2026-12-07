@@ -114,6 +114,10 @@ function describeResolvedModel({ resolved }: RunProfileState) {
   };
 }
 
+async function taskHandoffs({ options }: ToolContext, taskId: string) {
+  return options?.getTaskHandoffs ? { handoffs: await options.getTaskHandoffs(taskId) } : {};
+}
+
 async function getTask(context: ToolContext, ref: string, opts: OperationOptions) {
   const { storage } = context;
   const id = await resolveTaskRef(storage, ref, opts);
@@ -140,6 +144,7 @@ async function getTask(context: ToolContext, ref: string, opts: OperationOptions
     resolvedRunSelection: runSelection.resolved,
     resolvedModel: describeResolvedModel(runSelection),
     ...(runSelection.nextLevelUp ? { nextLevelUp: runSelection.nextLevelUp } : {}),
+    ...(await taskHandoffs(context, id)),
   });
 }
 

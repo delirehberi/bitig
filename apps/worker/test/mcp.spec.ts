@@ -123,6 +123,7 @@ describe("Remote MCP Protocol & Tool Execution", () => {
       "delete_webhook",
       "get_attachment",
       "get_task",
+      "handoff_task",
       "list_attachments",
       "list_comments",
       "list_legacy_hierarchy_inventory",

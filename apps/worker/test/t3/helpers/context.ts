@@ -3,6 +3,7 @@ import { expect } from "vitest";
 import type { Project } from "@bitig/core";
 import { defaultIdGenerator } from "@bitig/core";
 import { T3D1Store } from "@bitig/storage-d1";
+import handoffMigration from "../../../../../packages/storage-d1/migrations/0044_task_handoffs.sql?raw";
 import { createApp } from "../../../src/index";
 import { TEST_AUTH_HEADER } from "../../constants";
 import { BASE_URL, T3_MCP_URL } from "./constants";
@@ -32,6 +33,8 @@ export function getTestClientIp(): string {
 export async function resetT3Database(): Promise<void> {
   currentClientIp = uniqueTestIp();
   await env.DB.batch(STATEMENTS.map((sql) => env.DB.prepare(sql)));
+  await env.DB.prepare("DROP TABLE IF EXISTS task_handoffs").run();
+  await env.DB.prepare(handoffMigration).run();
 }
 
 export function createMockState(overrides: Partial<MockT3ServerState> = {}): MockT3ServerState {

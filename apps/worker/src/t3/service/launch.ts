@@ -1,4 +1,5 @@
 import { reserveWorkQueueLaunch } from "../../work-queue/dispatcher";
+import { loadHandoffContext } from "../handoff-context";
 import type { T3McpClient } from "../client/client";
 import { omitFalsy } from "../records";
 import { connectT3Host, ifT3Reachable } from "./connection";
@@ -61,6 +62,7 @@ export async function launchTaskInT3(
   const target = await resolveLaunchTarget(deps, options);
   const { task, code } = target;
   const mcpClient = await openLaunchClient(deps, target, requireActiveConnection);
+  const handoffPacket = await loadHandoffContext(deps, task);
   const promptContext = await loadLaunchPromptContext(deps, target);
   const role = await requireTaskRunRole(deps, task, target.now);
   const selection = await resolveLaunchSelection(deps, target, options, { mcpClient, role });
@@ -70,6 +72,6 @@ export async function launchTaskInT3(
     return { run: reservation.existing, task, ...omitFalsy({ code }) };
   }
 
-  const plan = planLaunch(target, options, { promptContext, selection, role, reservation });
+  const plan = planLaunch(target, options, { promptContext, selection, role, handoffPacket, reservation });
   return requireActiveConnection && mcpClient ? launchNow(deps, mcpClient, plan) : queueLaunch(deps, mcpClient, plan);
 }

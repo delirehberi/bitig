@@ -83,7 +83,7 @@ async function resolveFreshSessionModel(
 /** Adds the reply to the task and builds the prompt that seeds the fresh session with it. */
 async function buildFreshSessionPrompt(
   deps: T3ServiceDeps,
-  { task, run }: ReplyTarget,
+  { task, run, handoffPacket }: ReplyTarget,
   input: ReplyToTaskT3RunInput,
   runId: string,
 ): Promise<{ readonly comment: Comment; readonly built: BuiltT3LaunchPrompt }> {
@@ -100,6 +100,7 @@ async function buildFreshSessionPrompt(
   const code = taskCode(task, project ?? undefined);
   const built = buildT3LaunchPrompt({
     ...context,
+    ...(handoffPacket ? { comments: [] } : {}),
     gitMetadataRunId: runId,
     task,
     taskCode: code,
@@ -141,7 +142,7 @@ export async function replyInFreshSession(
   const launchPayload: QueuedLaunchPayload = {
     ...session,
     ...built,
-    prompt: withRolePrompt(role, built.prompt),
+    prompt: withRolePrompt(role, built.prompt, target.handoffPacket),
     ...omitFalsy({
       providerInstanceId: selection.providerInstanceId,
       model: selection.model,

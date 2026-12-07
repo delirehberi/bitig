@@ -6,6 +6,7 @@ import { registerOrgRoleTools } from "../mcp-org-role-tools";
 import { authorizeMcpToolRequest } from "../mcp-tool-authorization";
 import type { AppEnv } from "../index";
 import type { McpRequest } from "./mcp/context";
+import { handoffHooks } from "./mcp/handoff-hooks";
 import { hierarchyHooks, projectHooks, taskEventHooks } from "./mcp/project-hooks";
 import { launchHooks, reportHooks } from "./mcp/run-hooks";
 import { runProfileHooks } from "./mcp/run-profile-hooks";
@@ -29,6 +30,7 @@ function createServer(c: Context<AppEnv>): McpServer {
   };
   registerBitigTools(server, c.get("storage"), {
     ...reportHooks(request),
+    ...handoffHooks(request),
     ...launchHooks(request),
     ...workQueueHooks(request),
     ...projectHooks(request),

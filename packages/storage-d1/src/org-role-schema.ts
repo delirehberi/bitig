@@ -1,6 +1,23 @@
 import { integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import type { RoleAutonomy, RoleTemplateContent } from "@bitig/core";
-import { organisations } from "./schema";
+import type { HandoffPacket, RoleAutonomy, RoleTemplateContent } from "@bitig/core";
+import { organisations, tasks } from "./schema";
+
+export const taskHandoffs = sqliteTable("task_handoffs", {
+  id: text("id").primaryKey(),
+  orgId: text("org_id")
+    .notNull()
+    .references(() => organisations.id, { onDelete: "cascade" }),
+  taskId: text("task_id")
+    .notNull()
+    .references(() => tasks.id, { onDelete: "cascade" }),
+  runId: text("run_id").notNull(),
+  sourceRoleId: text("source_role_id").notNull(),
+  packet: text("packet", { mode: "json" }).$type<HandoffPacket>().notNull(),
+  createdAt: integer("created_at").notNull(),
+  confirmedAt: integer("confirmed_at"),
+  confirmedBy: text("confirmed_by"),
+  nextRoleId: text("next_role_id"),
+});
 
 /**
  * Global, versioned role templates (#BIT-229). Not scoped to an organisation: every org reads the

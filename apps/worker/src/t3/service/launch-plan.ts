@@ -105,6 +105,8 @@ export function planLaunch(
     readonly promptContext: LaunchPromptContext;
     readonly selection: LaunchSelection;
     readonly role: RunRole | undefined;
+    /** The confirmed handoff from the previous role; it replaces the comment history (#BIT-235). */
+    readonly handoffPacket: string | undefined;
     readonly reservation: { readonly runId: string; readonly clientRequestId: string } | undefined;
   },
 ): LaunchPlan {
@@ -114,6 +116,7 @@ export function planLaunch(
   const branch = parent || reservation ? `bitig/${code ?? task.id}` : undefined;
   const { title, prompt, clientRequestId } = buildT3LaunchPrompt({
     ...resolved.promptContext,
+    ...(resolved.handoffPacket ? { comments: [] } : {}),
     gitMetadataRunId: runId,
     childBranch: branch,
   });
@@ -126,7 +129,7 @@ export function planLaunch(
     role: runRoleFields(resolved.role),
     thread: {
       title,
-      prompt: withRolePrompt(resolved.role, prompt),
+      prompt: withRolePrompt(resolved.role, prompt, resolved.handoffPacket),
       workspaceStrategy,
       ...(parent ? umbrellaWorktree(parent) : {}),
       branch,

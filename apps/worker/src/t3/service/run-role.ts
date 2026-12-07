@@ -39,6 +39,6 @@ export function runRoleFields(role: RunRole | undefined): RunRoleFields {
 }
 
 /** The prompt a session starts with: the role's own prompt ahead of the task's. */
-export function withRolePrompt(role: RunRole | undefined, taskPrompt: string): string {
-  return role ? composeRunPrompt({ role, taskPrompt }) : taskPrompt;
+export function withRolePrompt(role: RunRole | undefined, taskPrompt: string, handoffPacket?: string): string {
+  return role ? composeRunPrompt({ role, taskPrompt, handoffPacket }) : taskPrompt;
 }

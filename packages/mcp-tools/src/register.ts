@@ -3,6 +3,7 @@
  */
 import type { StorageProvider } from "@bitig/core";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { registerHandoffTool } from "./handoff-tools";
 import type { RegisterBitigToolsOptions } from "./options";
 import { registerAttachmentTools } from "./tools/attachments";
 import { registerCommentTools } from "./tools/comments";
@@ -31,4 +32,5 @@ export function registerBitigTools(
   registerT3Tools(context);
   registerRunProfileTools(context);
   registerWorkQueueTools(context);
+  if (options?.handoffTask) registerHandoffTool(server, options.handoffTask);
 }

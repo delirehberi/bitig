@@ -9,6 +9,7 @@ import {
 import { currentTime, makeValidationIssue, requireRecordedHostId, type T3ServiceDeps } from "./deps";
 import { connectT3Host, ifT3Reachable, requireT3ConnectionForQueue } from "./connection";
 import { omitFalsy } from "../records";
+import { loadHandoffContext } from "../handoff-context";
 import type { T3McpClient } from "../client/client";
 
 export interface ReplyToTaskT3RunInput {
@@ -37,6 +38,8 @@ export interface ReplyTarget {
   readonly hostId: string;
   readonly mcpClient: T3McpClient | undefined;
   readonly now: number;
+  /** The confirmed handoff to the run's role, if the task has one (#BIT-235). */
+  readonly handoffPacket: string | undefined;
 }
 
 export async function resolveReplyTarget(deps: T3ServiceDeps, taskRef: string): Promise<ReplyTarget> {
@@ -47,12 +50,19 @@ export async function resolveReplyTarget(deps: T3ServiceDeps, taskRef: string): 
   if (!run) {
     makeValidationIssue("taskId", "This task has no T3 thread. Start it in T3 first.");
   }
+  const handoffPacket = await loadHandoffContext(deps, task);
+  if (handoffPacket && task.roleId !== run.roleId) {
+    makeValidationIssue(
+      "roleId",
+      "Start a new run for the confirmed role; the previous role's thread cannot be continued.",
+    );
+  }
 
   const hostId = requireRecordedHostId(run.hostId);
   await requireT3ConnectionForQueue({ store: deps.store, encryptionKey: deps.encryptionKey, hostId });
   const now = currentTime(deps);
   const connected = await ifT3Reachable(() => connectT3Host(deps, hostId, now));
-  return { task, run, hostId, mcpClient: connected?.value, now };
+  return { task, run, hostId, mcpClient: connected?.value, now, handoffPacket };
 }
 
 export async function addReplyComment(

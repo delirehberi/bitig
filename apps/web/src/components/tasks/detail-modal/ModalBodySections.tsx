@@ -4,6 +4,7 @@ import { Markdown } from "../../Markdown";
 import { ChecklistProgressBadge, ChecklistView, CurrentChecklistStep } from "../Checklist";
 import { LinkedTasks, TaskDependencies, TaskHierarchy } from "../LinkedTasks";
 import { TaskAttachments } from "../TaskAttachments";
+import { TaskHandoffs } from "../TaskHandoffs";
 import { TaskCheckpoint } from "../TaskCheckpoint";
 import { TaskFeedbackPanel } from "../TaskFeedbackPanel";
 import type { TaskDetailModalProps } from "./types";
@@ -67,6 +68,7 @@ export function ModalStorageAndRelationPanels({ task, modal }: ModalStorageAndRe
       {feedbackApi && isFeedbackTask(task) && (
         <TaskFeedbackPanel key={`feedback-${task.id}`} task={task} feedbackApi={feedbackApi} />
       )}
+      {storage && <TaskHandoffs key={`handoffs-${task.id}`} taskId={task.id} />}
       {storage && <TaskAttachments key={`attachments-${task.id}`} storage={storage} taskId={task.id} />}
 
       {/* Prefixed: sibling keys must be unique, and TaskComments already uses the bare task ID (#BIT-120). */}

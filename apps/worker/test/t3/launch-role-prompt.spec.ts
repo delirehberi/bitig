@@ -47,8 +47,8 @@ describe("T3 Code integration: role-assigned launch", () => {
     const started = await post<{ run: AgentRun }>(`/api/tasks/${task.id}/t3-run`, { workspaceStrategy: "worktree" });
     expect(started.run).toMatchObject({
       roleId: JUNIOR_DEVELOPER_ROLE_ID,
-      roleTemplateVersion: 1,
-      roleForkedFromVersion: 1,
+      roleTemplateVersion: 2,
+      roleForkedFromVersion: 2,
     });
 
     const launch = mockState.toolCalls.find((call) => call.name === "t3_thread_launch");

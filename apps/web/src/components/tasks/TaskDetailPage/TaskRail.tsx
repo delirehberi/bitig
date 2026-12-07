@@ -4,6 +4,7 @@ import { isFeedbackTask } from "../../../domain/feedback-tasks";
 import { formatFullTimestamp, formatTimeAgo } from "../../../domain/time-ago";
 import { TaskAttachments } from "../TaskAttachments";
 import { TaskFeedbackPanel } from "../TaskFeedbackPanel";
+import { TaskHandoffs } from "../TaskHandoffs";
 import { RailFacts } from "./RailFacts";
 import { RailRelations } from "./RailRelations";
 import { RailRunSection } from "./RailRunSection";
@@ -49,6 +50,7 @@ function RailAttachments({ task, storage }: { readonly task: Task; readonly stor
     <div>
       <dt className="sr-only">Attachments</dt>
       <dd className="m-0">
+        {storage && <TaskHandoffs key={`handoffs-${task.id}`} taskId={task.id} />}
         {storage ? (
           <TaskAttachments key={`attachments-${task.id}`} storage={storage} taskId={task.id} />
         ) : (

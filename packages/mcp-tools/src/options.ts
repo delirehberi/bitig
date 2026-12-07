@@ -13,12 +13,14 @@ import type {
   RunLevelKey,
   RunProfileSource,
   T3ModelSelection,
+  TaskHandoff,
   T3ModelSelectionOption,
   T3ProjectMapping,
   T3WorkspaceStrategy,
   Task,
   TaskRunProfile,
 } from "@bitig/core";
+import type { HandoffTask } from "./handoff-tools";
 import type { RecordRunMilestones, ReportChecks, RequestApproval } from "./run-tools";
 
 interface StartT3ThreadToolInput {
@@ -152,6 +154,10 @@ interface ListWorkQueuesToolInput {
 }
 
 export interface RegisterBitigToolsOptions {
+  /** Saves a role run's handoff packet (#BIT-235); omit to leave `handoff_task` unregistered. */
+  readonly handoffTask?: HandoffTask | undefined;
+  /** The task's handoff history, shown by `get_task`. */
+  readonly getTaskHandoffs?: ((taskId: string) => Promise<TaskHandoff[]>) | undefined;
   /**
    * Optional callback to save timeline milestones of a task's run after a plan, checkpoint or
    * needsHuman change (#BIT-285). It must report its own failures rather than throw.

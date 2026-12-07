@@ -28,6 +28,7 @@ import {
   type UpdateT3ConnectionInput,
 } from "./t3/connections";
 import { D1OrgRoleStore } from "./org-role-store";
+import { D1TaskHandoffStore } from "./task-handoff-store";
 import { type SaveDecisionNoteInput, T3PlanningStore } from "./t3/planning";
 import { type SaveT3ProjectMappingInput, T3ProjectMappingStore } from "./t3/project-mappings";
 import { ProjectRunSettingsStore } from "./t3/project-run-settings";
@@ -72,6 +73,7 @@ export class T3D1Store {
   readonly providerFailover: D1ProviderFailoverStore;
   /** Role templates and this organisation's role overrides (#BIT-231). */
   readonly orgRoles: D1OrgRoleStore;
+  readonly handoffs: D1TaskHandoffStore;
   readonly orgId: string;
   private readonly connections: T3ConnectionStore;
   private readonly mappings: T3ProjectMappingStore;
@@ -99,6 +101,7 @@ export class T3D1Store {
     this.approvalGates = new D1ApprovalGateStore(d1);
     this.providerFailover = new D1ProviderFailoverStore(d1, scope.orgId);
     this.orgRoles = new D1OrgRoleStore(d1, scope.orgId);
+    this.handoffs = new D1TaskHandoffStore(d1, scope.orgId);
     this.orgId = scope.orgId;
     this.connections = new T3ConnectionStore(scope);
     this.runs = new AgentRunStore(scope, this.connections);
