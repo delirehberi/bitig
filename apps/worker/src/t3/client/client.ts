@@ -15,11 +15,7 @@ import {
   type T3LiveThreadReadout,
   type T3PendingQuestionsReadout,
 } from "./live-status";
-import {
-  type ReadT3ThreadMessagesOptions,
-  readThreadMessages,
-  type T3ThreadMessagesReadout,
-} from "./messages";
+import { type ReadT3ThreadMessagesOptions, readThreadMessages, type T3ThreadMessagesReadout } from "./messages";
 import { listModelCapabilities, parseThreadModelSelection, toT3ModelSelectionArgs } from "./models";
 import { listAllProjects, listProjects, registerProject } from "./projects";
 import { type T3CallOptions, type T3CallTool, type T3McpClientOptions, withT3Session } from "./session";
@@ -76,8 +72,7 @@ export class T3McpClient {
     options?: T3CallOptions,
   ): Promise<void> {
     await this.withSession(
-      (callTool) =>
-        callTool("t3_project_delete", { projectId: t3ProjectId, ...(input?.force ? { force: true } : {}) }),
+      (callTool) => callTool("t3_project_delete", { projectId: t3ProjectId, ...(input?.force ? { force: true } : {}) }),
       options,
     );
   }

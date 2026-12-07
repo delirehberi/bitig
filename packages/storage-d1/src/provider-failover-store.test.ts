@@ -44,8 +44,12 @@ describe("D1ProviderFailoverStore (BIT-294)", () => {
     for (const statement of SETUP) {
       await env.DB.prepare(statement).run();
     }
-    await env.DB.prepare("INSERT INTO organisations (id, name) VALUES (?, ?)").bind(DEFAULT_ORGANISATION_ID, "Bitig").run();
-    await env.DB.prepare("INSERT INTO run_levels (org_id, key, label, description, sort_order, created_at, updated_at) VALUES (?, 'strong', 'Strong', '', 0, 0, 0), (?, 'standard', 'Standard', '', 1, 0, 0)")
+    await env.DB.prepare("INSERT INTO organisations (id, name) VALUES (?, ?)")
+      .bind(DEFAULT_ORGANISATION_ID, "Bitig")
+      .run();
+    await env.DB.prepare(
+      "INSERT INTO run_levels (org_id, key, label, description, sort_order, created_at, updated_at) VALUES (?, 'strong', 'Strong', '', 0, 0, 0), (?, 'standard', 'Standard', '', 1, 0, 0)",
+    )
       .bind(DEFAULT_ORGANISATION_ID, DEFAULT_ORGANISATION_ID)
       .run();
     await env.DB.prepare(
@@ -79,7 +83,9 @@ describe("D1ProviderFailoverStore (BIT-294)", () => {
       status: "confirmed",
       source: "manual",
     });
-    expect(levels).toContainEqual(expect.objectContaining({ hostId: null, model: "claude-sonnet-5-5", levelKey: "standard" }));
+    expect(levels).toContainEqual(
+      expect.objectContaining({ hostId: null, model: "claude-sonnet-5-5", levelKey: "standard" }),
+    );
   });
 
   it("lets a host's own mapping override the org default for the same model only on that host", async () => {
@@ -97,8 +103,15 @@ describe("D1ProviderFailoverStore (BIT-294)", () => {
     const onHost = await store.listModelLevels(HOST_ID);
     const onOtherHost = await store.listModelLevels(OTHER_HOST_ID);
 
-    expect(onHost.find((entry) => entry.model === "claude-sonnet-5-5")).toMatchObject({ hostId: HOST_ID, levelKey: "strong", status: "suggested" });
-    expect(onOtherHost.find((entry) => entry.model === "claude-sonnet-5-5")).toMatchObject({ hostId: null, levelKey: "standard" });
+    expect(onHost.find((entry) => entry.model === "claude-sonnet-5-5")).toMatchObject({
+      hostId: HOST_ID,
+      levelKey: "strong",
+      status: "suggested",
+    });
+    expect(onOtherHost.find((entry) => entry.model === "claude-sonnet-5-5")).toMatchObject({
+      hostId: null,
+      levelKey: "standard",
+    });
   });
 
   it("replaces one scope's mappings at once and leaves the other scopes alone (BIT-296)", async () => {
@@ -127,8 +140,24 @@ describe("D1ProviderFailoverStore (BIT-294)", () => {
   });
 
   it("records a limit per host and provider scope, replacing the previous row for that scope", async () => {
-    await store.recordProviderHealth({ hostId: HOST_ID, providerInstanceId: CLAUDE, status: "limited", untilSource: "parsed", until: RESET, now: NOW, reason: "hit limit" });
-    await store.recordProviderHealth({ hostId: HOST_ID, providerInstanceId: CLAUDE, status: "degraded", untilSource: "default", until: RESET, now: NOW, reason: "overloaded" });
+    await store.recordProviderHealth({
+      hostId: HOST_ID,
+      providerInstanceId: CLAUDE,
+      status: "limited",
+      untilSource: "parsed",
+      until: RESET,
+      now: NOW,
+      reason: "hit limit",
+    });
+    await store.recordProviderHealth({
+      hostId: HOST_ID,
+      providerInstanceId: CLAUDE,
+      status: "degraded",
+      untilSource: "default",
+      until: RESET,
+      now: NOW,
+      reason: "overloaded",
+    });
 
     const active = await store.listActiveProviderHealth(HOST_ID, NOW);
 
@@ -148,14 +177,37 @@ describe("D1ProviderFailoverStore (BIT-294)", () => {
   });
 
   it("drops a limit from the active list once its window has passed", async () => {
-    await store.recordProviderHealth({ hostId: HOST_ID, providerInstanceId: CLAUDE, status: "limited", untilSource: "runtime", until: RESET, now: NOW });
+    await store.recordProviderHealth({
+      hostId: HOST_ID,
+      providerInstanceId: CLAUDE,
+      status: "limited",
+      untilSource: "runtime",
+      until: RESET,
+      now: NOW,
+    });
 
     expect(await store.listActiveProviderHealth(HOST_ID, AFTER_RESET)).toEqual([]);
   });
 
   it("lists active provider health across hosts and clears a provider's health row (#BIT-301)", async () => {
-    await store.recordProviderHealth({ hostId: HOST_ID, providerInstanceId: CLAUDE, status: "limited", untilSource: "parsed", until: RESET, now: NOW, reason: "Claude at limit" });
-    await store.recordProviderHealth({ hostId: OTHER_HOST_ID, providerInstanceId: CODEX, status: "degraded", untilSource: "default", until: RESET, now: NOW, reason: "529 overloaded" });
+    await store.recordProviderHealth({
+      hostId: HOST_ID,
+      providerInstanceId: CLAUDE,
+      status: "limited",
+      untilSource: "parsed",
+      until: RESET,
+      now: NOW,
+      reason: "Claude at limit",
+    });
+    await store.recordProviderHealth({
+      hostId: OTHER_HOST_ID,
+      providerInstanceId: CODEX,
+      status: "degraded",
+      untilSource: "default",
+      until: RESET,
+      now: NOW,
+      reason: "529 overloaded",
+    });
 
     const all = await store.listAllActiveProviderHealth(NOW);
     expect(all.map((entry) => `${entry.hostId}:${entry.providerInstanceId}:${entry.status}`)).toEqual([
@@ -191,7 +243,12 @@ describe("D1ProviderFailoverStore (BIT-294)", () => {
 
     const row = await env.DB.prepare(
       "SELECT resume_at, failover_attempt, transient_failures, provider_history FROM agent_runs WHERE id = 'run-1'",
-    ).first<{ resume_at: number | null; failover_attempt: number; transient_failures: number; provider_history: string | null }>();
+    ).first<{
+      resume_at: number | null;
+      failover_attempt: number;
+      transient_failures: number;
+      provider_history: string | null;
+    }>();
 
     expect(row).toEqual({ resume_at: null, failover_attempt: 0, transient_failures: 0, provider_history: null });
   });

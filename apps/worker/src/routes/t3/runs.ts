@@ -30,28 +30,22 @@ export const runsRouter = new Hono<AppEnv>()
     }
     return c.json(settings);
   })
-  .put(
-    "/projects/:projectId/run-settings",
-    jsonBody(PutProjectRunSettingsBodySchema),
-    async (c) => {
-      const projectId = c.req.param("projectId");
-      const project = await c.get("storage").getProject(projectId);
-      if (!project) {
-        throw new NotFoundError("project", projectId);
-      }
-      const body = c.req.valid("json");
-      const store = t3Store(c);
-      const settings = await store.upsertProjectRunSettings(project.id, {
-        ...(body.defaultRunLevel !== undefined
-          ? { defaultRunLevel: body.defaultRunLevel }
-          : body.defaultLevel !== undefined
-            ? { defaultRunLevel: body.defaultLevel }
-            : {}),
-        ...(body.serialPaths !== undefined ? { serialPaths: body.serialPaths } : {}),
-        ...(body.maxParallelChildren !== undefined
-          ? { maxParallelChildren: body.maxParallelChildren }
+  .put("/projects/:projectId/run-settings", jsonBody(PutProjectRunSettingsBodySchema), async (c) => {
+    const projectId = c.req.param("projectId");
+    const project = await c.get("storage").getProject(projectId);
+    if (!project) {
+      throw new NotFoundError("project", projectId);
+    }
+    const body = c.req.valid("json");
+    const store = t3Store(c);
+    const settings = await store.upsertProjectRunSettings(project.id, {
+      ...(body.defaultRunLevel !== undefined
+        ? { defaultRunLevel: body.defaultRunLevel }
+        : body.defaultLevel !== undefined
+          ? { defaultRunLevel: body.defaultLevel }
           : {}),
-      });
-      return c.json(settings);
-    },
-  );
+      ...(body.serialPaths !== undefined ? { serialPaths: body.serialPaths } : {}),
+      ...(body.maxParallelChildren !== undefined ? { maxParallelChildren: body.maxParallelChildren } : {}),
+    });
+    return c.json(settings);
+  });

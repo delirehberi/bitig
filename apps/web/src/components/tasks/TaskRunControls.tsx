@@ -27,15 +27,57 @@ export function TaskRunControls({ taskId, run, steer, onSteerChange }: Props) {
   };
   return (
     <div className="flex flex-wrap items-center gap-2" aria-label="Run controls">
-      {canSteer && <button type="button" aria-pressed={steer} onClick={() => { onSteerChange(!steer); }}
-        className="font-semibold text-accent-ink aria-pressed:underline focus-visible:outline-focus">Steer mode</button>}
-      {canSteer && <button type="button" disabled={pending} onClick={() => { act("pause"); }}
-        className="focus-visible:outline-focus disabled:opacity-50">Stop after current step</button>}
-      {paused && <button type="button" disabled={pending} onClick={() => { act("resume"); }}
-        className="font-semibold text-accent-ink focus-visible:outline-focus disabled:opacity-50">Resume</button>}
-      <button type="button" disabled={pending} onClick={() => { act("stop"); }}
-        className="font-semibold text-danger focus-visible:outline-focus disabled:opacity-50">Stop run</button>
-      {error && <span role="alert" className="text-danger">{error}</span>}
+      {canSteer && (
+        <button
+          type="button"
+          aria-pressed={steer}
+          onClick={() => {
+            onSteerChange(!steer);
+          }}
+          className="font-semibold text-accent-ink aria-pressed:underline focus-visible:outline-focus"
+        >
+          Steer mode
+        </button>
+      )}
+      {canSteer && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            act("pause");
+          }}
+          className="focus-visible:outline-focus disabled:opacity-50"
+        >
+          Stop after current step
+        </button>
+      )}
+      {paused && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            act("resume");
+          }}
+          className="font-semibold text-accent-ink focus-visible:outline-focus disabled:opacity-50"
+        >
+          Resume
+        </button>
+      )}
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => {
+          act("stop");
+        }}
+        className="font-semibold text-danger focus-visible:outline-focus disabled:opacity-50"
+      >
+        Stop run
+      </button>
+      {error && (
+        <span role="alert" className="text-danger">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

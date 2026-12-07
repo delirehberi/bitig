@@ -44,7 +44,7 @@ describe("formatTimeAgo", () => {
     expect(formatTimeAgo(localIso(22, 12), NOW)).toBe("3 hours ago");
     expect(formatTimeAgo(localIso(21, 9), NOW)).toBe("yesterday");
     expect(formatTimeAgo(localIso(18, 9), NOW)).toBe("4 days ago");
-    expect(formatTimeAgo( new Date().toISOString())).toBe("just now");
+    expect(formatTimeAgo(new Date().toISOString())).toBe("just now");
     expect(formatTimeAgo("not-a-date", NOW)).toBe("not-a-date");
     expect(formatFullTimestamp("not-a-date")).toBe("not-a-date");
   });
@@ -66,11 +66,7 @@ describe("WhereYouLeftOff", () => {
 
   it("lists the most recently touched tasks as links with their codes, newest first", () => {
     window.history.replaceState(null, "", "/app");
-    const tasks = [
-      task(1, ALPHA, localIso(20, 10)),
-      task(2, BETA, localIso(21, 16)),
-      task(3, BETA, localIso(22, 11)),
-    ];
+    const tasks = [task(1, ALPHA, localIso(20, 10)), task(2, BETA, localIso(21, 16)), task(3, BETA, localIso(22, 11))];
     render(<WhereYouLeftOff projects={[ALPHA, BETA]} tasks={tasks} />);
 
     const recent = screen.getByRole("region", { name: "Recent" });

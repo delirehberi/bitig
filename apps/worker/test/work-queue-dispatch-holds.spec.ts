@@ -28,21 +28,51 @@ describe("Work queue dispatcher (BIT-203)", () => {
     const limitUntil = Date.UTC(2026, 10, 16, 18, 0);
     await store.providerFailover.saveHostProviderOrder(HOST_ID, ["claudeAgent", "codex"], sim.tick);
     await store.providerFailover.setModelLevel({
-      hostId: HOST_ID, providerInstanceId: "claudeAgent", model: "claude-opus", levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: sim.tick,
+      hostId: HOST_ID,
+      providerInstanceId: "claudeAgent",
+      model: "claude-opus",
+      levelKey: "strong",
+      rank: 0,
+      status: "confirmed",
+      source: "manual",
+      now: sim.tick,
     });
     await store.providerFailover.setModelLevel({
-      hostId: HOST_ID, providerInstanceId: "codex", model: "gpt-codex-max", levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: sim.tick,
+      hostId: HOST_ID,
+      providerInstanceId: "codex",
+      model: "gpt-codex-max",
+      levelKey: "strong",
+      rank: 0,
+      status: "confirmed",
+      source: "manual",
+      now: sim.tick,
     });
     await store.providerFailover.recordProviderHealth({
-      hostId: HOST_ID, providerInstanceId: "claudeAgent", status: "limited", untilSource: "parsed", until: limitUntil, now: sim.tick,
+      hostId: HOST_ID,
+      providerInstanceId: "claudeAgent",
+      status: "limited",
+      untilSource: "parsed",
+      until: limitUntil,
+      now: sim.tick,
     });
 
     // Claude limited on HOST_ID does NOT hold HOST_ID: another task launches on Codex instead.
     const sameHost = await task("SUB");
-    const subQueue = await queues.createQueue({ id: defaultIdGenerator(), prompt: "sub", createdBy: "test", now: sim.tick });
+    const subQueue = await queues.createQueue({
+      id: defaultIdGenerator(),
+      prompt: "sub",
+      createdBy: "test",
+      now: sim.tick,
+    });
     await queues.addEntry({
-      id: defaultIdGenerator(), queueId: subQueue.id, taskId: sameHost.id, lane: sameHost.projectId, position: 0,
-      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" }, umbrellaTaskId: null, now: sim.tick,
+      id: defaultIdGenerator(),
+      queueId: subQueue.id,
+      taskId: sameHost.id,
+      lane: sameHost.projectId,
+      position: 0,
+      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" },
+      umbrellaTaskId: null,
+      now: sim.tick,
     });
     await queues.transitionQueue(subQueue.id, "active", sim.tick);
     await dispatch();
@@ -52,13 +82,29 @@ describe("Work queue dispatcher (BIT-203)", () => {
     // Once Codex is also unavailable on HOST_ID, entries on HOST_ID wait with "All providers at limit until HH:MM",
     // while another host remains unaffected.
     await store.providerFailover.recordProviderHealth({
-      hostId: HOST_ID, providerInstanceId: "codex", status: "limited", untilSource: "parsed", until: limitUntil, now: sim.tick,
+      hostId: HOST_ID,
+      providerInstanceId: "codex",
+      status: "limited",
+      untilSource: "parsed",
+      until: limitUntil,
+      now: sim.tick,
     });
     const blocked = await task("HELD");
-    const heldQueue = await queues.createQueue({ id: defaultIdGenerator(), prompt: "held", createdBy: "test", now: sim.tick });
+    const heldQueue = await queues.createQueue({
+      id: defaultIdGenerator(),
+      prompt: "held",
+      createdBy: "test",
+      now: sim.tick,
+    });
     await queues.addEntry({
-      id: defaultIdGenerator(), queueId: heldQueue.id, taskId: blocked.id, lane: blocked.projectId, position: 0,
-      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" }, umbrellaTaskId: null, now: sim.tick,
+      id: defaultIdGenerator(),
+      queueId: heldQueue.id,
+      taskId: blocked.id,
+      lane: blocked.projectId,
+      position: 0,
+      resolvedSelection: { providerInstanceId: "claudeAgent", model: "claude-opus" },
+      umbrellaTaskId: null,
+      now: sim.tick,
     });
     await queues.transitionQueue(heldQueue.id, "active", sim.tick);
 

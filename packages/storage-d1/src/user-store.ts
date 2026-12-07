@@ -76,10 +76,7 @@ export class D1UserStore implements UserStore {
   readonly #db: DrizzleD1Database<typeof schema>;
   readonly #deps: RuntimeDeps;
 
-  constructor(
-    db: D1Database | DrizzleD1Database<typeof schema>,
-    deps: RuntimeDeps = defaultRuntimeDeps,
-  ) {
+  constructor(db: D1Database | DrizzleD1Database<typeof schema>, deps: RuntimeDeps = defaultRuntimeDeps) {
     this.#db = isD1Database(db) ? drizzle(db, { schema }) : db;
     this.#deps = deps;
   }

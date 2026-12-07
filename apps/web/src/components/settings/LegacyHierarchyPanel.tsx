@@ -188,7 +188,9 @@ function LegacyHierarchyBody(props: CandidatesBodyProps) {
               edgeKey={key}
               checked={selectedKeys.has(key)}
               disabled={!candidate.importable || !canImport || isSubmitting}
-              onToggle={() => { props.onToggle(candidate); }}
+              onToggle={() => {
+                props.onToggle(candidate);
+              }}
             />
           );
         })}
@@ -254,7 +256,10 @@ export function LegacyHierarchyPanel({ projects, role }: LegacyHierarchyPanelPro
   const importer = useImportEdges(canImport, projectId, candidates, state);
 
   return (
-    <section aria-labelledby="legacy-hierarchy-heading" className="flex flex-col gap-5 rounded-lg border border-rule bg-paper p-6 shadow-xs">
+    <section
+      aria-labelledby="legacy-hierarchy-heading"
+      className="flex flex-col gap-5 rounded-lg border border-rule bg-paper p-6 shadow-xs"
+    >
       <LegacyHierarchyHeader inventory={state.inventory} canImport={canImport} effectiveRole={effectiveRole} />
       <LegacyHierarchyFilterBar
         projectId={projectId}
@@ -262,8 +267,14 @@ export function LegacyHierarchyPanel({ projects, role }: LegacyHierarchyPanelPro
         inventory={state.inventory}
         candidateCount={candidates.length}
         busy={state.isLoading || importer.isSubmitting}
-        onProjectChange={(next) => { importer.setImportResult(null); setProjectId(next); }}
-        onRefresh={() => { importer.setImportResult(null); void state.loadInventory(projectId); }}
+        onProjectChange={(next) => {
+          importer.setImportResult(null);
+          setProjectId(next);
+        }}
+        onRefresh={() => {
+          importer.setImportResult(null);
+          void state.loadInventory(projectId);
+        }}
       />
       <LegacyHierarchyAlerts error={state.error} importResult={importer.importResult} />
       <LegacyHierarchyBody
@@ -278,9 +289,12 @@ export function LegacyHierarchyPanel({ projects, role }: LegacyHierarchyPanelPro
           }
         }}
         onSelectClean={() => {
-          if (canImport && !importer.isSubmitting) state.setSelectedKeys(buildCleanSelection(candidates.filter((c) => c.importable)));
+          if (canImport && !importer.isSubmitting)
+            state.setSelectedKeys(buildCleanSelection(candidates.filter((c) => c.importable)));
         }}
-        onClear={() => { state.setSelectedKeys(new Set()); }}
+        onClear={() => {
+          state.setSelectedKeys(new Set());
+        }}
         onConfirm={() => void importer.confirmImport()}
       />
     </section>

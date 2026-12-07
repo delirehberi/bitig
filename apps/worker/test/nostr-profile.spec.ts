@@ -114,7 +114,10 @@ describe("verifyNip05", () => {
 describe("createNostrProfileFetcher", () => {
   it("uses the newest validly signed kind-0 event across relays and verifies its NIP-05", async () => {
     const older = metadataEvent({ name: "Old Name", picture: "https://cdn.test/old.png" }, 100);
-    const newer = metadataEvent({ name: "New Name", picture: "https://cdn.test/new.png", nip05: "me@example.com" }, 200);
+    const newer = metadataEvent(
+      { name: "New Name", picture: "https://cdn.test/new.png", nip05: "me@example.com" },
+      200,
+    );
     const forged = { ...metadataEvent({ name: "Forged" }, 300, OTHER_SECRET_KEY), pubkey: PUBKEY };
     const relays = fakeRelays({ [RELAY_A]: [older, forged, "garbage"], [RELAY_B]: [newer] });
     const fetcher = createNostrProfileFetcher({
@@ -186,7 +189,10 @@ const FULL_PROFILE: NostrProfile = {
   nip05: "alice@example.com",
 };
 
-async function nostrUser(store: InMemoryUserStore, overrides: { displayName?: string; avatarUrl?: string; nip05?: string } = {}) {
+async function nostrUser(
+  store: InMemoryUserStore,
+  overrides: { displayName?: string; avatarUrl?: string; nip05?: string } = {},
+) {
   return store.create({
     email: `${PUBKEY}@nostr.local`,
     username: `nostr-${PUBKEY.slice(0, 16)}`,

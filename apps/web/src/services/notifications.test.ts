@@ -41,7 +41,9 @@ describe("notification preferences", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(parseNotificationPreferences("{not json")).toEqual(DEFAULT_NOTIFICATION_PREFERENCES);
     expect(parseNotificationPreferences("[]")).toEqual(DEFAULT_NOTIFICATION_PREFERENCES);
-    expect(parseNotificationPreferences(JSON.stringify({ enabled: true, triggers: { agentRun: false, needsHuman: "no" } }))).toEqual({
+    expect(
+      parseNotificationPreferences(JSON.stringify({ enabled: true, triggers: { agentRun: false, needsHuman: "no" } })),
+    ).toEqual({
       enabled: true,
       triggers: { taskCompleted: true, needsHuman: true, awaitingApproval: true, agentRun: false },
     });

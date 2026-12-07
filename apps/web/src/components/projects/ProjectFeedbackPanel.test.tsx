@@ -93,7 +93,10 @@ describe("ProjectFeedbackPanel", () => {
     expect(screen.getByRole("button", { name: /copy link/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /copy iframe/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /copy script/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /preview/i })).toHaveAttribute("href", `https://bitig.example/f/${PUBLIC_ID}`);
+    expect(screen.getByRole("link", { name: /preview/i })).toHaveAttribute(
+      "href",
+      `https://bitig.example/f/${PUBLIC_ID}`,
+    );
     expect(screen.queryByRole("button", { name: /new form/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^edit$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /pause|enable/i })).not.toBeInTheDocument();
@@ -109,7 +112,9 @@ describe("ProjectFeedbackPanel", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: /copy iframe/i }));
 
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(`src="https://bitig.example/f/${PUBLIC_ID}?embed=1"`));
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining(`src="https://bitig.example/f/${PUBLIC_ID}?embed=1"`),
+    );
     expect(await screen.findByRole("status")).toHaveTextContent("iframe snippet copied.");
   });
 

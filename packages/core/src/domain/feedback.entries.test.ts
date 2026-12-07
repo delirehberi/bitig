@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createTestRuntime } from "../testing/fixtures";
-import { CreateFeedbackEntryInputSchema, FEEDBACK_ENTRY_OUTCOMES, FeedbackEntryOutcomeSchema, FeedbackEntrySchema, buildFeedbackEntry, cloneFeedbackEntry } from "./feedback";
+import {
+  CreateFeedbackEntryInputSchema,
+  FEEDBACK_ENTRY_OUTCOMES,
+  FeedbackEntryOutcomeSchema,
+  FeedbackEntrySchema,
+  buildFeedbackEntry,
+  cloneFeedbackEntry,
+} from "./feedback";
 
 const ORG_ID = "0192f0c8-7b4a-7c3e-8f12-3456789abcde";
 
@@ -12,13 +19,7 @@ const TASK_ID = "0192f0c8-7b4a-7c3e-bf12-3456789abce1";
 
 describe("FeedbackEntry schemas and outcomes", () => {
   it("supports all 5 entry outcomes: pending, approved, rejected, spam, merged", () => {
-    expect(FEEDBACK_ENTRY_OUTCOMES).toEqual([
-      "pending",
-      "approved",
-      "rejected",
-      "spam",
-      "merged",
-    ]);
+    expect(FEEDBACK_ENTRY_OUTCOMES).toEqual(["pending", "approved", "rejected", "spam", "merged"]);
     for (const outcome of FEEDBACK_ENTRY_OUTCOMES) {
       expect(FeedbackEntryOutcomeSchema.parse(outcome)).toBe(outcome);
     }

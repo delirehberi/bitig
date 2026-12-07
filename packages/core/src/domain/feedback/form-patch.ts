@@ -7,12 +7,7 @@ import { toTimestamp } from "../../runtime/ids";
 import { parseOrThrow } from "../errors";
 import { buildFeedbackFields, cloneFeedbackForm } from "./form";
 import { FeedbackFormSchema, UpdateFeedbackFormInputSchema } from "./form-schemas";
-import type {
-  FeedbackFields,
-  FeedbackForm,
-  ParsedUpdateFeedbackFormInput,
-  UpdateFeedbackFormInput,
-} from "./types";
+import type { FeedbackFields, FeedbackForm, ParsedUpdateFeedbackFormInput, UpdateFeedbackFormInput } from "./types";
 import { copyIfDefined, copyNonEmpty, setIfDefined } from "./utils";
 
 /** `undefined` keeps the current list; `null` or empty clears it; otherwise copies the patch. */
@@ -74,8 +69,7 @@ function mergeRequiredFormProps(
     intro: parsed.intro ?? form.intro,
     enabled: parsed.enabled ?? form.enabled,
     fields,
-    allowedOrigins:
-      parsed.allowedOrigins !== undefined ? [...parsed.allowedOrigins] : [...form.allowedOrigins],
+    allowedOrigins: parsed.allowedOrigins !== undefined ? [...parsed.allowedOrigins] : [...form.allowedOrigins],
     turnstile: parsed.turnstile ?? form.turnstile,
     thankYouText: parsed.thankYouText ?? form.thankYouText,
     submissionCount: form.submissionCount,
@@ -84,11 +78,7 @@ function mergeRequiredFormProps(
   };
 }
 
-export function applyFeedbackFormPatch(
-  form: FeedbackForm,
-  patch: UpdateFeedbackFormInput,
-  now: Date,
-): FeedbackForm {
+export function applyFeedbackFormPatch(form: FeedbackForm, patch: UpdateFeedbackFormInput, now: Date): FeedbackForm {
   const parsed = parseOrThrow(UpdateFeedbackFormInputSchema, patch, "updateFeedbackForm");
   const candidate = toTimestamp(now);
   const updatedAt = Date.parse(candidate) >= Date.parse(form.updatedAt) ? candidate : form.updatedAt;

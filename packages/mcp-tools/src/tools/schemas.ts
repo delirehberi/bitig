@@ -53,8 +53,6 @@ export const AgentRunProfileInputSchema = z
       .describe(
         "Whether this task is safe to run in parallel alongside sibling tasks when touched paths do not overlap",
       ),
-    reason: RunProfileReasonSchema.optional().describe(
-      "Brief explanation for why this level and profile were chosen",
-    ),
+    reason: RunProfileReasonSchema.optional().describe("Brief explanation for why this level and profile were chosen"),
   })
   .describe(RUN_PROFILE_DESCRIPTION);

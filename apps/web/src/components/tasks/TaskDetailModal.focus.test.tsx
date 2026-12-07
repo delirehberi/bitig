@@ -141,22 +141,13 @@ describe("TaskDetailModal focus", () => {
     ["Escape", (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}")],
     [
       "the close button",
-      (user: ReturnType<typeof userEvent.setup>) =>
-        user.click(screen.getByRole("button", { name: "Close dialog" })),
+      (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Close dialog" })),
     ],
-    [
-      "the backdrop",
-      (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("dialog")),
-    ],
-    [
-      "Edit",
-      (user: ReturnType<typeof userEvent.setup>) =>
-        user.click(screen.getByRole("button", { name: "Edit" })),
-    ],
+    ["the backdrop", (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("dialog"))],
+    ["Edit", (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Edit" }))],
     [
       "Delete",
-      (user: ReturnType<typeof userEvent.setup>) =>
-        user.click(screen.getByRole("button", { name: "Delete" })),
+      (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Delete" })),
     ],
   ])("returns focus to the opener after closing with %s", async (_how, closeWith) => {
     const { user, opener } = await openFromButton();

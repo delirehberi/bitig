@@ -2,10 +2,7 @@ import type { Task, UpdateTaskInputSchema } from "@bitig/core";
 import type { Context } from "hono";
 import type { z } from "zod";
 import type { AppEnv } from "../../index";
-import {
-  assertHierarchyMutationAllowed,
-  reconcileUmbrellaAfterChildNeedsHumanResolved,
-} from "../../t3/service";
+import { assertHierarchyMutationAllowed, reconcileUmbrellaAfterChildNeedsHumanResolved } from "../../t3/service";
 import { markTaskFeedbackApproved } from "../feedback";
 import { buildServiceDeps } from "../t3";
 import {
@@ -32,10 +29,7 @@ function isFinishing(patch: TaskPatch): boolean {
 /** The task before the change, loaded only when a follow-up depends on it. */
 async function previousTask(c: Context<AppEnv>, id: string, patch: TaskPatch): Promise<Task | null> {
   const needed =
-    isFinishing(patch) ||
-    patch.pendingApproval === null ||
-    patch.parentId !== undefined ||
-    patch.needsHuman === null;
+    isFinishing(patch) || patch.pendingApproval === null || patch.parentId !== undefined || patch.needsHuman === null;
   return needed ? c.get("storage").getTask(id) : null;
 }
 
@@ -50,11 +44,7 @@ async function assertReparentAllowed(
   await assertHierarchyMutationAllowed(buildServiceDeps(c), { action: "reparent", taskId: id });
 }
 
-async function reconcileResolvedNeedsHuman(
-  c: Context<AppEnv>,
-  taskId: string,
-  failureMessage: string,
-): Promise<void> {
+async function reconcileResolvedNeedsHuman(c: Context<AppEnv>, taskId: string, failureMessage: string): Promise<void> {
   const actor = headerActor(c) ?? c.get("user")?.displayName ?? "you";
   await reconcileUmbrellaAfterChildNeedsHumanResolved(buildServiceDeps(c), taskId, { actor }).catch(
     (error: unknown) => {
@@ -93,11 +83,7 @@ async function afterHandBack(c: Context<AppEnv>, change: Change) {
 }
 
 /** Applies a PATCH and runs the follow-ups: approval, archiving and umbrella hand-backs. */
-export async function updateTaskWithFollowUps(
-  c: Context<AppEnv>,
-  id: string,
-  patch: TaskPatch,
-): Promise<Task> {
+export async function updateTaskWithFollowUps(c: Context<AppEnv>, id: string, patch: TaskPatch): Promise<Task> {
   const previous = await previousTask(c, id, patch);
   await assertReparentAllowed(c, id, { patch, previous });
   const options = await statusChangeOptions(c, { id, status: patch.status, context: "updateTask" });

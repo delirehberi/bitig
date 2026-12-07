@@ -13,14 +13,7 @@ import {
   type CreateAttachmentInput,
   type OperationOptions,
 } from "@bitig/core";
-import {
-  CREATED_STATUSES,
-  HTTP_NOT_FOUND,
-  assertResponse,
-  jsonBody,
-  parseJsonResponse,
-  type ApiClient,
-} from "./http";
+import { CREATED_STATUSES, HTTP_NOT_FOUND, assertResponse, jsonBody, parseJsonResponse, type ApiClient } from "./http";
 
 const attachmentPath = (id: string): string => `/api/attachments/${encodeURIComponent(id)}`;
 
@@ -50,7 +43,8 @@ function contentFromHeader(metaHeader: string, data: Uint8Array): AttachmentCont
 }
 
 async function contentFromJson(body: Uint8Array<ArrayBuffer>): Promise<AttachmentContent> {
-  const json = await new Response(body).json().catch(() => null) as { data?: string } & Record<string, unknown> | null;
+  const json = (await new Response(body).json().catch(() => null)) as
+    ({ data?: string } & Record<string, unknown>) | null;
   if (json && typeof json.data === "string") {
     const { data: base64Data, ...rest } = json;
     const meta = parseOrThrow(AttachmentSchema, rest, "getAttachment response");

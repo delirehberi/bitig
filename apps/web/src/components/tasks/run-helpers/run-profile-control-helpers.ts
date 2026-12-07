@@ -71,10 +71,7 @@ function suggestionFailureNotice(failure: RunProfileSuggestionFailure | null | u
   return STATIC_FAILURE_NOTICES[failure.reason] ?? dynamicFailureNotice(failure);
 }
 
-export function formatSuggestNotice(
-  response: SuggestRunProfileResponse,
-  levels: readonly RunLevel[],
-): string {
+export function formatSuggestNotice(response: SuggestRunProfileResponse, levels: readonly RunLevel[]): string {
   if (response.stored && response.profile?.level) {
     return `Router suggested level ${levelLabel(levels, response.profile.level)}.`;
   }

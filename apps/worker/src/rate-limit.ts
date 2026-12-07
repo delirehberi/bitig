@@ -106,10 +106,7 @@ export async function checkFeedbackRateLimits(
 ): Promise<FeedbackRateLimitCheckResult> {
   const ipKey = feedbackIpRateLimitKey(publicId, ip);
   try {
-    const ipResult = await limiterStubByKey(c, ipKey).hit(
-      FEEDBACK_POLICY.max,
-      FEEDBACK_POLICY.windowMs,
-    );
+    const ipResult = await limiterStubByKey(c, ipKey).hit(FEEDBACK_POLICY.max, FEEDBACK_POLICY.windowMs);
     if (ipResult.limited) {
       return {
         limited: true,
@@ -126,10 +123,7 @@ export async function checkFeedbackRateLimits(
 
   const formKey = feedbackFormRateLimitKey(publicId);
   try {
-    const formResult = await limiterStubByKey(c, formKey).hit(
-      FEEDBACK_FORM_POLICY.max,
-      FEEDBACK_FORM_POLICY.windowMs,
-    );
+    const formResult = await limiterStubByKey(c, formKey).hit(FEEDBACK_FORM_POLICY.max, FEEDBACK_FORM_POLICY.windowMs);
     if (formResult.limited) {
       return {
         limited: true,

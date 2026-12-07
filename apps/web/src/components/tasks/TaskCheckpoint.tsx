@@ -53,11 +53,7 @@ export function TaskCheckpoint({ storage, taskId }: TaskCheckpointProps) {
               by <strong className="font-semibold text-ink-2">{latest.createdBy}</strong>
             </span>
           )}
-          <time
-            dateTime={latest.createdAt}
-            title={formatFullTimestamp(latest.createdAt)}
-            className="ml-auto font-mono"
-          >
+          <time dateTime={latest.createdAt} title={formatFullTimestamp(latest.createdAt)} className="ml-auto font-mono">
             {formatTimeAgo(latest.createdAt)}
           </time>
         </div>

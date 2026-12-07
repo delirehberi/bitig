@@ -17,19 +17,8 @@ import {
 } from "./entry-queries";
 import { setEntryOutcome, setEntryOutcomeByTaskId } from "./entry-outcome";
 import { createEntry, purgeExpiredEntries } from "./entry-writes";
-import {
-  getForm,
-  getFormByPublicId,
-  listForms,
-  lookupFormOrgIdByPublicId,
-} from "./form-queries";
-import {
-  createForm,
-  deleteForm,
-  recordFormSubmission,
-  rotatePublicId,
-  updateForm,
-} from "./form-writes";
+import { getForm, getFormByPublicId, listForms, lookupFormOrgIdByPublicId } from "./form-queries";
+import { createForm, deleteForm, recordFormSubmission, rotatePublicId, updateForm } from "./form-writes";
 import { resolveStoreContext, splitStringOrOpts } from "./helpers";
 import { blockIpHash, isIpHashBlocked, unblockIpHash } from "./ip-blocks";
 import type {
@@ -51,13 +40,7 @@ type Outcome = FeedbackEntryOutcome;
 type OutcomeOpts = SetFeedbackEntryOutcomeOptions;
 
 /** Positional `findDuplicate(formId, ipHash, bodyHash, windowMs?, opts?)` arguments. */
-type FindDuplicateArgs = [
-  formId: string,
-  ipHash: string,
-  bodyHash: string,
-  windowMs?: number,
-  opts?: OperationOptions,
-];
+type FindDuplicateArgs = [formId: string, ipHash: string, bodyHash: string, windowMs?: number, opts?: OperationOptions];
 
 /**
  * Worker-only D1 store for project feedback forms (`feedback_forms`) and
@@ -95,7 +78,11 @@ export class D1FeedbackStore {
 
   // Form CRUD (scoped by organisation) ----------------------------------------
 
-  async createForm(input: CreateFeedbackFormInput, orgIdOrOpts?: StringOrOpts, maybeOpts?: Opts): Promise<FeedbackForm> {
+  async createForm(
+    input: CreateFeedbackFormInput,
+    orgIdOrOpts?: StringOrOpts,
+    maybeOpts?: Opts,
+  ): Promise<FeedbackForm> {
     return createForm(this.#ctx, input, splitStringOrOpts(orgIdOrOpts, maybeOpts));
   }
 
@@ -115,7 +102,11 @@ export class D1FeedbackStore {
     return this.getForm(id, orgIdOrOpts, maybeOpts);
   }
 
-  async getFormByPublicId(publicId: string, orgIdOrOpts?: StringOrOpts, maybeOpts?: Opts): Promise<FeedbackForm | null> {
+  async getFormByPublicId(
+    publicId: string,
+    orgIdOrOpts?: StringOrOpts,
+    maybeOpts?: Opts,
+  ): Promise<FeedbackForm | null> {
     return getFormByPublicId(this.#ctx, publicId, splitStringOrOpts(orgIdOrOpts, maybeOpts));
   }
 
@@ -123,11 +114,19 @@ export class D1FeedbackStore {
     return this.getFormByPublicId(publicId, orgIdOrOpts, maybeOpts);
   }
 
-  async listForms(filterOrProjectId?: FeedbackFormListFilter, orgIdOrOpts?: StringOrOpts, maybeOpts?: Opts): Promise<FeedbackForm[]> {
+  async listForms(
+    filterOrProjectId?: FeedbackFormListFilter,
+    orgIdOrOpts?: StringOrOpts,
+    maybeOpts?: Opts,
+  ): Promise<FeedbackForm[]> {
     return listForms(this.#ctx, filterOrProjectId, splitStringOrOpts(orgIdOrOpts, maybeOpts));
   }
 
-  async getForms(filterOrProjectId?: FeedbackFormListFilter, orgIdOrOpts?: StringOrOpts, maybeOpts?: Opts): Promise<FeedbackForm[]> {
+  async getForms(
+    filterOrProjectId?: FeedbackFormListFilter,
+    orgIdOrOpts?: StringOrOpts,
+    maybeOpts?: Opts,
+  ): Promise<FeedbackForm[]> {
     return this.listForms(filterOrProjectId, orgIdOrOpts, maybeOpts);
   }
 
@@ -135,11 +134,21 @@ export class D1FeedbackStore {
     return this.listForms(projectId, orgIdOrOpts, maybeOpts);
   }
 
-  async updateForm(id: string, patch: UpdateFeedbackFormInput, orgIdOrOpts?: StringOrOpts, maybeOpts?: Opts): Promise<FeedbackForm> {
+  async updateForm(
+    id: string,
+    patch: UpdateFeedbackFormInput,
+    orgIdOrOpts?: StringOrOpts,
+    maybeOpts?: Opts,
+  ): Promise<FeedbackForm> {
     return updateForm(this.#ctx, id, patch, splitStringOrOpts(orgIdOrOpts, maybeOpts));
   }
 
-  async update(id: string, patch: UpdateFeedbackFormInput, orgIdOrOpts?: StringOrOpts, maybeOpts?: Opts): Promise<FeedbackForm> {
+  async update(
+    id: string,
+    patch: UpdateFeedbackFormInput,
+    orgIdOrOpts?: StringOrOpts,
+    maybeOpts?: Opts,
+  ): Promise<FeedbackForm> {
     return this.updateForm(id, patch, orgIdOrOpts, maybeOpts);
   }
 

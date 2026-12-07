@@ -10,19 +10,10 @@ import { D1FeedbackStore, findFormByPublicId } from "@bitig/storage-d1";
 import type { Context } from "hono";
 import type { AppEnv } from "../../index";
 import { checkFeedbackRateLimits, getClientIp } from "../../rate-limit";
-import {
-  GENERIC_FEEDBACK_SUBMISSION_ERROR,
-  HTTP_BAD_REQUEST,
-  HTTP_TOO_MANY_REQUESTS,
-} from "./constants";
+import { GENERIC_FEEDBACK_SUBMISSION_ERROR, HTTP_BAD_REQUEST, HTTP_TOO_MANY_REQUESTS } from "./constants";
 import { computeFeedbackIpHash, verifyFeedbackTimestamp } from "./crypto";
 import type { FeedbackFormValues } from "./html-form-fields";
-import {
-  asOptionalString,
-  hasHoneypotValue,
-  isEmbedParam,
-  normalizeRawSubmissionPayload,
-} from "./payload";
+import { asOptionalString, hasHoneypotValue, isEmbedParam, normalizeRawSubmissionPayload } from "./payload";
 import { respondPublicSubmissionRejected, respondPublicThankYou } from "./public-responses";
 import { checkFeedbackOrigin } from "./security";
 
@@ -37,10 +28,7 @@ export interface LoadedPublicForm {
  * registers its `allowedOrigins` for the `/f/*` CSP. Returns `undefined` when
  * the id is malformed, unknown, or the form is disabled.
  */
-export async function loadPublicForm(
-  c: Context<AppEnv>,
-  rawPublicId: string,
-): Promise<LoadedPublicForm | undefined> {
+export async function loadPublicForm(c: Context<AppEnv>, rawPublicId: string): Promise<LoadedPublicForm | undefined> {
   const parsedPublicId = FeedbackPublicIdSchema.safeParse(rawPublicId);
   if (!parsedPublicId.success) {
     return undefined;
@@ -76,8 +64,7 @@ export function buildSubmissionState(
   body: { readonly raw: Record<string, unknown>; readonly isFormPost: boolean },
 ): SubmissionState {
   const { raw } = body;
-  const embed =
-    isEmbedParam(c.req.query("embed")) || isEmbedParam(asOptionalString(raw.embed));
+  const embed = isEmbedParam(c.req.query("embed")) || isEmbedParam(asOptionalString(raw.embed));
   const rawQueryPageUrl = c.req.query("pageUrl") ?? c.req.query("url");
   const candidate = normalizeRawSubmissionPayload(raw, rawQueryPageUrl);
   return {
@@ -105,10 +92,7 @@ export function respondSubmissionThankYou(state: SubmissionState): Response {
 }
 
 /** Generic rejection that re-renders the form with the submitted candidate values. */
-export function rejectSubmission(
-  state: SubmissionState,
-  status: 400 | 429 = HTTP_BAD_REQUEST,
-): Promise<Response> {
+export function rejectSubmission(state: SubmissionState, status: 400 | 429 = HTTP_BAD_REQUEST): Promise<Response> {
   return respondPublicSubmissionRejected(state.c, state.loaded.form, {
     isFormPost: state.isFormPost,
     embed: state.embed,

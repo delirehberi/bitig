@@ -55,10 +55,7 @@ async function requireLatestParent(
   deps: Pick<T3ServiceDeps, "storage">,
   { childTaskId, parentTaskId }: HierarchyEdge,
 ): Promise<Task> {
-  const [child, parent] = await Promise.all([
-    deps.storage.getTask(childTaskId),
-    deps.storage.getTask(parentTaskId),
-  ]);
+  const [child, parent] = await Promise.all([deps.storage.getTask(childTaskId), deps.storage.getTask(parentTaskId)]);
   if (!child) throw new RejectedEdgeError(`Child task ${childTaskId} no longer exists.`);
   if (!parent) throw new RejectedEdgeError(`Parent task ${parentTaskId} no longer exists.`);
   assertNoParent(child);
@@ -103,10 +100,7 @@ export async function importExplicitHierarchy(
   options?: OperationOptions,
 ): Promise<ImportHierarchyResponse> {
   const { edges } = ImportHierarchyInputSchema.parse(input);
-  const [allTasks, allProjects] = await Promise.all([
-    deps.storage.getTasks(),
-    deps.storage.getProjects(),
-  ]);
+  const [allTasks, allProjects] = await Promise.all([deps.storage.getTasks(), deps.storage.getProjects()]);
   const projectById = new Map(allProjects.map((project) => [project.id, project]));
   const codeOf = (task: Task) => taskCode(task, projectById.get(task.projectId));
   const tasksById = new Map(allTasks.map((task) => [task.id, task]));

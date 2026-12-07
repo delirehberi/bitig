@@ -62,9 +62,7 @@ function isObservedRun(observed: AgentRun): SQL | undefined {
 
 /** Provider failover steps of a run. */
 export class AgentRunFailoverStore {
-  constructor(
-    private readonly scope: T3StoreScope,
-  ) {}
+  constructor(private readonly scope: T3StoreScope) {}
 
   /**
    * Compare-and-set update for provider failover (#BIT-297). Applies `patch` only while the stored run

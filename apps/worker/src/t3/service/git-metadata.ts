@@ -15,11 +15,7 @@ import { dispatchWorkQueuesForT3 } from "../../work-queue/dispatcher";
 import { currentTime, makeValidationIssue, publishRunChild, type T3ServiceDeps } from "./deps";
 import { labelTask } from "./umbrella-parent";
 
-async function syncAgentRunChildGitMetadata(
-  deps: T3ServiceDeps,
-  run: AgentRun,
-  now: number,
-): Promise<void> {
+async function syncAgentRunChildGitMetadata(deps: T3ServiceDeps, run: AgentRun, now: number): Promise<void> {
   if (!run.parentTaskId) return;
   if (run.branch === undefined && run.headSha === undefined) return;
   const updatedChild = await deps.store
@@ -34,10 +30,7 @@ function rejectGitMetadata(
   existingRun: AgentRun | undefined,
 ): never {
   if (!existingRun) {
-    makeValidationIssue(
-      "taskId",
-      "This task has no recorded T3 run; metadata was not recorded.",
-    );
+    makeValidationIssue("taskId", "This task has no recorded T3 run; metadata was not recorded.");
   }
   if (runId === existingRun.id && threadId && threadId !== existingRun.threadId) {
     makeValidationIssue(
@@ -74,7 +67,7 @@ export async function reportTaskT3GitMetadata(
   // The scoped storage enforces organisation ownership before the unscoped run-table update.
   const operationOptions = signal ? { signal } : {};
   const taskId = await resolveTaskRef(deps.storage, parsed.taskId, operationOptions);
-  if (!await deps.storage.getTask(taskId, operationOptions)) throw new NotFoundError("task", taskId);
+  if (!(await deps.storage.getTask(taskId, operationOptions))) throw new NotFoundError("task", taskId);
   signal?.throwIfAborted();
   const now = currentTime(deps);
   const run = await deps.store.updateAgentRunGitMetadata(taskId, parsed.runId, parsed.threadId, parsed.metadata, now);
@@ -134,10 +127,19 @@ export async function reportChildMerge(
   return updated;
 }
 
-export async function persistLiveGitMetadata(deps: T3ServiceDeps, run: AgentRun, metadata: T3GitMetadata | undefined, now: number): Promise<AgentRun> {
-  if (!metadata || !Object.entries(metadata).some(([key, value]) =>
-    JSON.stringify(run[key as keyof T3GitMetadata] ?? null) !== JSON.stringify(value),
-  )) return run;
+export async function persistLiveGitMetadata(
+  deps: T3ServiceDeps,
+  run: AgentRun,
+  metadata: T3GitMetadata | undefined,
+  now: number,
+): Promise<AgentRun> {
+  if (
+    !metadata ||
+    !Object.entries(metadata).some(
+      ([key, value]) => JSON.stringify(run[key as keyof T3GitMetadata] ?? null) !== JSON.stringify(value),
+    )
+  )
+    return run;
   const updated = (await deps.store.updateAgentRunGitMetadata(run.taskId, run.id, run.threadId, metadata, now)) ?? run;
   await syncAgentRunChildGitMetadata(deps, updated, now);
   return updated;
@@ -154,9 +156,7 @@ export async function persistLiveRunUsage(
   now: number,
 ): Promise<AgentRun> {
   if (!readout) return run;
-  const changed = (Object.keys(readout) as (keyof T3RunUsageReadout)[]).some(
-    (key) => readout[key] !== run[key],
-  );
+  const changed = (Object.keys(readout) as (keyof T3RunUsageReadout)[]).some((key) => readout[key] !== run[key]);
   if (!changed) return run;
   const updated = (await deps.store.updateAgentRunUsage(run, readout, now)) ?? run;
   await recordRunSummary(deps, updated);

@@ -11,7 +11,7 @@ function useCopyLink(task: Task, projects: Project[]) {
   const [copied, setCopied] = useState(false);
 
   function handleCopyLink() {
-    const shareUrl = new URL(taskPageHref( taskRef(task, projects) ), window.location.origin).href;
+    const shareUrl = new URL(taskPageHref(taskRef(task, projects)), window.location.origin).href;
     void navigator.clipboard.writeText(shareUrl).catch(() => undefined);
     setCopied(true);
     window.setTimeout(() => {

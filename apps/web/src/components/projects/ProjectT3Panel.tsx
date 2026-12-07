@@ -1,11 +1,6 @@
 import { useEffect, useState } from "react";
 import { FolderOpen, Server, Terminal } from "lucide-react";
-import type {
-  Project,
-  T3ConnectionStatus,
-  T3HostConnectionStatus,
-  T3ProjectMapping,
-} from "@bitig/core";
+import type { Project, T3ConnectionStatus, T3HostConnectionStatus, T3ProjectMapping } from "@bitig/core";
 import { Link } from "../../routing/Link";
 import { hrefFor } from "../../routing/router";
 import * as t3Service from "../../services/t3";
@@ -92,10 +87,7 @@ function resolveBoundHostLabel(
   return connection?.label ?? connection?.mcpUrl;
 }
 
-function isUsableConnection(
-  connection: T3ConnectionStatus | null,
-  hosts: readonly T3HostConnectionStatus[],
-): boolean {
+function isUsableConnection(connection: T3ConnectionStatus | null, hosts: readonly T3HostConnectionStatus[]): boolean {
   const connReady = Boolean(connection?.connected && !connection.expired);
   return connReady || hosts.some((h) => !h.expired);
 }
@@ -214,8 +206,7 @@ export function ProjectT3Panel(props: ProjectT3PanelProps) {
   const canManageHostFolder = Boolean(props.canManageHostFolder);
   const state = useProjectT3State(project.id);
   const isConnected = isUsableConnection(state.connection, state.hosts);
-  const hostBadge =
-    resolveBoundHostLabel(state.mapping, state.hosts, state.connection) ?? state.mapping?.hostId;
+  const hostBadge = resolveBoundHostLabel(state.mapping, state.hosts, state.connection) ?? state.mapping?.hostId;
   const gateReason = resolveGateReason({
     isConnected,
     isMapped: state.mapping !== undefined,
@@ -238,12 +229,7 @@ export function ProjectT3Panel(props: ProjectT3PanelProps) {
           T3 host
         </h3>
       </div>
-      <ProjectT3PanelBody
-        props={props}
-        state={state}
-        isConnected={isConnected}
-        hostBadge={hostBadge}
-      />
+      <ProjectT3PanelBody props={props} state={state} isConnected={isConnected} hostBadge={hostBadge} />
       <T3PanelStatus isLoading={state.isLoading} gateReason={gateReason} />
     </section>
   );

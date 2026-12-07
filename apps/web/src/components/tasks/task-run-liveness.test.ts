@@ -48,7 +48,9 @@ describe("task-run-liveness", () => {
     expect(endedRunOnOpenTask({ status: "in_progress" }, makeRun("failed"))).toBe("failed");
     expect(endedRunOnOpenTask({ status: "in_progress" }, makeRun("stopped"))).toBe("stopped");
 
-    expect(endedRunOnOpenTask({ status: "in_progress", needsHuman: "Need input" }, makeRun("finished"))).toBeUndefined();
+    expect(
+      endedRunOnOpenTask({ status: "in_progress", needsHuman: "Need input" }, makeRun("finished")),
+    ).toBeUndefined();
     expect(endedRunOnOpenTask({ status: "in_progress", pendingApproval: true }, makeRun("finished"))).toBeUndefined();
     expect(endedRunOnOpenTask({ status: "done" }, makeRun("finished"))).toBeUndefined();
     expect(endedRunOnOpenTask({ status: "todo" }, makeRun("finished"))).toBeUndefined();

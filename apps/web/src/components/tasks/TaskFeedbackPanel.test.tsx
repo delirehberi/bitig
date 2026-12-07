@@ -32,7 +32,12 @@ function detail(overrides: Partial<TaskFeedbackDetail> = {}): TaskFeedbackDetail
     pageUrl: "https://example.com/login",
     spamScore: 0,
     createdAt: TIMESTAMP,
-    form: { id: "01940000-0000-7000-8000-000000000005", name: "Bug reports", title: "Report", publicId: "abcdefghijklmnopqrstu" },
+    form: {
+      id: "01940000-0000-7000-8000-000000000005",
+      name: "Bug reports",
+      title: "Report",
+      publicId: "abcdefghijklmnopqrstu",
+    },
     submitter: { name: "Ada", email: "ada@example.com" },
     ...overrides,
   };
@@ -46,7 +51,10 @@ describe("TaskFeedbackPanel", () => {
     expect(await screen.findByText("Bug reports")).toBeInTheDocument();
     expect(screen.getByText("Performance")).toBeInTheDocument();
     expect(screen.getByText(/Ada/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "https://example.com/login" })).toHaveAttribute("href", "https://example.com/login");
+    expect(screen.getByRole("link", { name: "https://example.com/login" })).toHaveAttribute(
+      "href",
+      "https://example.com/login",
+    );
     const [id, opts] = getTaskFeedback.mock.calls[0] ?? [];
     expect(id).toBe(TASK.id);
     expect(opts?.signal).toBeInstanceOf(AbortSignal);

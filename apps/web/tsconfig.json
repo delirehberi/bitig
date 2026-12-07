@@ -7,9 +7,5 @@
     "types": ["vite/client", "@testing-library/jest-dom/vitest"]
   },
   "include": ["src"],
-  "references": [
-    { "path": "../../packages/core" },
-    { "path": "../../packages/api-client" }
-  ]
+  "references": [{ "path": "../../packages/core" }, { "path": "../../packages/api-client" }]
 }
-

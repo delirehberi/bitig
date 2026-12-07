@@ -13,17 +13,25 @@ function changesEntry(entry: WorkQueueEntry, state: WorkQueueEntryState, waiting
 }
 
 export async function updateEntry(
-  deps: WorkQueueDispatchDeps, entry: WorkQueueEntry, state: WorkQueueEntryState, reason: string | null = null,
+  deps: WorkQueueDispatchDeps,
+  entry: WorkQueueEntry,
+  state: WorkQueueEntryState,
+  reason: string | null = null,
 ): Promise<WorkQueueEntry> {
   const waitingReason = reason?.slice(0, WORK_QUEUE_WAITING_REASON_MAX) ?? null;
   if (!changesEntry(entry, state, waitingReason)) return entry;
   const at = now(deps);
   // Compare-and-set also permits changing a waiting reason without a state round trip.
-  const result = await deps.db.prepare(`UPDATE work_queue_items SET state = ?, waiting_reason = ?, updated_at = ?
+  const result = await deps.db
+    .prepare(
+      `UPDATE work_queue_items SET state = ?, waiting_reason = ?, updated_at = ?
     WHERE id = ? AND state = ? AND updated_at = ? AND queue_id IN
-      (SELECT id FROM work_queues WHERE org_id = ?)`)
-    .bind(state, waitingReason, at, entry.id, entry.state, Date.parse(entry.updatedAt), deps.orgId).run();
-  if (!result.meta.changes) return (await queueStore(deps).listEntries(entry.queueId)).find((item) => item.id === entry.id) ?? entry;
+      (SELECT id FROM work_queues WHERE org_id = ?)`,
+    )
+    .bind(state, waitingReason, at, entry.id, entry.state, Date.parse(entry.updatedAt), deps.orgId)
+    .run();
+  if (!result.meta.changes)
+    return (await queueStore(deps).listEntries(entry.queueId)).find((item) => item.id === entry.id) ?? entry;
   const updated = { ...entry, state, waitingReason, updatedAt: new Date(at).toISOString() };
   await deps.t3.publishRealtime?.({ type: "work_queue_item.updated", entry: updated });
   return updated;

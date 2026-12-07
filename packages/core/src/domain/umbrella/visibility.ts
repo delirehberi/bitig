@@ -9,9 +9,7 @@ const EXPLICIT_UMBRELLA_TITLE_PATTERN = /(?:^umbrella(?:\s*[:\u2014-]|\s+)|\(umb
  * `Umbrella:` / `Umbrella ` title prefix). Does NOT match arbitrary uses of the word "umbrella" in
  * the middle of a leaf task's title (such as "umbrella children panel").
  */
-export function hasExplicitUmbrellaMarker(
-  task: Pick<Task, "title" | "labels">,
-): boolean {
+export function hasExplicitUmbrellaMarker(task: Pick<Task, "title" | "labels">): boolean {
   if (task.labels?.some((label) => label.trim().toLowerCase() === "umbrella")) {
     return true;
   }

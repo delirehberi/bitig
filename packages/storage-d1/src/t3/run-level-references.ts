@@ -4,9 +4,7 @@ import { ignoreMissingTable, type T3StoreScope } from "./scope";
 
 /** Tasks and projects that use a run level. */
 export class RunLevelReferenceStore {
-  constructor(
-    private readonly scope: T3StoreScope,
-  ) {}
+  constructor(private readonly scope: T3StoreScope) {}
 
   async find(levelKeys: readonly string[]): Promise<{
     taskIds: string[];
@@ -48,20 +46,13 @@ export class RunLevelReferenceStore {
     };
   }
 
-  async reassign(
-    fromKeys: readonly string[],
-    toKey: string,
-    now: number,
-  ): Promise<void> {
+  async reassign(fromKeys: readonly string[], toKey: string, now: number): Promise<void> {
     if (fromKeys.length === 0) return;
     await this.scope.db
       .update(taskRunProfiles)
       .set({ levelKey: toKey, updatedAt: now })
       .where(
-        and(
-          inArray(taskRunProfiles.taskId, this.scope.orgTaskIds()),
-          inArray(taskRunProfiles.levelKey, [...fromKeys]),
-        ),
+        and(inArray(taskRunProfiles.taskId, this.scope.orgTaskIds()), inArray(taskRunProfiles.levelKey, [...fromKeys])),
       );
 
     await this.scope.db

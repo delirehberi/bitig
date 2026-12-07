@@ -88,9 +88,30 @@ describe("T3 Code integration: umbrella needsHuman sync", () => {
     mockState.pendingRequestIds = ["req-child-a"];
     mockState.pendingQuestions = [{ id: "q-a", header: "API", question: "Use v2 endpoint?" }];
     mockState.threadList = [
-      { threadId: "thread-umb", projectId: "t3-proj-bitig", status: "idle", activeRunId: null, pendingRequestCount: 0, settled: false },
-      { threadId: "thread-child-a", projectId: "t3-proj-bitig", status: "waiting", activeRunId: null, pendingRequestCount: 1, settled: false },
-      { threadId: "thread-child-b", projectId: "t3-proj-bitig", status: "running", activeRunId: "run-b", pendingRequestCount: 0, settled: false },
+      {
+        threadId: "thread-umb",
+        projectId: "t3-proj-bitig",
+        status: "idle",
+        activeRunId: null,
+        pendingRequestCount: 0,
+        settled: false,
+      },
+      {
+        threadId: "thread-child-a",
+        projectId: "t3-proj-bitig",
+        status: "waiting",
+        activeRunId: null,
+        pendingRequestCount: 1,
+        settled: false,
+      },
+      {
+        threadId: "thread-child-b",
+        projectId: "t3-proj-bitig",
+        status: "running",
+        activeRunId: "run-b",
+        pendingRequestCount: 0,
+        settled: false,
+      },
     ];
 
     await request("/api/t3/runs");

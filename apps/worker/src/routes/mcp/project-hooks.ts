@@ -10,21 +10,13 @@ import { buildHostFolderDeps, requireOrgOwner } from "../t3";
 import { handBackFinishedTaskInBackground, handBackNeedsHumanTaskInBackground } from "../tasks";
 import { requireRole, type McpRequest, type ToolHooks } from "./context";
 
-type HostFolderHooks = Pick<
-  ToolHooks,
-  "registerProjectHostFolder" | "unregisterProjectHostFolder" | "listRunLevels"
->;
+type HostFolderHooks = Pick<ToolHooks, "registerProjectHostFolder" | "unregisterProjectHostFolder" | "listRunLevels">;
 
 export function projectHooks({ c, t3Deps }: McpRequest): HostFolderHooks {
   return {
     registerProjectHostFolder: (input) => {
       requireOrgOwner(c);
-      return registerHostFolder(
-        buildHostFolderDeps(c),
-        input.projectId,
-        input.workspaceRoot,
-        input.hostId,
-      );
+      return registerHostFolder(buildHostFolderDeps(c), input.projectId, input.workspaceRoot, input.hostId);
     },
     unregisterProjectHostFolder: (input) => {
       requireOrgOwner(c);
@@ -39,10 +31,7 @@ export function projectHooks({ c, t3Deps }: McpRequest): HostFolderHooks {
   };
 }
 
-type TaskEventHooks = Pick<
-  ToolHooks,
-  "onTaskFinished" | "onTaskNeedsHuman" | "onTaskNeedsHumanResolved"
->;
+type TaskEventHooks = Pick<ToolHooks, "onTaskFinished" | "onTaskNeedsHuman" | "onTaskNeedsHumanResolved">;
 
 export function taskEventHooks({ c, t3Deps, clientName }: McpRequest): TaskEventHooks {
   return {

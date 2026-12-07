@@ -3,18 +3,10 @@
  *
  * Environment-neutral: no Node, DOM or Workers APIs.
  */
-import {
-  FEEDBACK_SPAM_HIGH_LINK_COUNT,
-  FEEDBACK_SPAM_SCORE_HIGH_THRESHOLD,
-} from "./constants";
-import type {
-  SpamScoreBreakdown,
-  SpamScoreFormConfig,
-  SpamScoreSubmissionInput,
-} from "./types";
+import { FEEDBACK_SPAM_HIGH_LINK_COUNT, FEEDBACK_SPAM_SCORE_HIGH_THRESHOLD } from "./constants";
+import type { SpamScoreBreakdown, SpamScoreFormConfig, SpamScoreSubmissionInput } from "./types";
 
-const URL_LINK_REGEX =
-  /\b(?:https?:\/\/|www\.)[^\s<>()"']+/gi;
+const URL_LINK_REGEX = /\b(?:https?:\/\/|www\.)[^\s<>()"']+/gi;
 
 /**
  * Counts HTTP(S) and `www.` links in text.
@@ -111,9 +103,7 @@ function bannedWordPattern(needle: string): RegExp {
   // If the banned entry starts and ends with word characters, match on word boundaries;
   // otherwise fall back to substring match for phrases/domains with punctuation.
   const usesWordBoundaries = /^[a-z0-9].*[a-z0-9]$|^[a-z0-9]$/i.test(needle);
-  return usesWordBoundaries
-    ? new RegExp(`\\b${escapeRegExp(needle)}\\b`, "i")
-    : new RegExp(escapeRegExp(needle), "i");
+  return usesWordBoundaries ? new RegExp(`\\b${escapeRegExp(needle)}\\b`, "i") : new RegExp(escapeRegExp(needle), "i");
 }
 
 function findMatchedBannedWords(text: string, bannedWords: readonly string[]): string[] {
@@ -185,10 +175,7 @@ export function evaluateFeedbackSpam(
  * - Repeated text (duplicate lines, word flooding, character runs) adds to the score.
  * - Any match in the form's `bannedWords` scores high (>= 100).
  */
-export function spamScore(
-  submission: SpamScoreSubmissionInput,
-  form?: SpamScoreFormConfig,
-): number {
+export function spamScore(submission: SpamScoreSubmissionInput, form?: SpamScoreFormConfig): number {
   return evaluateFeedbackSpam(submission, form).score;
 }
 

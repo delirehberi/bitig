@@ -17,4 +17,3 @@ export interface AbortSignalLike {
 export function throwIfAborted(signal: AbortSignalLike | undefined): void {
   signal?.throwIfAborted();
 }
-

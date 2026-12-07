@@ -12,10 +12,7 @@ import { listT3RunsLive, type T3ServiceDeps } from "./t3/service";
  * Runs background work via `executionCtx.waitUntil` on Workers, or awaits it directly when no
  * execution context exists (e.g. `app.request` in tests).
  */
-export async function runInBackground(
-  c: Pick<Context<AppEnv>, "executionCtx">,
-  work: Promise<unknown>,
-): Promise<void> {
+export async function runInBackground(c: Pick<Context<AppEnv>, "executionCtx">, work: Promise<unknown>): Promise<void> {
   let executionCtx: Context<AppEnv>["executionCtx"] | undefined;
   try {
     executionCtx = c.executionCtx;
@@ -34,15 +31,23 @@ export async function runInBackground(
 export async function runScheduledWorkQueues(env: Env): Promise<void> {
   const config = parseConfig(env);
   if (!config.T3_ENCRYPTION_KEY) return;
-  const hasTable = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'work_queues'").first();
+  const hasTable = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'work_queues'",
+  ).first();
   if (!hasTable) return;
-  const organisations = await env.DB.prepare("SELECT DISTINCT org_id FROM work_queues WHERE state IN ('active', 'paused', 'cancelled')")
-    .all<{ org_id: string }>();
-  const fetchFn = config.T3_CF_ACCESS_CLIENT_ID && config.T3_CF_ACCESS_CLIENT_SECRET
-    ? createT3Fetch(fetch, { clientId: config.T3_CF_ACCESS_CLIENT_ID, clientSecret: config.T3_CF_ACCESS_CLIENT_SECRET })
-    : fetch;
+  const organisations = await env.DB.prepare(
+    "SELECT DISTINCT org_id FROM work_queues WHERE state IN ('active', 'paused', 'cancelled')",
+  ).all<{ org_id: string }>();
+  const fetchFn =
+    config.T3_CF_ACCESS_CLIENT_ID && config.T3_CF_ACCESS_CLIENT_SECRET
+      ? createT3Fetch(fetch, {
+          clientId: config.T3_CF_ACCESS_CLIENT_ID,
+          clientSecret: config.T3_CF_ACCESS_CLIENT_SECRET,
+        })
+      : fetch;
   for (const { org_id: orgId } of organisations.results) {
-    const publishRealtime: NonNullable<T3ServiceDeps["publishRealtime"]> = (event) => publishRealtimeEvent(env, event, orgId);
+    const publishRealtime: NonNullable<T3ServiceDeps["publishRealtime"]> = (event) =>
+      publishRealtimeEvent(env, event, orgId);
     const t3: T3ServiceDeps = {
       store: new T3D1Store(env.DB, orgId),
       storage: withRealtimeBroadcast(new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId }), publishRealtime),
@@ -92,10 +97,13 @@ export async function runScheduledActiveRunReconciliation(
 ): Promise<void> {
   const config = parseConfig(env);
   if (!config.T3_ENCRYPTION_KEY) return;
-  const hasTable = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'work_queues'").first();
+  const hasTable = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'work_queues'",
+  ).first();
   if (!hasTable) return;
   const activeStates = ACTIVE_AGENT_RUN_STATES;
-  const organisations = await env.DB.prepare(`SELECT p.org_id AS org_id
+  const organisations = await env.DB.prepare(
+    `SELECT p.org_id AS org_id
     FROM agent_runs r
     JOIN tasks t ON t.id = r.task_id
     JOIN projects p ON p.id = t.project_id
@@ -103,14 +111,16 @@ export async function runScheduledActiveRunReconciliation(
       AND p.org_id NOT IN (SELECT org_id FROM work_queues WHERE state IN (${sqlPlaceholders(WORK_QUEUE_RECONCILED_STATES.length)}))
     GROUP BY p.org_id
     ORDER BY MIN(r.updated_at) ASC
-    LIMIT ?`)
+    LIMIT ?`,
+  )
     .bind(...activeStates, ...WORK_QUEUE_RECONCILED_STATES, MAX_ACTIVE_RUN_ORGS_PER_TICK)
     .all<{ org_id: string }>();
   if (organisations.results.length === 0) return;
   const fetchFn = options.fetchFn ?? resolveScheduledT3Fetch(config);
   const reconcile = options.reconcile ?? reconcileOrgLiveRuns;
   for (const { org_id: orgId } of organisations.results) {
-    const publishRealtime: NonNullable<T3ServiceDeps["publishRealtime"]> = (event) => publishRealtimeEvent(env, event, orgId);
+    const publishRealtime: NonNullable<T3ServiceDeps["publishRealtime"]> = (event) =>
+      publishRealtimeEvent(env, event, orgId);
     const t3: T3ServiceDeps = {
       store: new T3D1Store(env.DB, orgId),
       storage: withRealtimeBroadcast(new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId }), publishRealtime),
@@ -133,7 +143,11 @@ export async function runScheduledActiveRunReconciliation(
 async function reconcileOrgLiveRuns(orgId: string, deps: T3ServiceDeps): Promise<void> {
   const result = await listT3RunsLive(deps);
   for (const hostError of result.hostErrors ?? []) {
-    console.error("scheduled active run reconciliation host failed", { orgId, hostId: hostError.hostId, message: hostError.message });
+    console.error("scheduled active run reconciliation host failed", {
+      orgId,
+      hostId: hostError.hostId,
+      message: hostError.message,
+    });
   }
 }
 
@@ -168,7 +182,9 @@ export async function dispatchRequestWorkQueues(env: Env, input: RequestWorkQueu
   const { orgId } = input;
   if (!orgId || !input.config.T3_ENCRYPTION_KEY) return;
   try {
-    const table = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'work_queues'").first();
+    const table = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'work_queues'",
+    ).first();
     if (!table) return;
     if (!(await hasWorkQueuesNeedingDispatch({ db: env.DB, orgId }))) return;
     await dispatchWorkQueues({

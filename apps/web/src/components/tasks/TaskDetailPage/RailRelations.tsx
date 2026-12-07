@@ -10,9 +10,7 @@ import { isClosedStatus } from "./utils";
 function ParentSection({ parent }: { readonly parent: NonNullable<HierarchyLinks["parent"]> }) {
   return (
     <div>
-      <dt className="mb-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-        Parent
-      </dt>
+      <dt className="mb-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">Parent</dt>
       <dd className="m-0 flex flex-col gap-1 text-xs">
         <RelatedTaskLink related={parent} closed={isClosedStatus(parent.status)} />
       </dd>
@@ -57,9 +55,7 @@ function DependsOnSection({ dependsOn }: { readonly dependsOn: DependencyLinks["
 function BlocksSection({ dependents }: { readonly dependents: DependencyLinks["dependents"] }) {
   return (
     <div>
-      <dt className="mb-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-        Blocks
-      </dt>
+      <dt className="mb-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">Blocks</dt>
       <dd className="m-0 flex flex-col gap-1 text-xs">
         {dependents.map((dep) => (
           <RelatedTaskLink key={dep.id} related={dep} />
@@ -115,9 +111,7 @@ export function RailRelations({ page, now }: { readonly page: TaskDetailPageProp
 
       <DependsOnSection dependsOn={dependencies?.dependsOn ?? []} />
 
-      {dependencies && dependencies.dependents.length > 0 && (
-        <BlocksSection dependents={dependencies.dependents} />
-      )}
+      {dependencies && dependencies.dependents.length > 0 && <BlocksSection dependents={dependencies.dependents} />}
 
       <LinkedTasksSection links={links} />
     </>

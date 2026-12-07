@@ -25,4 +25,3 @@ describe("InMemoryStorage", () => {
     expect(Date.parse(project.createdAt)).toBeGreaterThan(0);
   });
 });
-

@@ -38,7 +38,12 @@ describe("ConversationsPage drafted tasks (BIT-275)", () => {
     vi.mocked(fetchIdeaT3Threads).mockResolvedValue({ threads: [], projectIds: [] });
     vi.mocked(fetchT3Capabilities).mockResolvedValue([]);
     vi.mocked(fetchT3ProjectMappings).mockResolvedValue([
-      { projectId: PROJECT.id, t3ProjectId: THREAD.t3ProjectId, t3ProjectTitle: PROJECT.name, updatedAt: THREAD.updatedAt },
+      {
+        projectId: PROJECT.id,
+        t3ProjectId: THREAD.t3ProjectId,
+        t3ProjectTitle: PROJECT.name,
+        updatedAt: THREAD.updatedAt,
+      },
     ]);
     vi.mocked(fetchProjectT3Threads).mockResolvedValue([THREAD]);
     vi.mocked(fetchProjectT3ThreadMessages).mockResolvedValue({

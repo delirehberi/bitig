@@ -5,16 +5,7 @@
 import { z } from "zod";
 import { IdSchema, TimestampSchema } from "./schemas";
 
-const RUN_LOG_KINDS = [
-  "user",
-  "assistant",
-  "command",
-  "edit",
-  "read",
-  "thinking",
-  "waiting",
-  "other",
-] as const;
+const RUN_LOG_KINDS = ["user", "assistant", "command", "edit", "read", "thinking", "waiting", "other"] as const;
 export type RunLogKind = (typeof RUN_LOG_KINDS)[number];
 
 export const RUN_LOG_LABEL_MAX = 200;

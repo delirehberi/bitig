@@ -196,4 +196,3 @@ describe("TaskAttachments", () => {
     expect(await storage.getAttachments(task.id)).toHaveLength(2);
   });
 });
-

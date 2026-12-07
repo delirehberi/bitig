@@ -1,9 +1,4 @@
-import {
-  ValidationError,
-  type WorkQueueEntry,
-  type WorkQueueEntryState,
-  type WorkQueueState,
-} from "@bitig/core";
+import { ValidationError, type WorkQueueEntry, type WorkQueueEntryState, type WorkQueueState } from "@bitig/core";
 import { assertHierarchyMutationAllowed } from "../../t3/service";
 import { actorOptions, clock } from "./common";
 import { decorateEntries, queueView } from "./entry-views";

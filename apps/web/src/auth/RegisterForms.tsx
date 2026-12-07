@@ -132,8 +132,7 @@ export function RegisterDetailsForm(props: RegisterDetailsFormProps) {
           name="organisationName"
           label={
             <>
-              Organisation name{" "}
-              <span className="font-normal text-ink-3">(optional — can create in onboarding)</span>
+              Organisation name <span className="font-normal text-ink-3">(optional — can create in onboarding)</span>
             </>
           }
           type="text"

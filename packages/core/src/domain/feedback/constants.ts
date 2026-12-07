@@ -12,13 +12,7 @@ export const DEFAULT_FEEDBACK_EMAIL_MODE: (typeof FEEDBACK_EMAIL_MODES)[number] 
 
 export const FEEDBACK_NAME_MODES = ["off", "optional", "required"] as const;
 
-export const FEEDBACK_ENTRY_OUTCOMES = [
-  "pending",
-  "approved",
-  "rejected",
-  "spam",
-  "merged",
-] as const;
+export const FEEDBACK_ENTRY_OUTCOMES = ["pending", "approved", "rejected", "spam", "merged"] as const;
 export const DEFAULT_FEEDBACK_ENTRY_OUTCOME: (typeof FEEDBACK_ENTRY_OUTCOMES)[number] = "pending";
 
 export const FEEDBACK_FORM_NAME_MAX = 120;

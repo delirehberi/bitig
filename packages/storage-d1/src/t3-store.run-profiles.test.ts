@@ -11,7 +11,12 @@ import {
   applyRunOrchestrationMigrations,
 } from "./test-helpers/t3-store-fixtures";
 import { T3D1Store } from "./t3-store";
-import { CHILD_THREE_TASK_ID, CHILD_TWO_TASK_ID, ORG_B_ID, setupRunOrchestration } from "./test-helpers/t3-store-orchestration";
+import {
+  CHILD_THREE_TASK_ID,
+  CHILD_TWO_TASK_ID,
+  ORG_B_ID,
+  setupRunOrchestration,
+} from "./test-helpers/t3-store-orchestration";
 
 describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
   beforeEach(setupRunOrchestration);
@@ -108,9 +113,9 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
     // 6. Org B cannot read, list, update, or delete Org A's task profile
     expect(await orgB.getTaskRunProfile(CHILD_TASK_ID)).toBeUndefined();
     expect(await orgB.listTaskRunProfiles(PROJECT_ID)).toEqual([]);
-    await expect(
-      orgB.saveTaskRunProfile({ taskId: CHILD_TASK_ID, level: "cheap", source: "manual" }),
-    ).rejects.toThrow(/task/);
+    await expect(orgB.saveTaskRunProfile({ taskId: CHILD_TASK_ID, level: "cheap", source: "manual" })).rejects.toThrow(
+      /task/,
+    );
     expect(await orgB.deleteTaskRunProfile(CHILD_TASK_ID)).toBe(false);
     expect(await orgA.listTaskRunProfiles(PROJECT_ID)).toHaveLength(1);
   });
@@ -143,15 +148,13 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
     });
 
     // Rejects unknown run level
-    await expect(
-      orgA.upsertProjectRunSettings(PROJECT_ID, { defaultRunLevel: "unknown-level" }),
-    ).rejects.toThrow(/does not exist/);
+    await expect(orgA.upsertProjectRunSettings(PROJECT_ID, { defaultRunLevel: "unknown-level" })).rejects.toThrow(
+      /does not exist/,
+    );
 
     // Org B cannot read or mutate Org A's project run settings
     expect(await orgB.getProjectRunSettings(PROJECT_ID)).toBeUndefined();
-    await expect(
-      orgB.upsertProjectRunSettings(PROJECT_ID, { maxParallelChildren: 1 }),
-    ).rejects.toThrow(/project/);
+    await expect(orgB.upsertProjectRunSettings(PROJECT_ID, { maxParallelChildren: 1 })).rejects.toThrow(/project/);
     expect(await orgB.deleteProjectRunSettings(PROJECT_ID)).toBe(false);
   });
 
@@ -215,14 +218,7 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
       `INSERT INTO agent_runs (id, task_id, host_id, t3_project_id, thread_id, state, parent_task_id, branch, head_sha, started_at, updated_at)
        VALUES (?, ?, 'default', 't3-proj', 'thread-c1', 'working', ?, 'feat/child-1', ?, ?, ?)`,
     )
-      .bind(
-        defaultIdGenerator(),
-        CHILD_TASK_ID,
-        PARENT_TASK_ID,
-        "a".repeat(40),
-        STARTED_AT + 100,
-        STARTED_AT + 200,
-      )
+      .bind(defaultIdGenerator(), CHILD_TASK_ID, PARENT_TASK_ID, "a".repeat(40), STARTED_AT + 100, STARTED_AT + 200)
       .run();
 
     await applyRunOrchestrationMigrations();
@@ -274,11 +270,7 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
     expect(child3.state).toBe("running");
 
     const allChildren = await store.listAgentRunChildren(PARENT_TASK_ID);
-    expect(allChildren.map((c) => c.childTaskId)).toEqual([
-      CHILD_TASK_ID,
-      CHILD_TWO_TASK_ID,
-      CHILD_THREE_TASK_ID,
-    ]);
+    expect(allChildren.map((c) => c.childTaskId)).toEqual([CHILD_TASK_ID, CHILD_TWO_TASK_ID, CHILD_THREE_TASK_ID]);
     expect((await store.listAgentRunParentsForChild(CHILD_TWO_TASK_ID)).map((c) => c.parentTaskId)).toEqual([
       PARENT_TASK_ID,
     ]);

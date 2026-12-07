@@ -12,9 +12,7 @@ export function RemoteProjectOptions({
 }: {
   readonly hosts: readonly T3HostConnectionStatus[];
   readonly remoteProjectsByHost: Record<string, T3RemoteProject[]>;
-  readonly saved:
-    | { readonly value: string; readonly t3ProjectId: string; readonly t3ProjectTitle: string }
-    | undefined;
+  readonly saved: { readonly value: string; readonly t3ProjectId: string; readonly t3ProjectTitle: string } | undefined;
 }) {
   return (
     <>

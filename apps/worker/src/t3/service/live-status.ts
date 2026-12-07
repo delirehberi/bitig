@@ -87,10 +87,7 @@ async function syncLiveRun(deps: T3ServiceDeps, storedRun: AgentRun, hostId: str
  * interactive T3 pending questions into `task.needsHuman` (#BIT-255), while NEVER mutating the
  * Bitig task's status (`in_progress`, `done`, `archived`).
  */
-export async function getTaskT3RunLiveStatus(
-  deps: T3ServiceDeps,
-  taskId: string,
-): Promise<T3TaskRunLiveResponse> {
+export async function getTaskT3RunLiveStatus(deps: T3ServiceDeps, taskId: string): Promise<T3TaskRunLiveResponse> {
   const run = await deps.store.getAgentRunByTaskId(taskId);
   if (!run) {
     return enrichTaskRunLiveResponse(deps, taskId, { run: null, pendingQuestions: [] });

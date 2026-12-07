@@ -23,13 +23,7 @@ function ConnectionSummary({ hosts }: { readonly hosts: readonly T3HostConnectio
   );
 }
 
-function HostList({
-  settings,
-  projects,
-}: {
-  readonly settings: T3Settings;
-  readonly projects: readonly Project[];
-}) {
+function HostList({ settings, projects }: { readonly settings: T3Settings; readonly projects: readonly Project[] }) {
   const { hosts, mappings, isLoading } = settings.data;
   if (isLoading) {
     return (
@@ -82,9 +76,9 @@ export function HostsSection({
             T3 Code Host
           </h2>
           <p className="m-0 text-xs text-ink-2">
-            Authorize Bitig as an OAuth 2.1 PKCE client against each T3 Code{" "}
-            <code className="font-mono">/mcp</code> endpoint in your organisation. Tokens are encrypted with
-            AES-256-GCM at rest in D1. Disconnecting a host is refused while sessions run on it.
+            Authorize Bitig as an OAuth 2.1 PKCE client against each T3 Code <code className="font-mono">/mcp</code>{" "}
+            endpoint in your organisation. Tokens are encrypted with AES-256-GCM at rest in D1. Disconnecting a host is
+            refused while sessions run on it.
           </p>
         </div>
 
@@ -93,11 +87,7 @@ export function HostsSection({
 
       <HostList settings={settings} projects={projects} />
 
-      <ConnectHostForm
-        hasConnectedHost={hosts.length > 0}
-        isLoading={isLoading}
-        actions={settings.hostActions}
-      />
+      <ConnectHostForm hasConnectedHost={hosts.length > 0} isLoading={isLoading} actions={settings.hostActions} />
     </section>
   );
 }

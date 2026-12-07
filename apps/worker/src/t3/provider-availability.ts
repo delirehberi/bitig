@@ -32,9 +32,7 @@ export async function ignoreMissingT3Table<T>(promise: Promise<T>, fallback: T):
     return await promise;
   } catch (err) {
     const message =
-      err instanceof Error
-        ? `${err.message} ${err.cause instanceof Error ? err.cause.message : ""}`
-        : String(err);
+      err instanceof Error ? `${err.message} ${err.cause instanceof Error ? err.cause.message : ""}` : String(err);
     if (message.includes("no such table") || message.includes("no such column")) {
       return fallback;
     }
@@ -106,10 +104,7 @@ async function pickHostModel(
   request: Omit<Parameters<typeof pickAvailableModel>[0], "providerOrder">,
 ): Promise<ReturnType<typeof pickAvailableModel>> {
   const providers = hostProviders(request.modelLevels, request.catalog);
-  const providerOrder = await ignoreMissingT3Table(
-    store.providerFailover.getHostProviderOrder(hostId, providers),
-    [],
-  );
+  const providerOrder = await ignoreMissingT3Table(store.providerFailover.getHostProviderOrder(hostId, providers), []);
   return pickAvailableModel({ ...request, providerOrder });
 }
 

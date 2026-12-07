@@ -2,7 +2,15 @@ import { InMemoryStorage, type AgentRun, type Project, type Task } from "@bitig/
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { T3WorkspaceBusyApiError, fetchT3Capabilities, fetchT3Connection, fetchT3ProjectMappings, fetchT3Runs, fetchTaskT3Run, startTaskT3Run } from "../../services/t3";
+import {
+  T3WorkspaceBusyApiError,
+  fetchT3Capabilities,
+  fetchT3Connection,
+  fetchT3ProjectMappings,
+  fetchT3Runs,
+  fetchTaskT3Run,
+  startTaskT3Run,
+} from "../../services/t3";
 import type * as T3Service from "../../services/t3";
 import { TaskT3Section } from "./TaskT3Section";
 import { makeRun, openT3Section } from "./TaskT3Section.fixtures";
@@ -82,8 +90,16 @@ describe("TaskT3Section", () => {
       const user = userEvent.setup();
       vi.mocked(fetchT3Runs).mockResolvedValue({
         runs: [
-          { ...makeRun("01940000-0000-7000-8000-0000000000aa", "working"), t3ProjectId: T3_PROJECT_ID, workspaceStrategy: "worktree" },
-          { ...makeRun("01940000-0000-7000-8000-0000000000bb", "working"), t3ProjectId: "other-proj", workspaceStrategy: "root" },
+          {
+            ...makeRun("01940000-0000-7000-8000-0000000000aa", "working"),
+            t3ProjectId: T3_PROJECT_ID,
+            workspaceStrategy: "worktree",
+          },
+          {
+            ...makeRun("01940000-0000-7000-8000-0000000000bb", "working"),
+            t3ProjectId: "other-proj",
+            workspaceStrategy: "root",
+          },
         ],
       });
       render(<TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} />);

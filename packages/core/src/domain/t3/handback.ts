@@ -12,9 +12,7 @@ import { truncateText } from "./text";
  * Formats pending interactive T3 questions into the text stored on `task.needsHuman` (#BIT-255),
  * returning `undefined` when there are no questions.
  */
-export function formatT3PendingQuestionsNeedsHuman(
-  questions: readonly T3PendingQuestion[],
-): string | undefined {
+export function formatT3PendingQuestionsNeedsHuman(questions: readonly T3PendingQuestion[]): string | undefined {
   const lines: string[] = [];
   for (const item of questions) {
     const question = item.question.trim();

@@ -21,8 +21,7 @@ function parseReviewer(
   existingRow: FeedbackEntryRecord,
   options: SetFeedbackEntryOutcomeOptions | undefined,
 ): string | null {
-  const rawReviewer =
-    options?.reviewedBy !== undefined ? options.reviewedBy : options?.actor;
+  const rawReviewer = options?.reviewedBy !== undefined ? options.reviewedBy : options?.actor;
   if (rawReviewer === undefined) return existingRow.reviewedBy;
   if (rawReviewer === null) return null;
   return parseOrThrow(TaskActorSchema, rawReviewer, "setFeedbackEntryOutcome reviewedBy");
@@ -66,9 +65,7 @@ async function applyEntryOutcomeUpdate(
   await ctx.db
     .update(feedbackEntries)
     .set({ outcome, reviewedBy, reviewedAt, taskId })
-    .where(
-      and(eq(feedbackEntries.id, existingRow.id), eq(feedbackEntries.orgId, ctx.orgId)),
-    );
+    .where(and(eq(feedbackEntries.id, existingRow.id), eq(feedbackEntries.orgId, ctx.orgId)));
   throwIfAborted(options?.signal);
   const updatedRecord: FeedbackEntryRecord = {
     ...existingRow,
@@ -88,11 +85,7 @@ export async function setEntryOutcome(
 ): Promise<FeedbackEntry> {
   throwIfAborted(options?.signal);
   const validId = parseOrThrow(IdSchema, id, "setFeedbackEntryOutcome");
-  const validOutcome = parseOrThrow(
-    FeedbackEntryOutcomeSchema,
-    outcome,
-    "setFeedbackEntryOutcome outcome",
-  );
+  const validOutcome = parseOrThrow(FeedbackEntryOutcomeSchema, outcome, "setFeedbackEntryOutcome outcome");
   const existingRow = await selectEntryRowById(ctx.db, validId, ctx.orgId);
   throwIfAborted(options?.signal);
   if (!existingRow) {
@@ -109,11 +102,7 @@ export async function setEntryOutcomeByTaskId(
 ): Promise<FeedbackEntry> {
   throwIfAborted(options?.signal);
   const validTaskId = parseOrThrow(IdSchema, taskId, "setFeedbackEntryOutcomeByTaskId");
-  const validOutcome = parseOrThrow(
-    FeedbackEntryOutcomeSchema,
-    outcome,
-    "setFeedbackEntryOutcomeByTaskId outcome",
-  );
+  const validOutcome = parseOrThrow(FeedbackEntryOutcomeSchema, outcome, "setFeedbackEntryOutcomeByTaskId outcome");
   const existingRow = await selectEntryRowByTaskId(ctx.db, validTaskId, ctx.orgId);
   throwIfAborted(options?.signal);
   if (!existingRow) {

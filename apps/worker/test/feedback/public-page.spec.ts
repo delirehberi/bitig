@@ -45,10 +45,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     const form = await createRes.json<FeedbackFormResponse>();
 
     // Unauthenticated GET /f/:publicId (no auth headers, no CSRF header)
-    const pageRes = await app.fetch(
-      new Request(`${BASE_URL}/f/${form.publicId}`),
-      env,
-    );
+    const pageRes = await app.fetch(new Request(`${BASE_URL}/f/${form.publicId}`), env);
     expect(pageRes.status).toBe(200);
     expect(pageRes.headers.get("content-type")).toContain("text/html");
     const html = await pageRes.text();
@@ -85,10 +82,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     // Links to the privacy note and serves the privacy note page
     expect(html).toContain(`/f/${form.publicId}/privacy`);
     expect(html).toContain("Privacy note");
-    const privacyRes = await app.fetch(
-      new Request(`${BASE_URL}/f/${form.publicId}/privacy`),
-      env,
-    );
+    const privacyRes = await app.fetch(new Request(`${BASE_URL}/f/${form.publicId}/privacy`), env);
     expect(privacyRes.status).toBe(200);
     const privacyHtml = await privacyRes.text();
     expect(privacyHtml).toContain("raw IP address is never stored");
@@ -131,10 +125,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     const disabledForm = await createRes.json<FeedbackFormResponse>();
 
     // Unknown publicId (valid format and invalid short format)
-    const unknownGet = await app.fetch(
-      new Request(`${BASE_URL}/f/unknown_public_id_123456`),
-      env,
-    );
+    const unknownGet = await app.fetch(new Request(`${BASE_URL}/f/unknown_public_id_123456`), env);
     expect(unknownGet.status).toBe(404);
 
     const shortGet = await app.fetch(new Request(`${BASE_URL}/f/short`), env);
@@ -151,10 +142,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     expect(unknownPost.status).toBe(404);
 
     // Disabled form returns 404 on both GET and POST and creates no task
-    const disabledGet = await app.fetch(
-      new Request(`${BASE_URL}/f/${disabledForm.publicId}`),
-      env,
-    );
+    const disabledGet = await app.fetch(new Request(`${BASE_URL}/f/${disabledForm.publicId}`), env);
     expect(disabledGet.status).toBe(404);
 
     const disabledPostForm = await app.fetch(
@@ -214,24 +202,16 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     const linkOnlyForm = await linkOnlyRes.json<FeedbackFormResponse>();
 
     // 1. /f/:publicId with allowed_origins
-    const framedRes = await app.fetch(
-      new Request(`${BASE_URL}/f/${embeddableForm.publicId}`),
-      env,
-    );
+    const framedRes = await app.fetch(new Request(`${BASE_URL}/f/${embeddableForm.publicId}`), env);
     expect(framedRes.status).toBe(200);
     expect(framedRes.headers.get("x-frame-options")).toBeNull();
     const framedCsp = framedRes.headers.get("content-security-policy") ?? "";
-    expect(framedCsp).toContain(
-      "frame-ancestors https://app.example.com https://docs.example.com",
-    );
+    expect(framedCsp).toContain("frame-ancestors https://app.example.com https://docs.example.com");
     expect(framedCsp).not.toContain("frame-ancestors 'none'");
     expect(framedCsp).toContain("challenges.cloudflare.com");
 
     // 2. /f/:publicId with empty allowed_origins keeps frame-ancestors 'none' and removes X-Frame-Options
-    const unframedRes = await app.fetch(
-      new Request(`${BASE_URL}/f/${linkOnlyForm.publicId}`),
-      env,
-    );
+    const unframedRes = await app.fetch(new Request(`${BASE_URL}/f/${linkOnlyForm.publicId}`), env);
     expect(unframedRes.status).toBe(200);
     expect(unframedRes.headers.get("x-frame-options")).toBeNull();
     const unframedCsp = unframedRes.headers.get("content-security-policy") ?? "";

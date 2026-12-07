@@ -1,8 +1,4 @@
-import {
-  FEEDBACK_SUBMITTER_EMAIL_MAX,
-  FEEDBACK_SUBMITTER_NAME_MAX,
-  type FeedbackForm,
-} from "@bitig/core";
+import { FEEDBACK_SUBMITTER_EMAIL_MAX, FEEDBACK_SUBMITTER_NAME_MAX, type FeedbackForm } from "@bitig/core";
 import { escapeHtml } from "./html-shared";
 
 // ---------------------------------------------------------------------------
@@ -57,9 +53,7 @@ export function renderEmailField(form: FeedbackForm, emailVal: string): string {
     return "";
   }
   const required = emailMode === "required";
-  const marker = required
-    ? '<span aria-hidden="true">*</span>'
-    : '<span class="feedback-optional">(optional)</span>';
+  const marker = required ? '<span aria-hidden="true">*</span>' : '<span class="feedback-optional">(optional)</span>';
   return `<div class="feedback-field">
           <label class="feedback-label" for="feedback-email">Email ${marker}</label>
           <input class="feedback-input" id="feedback-email" name="submitterEmail" type="email" maxlength="${String(FEEDBACK_SUBMITTER_EMAIL_MAX)}" value="${escapeHtml(emailVal)}" autocomplete="email"${required ? " required" : ""} />

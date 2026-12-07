@@ -79,20 +79,14 @@ function nextFinishedAt(
 
 /** Child sessions of umbrella tasks (#BIT-185, #BIT-189, #BIT-190). */
 export class AgentRunChildStore {
-  constructor(
-    private readonly scope: T3StoreScope,
-  ) {}
+  constructor(private readonly scope: T3StoreScope) {}
 
   async addAgentRunChild(input: AddAgentRunChildInput): Promise<AgentRunChild> {
     const { parentTaskId, childTaskId, startedAt = Date.now() } = input;
     for (const taskId of [parentTaskId, childTaskId]) {
       if (!(await this.scope.canAccessTask(taskId))) throw new NotFoundError("task", taskId);
     }
-    const state = parseOrThrow(
-      AgentRunChildStateSchema,
-      input.state ?? "running",
-      "addAgentRunChild state",
-    );
+    const state = parseOrThrow(AgentRunChildStateSchema, input.state ?? "running", "addAgentRunChild state");
     const defaultFinishedAt = state === "running" ? null : startedAt;
     const columns = {
       state,
@@ -115,10 +109,7 @@ export class AgentRunChildStore {
     return toAgentRunChild(record);
   }
 
-  async getAgentRunChild(
-    parentTaskId: string,
-    childTaskId: string,
-  ): Promise<AgentRunChild | undefined> {
+  async getAgentRunChild(parentTaskId: string, childTaskId: string): Promise<AgentRunChild | undefined> {
     if (!(await this.scope.canAccessTask(parentTaskId))) return undefined;
     const rows = await this.scope.db
       .select()
@@ -145,9 +136,7 @@ export class AgentRunChildStore {
         .select()
         .from(agentRunChildren)
         .where(
-          this.scope.explicitOrgScope
-            ? inArray(agentRunChildren.parentTaskId, this.scope.orgTaskIds())
-            : undefined,
+          this.scope.explicitOrgScope ? inArray(agentRunChildren.parentTaskId, this.scope.orgTaskIds()) : undefined,
         )
         .orderBy(
           asc(agentRunChildren.startedAt),
@@ -209,11 +198,7 @@ export class AgentRunChildStore {
   ): Promise<AgentRunChild | undefined> {
     if (!(await this.scope.canAccessTask(parentTaskId))) return undefined;
     const { branch, headSha, now = Date.now(), finishedAt = now } = patch;
-    const state = parseOrThrow(
-      AgentRunChildStateSchema,
-      patch.state,
-      "claimAgentRunChild state",
-    );
+    const state = parseOrThrow(AgentRunChildStateSchema, patch.state, "claimAgentRunChild state");
     const rows = await this.scope.db
       .update(agentRunChildren)
       .set({

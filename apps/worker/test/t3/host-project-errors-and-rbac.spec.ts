@@ -5,7 +5,14 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { createApp } from "../../src/index";
 import type { MockT3ServerState } from "./helpers/mock-state";
-import { HOST_A_MCP_URL, HOST_B_MCP_URL, createMultiHostContext, createMultiHostRequests, createOrgMemberToken, createOutsiderOwnerToken } from "./helpers/multi-host";
+import {
+  HOST_A_MCP_URL,
+  HOST_B_MCP_URL,
+  createMultiHostContext,
+  createMultiHostRequests,
+  createOrgMemberToken,
+  createOutsiderOwnerToken,
+} from "./helpers/multi-host";
 
 describe("host-bound project creation: errors and RBAC (#BIT-151)", () => {
   let hostAState: MockT3ServerState;
@@ -259,8 +266,7 @@ describe("host-bound project creation: errors and RBAC (#BIT-151)", () => {
 
       // Delete project (REST + MCP)
       expect(
-        (await multiRequest(`/api/projects/${project.id}`, { method: "DELETE", headers: { Authorization } }))
-          .status,
+        (await multiRequest(`/api/projects/${project.id}`, { method: "DELETE", headers: { Authorization } })).status,
       ).toBe(403);
       const mcpDelete = await multiMcpCall("delete_project", { id: project.id }, { Authorization });
       expect(mcpDelete.isError).toBe(true);

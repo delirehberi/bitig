@@ -4,13 +4,7 @@ import { RemoteProjectOptions } from "./RemoteProjectOptions";
 import type { T3Settings } from "./useT3Settings";
 import { hostDisplayName, mappingSelectValue, resolveHostForMapping } from "./utils";
 
-export function ProjectMappingRow({
-  project,
-  settings,
-}: {
-  readonly project: Project;
-  readonly settings: T3Settings;
-}) {
+export function ProjectMappingRow({ project, settings }: { readonly project: Project; readonly settings: T3Settings }) {
   const { hosts, mappings } = settings.data;
   const { savingProjectId, changeMapping } = settings.mappingActions;
   const currentMapping = mappings.find((m) => m.projectId === project.id);

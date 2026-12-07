@@ -46,7 +46,12 @@ export function buildWebhook(input: CreateWebhookInput, deps: RuntimeDeps): Webh
     createdAt: now,
     updatedAt: now,
   };
-  assignWebhookDefaults(webhook, { mapping, defaultPriority: parsed.defaultPriority, defaultLabels, skipPendingFeedback: parsed.skipPendingFeedback });
+  assignWebhookDefaults(webhook, {
+    mapping,
+    defaultPriority: parsed.defaultPriority,
+    defaultLabels,
+    skipPendingFeedback: parsed.skipPendingFeedback,
+  });
   return parseOrThrow(WebhookSchema, webhook, "createWebhook result");
 }
 
@@ -74,12 +79,15 @@ export function applyWebhookPatch(webhook: Webhook, patch: UpdateWebhookInput, d
   return parseOrThrow(WebhookSchema, next, "updateWebhook result");
 }
 
-function assignWebhookDefaults(webhook: Webhook, defaults: {
-  mapping: WebhookMapping | undefined;
-  defaultPriority: Webhook["defaultPriority"];
-  defaultLabels: string[] | undefined;
-  skipPendingFeedback: boolean | undefined;
-}): void {
+function assignWebhookDefaults(
+  webhook: Webhook,
+  defaults: {
+    mapping: WebhookMapping | undefined;
+    defaultPriority: Webhook["defaultPriority"];
+    defaultLabels: string[] | undefined;
+    skipPendingFeedback: boolean | undefined;
+  },
+): void {
   if (defaults.mapping !== undefined) webhook.mapping = defaults.mapping;
   if (defaults.defaultPriority !== undefined) webhook.defaultPriority = defaults.defaultPriority;
   if (defaults.defaultLabels !== undefined) webhook.defaultLabels = defaults.defaultLabels;

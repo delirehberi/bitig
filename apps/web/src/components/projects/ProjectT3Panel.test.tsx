@@ -1,11 +1,7 @@
 import type { Project, T3ConnectionStatus } from "@bitig/core";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  fetchT3Connection,
-  fetchT3Hosts,
-  fetchT3ProjectMappings,
-} from "../../services/t3";
+import { fetchT3Connection, fetchT3Hosts, fetchT3ProjectMappings } from "../../services/t3";
 import { ProjectT3Panel } from "./ProjectT3Panel";
 
 vi.mock("../../services/t3", async (importOriginal) => {

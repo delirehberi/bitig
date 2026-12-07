@@ -88,9 +88,16 @@ function resolveCandidateTouches(task: ParallelBatchCandidate): string[] {
   return (task.touches ?? task.profile?.touches ?? []).map(normalizePathGlob).filter(Boolean);
 }
 
-function soloReason(task: ParallelBatchCandidate, touches: readonly string[], serialPaths: readonly string[]): {
-  readonly reason: SoloReason; readonly path?: string;
-} | undefined {
+function soloReason(
+  task: ParallelBatchCandidate,
+  touches: readonly string[],
+  serialPaths: readonly string[],
+):
+  | {
+      readonly reason: SoloReason;
+      readonly path?: string;
+    }
+  | undefined {
   if (task.parallelSafe === false || task.profile?.parallelSafe === false) return { reason: "not_parallel_safe" };
   if (touches.length === 0) return { reason: "no_touches" };
   const serialOverlap = findOverlappingPaths(touches, serialPaths);
@@ -99,9 +106,12 @@ function soloReason(task: ParallelBatchCandidate, touches: readonly string[], se
 
 function soloMessage(reason: SoloReason, path: string | undefined): string {
   switch (reason) {
-    case "not_parallel_safe": return "is not parallel-safe";
-    case "no_touches": return "has no declared touched paths";
-    case "touches_serial_path": return `touches serial path "${String(path)}"`;
+    case "not_parallel_safe":
+      return "is not parallel-safe";
+    case "no_touches":
+      return "has no declared touched paths";
+    case "touches_serial_path":
+      return `touches serial path "${String(path)}"`;
   }
 }
 
@@ -123,16 +133,22 @@ function runningSoloConstraint(
   return undefined;
 }
 
-function candidateEligibility<T extends ParallelBatchCandidate>(task: T, state: BatchState<T>): SkipDetails | undefined {
-  if (state.runningIds.has(task.id)) return { reason: "already_running", message: `Task ${taskLabel(task)} is already running` };
+function candidateEligibility<T extends ParallelBatchCandidate>(
+  task: T,
+  state: BatchState<T>,
+): SkipDetails | undefined {
+  if (state.runningIds.has(task.id))
+    return { reason: "already_running", message: `Task ${taskLabel(task)} is already running` };
   if (task.approved === false || task.pendingApproval === true) {
     return { reason: "unapproved", message: `Task ${taskLabel(task)} is awaiting human approval` };
   }
   const explicitBlockers = (task.blockedBy ?? []).filter(Boolean);
-  const blockers = explicitBlockers.length > 0 ? explicitBlockers : task.blocked === true ? ["unfinished dependency"] : [];
+  const blockers =
+    explicitBlockers.length > 0 ? explicitBlockers : task.blocked === true ? ["unfinished dependency"] : [];
   if (blockers.length > 0) {
     return {
-      reason: "blocked", message: `Task ${taskLabel(task)} is blocked by unfinished dependencies: ${blockers.join(", ")}`,
+      reason: "blocked",
+      message: `Task ${taskLabel(task)} is blocked by unfinished dependencies: ${blockers.join(", ")}`,
       blockingTask: blockers[0],
     };
   }
@@ -154,7 +170,8 @@ function overlappingSibling(
     return {
       reason: kind === "running" ? "overlaps_running" : "overlaps_picked",
       message: `Task ${taskLabel(candidate.task)} path "${match[0]}" overlaps ${kind} task ${taskLabel(sibling)} path "${match[1]}"`,
-      blockingTask: taskLabel(sibling), blockingPath: match[0],
+      blockingTask: taskLabel(sibling),
+      blockingPath: match[0],
     };
   }
   return undefined;
@@ -162,8 +179,11 @@ function overlappingSibling(
 
 function skipCandidate<T extends ParallelBatchCandidate>(task: T, details: SkipDetails, state: BatchState<T>): void {
   state.skipped.push({
-    task, taskId: task.id, ...(task.code ? { code: task.code } : {}),
-    reason: details.reason, message: details.message,
+    task,
+    taskId: task.id,
+    ...(task.code ? { code: task.code } : {}),
+    reason: details.reason,
+    message: details.message,
     ...(details.blockingTask ? { blockingTask: details.blockingTask } : {}),
     ...(details.blockingPath ? { blockingPath: details.blockingPath } : {}),
   });
@@ -182,8 +202,9 @@ function pickCandidate<T extends ParallelBatchCandidate>(task: T, state: BatchSt
     return;
   }
   if (!solo) {
-    const overlap = overlappingSibling({ task, touches }, state.running, state.runningTouches, "running")
-      ?? overlappingSibling({ task, touches }, state.picked, state.pickedTouches, "picked");
+    const overlap =
+      overlappingSibling({ task, touches }, state.running, state.runningTouches, "running") ??
+      overlappingSibling({ task, touches }, state.picked, state.pickedTouches, "picked");
     if (overlap) {
       skipCandidate(task, overlap, state);
       return;
@@ -191,11 +212,13 @@ function pickCandidate<T extends ParallelBatchCandidate>(task: T, state: BatchSt
   }
   state.picked.push(task);
   state.pickedTouches.set(task.id, touches);
-  if (solo) state.pickedSolo = {
-    reason: solo.reason,
-    message: `Picked task ${taskLabel(task)} ${soloMessage(solo.reason, solo.path)} and must run alone`,
-    blockingTask: taskLabel(task), ...(solo.path ? { blockingPath: solo.path } : {}),
-  };
+  if (solo)
+    state.pickedSolo = {
+      reason: solo.reason,
+      message: `Picked task ${taskLabel(task)} ${soloMessage(solo.reason, solo.path)} and must run alone`,
+      blockingTask: taskLabel(task),
+      ...(solo.path ? { blockingPath: solo.path } : {}),
+    };
 }
 
 function skipSoloCandidate<T extends ParallelBatchCandidate>(
@@ -204,12 +227,16 @@ function skipSoloCandidate<T extends ParallelBatchCandidate>(
   state: BatchState<T>,
 ): void {
   const blocker = state.running[0] ?? state.picked[0];
-  skipCandidate(task, {
-    reason: solo.reason,
-    message: `Task ${taskLabel(task)} ${soloMessage(solo.reason, solo.path)} and cannot run alongside other tasks`,
-    ...(blocker ? { blockingTask: taskLabel(blocker) } : {}),
-    ...(solo.path ? { blockingPath: solo.path } : {}),
-  }, state);
+  skipCandidate(
+    task,
+    {
+      reason: solo.reason,
+      message: `Task ${taskLabel(task)} ${soloMessage(solo.reason, solo.path)} and cannot run alongside other tasks`,
+      ...(blocker ? { blockingTask: taskLabel(blocker) } : {}),
+      ...(solo.path ? { blockingPath: solo.path } : {}),
+    },
+    state,
+  );
 }
 
 /**
@@ -224,15 +251,27 @@ function skipSoloCandidate<T extends ParallelBatchCandidate>(
  * - A candidate whose `touches` overlap a `running` task or an already `picked` task is skipped.
  */
 export function pickParallelBatch<T extends ParallelBatchCandidate>(
-  candidates: Iterable<T>, options: PickParallelBatchOptions = {},
+  candidates: Iterable<T>,
+  options: PickParallelBatchOptions = {},
 ): ParallelBatchResult<T> {
   const running = [...(options.running ?? [])];
   const serialPaths = [...(options.serialPaths ?? [])].map(normalizePathGlob).filter(Boolean);
-  const runningTouches = new Map(running.map((task) => [task.id, (task.touches ?? []).map(normalizePathGlob).filter(Boolean)]));
+  const runningTouches = new Map(
+    running.map((task) => [task.id, (task.touches ?? []).map(normalizePathGlob).filter(Boolean)]),
+  );
   const state: BatchState<T> = {
-    running, runningIds: new Set(running.map((task) => task.id)), serialPaths, runningTouches,
-    cap: options.cap === undefined || options.cap === null ? DEFAULT_MAX_PARALLEL_CHILDREN : Math.max(0, Math.floor(options.cap)),
-    picked: [], skipped: [], pickedTouches: new Map(), pickedSolo: undefined,
+    running,
+    runningIds: new Set(running.map((task) => task.id)),
+    serialPaths,
+    runningTouches,
+    cap:
+      options.cap === undefined || options.cap === null
+        ? DEFAULT_MAX_PARALLEL_CHILDREN
+        : Math.max(0, Math.floor(options.cap)),
+    picked: [],
+    skipped: [],
+    pickedTouches: new Map(),
+    pickedSolo: undefined,
     runningSolo: runningSoloConstraint(running, runningTouches, serialPaths),
   };
   for (const candidate of candidates) pickCandidate(candidate, state);

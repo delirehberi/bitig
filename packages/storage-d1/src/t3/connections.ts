@@ -72,11 +72,7 @@ function savedHostFolder(
 }
 
 /** A changed kind moves the folder to that kind's default, unless a custom folder is stored. */
-function patchedProjectsRoot(
-  patch: UpdateT3ConnectionInput,
-  existing: T3ConnectionRecord,
-  kind: T3HostKind,
-): string {
+function patchedProjectsRoot(patch: UpdateT3ConnectionInput, existing: T3ConnectionRecord, kind: T3HostKind): string {
   if (patch.projectsRoot !== undefined) return normalizeHostFolderPath(patch.projectsRoot);
   const usesDefault = existing.projectsRoot === defaultT3HostProjectsRoot(existing.kind);
   return kind !== existing.kind && usesDefault ? defaultT3HostProjectsRoot(kind) : existing.projectsRoot;
@@ -84,9 +80,7 @@ function patchedProjectsRoot(
 
 /** T3 host connections of one organisation, and the OAuth states of hosts being connected. */
 export class T3ConnectionStore {
-  constructor(
-    private readonly scope: T3StoreScope,
-  ) {}
+  constructor(private readonly scope: T3StoreScope) {}
 
   async listConnections(): Promise<T3ConnectionRecord[]> {
     return await this.scope.db
@@ -112,7 +106,13 @@ export class T3ConnectionStore {
       .orderBy(asc(t3Connections.connectedAt), asc(t3Connections.id))
       .limit(2);
     if (rows.length > 1) {
-      throw new ValidationError("t3Host", [{ code: "custom", path: ["hostId"], message: "Select a host explicitly; this organisation has multiple T3 hosts." }]);
+      throw new ValidationError("t3Host", [
+        {
+          code: "custom",
+          path: ["hostId"],
+          message: "Select a host explicitly; this organisation has multiple T3 hosts.",
+        },
+      ]);
     }
     return rows[0];
   }
@@ -179,10 +179,7 @@ export class T3ConnectionStore {
     return record;
   }
 
-  async updateConnection(
-    hostId: string,
-    patch: UpdateT3ConnectionInput,
-  ): Promise<T3ConnectionRecord | undefined> {
+  async updateConnection(hostId: string, patch: UpdateT3ConnectionInput): Promise<T3ConnectionRecord | undefined> {
     const existing = await this.getConnection(hostId);
     if (!existing) {
       return undefined;
@@ -205,12 +202,15 @@ export class T3ConnectionStore {
     const connection = await this.getConnection(hostId);
     if (!connection) return false;
     const whereClause = and(eq(t3Connections.orgId, this.scope.orgId), eq(t3Connections.id, connection.id));
-    await this.scope.db.delete(t3OauthStates).where(and(eq(t3OauthStates.orgId, this.scope.orgId),
-      or(eq(t3OauthStates.hostId, connection.id), eq(t3OauthStates.mcpUrl, connection.mcpUrl))));
-    const deleted = await this.scope.db
-      .delete(t3Connections)
-      .where(whereClause)
-      .returning({ id: t3Connections.id });
+    await this.scope.db
+      .delete(t3OauthStates)
+      .where(
+        and(
+          eq(t3OauthStates.orgId, this.scope.orgId),
+          or(eq(t3OauthStates.hostId, connection.id), eq(t3OauthStates.mcpUrl, connection.mcpUrl)),
+        ),
+      );
+    const deleted = await this.scope.db.delete(t3Connections).where(whereClause).returning({ id: t3Connections.id });
     return deleted.length > 0;
   }
 
@@ -236,11 +236,7 @@ export class T3ConnectionStore {
   }
 
   async consumeOauthState(state: string, now = Date.now()): Promise<T3OauthStateRecord | undefined> {
-    const rows = await this.scope.db
-      .select()
-      .from(t3OauthStates)
-      .where(eq(t3OauthStates.state, state))
-      .limit(1);
+    const rows = await this.scope.db.select().from(t3OauthStates).where(eq(t3OauthStates.state, state)).limit(1);
     const record = rows[0];
     if (!record) {
       return undefined;

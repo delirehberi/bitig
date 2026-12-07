@@ -30,9 +30,9 @@ export function describeSourceThread(getStorage: () => StorageProvider): void {
       const project = await storage.createProject({ name: "Project" });
       const task = await storage.saveTask({ projectId: project.id, title: "t" });
       expect(task).not.toHaveProperty("sourceThreadId");
-      await expect(
-        storage.updateTask(task.id, { sourceThreadId: CONVERSATION_ID } as never),
-      ).rejects.toBeInstanceOf(ValidationError);
+      await expect(storage.updateTask(task.id, { sourceThreadId: CONVERSATION_ID } as never)).rejects.toBeInstanceOf(
+        ValidationError,
+      );
     });
   });
 }

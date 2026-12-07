@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "./errors";
-import { FEEDBACK_SUBMISSION_BODY_MAX, FEEDBACK_SUBMISSION_TITLE_MAX, FeedbackSubmissionInputSchema, validateFeedbackSubmissionForForm } from "./feedback";
+import {
+  FEEDBACK_SUBMISSION_BODY_MAX,
+  FEEDBACK_SUBMISSION_TITLE_MAX,
+  FeedbackSubmissionInputSchema,
+  validateFeedbackSubmissionForForm,
+} from "./feedback";
 
 describe("FeedbackSubmissionInputSchema & form field validation", () => {
   it("enforces title max 200 chars, body max 5,000 chars, and plain-text sanitization", () => {

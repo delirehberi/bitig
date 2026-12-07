@@ -41,12 +41,9 @@ const ICON_CLASSES: Record<TaskRunBannerTone, string> = {
 };
 
 const ACTION_CLASSES: Record<TaskRunBannerActionVariant, string> = {
-  primary:
-    "border-accent bg-accent text-paper hover:bg-accent-ink",
-  secondary:
-    "border-rule bg-paper text-ink hover:bg-paper-3",
-  danger:
-    "border-danger/40 bg-paper text-danger hover:bg-danger-soft",
+  primary: "border-accent bg-accent text-paper hover:bg-accent-ink",
+  secondary: "border-rule bg-paper text-ink hover:bg-paper-3",
+  danger: "border-danger/40 bg-paper text-danger hover:bg-danger-soft",
 };
 
 function BannerIcon({ tone }: { readonly tone: TaskRunBannerTone }) {

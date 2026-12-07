@@ -43,10 +43,7 @@ function nameIssues(nameEnabled: boolean, name: string | undefined): SubmissionI
   return [];
 }
 
-function categoryIssues(
-  categories: readonly string[],
-  category: string | undefined,
-): SubmissionIssue[] {
+function categoryIssues(categories: readonly string[], category: string | undefined): SubmissionIssue[] {
   if (category === undefined) return [];
   if (categories.length === 0) {
     return [customIssue("category", "Categories are not enabled on this form", category)];

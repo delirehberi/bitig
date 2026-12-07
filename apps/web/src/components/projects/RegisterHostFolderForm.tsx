@@ -1,9 +1,4 @@
-import {
-  HOST_PROJECTS_ROOT_USER,
-  suggestHostFolderPath,
-  type Project,
-  type T3HostConnectionStatus,
-} from "@bitig/core";
+import { HOST_PROJECTS_ROOT_USER, suggestHostFolderPath, type Project, type T3HostConnectionStatus } from "@bitig/core";
 import {
   HOST_FOLDER_ROOTS,
   formatHostName,
@@ -141,11 +136,7 @@ export function RegisterHostFolderForm({ project, hosts, ctrl }: RegisterHostFol
       {hosts && hosts.length > 0 && (
         <RegisterHostSelect hostSelectId={`project-host-select-${project.id}`} hosts={hosts} ctrl={ctrl} />
       )}
-      <RegisterFolderInputRow
-        inputId={`project-host-folder-${project.id}`}
-        placeholder={placeholder}
-        ctrl={ctrl}
-      />
+      <RegisterFolderInputRow inputId={`project-host-folder-${project.id}`} placeholder={placeholder} ctrl={ctrl} />
       <FolderSuggestionsRow
         projectName={project.name}
         selectedHost={ctrl.selectedHost}

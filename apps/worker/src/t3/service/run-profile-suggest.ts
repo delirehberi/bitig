@@ -7,11 +7,7 @@ import {
   type Task,
   type TaskRunProfile,
 } from "@bitig/core";
-import {
-  buildEffortValuesByLevel,
-  type RunProfileSuggestion,
-  type RunProfileSuggestionFailure,
-} from "../router";
+import { buildEffortValuesByLevel, type RunProfileSuggestion, type RunProfileSuggestionFailure } from "../router";
 import { readCachedCapabilitiesForOrg } from "./capabilities";
 import { currentTime, type T3ServiceDeps } from "./deps";
 import { resolveTaskRunProfileWithSelection } from "./run-profile";
@@ -48,9 +44,7 @@ function logRunProfileSuggestionFailure(taskId: string, failure: RunProfileSugge
 }
 
 /** Drops the log-only `detail` so provider error bodies are not returned to API or MCP clients. */
-function toClientSuggestionFailure(
-  failure: RunProfileSuggestionFailure,
-): RunProfileSuggestionFailure {
+function toClientSuggestionFailure(failure: RunProfileSuggestionFailure): RunProfileSuggestionFailure {
   if (failure.reason !== "http_error") {
     return failure;
   }
@@ -107,7 +101,15 @@ async function saveSuggestion(
 ): Promise<TaskRunProfile> {
   const { level, effort = null, touches, parallelSafe, reason, confidence } = suggestion;
   const profile = await deps.store.saveTaskRunProfile({
-    taskId, level, effort, touches, parallelSafe, source: "router", reason, confidence, ...saved,
+    taskId,
+    level,
+    effort,
+    touches,
+    parallelSafe,
+    source: "router",
+    reason,
+    confidence,
+    ...saved,
   });
   await deps.publishRealtime?.({ type: "task_run_profile.updated", taskId });
   return profile;

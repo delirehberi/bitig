@@ -44,10 +44,20 @@ describe("MCP next_task tool", () => {
       const project = await storage.createProject({ name: "Bitig", key: "BIT" });
       const ready = await storage.saveTask({ projectId: project.id, title: "Ready" });
       const active = await storage.saveTask({
-        projectId: project.id, title: "Active", status: "in_progress",
-        checklist: [{ text: "Done", done: true }, { text: "Validate", done: false }],
+        projectId: project.id,
+        title: "Active",
+        status: "in_progress",
+        checklist: [
+          { text: "Done", done: true },
+          { text: "Validate", done: false },
+        ],
       });
-      const snapshot = { summary: "Implementation ready", modifiedArtifacts: [], decisionsMade: [], nextStepInstructions: "Run make check" };
+      const snapshot = {
+        summary: "Implementation ready",
+        modifiedArtifacts: [],
+        decisionsMade: [],
+        nextStepInstructions: "Run make check",
+      };
       await storage.saveCheckpoint({ taskId: active.id, stepIndex: 2, status: "IN_PROGRESS", stateSnapshot: snapshot });
       await storage.saveCheckpoint({ taskId: active.id, stepIndex: 1, status: "FAILED", stateSnapshot: snapshot });
       await storage.addComment({ taskId: active.id, body: "Review context", authorType: "human", author: "Reviewer" });
@@ -59,7 +69,9 @@ describe("MCP next_task tool", () => {
       expect(result.next[0]?.id).toBe(ready.id);
       expect(result.context?.checkpoint).toMatchObject({ stepIndex: 2, nextStepInstructions: "Run make check" });
       expect(result.context?.comments[0]).toMatchObject({ author: "Reviewer", body: "Review context" });
-      expect(checkpoints).toHaveBeenCalledExactlyOnceWith(active.id, { signal: expect.any(AbortSignal) as AbortSignal });
+      expect(checkpoints).toHaveBeenCalledExactlyOnceWith(active.id, {
+        signal: expect.any(AbortSignal) as AbortSignal,
+      });
       expect(comments).toHaveBeenCalledExactlyOnceWith(active.id, { signal: expect.any(AbortSignal) as AbortSignal });
       expect(await storage.getTasks()).toEqual(before);
     });
@@ -68,13 +80,31 @@ describe("MCP next_task tool", () => {
       const project = await storage.createProject({ name: "Bitig", key: "BIT" });
       const other = await storage.createProject({ name: "Other", key: "OTHER" });
       const dependency = await storage.saveTask({ projectId: other.id, title: "Dependency" });
-      await storage.saveTask({ projectId: project.id, title: "Gated", status: "in_progress", pendingApproval: true, needsHuman: "Decision", dependsOn: [dependency.id] });
+      await storage.saveTask({
+        projectId: project.id,
+        title: "Gated",
+        status: "in_progress",
+        pendingApproval: true,
+        needsHuman: "Decision",
+        dependsOn: [dependency.id],
+      });
       const first = await storage.saveTask({ projectId: project.id, title: "First", order: 1 });
       await storage.saveTask({ projectId: project.id, title: "Second", order: 2, priority: "urgent" });
-      const blocked = await storage.saveTask({ projectId: project.id, title: "Blocked", order: 0, dependsOn: [dependency.id] });
+      const blocked = await storage.saveTask({
+        projectId: project.id,
+        title: "Blocked",
+        order: 0,
+        dependsOn: [dependency.id],
+      });
       const result = await next("BIT");
       expect(result.primary?.id).toBe(first.id);
-      expect(result.counts).toEqual({ inProgress: 1, actionableTodo: 2, pendingApproval: 1, blocked: 2, needsHuman: 1 });
+      expect(result.counts).toEqual({
+        inProgress: 1,
+        actionableTodo: 2,
+        pendingApproval: 1,
+        blocked: 2,
+        needsHuman: 1,
+      });
       expect(JSON.stringify(result)).not.toContain("Dependency");
       await storage.updateTask(dependency.id, { status: "archived" });
       expect((await next("BIT")).primary?.id).toBe(blocked.id);
@@ -101,9 +131,19 @@ describe("MCP next_task tool", () => {
       const project = await storage.createProject({ name: "Bitig", key: "BIT" });
       const largeText = "x".repeat(4000);
       for (let index = 0; index < 30; index += 1) {
-        await storage.saveTask({ projectId: project.id, title: "Closed history", description: largeText, status: "done" });
+        await storage.saveTask({
+          projectId: project.id,
+          title: "Closed history",
+          description: largeText,
+          status: "done",
+        });
       }
-      const active = await storage.saveTask({ projectId: project.id, title: "Resume", status: "in_progress", description: largeText });
+      const active = await storage.saveTask({
+        projectId: project.id,
+        title: "Resume",
+        status: "in_progress",
+        description: largeText,
+      });
       for (let index = 0; index < 5; index += 1) {
         await storage.addComment({ taskId: active.id, body: largeText, authorType: "agent" });
       }
@@ -140,19 +180,14 @@ describe("MCP next_task tool", () => {
       expect(JSON.stringify(defaultListed)).not.toContain("Prompt injection attempt");
 
       // list_tasks with pendingApproval: false returns only approved tasks
-      const approvedListed = (
-        await call("list_tasks", { projectId: "BIT", pendingApproval: false })
-      ).data as TaskResult[];
+      const approvedListed = (await call("list_tasks", { projectId: "BIT", pendingApproval: false }))
+        .data as TaskResult[];
       expect(approvedListed.map((t) => t.id)).toEqual([approvedTask.id]);
 
       // list_tasks with pendingApproval: true includes both pending tasks (including pending feedback)
-      const explicitlyPendingListed = (
-        await call("list_tasks", { projectId: "BIT", pendingApproval: true })
-      ).data as TaskResult[];
-      expect(explicitlyPendingListed.map((t) => t.id)).toEqual([
-        pendingFeedback.id,
-        pendingAgent.id,
-      ]);
+      const explicitlyPendingListed = (await call("list_tasks", { projectId: "BIT", pendingApproval: true }))
+        .data as TaskResult[];
+      expect(explicitlyPendingListed.map((t) => t.id)).toEqual([pendingFeedback.id, pendingAgent.id]);
 
       // next_task leaves out pending feedback task completely (even from pendingApproval count)
       const nextSummary = await next("BIT");
@@ -161,22 +196,14 @@ describe("MCP next_task tool", () => {
       expect(JSON.stringify(nextSummary)).not.toContain("Untrusted public feedback submission");
 
       // Agents still cannot approve or start the pending feedback task over MCP
-      expect(
-        (await call("update_task", { id: pendingFeedback.id, pendingApproval: null })).isError,
-      ).toBe(true);
-      expect(
-        (await call("update_task", { id: pendingFeedback.id, status: "in_progress" })).isError,
-      ).toBe(true);
+      expect((await call("update_task", { id: pendingFeedback.id, pendingApproval: null })).isError).toBe(true);
+      expect((await call("update_task", { id: pendingFeedback.id, status: "in_progress" })).isError).toBe(true);
       expect((await call("complete_task", { id: pendingFeedback.id })).isError).toBe(true);
 
       // Once a human approves the feedback task, it appears in default list_tasks and next_task
       await approve(pendingFeedback.id);
       const afterApproveListed = (await call("list_tasks", { projectId: "BIT" })).data as TaskResult[];
-      expect(afterApproveListed.map((t) => t.id)).toEqual([
-        pendingFeedback.id,
-        pendingAgent.id,
-        approvedTask.id,
-      ]);
+      expect(afterApproveListed.map((t) => t.id)).toEqual([pendingFeedback.id, pendingAgent.id, approvedTask.id]);
 
       // Also verify create_webhook and update_webhook support skipPendingFeedback
       const createdHook = (

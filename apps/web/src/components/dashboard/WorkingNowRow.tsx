@@ -72,7 +72,9 @@ function WorkingSessionBadgesAndTitle(props: WorkingSessionBadgesAndTitleProps) 
         </span>
       )}
       {taskDone && (
-        <span className={`shrink-0 rounded-pill border px-2 py-0.5 text-2xs font-semibold ${MARKED_DONE_BADGE_CLASSES}`}>
+        <span
+          className={`shrink-0 rounded-pill border px-2 py-0.5 text-2xs font-semibold ${MARKED_DONE_BADGE_CLASSES}`}
+        >
           {MARKED_DONE_LABEL}
         </span>
       )}

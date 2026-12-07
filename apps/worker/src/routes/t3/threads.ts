@@ -46,23 +46,19 @@ export const threadsRouter = new Hono<AppEnv>()
       return handleT3RouteError(err, c);
     }
   })
-  .post(
-    "/threads",
-    jsonBody(StartIdeaT3ThreadInputSchema),
-    async (c) => {
-      const input = c.req.valid("json");
-      try {
-        const thread = await launchIdeaThreadInT3(buildServiceDeps(c), {
-          prompt: input.prompt,
-          modelSelection: input.modelSelection,
-          actor: readActor(c),
-        });
-        return c.json(thread, HTTP_CREATED);
-      } catch (err) {
-        return handleT3RouteError(err, c);
-      }
-    },
-  )
+  .post("/threads", jsonBody(StartIdeaT3ThreadInputSchema), async (c) => {
+    const input = c.req.valid("json");
+    try {
+      const thread = await launchIdeaThreadInT3(buildServiceDeps(c), {
+        prompt: input.prompt,
+        modelSelection: input.modelSelection,
+        actor: readActor(c),
+      });
+      return c.json(thread, HTTP_CREATED);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
   .post("/threads/:threadId/project-draft", async (c) => {
     try {
       const thread = await requestProjectDraft(
@@ -75,21 +71,17 @@ export const threadsRouter = new Hono<AppEnv>()
       return handleT3RouteError(err, c);
     }
   })
-  .post(
-    "/threads/:threadId/project",
-    jsonBody(ProjectProposalSchema),
-    async (c) => {
-      try {
-        const created = await createProjectFromConversation(buildServiceDeps(c), c.req.param("threadId"), {
-          proposal: c.req.valid("json"),
-          hostId: readHostIdQuery(c.req.query("hostId")),
-        });
-        return c.json(created, HTTP_CREATED);
-      } catch (err) {
-        return handleT3RouteError(err, c);
-      }
-    },
-  )
+  .post("/threads/:threadId/project", jsonBody(ProjectProposalSchema), async (c) => {
+    try {
+      const created = await createProjectFromConversation(buildServiceDeps(c), c.req.param("threadId"), {
+        proposal: c.req.valid("json"),
+        hostId: readHostIdQuery(c.req.query("hostId")),
+      });
+      return c.json(created, HTTP_CREATED);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
   // Project-level threads without a task (#BIT-127). `:projectId` is the Bitig project ID; the
   // sibling `GET /projects` lists the remote T3 projects instead.
   .get("/projects/:projectId/threads", async (c) => {
@@ -105,40 +97,37 @@ export const threadsRouter = new Hono<AppEnv>()
       return handleT3RouteError(err, c);
     }
   })
-  .post(
-    "/projects/:projectId/threads",
-    jsonBody(StartProjectT3ThreadInputSchema),
-    async (c) => {
-      const input = c.req.valid("json");
-      const actor = readActor(c);
-      try {
-        const thread = await launchProjectThreadInT3(buildServiceDeps(c), {
-          projectId: c.req.param("projectId"),
-          prompt: input.prompt,
-          mode: input.mode,
-          workspaceStrategy: input.workspaceStrategy,
-          modelSelection: input.modelSelection,
-          actor,
-        });
-        return c.json(thread, HTTP_CREATED);
-      } catch (err) {
-        return handleT3RouteError(err, c);
-      }
-    },
-  )
-  .post(
-    "/projects/:projectId/threads/:threadId/distill",
-    jsonBody(DistillProjectT3ThreadInputSchema),
-    async (c) => {
-      const input = c.req.valid("json");
-      try {
-        const thread = await distillProjectT3Thread(buildServiceDeps(c), c.req.param("projectId"), c.req.param("threadId"), {
+  .post("/projects/:projectId/threads", jsonBody(StartProjectT3ThreadInputSchema), async (c) => {
+    const input = c.req.valid("json");
+    const actor = readActor(c);
+    try {
+      const thread = await launchProjectThreadInT3(buildServiceDeps(c), {
+        projectId: c.req.param("projectId"),
+        prompt: input.prompt,
+        mode: input.mode,
+        workspaceStrategy: input.workspaceStrategy,
+        modelSelection: input.modelSelection,
+        actor,
+      });
+      return c.json(thread, HTTP_CREATED);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
+  .post("/projects/:projectId/threads/:threadId/distill", jsonBody(DistillProjectT3ThreadInputSchema), async (c) => {
+    const input = c.req.valid("json");
+    try {
+      const thread = await distillProjectT3Thread(
+        buildServiceDeps(c),
+        c.req.param("projectId"),
+        c.req.param("threadId"),
+        {
           hostId: readHostIdQuery(c.req.query("hostId")),
           archive: input.archive,
-        });
-        return c.json(thread);
-      } catch (err) {
-        return handleT3RouteError(err, c);
-      }
-    },
-  );
+        },
+      );
+      return c.json(thread);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  });

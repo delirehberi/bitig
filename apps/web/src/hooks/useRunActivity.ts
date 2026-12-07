@@ -42,8 +42,12 @@ export function useRunActivity(runId: string | undefined) {
   const lifecycle = useRef<LifecycleCursor | undefined>(undefined);
   useEffect(() => {
     if (!runId) return;
-    const timer = setInterval(() => { setClock(Date.now()); }, CLOCK_INTERVAL_MS);
-    return () => { clearInterval(timer); };
+    const timer = setInterval(() => {
+      setClock(Date.now());
+    }, CLOCK_INTERVAL_MS);
+    return () => {
+      clearInterval(timer);
+    };
   }, [runId]);
 
   useRealtimeEvent((event) => {

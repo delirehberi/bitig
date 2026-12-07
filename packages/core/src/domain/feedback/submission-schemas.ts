@@ -28,66 +28,49 @@ import { sanitizeSingleLinePlainText } from "./text";
 // Feedback Submission Input Schema
 // ---------------------------------------------------------------------------
 
-const FeedbackSubmissionTitleSchema = PlainSingleLineSchema(
-  FEEDBACK_SUBMISSION_TITLE_MAX,
-  "Title",
-);
+const FeedbackSubmissionTitleSchema = PlainSingleLineSchema(FEEDBACK_SUBMISSION_TITLE_MAX, "Title");
 
-const FeedbackSubmissionBodySchema = PlainMultiLineSchema(
-  FEEDBACK_SUBMISSION_BODY_MAX,
-  "Details",
-);
+const FeedbackSubmissionBodySchema = PlainMultiLineSchema(FEEDBACK_SUBMISSION_BODY_MAX, "Details");
 
-const FeedbackSubmitterEmailSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .max(FEEDBACK_SUBMITTER_EMAIL_MAX)
-  .pipe(z.email());
+const FeedbackSubmitterEmailSchema = z.string().trim().toLowerCase().max(FEEDBACK_SUBMITTER_EMAIL_MAX).pipe(z.email());
 
-const FeedbackSubmitterNameSchema = PlainSingleLineSchema(
-  FEEDBACK_SUBMITTER_NAME_MAX,
-  "Name",
-);
+const FeedbackSubmitterNameSchema = PlainSingleLineSchema(FEEDBACK_SUBMITTER_NAME_MAX, "Name");
 
-export const FeedbackPageUrlSchema = z
-  .url({ protocol: /^https?$/ })
-  .max(RESOURCE_URL_MAX);
+export const FeedbackPageUrlSchema = z.url({ protocol: /^https?$/ }).max(RESOURCE_URL_MAX);
 
 /**
  * Validates raw visitor submission input. Enforces plain-text limits:
  * title max 200 chars, body max 5,000 chars. Blank optional fields (`""`) are
  * normalized to `undefined` so HTML form posts and JSON bodies behave identically.
  */
-export const FeedbackSubmissionInputSchema = z
-  .strictObject({
-    title: FeedbackSubmissionTitleSchema,
-    body: FeedbackSubmissionBodySchema,
-    category: z
-      .string()
-      .transform(sanitizeSingleLinePlainText)
-      .pipe(z.string().max(FEEDBACK_CATEGORY_MAX))
-      .optional()
-      .transform((val) => (val !== undefined && val.length > 0 ? val : undefined)),
-    submitterEmail: z
-      .string()
-      .trim()
-      .optional()
-      .transform((val) => (val !== undefined && val.length > 0 ? val : undefined))
-      .pipe(FeedbackSubmitterEmailSchema.optional()),
-    submitterName: z
-      .string()
-      .transform(sanitizeSingleLinePlainText)
-      .pipe(z.string().max(FEEDBACK_SUBMITTER_NAME_MAX))
-      .optional()
-      .transform((val) => (val !== undefined && val.length > 0 ? val : undefined)),
-    pageUrl: z
-      .string()
-      .trim()
-      .optional()
-      .transform((val) => (val !== undefined && val.length > 0 ? val : undefined))
-      .pipe(FeedbackPageUrlSchema.optional()),
-  });
+export const FeedbackSubmissionInputSchema = z.strictObject({
+  title: FeedbackSubmissionTitleSchema,
+  body: FeedbackSubmissionBodySchema,
+  category: z
+    .string()
+    .transform(sanitizeSingleLinePlainText)
+    .pipe(z.string().max(FEEDBACK_CATEGORY_MAX))
+    .optional()
+    .transform((val) => (val !== undefined && val.length > 0 ? val : undefined)),
+  submitterEmail: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val !== undefined && val.length > 0 ? val : undefined))
+    .pipe(FeedbackSubmitterEmailSchema.optional()),
+  submitterName: z
+    .string()
+    .transform(sanitizeSingleLinePlainText)
+    .pipe(z.string().max(FEEDBACK_SUBMITTER_NAME_MAX))
+    .optional()
+    .transform((val) => (val !== undefined && val.length > 0 ? val : undefined)),
+  pageUrl: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val !== undefined && val.length > 0 ? val : undefined))
+    .pipe(FeedbackPageUrlSchema.optional()),
+});
 
 // ---------------------------------------------------------------------------
 // FeedbackEntry Entity & Input Schemas

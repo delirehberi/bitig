@@ -111,7 +111,13 @@ export function CollapsibleRunProfileSection({
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <RailSectionToggle expanded={open} controlsId="task-run-profile-body" onToggle={() => { setOpen((prev) => !prev); }}>
+      <RailSectionToggle
+        expanded={open}
+        controlsId="task-run-profile-body"
+        onToggle={() => {
+          setOpen((prev) => !prev);
+        }}
+      >
         Run profile
       </RailSectionToggle>
       <div id="task-run-profile-body" hidden={!open} className="mt-2">
@@ -128,4 +134,3 @@ export function CollapsibleRunProfileSection({
     </div>
   );
 }
-

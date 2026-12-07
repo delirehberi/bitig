@@ -41,8 +41,7 @@ export interface VerifyAuthCodeInput {
 }
 
 export type VerifyAuthCodeResult =
-  | { ok: true; record: AuthCodeInfo }
-  | { ok: false; reason: "invalid" | "expired" | "locked" };
+  { ok: true; record: AuthCodeInfo } | { ok: false; reason: "invalid" | "expired" | "locked" };
 
 function isD1Database(db: unknown): db is D1Database {
   return typeof db === "object" && db !== null && "prepare" in db && typeof db.prepare === "function";
@@ -168,10 +167,7 @@ export class D1AuthCodeStore {
     maxAttempts: number,
   ): Promise<VerifyAuthCodeResult> {
     const nextAttempts = candidate.attempts + 1;
-    await this.#db
-      .update(authCodes)
-      .set({ attempts: nextAttempts })
-      .where(eq(authCodes.id, candidate.id));
+    await this.#db.update(authCodes).set({ attempts: nextAttempts }).where(eq(authCodes.id, candidate.id));
     return { ok: false, reason: nextAttempts >= maxAttempts ? "locked" : "invalid" };
   }
 }

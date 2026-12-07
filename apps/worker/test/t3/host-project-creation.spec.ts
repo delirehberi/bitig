@@ -86,9 +86,7 @@ describe("host-bound project creation (#BIT-151)", () => {
       t3ProjectTitle: "Legacy",
     });
     expect(afterCreateMappings.find((m) => m.projectId === legacyProject.id)?.workspaceRoot).toBeUndefined();
-    expect(afterCreateMappings.find((m) => m.projectId === created.id)?.workspaceRoot).toBe(
-      "~/www/website-redesign",
-    );
+    expect(afterCreateMappings.find((m) => m.projectId === created.id)?.workspaceRoot).toBe("~/www/website-redesign");
 
     // 2. Start a running session on the project; detaching must be refused on both REST routes and MCP
     const task = await (

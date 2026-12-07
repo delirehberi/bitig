@@ -1,8 +1,4 @@
-export type {
-  RunProfileSuggestion,
-  RunProfileSuggestionFailure,
-  RunProfileRouter,
-} from "./types";
+export type { RunProfileSuggestion, RunProfileSuggestionFailure, RunProfileRouter } from "./types";
 export { formatOrgAiRouterSettingsResponse } from "./settings";
 export { validateAiRouterBaseUrl, validateAiRouterModel, buildAiRouterEndpointUrl } from "./endpoint-url";
 export { isPrivateOrLoopbackHost } from "./private-host";

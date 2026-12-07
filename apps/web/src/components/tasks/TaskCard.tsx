@@ -1,13 +1,6 @@
 import { useContext } from "react";
 import { CheckCircle2, Circle, Tag } from "lucide-react";
-import type {
-  AgentRun,
-  Project,
-  Task,
-  TaskLinkSummary,
-  TaskStatus,
-  UmbrellaProgressSummary,
-} from "@bitig/core";
+import type { AgentRun, Project, Task, TaskLinkSummary, TaskStatus, UmbrellaProgressSummary } from "@bitig/core";
 import { ApprovalNote } from "./Approval";
 import { NeedsHumanNote } from "./NeedsHuman";
 import { RunApprovalActions } from "./RunApprovalActions";
@@ -66,11 +59,17 @@ function TaskCardTitleRow({ task, isCompleted, onView, onComplete, onStatusChang
         aria-label={toggleLabel}
         className="mt-0.5 text-ink-3 transition-colors hover:text-ok focus-visible:outline-focus"
       >
-        {isCompleted ? <CheckCircle2 size={18} className="text-ok" /> : <Circle size={18} className="text-ink-3 hover:text-ok" />}
+        {isCompleted ? (
+          <CheckCircle2 size={18} className="text-ok" />
+        ) : (
+          <Circle size={18} className="text-ink-3 hover:text-ok" />
+        )}
       </button>
 
       <div className="min-w-0 flex-1">
-        <h4 className={`m-0 font-display text-sm font-semibold text-ink ${isCompleted ? "line-through text-ink-3" : ""}`}>
+        <h4
+          className={`m-0 font-display text-sm font-semibold text-ink ${isCompleted ? "line-through text-ink-3" : ""}`}
+        >
           <button
             type="button"
             onClick={() => {
@@ -194,7 +193,11 @@ export function TaskCard(props: TaskCardProps) {
     >
       <div>
         <TaskCardHeader
-          task={task} project={project} showProject={showProject} reviewControls={reviewControls} parentTask={props.parentTask}
+          task={task}
+          project={project}
+          showProject={showProject}
+          reviewControls={reviewControls}
+          parentTask={props.parentTask}
           onViewParent={props.onViewParent}
           umbrellaProgress={props.umbrellaProgress}
           runBadge={runBadge}
@@ -203,14 +206,24 @@ export function TaskCard(props: TaskCardProps) {
           onEdit={props.onEdit}
           onDelete={props.onDelete}
         />
-        <TaskCardTitleRow task={task} isCompleted={isDone || isArchived} onView={props.onView} onComplete={props.onComplete} onStatusChange={props.onStatusChange} />
+        <TaskCardTitleRow
+          task={task}
+          isCompleted={isDone || isArchived}
+          onView={props.onView}
+          onComplete={props.onComplete}
+          onStatusChange={props.onStatusChange}
+        />
         <TaskCardApprovalBlock
           task={task}
           reviewControls={reviewControls}
           onApprove={props.onApprove}
           onDelete={props.onDelete}
         />
-        {task.needsHuman !== undefined && <div className="mt-3"><NeedsHumanNote reason={task.needsHuman} compact /></div>}
+        {task.needsHuman !== undefined && (
+          <div className="mt-3">
+            <NeedsHumanNote reason={task.needsHuman} compact />
+          </div>
+        )}
         {!isArchived && <TaskCardActiveExtras task={task} agentRun={agentRun} />}
       </div>
 

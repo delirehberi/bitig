@@ -2,11 +2,7 @@ import { useMemo } from "react";
 import type { AgentRun, RunNotificationLevel, StorageProvider, Task } from "@bitig/core";
 import type { TimelineItem } from "./items";
 import { RunGroupItem } from "./RunGroupItem";
-import {
-  StandaloneNeedsHumanArticle,
-  TimelineCommentArticle,
-  TimelineEventRow,
-} from "./TimelineEntries";
+import { StandaloneNeedsHumanArticle, TimelineCommentArticle, TimelineEventRow } from "./TimelineEntries";
 
 interface TimelineListProps {
   readonly items: readonly TimelineItem[];
@@ -21,10 +17,7 @@ interface TimelineListProps {
   readonly onNotificationLevelChange?: ((level: RunNotificationLevel | null) => unknown) | undefined;
 }
 
-function findWaitingCommentId(
-  items: readonly TimelineItem[],
-  isWaitingForHuman: boolean,
-): string | undefined {
+function findWaitingCommentId(items: readonly TimelineItem[], isWaitingForHuman: boolean): string | undefined {
   if (!isWaitingForHuman) return undefined;
   for (const item of items) {
     if (item.kind === "comment" && item.comment.authorType === "agent") {
@@ -106,10 +99,7 @@ export function TimelineList({
   onNotificationLevelChange,
 }: TimelineListProps) {
   // Highlight the latest agent comment when the task/run is waiting on a person (items are newest first).
-  const waitingCommentId = useMemo(
-    () => findWaitingCommentId(items, isWaitingForHuman),
-    [items, isWaitingForHuman],
-  );
+  const waitingCommentId = useMemo(() => findWaitingCommentId(items, isWaitingForHuman), [items, isWaitingForHuman]);
 
   // Attach the run-header notification toggle once on the newest run group (or on the run_started
   // row if a run has no milestones yet) so historical runs never duplicate controls.
@@ -119,8 +109,7 @@ export function TimelineList({
       ? latestRunGroupIndex
       : items.findIndex((item) => item.kind === "event" && item.eventType === "run_started");
 
-  const standalonePrompt =
-    isWaitingForHuman && waitingCommentId === undefined ? task.needsHuman : undefined;
+  const standalonePrompt = isWaitingForHuman && waitingCommentId === undefined ? task.needsHuman : undefined;
 
   return (
     <>

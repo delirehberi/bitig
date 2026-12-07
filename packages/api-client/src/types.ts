@@ -6,9 +6,7 @@ interface BasicAuthCredentials {
 }
 
 export type AuthConfig =
-  | string
-  | BasicAuthCredentials
-  | (() => string | null | undefined | Promise<string | null | undefined>);
+  string | BasicAuthCredentials | (() => string | null | undefined | Promise<string | null | undefined>);
 
 export type OrgConfig = string | (() => string | null | undefined);
 

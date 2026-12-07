@@ -8,17 +8,10 @@ import { decryptT3Token } from "../../../src/t3/crypto";
 import { TEST_T3_ENCRYPTION_KEY } from "../../constants";
 import { createMockT3Fetch } from "./mock-server";
 import type { MockT3ServerState } from "./mock-state";
-import type {
-  createMultiHostRequests} from "./multi-host";
-import {
-  HOST_A_MCP_URL,
-  HOST_A_ORIGIN,
-  createOrgMemberToken,
-  createOutsiderOwnerToken,
-} from "./multi-host";
+import type { createMultiHostRequests } from "./multi-host";
+import { HOST_A_MCP_URL, HOST_A_ORIGIN, createOrgMemberToken, createOutsiderOwnerToken } from "./multi-host";
 
-export const ROUTER_CF_BASE =
-  "https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run";
+export const ROUTER_CF_BASE = "https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run";
 export const ROUTER_OPENAI_BASE = "https://gateway.ai.cloudflare.com/v1/acc/gw/compat";
 export const ROUTER_SECRET_TOKEN = "cf_SuperSecretRouterToken_AbCd9876";
 
@@ -97,9 +90,7 @@ export function requireFirstRouterCall(routerCalls: RouterCallRecord[]): RouterC
   return first;
 }
 
-export async function setupRouterOrgAndHosts(
-  requests: Pick<MultiRequests, "multiRequest" | "authorizeHost">,
-): Promise<{
+export async function setupRouterOrgAndHosts(requests: Pick<MultiRequests, "multiRequest" | "authorizeHost">): Promise<{
   hostA: T3HostConnectionStatus;
   viewerAuth: string;
   editorAuth: string;
@@ -171,7 +162,9 @@ export async function verifyRouterSettingsCrudAndSecurity(input: {
 
   // 2. Permissions on /api/orgs/:id/ai-router: owners only (viewer & editor get 403, outsider gets 404)
   for (const Authorization of [viewerAuth, editorAuth]) {
-    expect((await multiRequest(`/api/orgs/${DEFAULT_ORGANISATION_ID}/ai-router`, { headers: { Authorization } })).status).toBe(403);
+    expect(
+      (await multiRequest(`/api/orgs/${DEFAULT_ORGANISATION_ID}/ai-router`, { headers: { Authorization } })).status,
+    ).toBe(403);
     expect(
       (
         await multiRequest(`/api/orgs/${DEFAULT_ORGANISATION_ID}/ai-router`, {
@@ -205,7 +198,8 @@ export async function verifyRouterSettingsCrudAndSecurity(input: {
     ).toBe(403);
   }
   expect(
-    (await multiRequest(`/api/orgs/${DEFAULT_ORGANISATION_ID}/ai-router`, { headers: { Authorization: outsiderAuth } })).status,
+    (await multiRequest(`/api/orgs/${DEFAULT_ORGANISATION_ID}/ai-router`, { headers: { Authorization: outsiderAuth } }))
+      .status,
   ).toBe(404);
 
   // 3. Initial GET returns unconfigured / not set
@@ -281,14 +275,9 @@ export async function verifyRouterSettingsCrudAndSecurity(input: {
   }
   expect(rawRecord.encryptedApiToken).not.toContain(ROUTER_SECRET_TOKEN);
   expect(
-    await decryptT3Token(
-      { ciphertext: rawRecord.encryptedApiToken, iv: rawRecord.tokenIv },
-      TEST_T3_ENCRYPTION_KEY,
-    ),
+    await decryptT3Token({ ciphertext: rawRecord.encryptedApiToken, iv: rawRecord.tokenIv }, TEST_T3_ENCRYPTION_KEY),
   ).toBe(ROUTER_SECRET_TOKEN);
-  expect(
-    await new T3D1Store(env.DB, "01a10000-0000-7000-8000-000000000099").getAiRouterSettings(),
-  ).toBeUndefined();
+  expect(await new T3D1Store(env.DB, "01a10000-0000-7000-8000-000000000099").getAiRouterSettings()).toBeUndefined();
 
   // 6. POST /api/orgs/:id/ai-router/test sends a tiny request using stored encrypted token
   routerCalls.length = 0;

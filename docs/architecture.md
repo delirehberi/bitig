@@ -113,6 +113,7 @@ export interface StorageProvider {
 ```
 
 Every adapter (`InMemoryStorage`, `MarkdownStorage`, `D1Storage`, `ApiStorage`) is verified against `@bitig/core/testing` (`packages/core/src/testing/contract/`), ensuring:
+
 - Standardized `NotFoundError` and `ValidationError` semantics.
 - Identical canonical sorting (`compareProjects`, `compareTasks`, `compareComments`, `compareAttachments`, `compareWebhooks`).
 - Strict signal cancellation (`AbortSignalLike`) support.
@@ -158,11 +159,12 @@ Generated from `packages/mcp-tools` (`node scripts/generate-mcp-docs.mjs`):
 A checkpoint is one step of a task's sequential execution state, so an agent can resume after an interruption. Over REST the routes are `GET /api/tasks/:id/checkpoints` and `PUT /api/tasks/:id/checkpoints/:step`.
 
 Guarantees (enforced by the shared contract suite and the MCP/REST tests):
+
 - **One checkpoint per `(taskId, stepIndex)`.** Saving a step again overwrites it but keeps its `id` and `createdAt`. Concurrent saves of the same step are last-write-wins; there is no merge.
 - **Order is by `stepIndex`.** "Latest" means the highest step index, not the most recently saved one, so re-saving an old step never makes it the resume point.
 - **Strict, bounded input.** Unknown fields are rejected; `stepIndex` is a non-negative safe integer; summary is at most 500 characters, next-step instructions 4,000, lists 20 items, metadata values 500 characters. An oversize or malformed save changes nothing.
 - **Saving never moves a gate.** A checkpoint does not change status, `pendingApproval`, `needsHuman` or `dependsOn`, and `update_task`/`complete_task` still refuse gated moves.
-- **`resume_from_checkpoint` is bounded and live.** It returns the task goal (truncated to 4,000 characters, with a flag), the checklist, the gates computed from the task's *current* state (never from the snapshot), at most the 10 most recent earlier steps as one-line summaries (plus the count omitted) and the selected checkpoint. The gates are information for the agent: it must not start work while `pendingApproval` is set or a dependency is unfinished.
+- **`resume_from_checkpoint` is bounded and live.** It returns the task goal (truncated to 4,000 characters, with a flag), the checklist, the gates computed from the task's _current_ state (never from the snapshot), at most the 10 most recent earlier steps as one-line summaries (plus the count omitted) and the selected checkpoint. The gates are information for the agent: it must not start work while `pendingApproval` is set or a dependency is unfinished.
 - **Lifecycle.** Checkpoints stay with their task when it moves to another project, and are deleted with the task or its project. A missing task reads as an empty list; saving to one is `not_found`.
 - **Backups.** `ProjectBundle.checkpoints` is optional; bundles made before checkpoints import as before.
 
@@ -175,9 +177,10 @@ Storage: Markdown keeps `<projectId>/<taskId>.checkpoints/<checkpointId>.json`; 
 Bitig (Turkic for "record/document") is a flexible, edge-ready task and project manager for humans and AI coding agents. Every task belongs to a project. Core logic and UI are separated from storage by the `StorageProvider` interface.
 
 ### Storage modes
+
 1. **Local (Markdown as DB):** offline, no network, single-user. Projects are directories; tasks are `.md` files (YAML frontmatter + body). Node `fs` for CLI/desktop; File System Access API in the browser (Chromium only).
 2. **Cloudflare (Hono + D1 + R2 + Durable Objects + Cloudflare Email Sending):** multi-user and multi-organisation relational storage via Drizzle ORM. Organisations own projects, tasks, comments, checkpoints, attachments, webhooks, feedback forms, T3 host connections, and work queues with `owner`, `editor`, and `viewer` roles. Users register at `/register` and sign in at `/login` with 6-digit one-time email codes sent via Cloudflare Email Sending (`send_email` binding `EMAIL` with `MAIL_FROM`, or optional `RESEND_API_KEY`) or Nostr NIP-07 keys. Live WebSocket push updates (`/api/realtime`) are scoped per organisation by the `RealtimeHub` Durable Object. Public feedback forms (`/f/:slug` and `/embed.js`, optionally protected by Cloudflare Turnstile) create triage tasks directly in the target project.
-MCP is available over STDIO (local CLI) and Streamable HTTP (Cloudflare, authenticated via per-user `btg_...` access tokens, managed MCP tokens, or legacy MCP tokens). The deployed web UI uses `ApiStorage` with `X-Bitig-Org` organisation scoping.
+   MCP is available over STDIO (local CLI) and Streamable HTTP (Cloudflare, authenticated via per-user `btg_...` access tokens, managed MCP tokens, or legacy MCP tokens). The deployed web UI uses `ApiStorage` with `X-Bitig-Org` organisation scoping.
 
 ---
 
@@ -219,13 +222,13 @@ stop text ─► classifyRunStop ─► provider_health ─► pickAvailableMode
 
 ### What each stop class does
 
-| Class | Action |
-| --- | --- |
-| `usage_limit` | Marks the provider `limited` until the reset time named in the text, or for **5 hours** when none is named. Moves the run. |
-| `transient` | First failure: after about **30 seconds**, sends a continue message to the **same** provider, once. Second failure in a row: marks the provider `degraded` for **15 minutes** and moves the run. |
-| `credit` | No failover; sets `needsHuman` on the task. |
-| `provider_sign_in` | No failover; the normal stop handling applies until the provider is signed in again. A sign-in error at launch pauses the work queue. |
-| anything else | No failover; the normal stop handling applies, including "Retry on next level up", which is not offered for `usage_limit` or `transient` stops. |
+| Class              | Action                                                                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `usage_limit`      | Marks the provider `limited` until the reset time named in the text, or for **5 hours** when none is named. Moves the run.                                                                       |
+| `transient`        | First failure: after about **30 seconds**, sends a continue message to the **same** provider, once. Second failure in a row: marks the provider `degraded` for **15 minutes** and moves the run. |
+| `credit`           | No failover; sets `needsHuman` on the task.                                                                                                                                                      |
+| `provider_sign_in` | No failover; the normal stop handling applies until the provider is signed in again. A sign-in error at launch pauses the work queue.                                                            |
+| anything else      | No failover; the normal stop handling applies, including "Retry on next level up", which is not offered for `usage_limit` or `transient` stops.                                                  |
 
 A new checkpoint or head commit counts as progress: the same-provider retry becomes available again and the loop guard resets. After **3** failovers caused by temporary errors without progress, the next one sets `needsHuman` instead. Failover only acts while the task is `in_progress` and not waiting on a person.
 
@@ -272,4 +275,3 @@ See `docs/security.md` for details.
 ## 10. Roadmap
 
 The roadmap (phases P0–P7) and all follow-up work are tracked as tasks in Bitig itself, labeled `roadmap` and by phase (`P0`…`P7`), not in Markdown files.
-

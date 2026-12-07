@@ -216,11 +216,7 @@ export interface ProjectCoreFieldsProps {
 export function ProjectCoreFields(props: ProjectCoreFieldsProps) {
   return (
     <>
-      <ProjectNameField
-        name={props.name}
-        isSubmitting={props.isSubmitting}
-        onNameChange={props.onNameChange}
-      />
+      <ProjectNameField name={props.name} isSubmitting={props.isSubmitting} onNameChange={props.onNameChange} />
       <ProjectKeyField
         name={props.name}
         projectKey={props.projectKey}
@@ -229,11 +225,7 @@ export function ProjectCoreFields(props: ProjectCoreFieldsProps) {
         isSubmitting={props.isSubmitting}
         onKeyChange={props.onKeyChange}
       />
-      <ProjectKindField
-        kind={props.kind}
-        isSubmitting={props.isSubmitting}
-        onKindChange={props.onKindChange}
-      />
+      <ProjectKindField kind={props.kind} isSubmitting={props.isSubmitting} onKindChange={props.onKindChange} />
       <ProjectNotificationField
         runNotificationLevel={props.runNotificationLevel}
         isSubmitting={props.isSubmitting}

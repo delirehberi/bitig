@@ -32,14 +32,14 @@ describe("StartT3ThreadInputSchema & parseT3RunCommentCommand (BIT-166)", () => 
       model: "claude-opus-4-7",
       workspaceStrategy: "worktree",
     });
-    expect(
-      parseT3RunCommentCommand("/t3 run model=prov-claude::claude-opus-4-7 root scope=approval-required"),
-    ).toEqual({
-      providerInstanceId: "prov-claude",
-      model: "claude-opus-4-7",
-      workspaceStrategy: "root",
-      runtimeMode: "approval-required",
-    });
+    expect(parseT3RunCommentCommand("/t3 run model=prov-claude::claude-opus-4-7 root scope=approval-required")).toEqual(
+      {
+        providerInstanceId: "prov-claude",
+        model: "claude-opus-4-7",
+        workspaceStrategy: "root",
+        runtimeMode: "approval-required",
+      },
+    );
     expect(
       parseT3RunCommentCommand(
         "/t3 run --provider=prov-codex --model=gpt-6-sol --workspace=worktree --mode=auto-accept-edits",

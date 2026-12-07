@@ -16,4 +16,3 @@ export function clipPlanningText(text: string, maxChars: number): string {
   if (maxChars <= ELLIPSIS.length) return ELLIPSIS.slice(0, maxChars);
   return `${text.slice(0, maxChars - ELLIPSIS.length).trimEnd()}${ELLIPSIS}`;
 }
-

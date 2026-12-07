@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { FEEDBACK_SPAM_SCORE_HIGH_THRESHOLD, countFeedbackLinks, evaluateFeedbackSpam, isHighSpamScore, spamScore } from "./feedback";
+import {
+  FEEDBACK_SPAM_SCORE_HIGH_THRESHOLD,
+  countFeedbackLinks,
+  evaluateFeedbackSpam,
+  isHighSpamScore,
+  spamScore,
+} from "./feedback";
 
 describe("spamScore heuristics", () => {
   it("scores clean feedback low", () => {

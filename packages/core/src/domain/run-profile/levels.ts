@@ -118,4 +118,3 @@ export function parseRunLevel(input: unknown, context = "runLevel"): RunLevel {
 export function parseRunLevelMap(input: unknown, context = "runLevelMap"): RunLevel[] {
   return sortRunLevels(parseOrThrow(RunLevelMapSchema, input, context));
 }
-

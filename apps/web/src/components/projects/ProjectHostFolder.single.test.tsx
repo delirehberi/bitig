@@ -1,18 +1,8 @@
-import type {
-  CreateProjectInput,
-  Project,
-  T3ConnectionStatus,
-  T3ProjectMapping,
-} from "@bitig/core";
+import type { CreateProjectInput, Project, T3ConnectionStatus, T3ProjectMapping } from "@bitig/core";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  T3ApiError,
-  fetchT3Connection,
-  registerT3HostFolder,
-  unregisterT3HostFolder,
-} from "../../services/t3";
+import { T3ApiError, fetchT3Connection, registerT3HostFolder, unregisterT3HostFolder } from "../../services/t3";
 import { ProjectHostFolder } from "./ProjectHostFolder";
 import { ProjectModal } from "./ProjectModal";
 import { ProjectsView } from "./ProjectsView";
@@ -65,11 +55,7 @@ describe("ProjectHostFolder (BIT-148)", () => {
     await user.click(screen.getByRole("button", { name: "/var/www/website-redesign" }));
     await user.click(screen.getByRole("button", { name: "Register" }));
 
-    expect(registerT3HostFolder).toHaveBeenCalledWith(
-      PROJECT.id,
-      "/var/www/website-redesign",
-      expect.any(AbortSignal),
-    );
+    expect(registerT3HostFolder).toHaveBeenCalledWith(PROJECT.id, "/var/www/website-redesign", expect.any(AbortSignal));
     expect(onMappingChange).toHaveBeenCalledWith(MAPPING);
     expect(await screen.findByRole("status")).toHaveTextContent("Registered /var/www/website-redesign in T3.");
   });
@@ -88,7 +74,10 @@ describe("ProjectHostFolder (BIT-148)", () => {
   it("shows the server's actionable error", async () => {
     const user = userEvent.setup();
     vi.mocked(registerT3HostFolder).mockRejectedValue(
-      new T3ApiError(422, "T3 could not register /var/www/x: does not exist. Check that the folder exists on the host."),
+      new T3ApiError(
+        422,
+        "T3 could not register /var/www/x: does not exist. Check that the folder exists on the host.",
+      ),
     );
     render(<ProjectHostFolder project={PROJECT} mapping={undefined} onMappingChange={vi.fn()} />);
 

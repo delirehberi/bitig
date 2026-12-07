@@ -12,12 +12,7 @@ import {
 import { feedbackEntries, type FeedbackEntryRecord } from "../schema";
 import { compareFeedbackEntries, resolveNowMs } from "./helpers";
 import { recordToFeedbackEntry } from "./mappers";
-import type {
-  FeedbackDb,
-  FeedbackDuplicateEntryInput,
-  FeedbackEntryListFilter,
-  FeedbackStoreContext,
-} from "./types";
+import type { FeedbackDb, FeedbackDuplicateEntryInput, FeedbackEntryListFilter, FeedbackStoreContext } from "./types";
 
 function toEntryOrNull(row: FeedbackEntryRecord | undefined): FeedbackEntry | null {
   return row ? cloneFeedbackEntry(recordToFeedbackEntry(row)) : null;
@@ -73,29 +68,18 @@ export async function getEntryByTaskId(
   return toEntryOrNull(row);
 }
 
-function entryFilterConditions(
-  orgId: string,
-  filter: FeedbackEntryListFilter | undefined,
-): SQL[] {
+function entryFilterConditions(orgId: string, filter: FeedbackEntryListFilter | undefined): SQL[] {
   const conditions = [eq(feedbackEntries.orgId, orgId)];
   if (filter?.formId !== undefined) {
     const validFormId = parseOrThrow(IdSchema, filter.formId, "listFeedbackEntries formId");
     conditions.push(eq(feedbackEntries.formId, validFormId));
   }
   if (filter?.projectId !== undefined) {
-    const validProjectId = parseOrThrow(
-      IdSchema,
-      filter.projectId,
-      "listFeedbackEntries projectId",
-    );
+    const validProjectId = parseOrThrow(IdSchema, filter.projectId, "listFeedbackEntries projectId");
     conditions.push(eq(feedbackEntries.projectId, validProjectId));
   }
   if (filter?.outcome !== undefined) {
-    const validOutcome = parseOrThrow(
-      FeedbackEntryOutcomeSchema,
-      filter.outcome,
-      "listFeedbackEntries outcome",
-    );
+    const validOutcome = parseOrThrow(FeedbackEntryOutcomeSchema, filter.outcome, "listFeedbackEntries outcome");
     conditions.push(eq(feedbackEntries.outcome, validOutcome));
   }
   return conditions;
@@ -114,10 +98,7 @@ export async function listEntries(
     .where(and(...conditions))
     .all();
   throwIfAborted(opts?.signal);
-  return rows
-    .map(recordToFeedbackEntry)
-    .sort(compareFeedbackEntries)
-    .map(cloneFeedbackEntry);
+  return rows.map(recordToFeedbackEntry).sort(compareFeedbackEntries).map(cloneFeedbackEntry);
 }
 
 export async function getPendingCount(
@@ -165,13 +146,8 @@ export async function getPendingCountsByFormIds(
   if (formIds?.length === 0) {
     return new Map();
   }
-  const validFormIds = formIds?.map((id) =>
-    parseOrThrow(IdSchema, id, "getPendingCountsByFormIds"),
-  );
-  const conditions = [
-    eq(feedbackEntries.orgId, ctx.orgId),
-    eq(feedbackEntries.outcome, "pending"),
-  ];
+  const validFormIds = formIds?.map((id) => parseOrThrow(IdSchema, id, "getPendingCountsByFormIds"));
+  const conditions = [eq(feedbackEntries.orgId, ctx.orgId), eq(feedbackEntries.outcome, "pending")];
   if (validFormIds !== undefined) {
     conditions.push(inArray(feedbackEntries.formId, validFormIds));
   }
@@ -205,11 +181,7 @@ export async function findDuplicateEntry(
     gte(feedbackEntries.createdAt, cutoffMs),
   ];
   if (input.formId !== undefined) {
-    const validFormId = parseOrThrow(
-      IdSchema,
-      input.formId,
-      "findDuplicateFeedbackEntry formId",
-    );
+    const validFormId = parseOrThrow(IdSchema, input.formId, "findDuplicateFeedbackEntry formId");
     conditions.push(eq(feedbackEntries.formId, validFormId));
   }
   const row = await ctx.db

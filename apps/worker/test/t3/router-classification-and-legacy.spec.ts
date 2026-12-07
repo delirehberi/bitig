@@ -30,20 +30,30 @@ describe("AI router classification and legacy hierarchy (#BIT-151)", () => {
         label: "Nano",
         description: "Tiny",
         order: 0,
-        selection: { providerInstanceId: "prov-codex", model: "gpt-6-sol", options: [{ id: "reasoningEffort", value: "low" }] },
+        selection: {
+          providerInstanceId: "prov-codex",
+          model: "gpt-6-sol",
+          options: [{ id: "reasoningEffort", value: "low" }],
+        },
       },
       {
         key: "architect",
         label: "Architect",
         description: "Hard",
         order: 1,
-        selection: { providerInstanceId: "prov-claude", model: "claude-opus-4-7", options: [{ id: "effort", value: "high" }] },
+        selection: {
+          providerInstanceId: "prov-claude",
+          model: "claude-opus-4-7",
+          options: [{ id: "effort", value: "high" }],
+        },
       },
     ];
     const context = { levels };
     const task = { title: "Classify failures" };
-    const respondWith = (body: unknown, status = 200): typeof fetch => () =>
-      Promise.resolve(new Response(typeof body === "string" ? body : JSON.stringify(body), { status }));
+    const respondWith =
+      (body: unknown, status = 200): typeof fetch =>
+      () =>
+        Promise.resolve(new Response(typeof body === "string" ? body : JSON.stringify(body), { status }));
     const routerWith = (
       fetchFn: typeof fetch,
       overrides: { baseUrl?: string; apiToken?: string; enabled?: boolean; model?: string; timeoutMs?: number } = {},
@@ -100,13 +110,16 @@ describe("AI router classification and legacy hierarchy (#BIT-151)", () => {
     ).toEqual({ ok: false, failure: { reason: "timeout" } });
     const cancelled = new AbortController();
     cancelled.abort();
-    expect(await routerWith(respondWith(validPayload)).suggest(task, { ...context, signal: cancelled.signal })).toEqual({
+    expect(await routerWith(respondWith(validPayload)).suggest(task, { ...context, signal: cancelled.signal })).toEqual(
+      {
+        ok: false,
+        failure: { reason: "aborted" },
+      },
+    );
+    expect(await routerWith(() => Promise.reject(new TypeError("fetch failed"))).suggest(task, context)).toEqual({
       ok: false,
-      failure: { reason: "aborted" },
+      failure: { reason: "network_error" },
     });
-    expect(
-      await routerWith(() => Promise.reject(new TypeError("fetch failed"))).suggest(task, context),
-    ).toEqual({ ok: false, failure: { reason: "network_error" } });
     expect(await routerWith(respondWith("<html>not json</html>")).suggest(task, context)).toEqual({
       ok: false,
       failure: { reason: "bad_response_shape" },

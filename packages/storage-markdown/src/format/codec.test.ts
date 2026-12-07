@@ -50,14 +50,9 @@ function decodeError(fn: () => unknown): StorageError {
 describe("project codec", () => {
   it("writes fields in a stable order without the id", () => {
     expect(encodeProject(project)).toBe(
-      [
-        "name: Website",
-        "description: Redesign",
-        "kind: paid",
-        `createdAt: "${NOW}"`,
-        `updatedAt: "${NOW}"`,
-        "",
-      ].join("\n"),
+      ["name: Website", "description: Redesign", "kind: paid", `createdAt: "${NOW}"`, `updatedAt: "${NOW}"`, ""].join(
+        "\n",
+      ),
     );
   });
 
@@ -152,4 +147,3 @@ describe("task codec", () => {
     expect(decodeError(() => decodeTask(PROJECT_ID, TASK_ID, "just text\n", LOCATION)).reason).toBe("corrupt");
   });
 });
-

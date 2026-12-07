@@ -10,17 +10,10 @@ import type { Context } from "hono";
 import type { AppEnv } from "../../index";
 import { publishRealtimeEvent, withRealtimeBroadcast } from "../../realtime";
 import { runFeedbackAbuseChecks } from "./abuse";
-import {
-  GENERIC_FEEDBACK_SUBMISSION_ERROR,
-  HTTP_BAD_REQUEST,
-} from "./constants";
+import { GENERIC_FEEDBACK_SUBMISSION_ERROR, HTTP_BAD_REQUEST } from "./constants";
 import { computeFeedbackBodyHash } from "./crypto";
 import { parsePublicSubmissionBody } from "./payload";
-import {
-  respondPublicNotFound,
-  respondPublicSubmissionRejected,
-  respondPublicThankYou,
-} from "./public-responses";
+import { respondPublicNotFound, respondPublicSubmissionRejected, respondPublicThankYou } from "./public-responses";
 import {
   buildSubmissionState,
   loadPublicForm,
@@ -40,26 +33,17 @@ function resolveSubmissionStorage(c: Context<AppEnv>, orgId: string): StoragePro
   if (c.get("customStorageFactory")) {
     return c.get("storage");
   }
-  return withRealtimeBroadcast(
-    new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }),
-    (event) => publishRealtimeEvent(c.env, event, orgId),
+  return withRealtimeBroadcast(new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }), (event) =>
+    publishRealtimeEvent(c.env, event, orgId),
   );
 }
 
-function buildEntryDetails(
-  c: Context<AppEnv>,
-  submission: FeedbackSubmission,
-  hashes: SubmissionHashes,
-) {
+function buildEntryDetails(c: Context<AppEnv>, submission: FeedbackSubmission, hashes: SubmissionHashes) {
   const userAgent = c.req.header("user-agent")?.trim();
   return {
     ...(submission.category !== undefined ? { category: submission.category } : {}),
-    ...(submission.submitterEmail !== undefined
-      ? { submitterEmail: submission.submitterEmail }
-      : {}),
-    ...(submission.submitterName !== undefined
-      ? { submitterName: submission.submitterName }
-      : {}),
+    ...(submission.submitterEmail !== undefined ? { submitterEmail: submission.submitterEmail } : {}),
+    ...(submission.submitterName !== undefined ? { submitterName: submission.submitterName } : {}),
     ...(submission.pageUrl !== undefined ? { pageUrl: submission.pageUrl } : {}),
     ipHash: hashes.ipHash,
     bodyHash: hashes.bodyHash,
@@ -169,20 +153,14 @@ async function processValidatedSubmission(
 }
 
 /** `POST /f/:publicId` — the public feedback submission pipeline. */
-export async function handlePublicSubmission(
-  c: Context<AppEnv>,
-  rawPublicId: string,
-): Promise<Response> {
+export async function handlePublicSubmission(c: Context<AppEnv>, rawPublicId: string): Promise<Response> {
   const loaded = await loadPublicForm(c, rawPublicId);
   if (!loaded) {
     return respondPublicNotFound(c);
   }
   const parsedBody = await parsePublicSubmissionBody(c);
   if (!parsedBody.ok) {
-    return c.json(
-      { error: "submission_rejected", message: GENERIC_FEEDBACK_SUBMISSION_ERROR },
-      HTTP_BAD_REQUEST,
-    );
+    return c.json({ error: "submission_rejected", message: GENERIC_FEEDBACK_SUBMISSION_ERROR }, HTTP_BAD_REQUEST);
   }
   const state = buildSubmissionState(c, loaded, parsedBody);
   const cheapChecks = await runCheapSubmissionChecks(state);

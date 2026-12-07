@@ -68,7 +68,9 @@ export async function applyDecisions(
 
   // Tasks left pending approval are not queued, so they must not shape lanes or waves.
   const unapproved = new Set(
-    preview.rows.filter((row) => row.classification === "needs_approval" && !ticked.has(row.code)).map((row) => row.code),
+    preview.rows
+      .filter((row) => row.classification === "needs_approval" && !ticked.has(row.code))
+      .map((row) => row.code),
   );
   return { approved, finalCodes: requested.items.map(itemCode).filter((code) => !unapproved.has(code)) };
 }

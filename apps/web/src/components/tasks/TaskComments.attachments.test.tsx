@@ -28,7 +28,12 @@ describe("TaskComposer — run controls on a live T3 run (BIT-287)", () => {
     const addComment = vi.fn();
     const run = makeRun(task.id, "working");
     render(
-      <TaskComposer taskId={task.id} storage={storage} addComment={addComment} t3={{ run, capabilities: CAPABILITIES }} />,
+      <TaskComposer
+        taskId={task.id}
+        storage={storage}
+        addComment={addComment}
+        t3={{ run, capabilities: CAPABILITIES }}
+      />,
     );
 
     const toggle = screen.getByRole("button", { name: "Steer mode" });
@@ -140,7 +145,9 @@ describe("TaskComments & TaskComposer — clipboard paste isolation (BIT-170)", 
 
   it("supports picker, drag-and-drop, and clipboard image paste in TaskComposer", async () => {
     const user = userEvent.setup();
-    const addComment = vi.fn().mockImplementation(async (body: string) => storage.addComment({ taskId: task.id, body }));
+    const addComment = vi
+      .fn()
+      .mockImplementation(async (body: string) => storage.addComment({ taskId: task.id, body }));
     render(<TaskComposer taskId={task.id} storage={storage} addComment={addComment} />);
 
     const sendBtn = screen.getByRole("button", { name: "Send" });

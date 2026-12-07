@@ -27,4 +27,3 @@ export const backupRouter = new Hono<AppEnv>()
       return c.body(null, HTTP_NO_CONTENT);
     },
   );
-

@@ -52,11 +52,17 @@ export function registerCheckpointsContract(ctx: ContractContext): void {
       const task = await createTask();
       const saved = await ctx.storage.saveCheckpoint(input(task.id, 0), { actor: "claude" });
       expect(saved.createdBy).toBe("claude");
-      const overwritten = await ctx.storage.saveCheckpoint({ ...input(task.id, 0), status: "FAILED" }, { actor: "codex" });
+      const overwritten = await ctx.storage.saveCheckpoint(
+        { ...input(task.id, 0), status: "FAILED" },
+        { actor: "codex" },
+      );
       expect(overwritten.createdBy).toBe("claude");
       expect(await ctx.storage.getCheckpoints(task.id)).toEqual([overwritten]);
       expect((await ctx.storage.saveCheckpoint(input(task.id, 1))).createdBy).toBeUndefined();
-      const backfilled = await ctx.storage.saveCheckpoint({ ...input(task.id, 1), status: "COMPLETED" }, { actor: "codex" });
+      const backfilled = await ctx.storage.saveCheckpoint(
+        { ...input(task.id, 1), status: "COMPLETED" },
+        { actor: "codex" },
+      );
       expect(backfilled.createdBy).toBe("codex");
       expect(await ctx.storage.getCheckpoints(task.id)).toEqual([overwritten, backfilled]);
     });
@@ -64,8 +70,12 @@ export function registerCheckpointsContract(ctx: ContractContext): void {
     it("rejects invalid input and unknown tasks", async () => {
       const task = await createTask();
       await expect(ctx.storage.saveCheckpoint({ ...input(task.id, -1) })).rejects.toBeInstanceOf(ValidationError);
-      await expect(ctx.storage.saveCheckpoint({ ...input(task.id, 0), status: "done" } as never)).rejects.toBeInstanceOf(ValidationError);
-      await expect(ctx.storage.saveCheckpoint({ ...input(task.id, 0), extra: true } as never)).rejects.toBeInstanceOf(ValidationError);
+      await expect(
+        ctx.storage.saveCheckpoint({ ...input(task.id, 0), status: "done" } as never),
+      ).rejects.toBeInstanceOf(ValidationError);
+      await expect(ctx.storage.saveCheckpoint({ ...input(task.id, 0), extra: true } as never)).rejects.toBeInstanceOf(
+        ValidationError,
+      );
       await expect(ctx.storage.saveCheckpoint(input(UNKNOWN_ID, 0))).rejects.toBeInstanceOf(NotFoundError);
       expect(await ctx.storage.getCheckpoints(task.id)).toEqual([]);
     });

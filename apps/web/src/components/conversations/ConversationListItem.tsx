@@ -32,7 +32,9 @@ function ConversationRenameForm(props: ConversationRenameFormProps) {
         maxLength={PROJECT_T3_THREAD_TITLE_MAX}
         disabled={props.isBusy}
         autoFocus
-        onChange={(event) => { props.onChange(event.target.value); }}
+        onChange={(event) => {
+          props.onChange(event.target.value);
+        }}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -143,7 +145,11 @@ function ConversationRowActions(props: ConversationRowActionsProps) {
         onClick={props.onToggleArchive}
         className="inline-flex items-center justify-center rounded-sm p-1 text-ink-3 transition-colors hover:bg-paper-2 hover:text-ink disabled:opacity-50"
       >
-        {isArchived ? <ArchiveRestore size={ACTION_ICON_SIZE} aria-hidden="true" /> : <Archive size={ACTION_ICON_SIZE} aria-hidden="true" />}
+        {isArchived ? (
+          <ArchiveRestore size={ACTION_ICON_SIZE} aria-hidden="true" />
+        ) : (
+          <Archive size={ACTION_ICON_SIZE} aria-hidden="true" />
+        )}
       </button>
     </div>
   );

@@ -160,7 +160,23 @@ function useWorkQueueRequests() {
     }
   }
 
-  return { plan, setPlan, busy, setBusy, error, setError, notice, setNotice, approvals, setApprovals, drafts, setDrafts, startRequest: req.start, clearPlanState, runPlan };
+  return {
+    plan,
+    setPlan,
+    busy,
+    setBusy,
+    error,
+    setError,
+    notice,
+    setNotice,
+    approvals,
+    setApprovals,
+    drafts,
+    setDrafts,
+    startRequest: req.start,
+    clearPlanState,
+    runPlan,
+  };
 }
 
 function createDraftAndApprovalHandlers(
@@ -243,20 +259,35 @@ export function useWorkQueuePromptController(options: WorkQueuePromptControllerO
   const currentCodes = (): string[] => (state.plan ? state.plan.parse.items.map((item) => item.code) : []);
 
   return {
-    prompt, setPrompt, plan: state.plan, busy: state.busy, error: state.error,
-    notice: state.notice, approvals: state.approvals, drafts: state.drafts, capabilities,
+    prompt,
+    setPrompt,
+    plan: state.plan,
+    busy: state.busy,
+    error: state.error,
+    notice: state.notice,
+    approvals: state.approvals,
+    drafts: state.drafts,
+    capabilities,
     planPrompt: (text: string) => {
       if (text.trim().length > 0 && state.busy === "idle") void state.runPlan({ prompt: text.trim() });
     },
-    removeCode: (code: string) => { planCodes(currentCodes().filter((candidate) => candidate !== code)); },
+    removeCode: (code: string) => {
+      planCodes(currentCodes().filter((candidate) => candidate !== code));
+    },
     pickSuggestion: (unknownKey: string, suggestion: string) => {
       const next = replacePromptKey(prompt, unknownKey, suggestion);
       setPrompt(next);
       if (next.trim().length > 0) void state.runPlan({ prompt: next.trim() });
     },
-    replaceRowCode: (from: string, to: string) => { planCodes(replaceCode(currentCodes(), from, to)); },
-    addRowCodes: (codes: readonly string[]) => { planCodes(addCodes(currentCodes(), codes)); },
+    replaceRowCode: (from: string, to: string) => {
+      planCodes(replaceCode(currentCodes(), from, to));
+    },
+    addRowCodes: (codes: readonly string[]) => {
+      planCodes(addCodes(currentCodes(), codes));
+    },
     ...createDraftAndApprovalHandlers(state.plan, state.setApprovals, state.setDrafts),
-    confirm: () => { void confirm(); },
+    confirm: () => {
+      void confirm();
+    },
   };
 }

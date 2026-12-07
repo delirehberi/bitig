@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseWorkQueuePromptWithFallback } from "../src/work-queue/parse-fallback";
-import { API_TOKEN, BASE_URL, MODEL, PROJECTS, READY_CONFIG, READY, jsonResponse, runWrapper, stubFetch } from "./helpers/work-queue-parse";
+import {
+  API_TOKEN,
+  BASE_URL,
+  MODEL,
+  PROJECTS,
+  READY_CONFIG,
+  READY,
+  jsonResponse,
+  runWrapper,
+  stubFetch,
+} from "./helpers/work-queue-parse";
 
 describe("parseWorkQueuePromptWithFallback", () => {
   it("preserves deterministic exclusions against model suggestions", async () => {
@@ -16,9 +26,7 @@ describe("parseWorkQueuePromptWithFallback", () => {
   });
 
   it("merges validated model codes and ranges after the deterministic result", async () => {
-    const fetchFn = stubFetch(() =>
-      runWrapper({ codes: ["BIT-7"], ranges: [{ key: "BIT", from: 20, to: 22 }] }),
-    );
+    const fetchFn = stubFetch(() => runWrapper({ codes: ["BIT-7"], ranges: [{ key: "BIT", from: 20, to: 22 }] }));
 
     const result = await parseWorkQueuePromptWithFallback({
       text: "the bitig ones, plus BIT-1",
@@ -104,9 +112,7 @@ describe("parseWorkQueuePromptWithFallback", () => {
 
     expect(result.fallback).toBe("failed");
     expect(result.items.map((item) => `${item.key}-${String(item.number)}`)).toEqual(["BIT-1"]);
-    expect(result.warnings).toContain(
-      "AI parse fallback failed (invalid_json); showing the deterministic result.",
-    );
+    expect(result.warnings).toContain("AI parse fallback failed (invalid_json); showing the deterministic result.");
   });
 
   it("returns the deterministic result when the model content is not valid JSON", async () => {
@@ -120,9 +126,7 @@ describe("parseWorkQueuePromptWithFallback", () => {
     });
 
     expect(result.fallback).toBe("failed");
-    expect(result.warnings.at(-1)).toBe(
-      "AI parse fallback failed (invalid_json); showing the deterministic result.",
-    );
+    expect(result.warnings.at(-1)).toBe("AI parse fallback failed (invalid_json); showing the deterministic result.");
   });
 
   it("rejects a payload that does not match the response schema", async () => {
@@ -137,9 +141,7 @@ describe("parseWorkQueuePromptWithFallback", () => {
 
     expect(result.fallback).toBe("failed");
     expect(result.items.map((item) => `${item.key}-${String(item.number)}`)).toEqual(["BIT-1"]);
-    expect(result.warnings.at(-1)).toBe(
-      "AI parse fallback failed (invalid_shape); showing the deterministic result.",
-    );
+    expect(result.warnings.at(-1)).toBe("AI parse fallback failed (invalid_shape); showing the deterministic result.");
   });
 
   it("rejects a code that does not match the strict code format", async () => {

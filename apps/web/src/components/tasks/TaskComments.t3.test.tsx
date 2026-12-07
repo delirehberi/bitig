@@ -27,7 +27,11 @@ describe("TaskComments — model picker visibility and default (BIT-119)", () =>
     expect(screen.queryByLabelText("Reply with model")).not.toBeInTheDocument();
 
     rerender(
-      <TaskComments storage={storage} taskId={task.id} t3={{ run: makeRun(task.id, "offline"), capabilities: CAPABILITIES }} />,
+      <TaskComments
+        storage={storage}
+        taskId={task.id}
+        t3={{ run: makeRun(task.id, "offline"), capabilities: CAPABILITIES }}
+      />,
     );
     expect(screen.queryByLabelText("Reply with model")).not.toBeInTheDocument();
 
@@ -93,7 +97,11 @@ describe("TaskComments — model switching and option encoding (BIT-119)", () =>
 
     expect(replyToTaskT3Run).toHaveBeenCalledWith(task.id, {
       body: "Continue on Codex",
-      modelSelection: { providerInstanceId: "codex", model: "gpt-6-sol", options: [{ id: "reasoningEffort", value: "high" }] },
+      modelSelection: {
+        providerInstanceId: "codex",
+        model: "gpt-6-sol",
+        options: [{ id: "reasoningEffort", value: "high" }],
+      },
     });
     expect(await screen.findByText("Continue on Codex")).toBeInTheDocument();
     expect(screen.getByText(/Model switched from claude-opus-5-5 to gpt-6-sol/)).toBeInTheDocument();
@@ -106,7 +114,11 @@ describe("TaskComments — option encoding and fresh session (BIT-119, BIT-165)"
   it("encodes boolean options and starts each option at its default", async () => {
     const user = userEvent.setup();
     render(
-      <TaskComments storage={storage} taskId={task.id} t3={{ run: makeRun(task.id, "finished"), capabilities: CAPABILITIES }} />,
+      <TaskComments
+        storage={storage}
+        taskId={task.id}
+        t3={{ run: makeRun(task.id, "finished"), capabilities: CAPABILITIES }}
+      />,
     );
     expect(await screen.findByText("No comments yet")).toBeInTheDocument();
 
@@ -136,7 +148,11 @@ describe("TaskComments — option encoding and fresh session (BIT-119, BIT-165)"
 
   it("disables the picker and fresh session toggle while the thread is mid-turn", async () => {
     render(
-      <TaskComments storage={storage} taskId={task.id} t3={{ run: makeRun(task.id, "working"), capabilities: CAPABILITIES }} />,
+      <TaskComments
+        storage={storage}
+        taskId={task.id}
+        t3={{ run: makeRun(task.id, "working"), capabilities: CAPABILITIES }}
+      />,
     );
     expect(await screen.findByText("No comments yet")).toBeInTheDocument();
     expect(screen.getByLabelText("Reply with model")).toBeDisabled();

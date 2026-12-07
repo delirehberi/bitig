@@ -24,7 +24,12 @@ export { RunOrchestrationApiError, isRecord, orgPath, request, type ApiIssue };
  * (#BIT-186), the organisation AI router (#BIT-187), project run settings, and task run profiles.
  */
 
-function callOrg<T>(orgIdOrSlug: string, suffix: string, options: Omit<RequestOptions, "withActiveOrg">, guard: Guard<T>): Promise<T> {
+function callOrg<T>(
+  orgIdOrSlug: string,
+  suffix: string,
+  options: Omit<RequestOptions, "withActiveOrg">,
+  guard: Guard<T>,
+): Promise<T> {
   return request(orgPath(orgIdOrSlug, suffix), { ...options, withActiveOrg: false }, guard);
 }
 
@@ -78,7 +83,12 @@ export function fetchRunLevels(orgIdOrSlug: string, signal?: AbortSignal): Promi
 }
 
 export function saveRunLevels(orgIdOrSlug: string, input: SaveRunLevelsInput): Promise<RunLevelsResponse> {
-  return callOrg(orgIdOrSlug, "run-levels", { method: "PUT", body: input, fallback: "Could not save task levels" }, isRunLevelsResponse);
+  return callOrg(
+    orgIdOrSlug,
+    "run-levels",
+    { method: "PUT", body: input, fallback: "Could not save task levels" },
+    isRunLevelsResponse,
+  );
 }
 
 /** The router settings as the server shows them: the token is never returned, only whether it is set. */
@@ -112,15 +122,30 @@ export interface AiRouterTestResult {
 }
 
 export function fetchAiRouter(orgIdOrSlug: string, signal?: AbortSignal): Promise<AiRouterSettingsView> {
-  return callOrg(orgIdOrSlug, "ai-router", { signal, fallback: "Could not load AI router settings" }, isAiRouterSettingsView);
+  return callOrg(
+    orgIdOrSlug,
+    "ai-router",
+    { signal, fallback: "Could not load AI router settings" },
+    isAiRouterSettingsView,
+  );
 }
 
 export function saveAiRouter(orgIdOrSlug: string, input: SaveAiRouterInput): Promise<AiRouterSettingsView> {
-  return callOrg(orgIdOrSlug, "ai-router", { method: "PUT", body: input, fallback: "Could not save AI router settings" }, isAiRouterSettingsView);
+  return callOrg(
+    orgIdOrSlug,
+    "ai-router",
+    { method: "PUT", body: input, fallback: "Could not save AI router settings" },
+    isAiRouterSettingsView,
+  );
 }
 
 export function deleteAiRouter(orgIdOrSlug: string): Promise<AiRouterSettingsView> {
-  return callOrg(orgIdOrSlug, "ai-router", { method: "DELETE", fallback: "Could not remove AI router settings" }, isAiRouterSettingsView);
+  return callOrg(
+    orgIdOrSlug,
+    "ai-router",
+    { method: "DELETE", fallback: "Could not remove AI router settings" },
+    isAiRouterSettingsView,
+  );
 }
 
 /** Tests the endpoint with the unsaved form values; an omitted token falls back to the stored one. */
@@ -128,7 +153,12 @@ export function testAiRouter(
   orgIdOrSlug: string,
   input: { baseUrl: string; model: string; apiStyle: AiRouterApiStyle; apiToken?: string | undefined },
 ): Promise<AiRouterTestResult> {
-  return callOrg(orgIdOrSlug, "ai-router/test", { method: "POST", body: input, fallback: "Could not test the AI router" }, isAiRouterTestResult);
+  return callOrg(
+    orgIdOrSlug,
+    "ai-router/test",
+    { method: "POST", body: input, fallback: "Could not test the AI router" },
+    isAiRouterTestResult,
+  );
 }
 
 export interface SaveProjectRunSettingsInput {
@@ -210,7 +240,11 @@ function taskPath(taskId: string, suffix: string): string {
 }
 
 export function fetchTaskRunProfile(taskId: string, signal?: AbortSignal): Promise<TaskRunProfileResponse> {
-  return request(taskPath(taskId, "run-profile"), { signal, withActiveOrg: true, fallback: "Could not load the run profile" }, isTaskRunProfileResponse);
+  return request(
+    taskPath(taskId, "run-profile"),
+    { signal, withActiveOrg: true, fallback: "Could not load the run profile" },
+    isTaskRunProfileResponse,
+  );
 }
 
 export function saveTaskRunProfile(taskId: string, input: SaveTaskRunProfileInput): Promise<TaskRunProfileResponse> {

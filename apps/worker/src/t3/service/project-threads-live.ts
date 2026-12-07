@@ -33,7 +33,11 @@ async function listHostThreads(
 ): Promise<ListedHost | undefined> {
   try {
     const mcpClient = await connectT3Host(deps, requireRecordedHostId(hostId), now);
-    const listed = await mcpClient.listThreads({ allProjects: true, includeSubagents: false, limit: THREAD_LIST_LIMIT });
+    const listed = await mcpClient.listThreads({
+      allProjects: true,
+      includeSubagents: false,
+      limit: THREAD_LIST_LIMIT,
+    });
     return { mcpClient, threadsById: new Map(listed.map((thread) => [thread.threadId, thread])) };
   } catch (err) {
     if (!(err instanceof T3McpError) && !(err instanceof ValidationError)) throw err;

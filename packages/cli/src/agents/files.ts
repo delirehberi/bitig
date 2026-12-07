@@ -15,9 +15,7 @@ export function isBinaryInPath(
 ): boolean {
   const dirs = (env.PATH ?? "").split(path.delimiter).filter((d) => d.length > 0);
   const extensions = process.platform === "win32" ? ["", ".exe", ".cmd", ".bat"] : [""];
-  return dirs.some((dir) =>
-    extensions.some((ext) => isExecutableFile(path.join(dir, `${binary}${ext}`))),
-  );
+  return dirs.some((dir) => extensions.some((ext) => isExecutableFile(path.join(dir, `${binary}${ext}`))));
 }
 
 export function backupFileIfExists(filePath: string): string | null {
@@ -28,7 +26,6 @@ export function backupFileIfExists(filePath: string): string | null {
   copyFileSync(filePath, backupPath);
   return backupPath;
 }
-
 
 export function asObject(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)

@@ -82,7 +82,10 @@ function ScopeMessages({ error, notice, grid }: ScopeMessagesProps) {
   return (
     <>
       {error && (
-        <div role="alert" className="mb-3 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+        <div
+          role="alert"
+          className="mb-3 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
+        >
           {error}
         </div>
       )}
@@ -129,7 +132,13 @@ export function ModelLevelsScope(props: ModelLevelsScopeProps) {
       ) : (
         <>
           {hostId && <ProviderOrderEditor draft={draft} disabled={disabled} onEdit={edit} />}
-          <ModelLevelTable draft={draft} levels={grid.levels} catalog={grid.catalog} disabled={disabled} onEdit={edit} />
+          <ModelLevelTable
+            draft={draft}
+            levels={grid.levels}
+            catalog={grid.catalog}
+            disabled={disabled}
+            onEdit={edit}
+          />
         </>
       )}
     </>

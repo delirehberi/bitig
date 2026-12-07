@@ -65,10 +65,7 @@ async function drainOrgQueue(c: Context<AppEnv>, orgId: string, encryptionKey: s
   const publishRealtime = (event: RealtimeEvent) => publishRealtimeEvent(c.env, event, orgId);
   const storage = c.get("customStorageFactory")
     ? c.get("storage")
-    : withRealtimeBroadcast(
-        new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }),
-        publishRealtime,
-      );
+    : withRealtimeBroadcast(new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }), publishRealtime);
   await drainAllQueuedT3Runs({
     store: new T3D1Store(c.env.DB, orgId),
     storage,
@@ -102,20 +99,14 @@ export const t3OauthCallbackRouter = new Hono<AppEnv>().get("/", async (c) => {
 
   const encryptionKey = c.get("config").T3_ENCRYPTION_KEY;
   if (!encryptionKey) {
-    return c.json(
-      { error: "configuration_error", message: "T3_ENCRYPTION_KEY is not configured" },
-      HTTP_BAD_REQUEST,
-    );
+    return c.json({ error: "configuration_error", message: "T3_ENCRYPTION_KEY is not configured" }, HTTP_BAD_REQUEST);
   }
 
   const store = new T3D1Store(c.env.DB);
   const now = Date.now();
   const stateRecord = await store.consumeOauthState(state, now);
   if (!stateRecord) {
-    return c.json(
-      { error: "invalid_state", message: "OAuth state is invalid or has expired" },
-      HTTP_BAD_REQUEST,
-    );
+    return c.json({ error: "invalid_state", message: "OAuth state is invalid or has expired" }, HTTP_BAD_REQUEST);
   }
 
   try {

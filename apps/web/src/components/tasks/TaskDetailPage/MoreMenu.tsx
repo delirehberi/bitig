@@ -73,7 +73,15 @@ export function MoreMenu({
         <MoreHorizontal size={15} aria-hidden="true" />
       </button>
 
-      {moreMenuOpen && <MenuItems task={task} actions={actions} onClose={() => { setMoreMenuOpen(false); }} />}
+      {moreMenuOpen && (
+        <MenuItems
+          task={task}
+          actions={actions}
+          onClose={() => {
+            setMoreMenuOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

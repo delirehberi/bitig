@@ -33,7 +33,9 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
     expect(planRes.status).toBe(200);
     const plan = await planRes.json<PlanResponse>();
     expect(plan.parse.items.map((item) => item.code)).toEqual(["BIT-1", "BIT-2", "BIT-3", "WOR-1"]);
-    expect(plan.rows.map((row) => ({ code: row.code, classification: row.classification, queueable: row.queueable }))).toEqual([
+    expect(
+      plan.rows.map((row) => ({ code: row.code, classification: row.classification, queueable: row.queueable })),
+    ).toEqual([
       { code: "BIT-1", classification: "ready", queueable: true },
       { code: "BIT-2", classification: "ready", queueable: true },
       { code: "BIT-3", classification: "needs_approval", queueable: false },
@@ -70,8 +72,14 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
 
     // Dispatcher launched exactly 2 T3 threads: BIT-4 (the queue umbrella) and WOR-1 (the single-task lane).
     expect(host.launches).toHaveLength(2);
-    const umbrellaLaunch = required(host.launches.find((launch) => launch.projectId === "t3-bit"), "umbrellaLaunch");
-    const worFirstLaunch = required(host.launches.find((launch) => launch.projectId === "t3-wor"), "worFirstLaunch");
+    const umbrellaLaunch = required(
+      host.launches.find((launch) => launch.projectId === "t3-bit"),
+      "umbrellaLaunch",
+    );
+    const worFirstLaunch = required(
+      host.launches.find((launch) => launch.projectId === "t3-wor"),
+      "worFirstLaunch",
+    );
     expect(umbrellaLaunch.launchArgs.workspaceStrategy).toEqual({
       type: "worktree",
       baseRef: "HEAD",
@@ -95,13 +103,21 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
 
     const queueAfterWorFailure = required((await getQueues())[0], "queueAfterWorFailure");
     expect(queueAfterWorFailure.state).toBe("active");
-    const worFailedEntry = required(queueAfterWorFailure.entries.find((entry) => entry.taskCode === "WOR-1"), "worFailedEntry");
+    const worFailedEntry = required(
+      queueAfterWorFailure.entries.find((entry) => entry.taskCode === "WOR-1"),
+      "worFailedEntry",
+    );
     expect(worFailedEntry.state).toBe("failed");
     expect((await runFor(bitUmbrella.taskId)).state).toBe("working");
 
     // 4. Advance the BIT umbrella lane: report clean umbrella metadata, then start Wave 1 (`start_ready_children`).
     const umbrellaRun = await runFor(bitUmbrella.taskId);
-    const reportUmbrellaInit = await reportGit({ taskId: "BIT-4", runId: umbrellaRun.id, threadId: umbrellaLaunch.threadId, shaDigit: "1" });
+    const reportUmbrellaInit = await reportGit({
+      taskId: "BIT-4",
+      runId: umbrellaRun.id,
+      threadId: umbrellaLaunch.threadId,
+      shaDigit: "1",
+    });
     expect(reportUmbrellaInit.isError).toBeUndefined();
 
     const wave1Res = await callMcp("start_ready_children", { parentTaskId: "BIT-4" });
@@ -117,8 +133,14 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
     ]);
 
     // Verify child worktrees branched from `bitig/BIT-4` (`startFromOrigin: false`).
-    const bit1Launch = required(host.launches.find((launch) => launch.threadId === required(wave1.started[0], "first child").threadId), "bit1Launch");
-    const bit2Launch = required(host.launches.find((launch) => launch.threadId === required(wave1.started[1], "second child").threadId), "bit2Launch");
+    const bit1Launch = required(
+      host.launches.find((launch) => launch.threadId === required(wave1.started[0], "first child").threadId),
+      "bit1Launch",
+    );
+    const bit2Launch = required(
+      host.launches.find((launch) => launch.threadId === required(wave1.started[1], "second child").threadId),
+      "bit2Launch",
+    );
     expect(bit1Launch.launchArgs.workspaceStrategy).toEqual({
       type: "worktree",
       baseRef: "bitig/BIT-4",
@@ -136,14 +158,32 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
     const bit1Run = await runFor(bit1.id);
     const bit2Run = await runFor(bit2.id);
 
-    await reportGit({ taskId: "BIT-1", runId: bit1Run.id, threadId: bit1Launch.threadId, shaDigit: "2", extra: { changedPaths: ["packages/core/src/work-queue.ts"], diffStat: { filesChanged: 1, insertions: 40, deletions: 0 } } });
+    await reportGit({
+      taskId: "BIT-1",
+      runId: bit1Run.id,
+      threadId: bit1Launch.threadId,
+      shaDigit: "2",
+      extra: {
+        changedPaths: ["packages/core/src/work-queue.ts"],
+        diffStat: { filesChanged: 1, insertions: 40, deletions: 0 },
+      },
+    });
     const sendsBeforeWave1Done = host.sends.length;
     expect((await callMcp("complete_task", { id: "BIT-1" })).isError).toBeUndefined();
     host.finishThread(bit1Launch.threadId);
     // BIT-2 is still running, so BIT-4 has not been resumed yet.
     expect(host.sends).toHaveLength(sendsBeforeWave1Done);
 
-    await reportGit({ taskId: "BIT-2", runId: bit2Run.id, threadId: bit2Launch.threadId, shaDigit: "3", extra: { changedPaths: ["packages/mcp-tools/src/register.ts"], diffStat: { filesChanged: 1, insertions: 25, deletions: 2 } } });
+    await reportGit({
+      taskId: "BIT-2",
+      runId: bit2Run.id,
+      threadId: bit2Launch.threadId,
+      shaDigit: "3",
+      extra: {
+        changedPaths: ["packages/mcp-tools/src/register.ts"],
+        diffStat: { filesChanged: 1, insertions: 25, deletions: 2 },
+      },
+    });
     expect((await callMcp("complete_task", { id: "BIT-2" })).isError).toBeUndefined();
     host.finishThread(bit2Launch.threadId);
     expect((await request("/api/t3/runs")).status).toBe(200);
@@ -179,9 +219,7 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
 
     const queueAfterWave1Merge = required((await getQueues())[0], "queueAfterWave1Merge");
     expect(
-      queueAfterWave1Merge.entries
-        .filter((e) => e.taskCode === "BIT-1" || e.taskCode === "BIT-2")
-        .map((e) => e.state),
+      queueAfterWave1Merge.entries.filter((e) => e.taskCode === "BIT-1" || e.taskCode === "BIT-2").map((e) => e.state),
     ).toEqual(["merged", "merged"]);
 
     // 7. Now BIT-3 unblocks and launches in Wave 2 on `bitig/BIT-3` branched from updated `bitig/BIT-4`.
@@ -190,10 +228,22 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
     const wave2 = JSON.parse(wave2Res.text) as StartReadyChildrenResult;
     expect(wave2.started.map((child) => child.code)).toEqual(["BIT-3"]);
 
-    const bit3Launch = required(host.launches.find((launch) => launch.threadId === required(wave2.started[0], "wave 2 child").threadId), "bit3Launch");
+    const bit3Launch = required(
+      host.launches.find((launch) => launch.threadId === required(wave2.started[0], "wave 2 child").threadId),
+      "bit3Launch",
+    );
     const bit3Run = await runFor(bit3.id);
 
-    await reportGit({ taskId: "BIT-3", runId: bit3Run.id, threadId: bit3Launch.threadId, shaDigit: "6", extra: { changedPaths: ["apps/web/src/components/dashboard/WorkQueuePanel.tsx"], diffStat: { filesChanged: 1, insertions: 55, deletions: 3 } } });
+    await reportGit({
+      taskId: "BIT-3",
+      runId: bit3Run.id,
+      threadId: bit3Launch.threadId,
+      shaDigit: "6",
+      extra: {
+        changedPaths: ["apps/web/src/components/dashboard/WorkQueuePanel.tsx"],
+        diffStat: { filesChanged: 1, insertions: 55, deletions: 3 },
+      },
+    });
     expect((await callMcp("complete_task", { id: "BIT-3" })).isError).toBeUndefined();
     host.finishThread(bit3Launch.threadId);
     expect((await request("/api/t3/runs")).status).toBe(200);
@@ -202,7 +252,17 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
 
     // 8. BIT-4 opens ONE pull request for the entire BIT lane and completes BIT-4.
     const bitLanePrUrl = "https://github.com/acme/bitig/pull/42";
-    expect((await reportGit({ taskId: "BIT-4", runId: umbrellaRun.id, threadId: umbrellaLaunch.threadId, shaDigit: "7", extra: { pullRequestUrls: [bitLanePrUrl] } })).isError).toBeUndefined();
+    expect(
+      (
+        await reportGit({
+          taskId: "BIT-4",
+          runId: umbrellaRun.id,
+          threadId: umbrellaLaunch.threadId,
+          shaDigit: "7",
+          extra: { pullRequestUrls: [bitLanePrUrl] },
+        })
+      ).isError,
+    ).toBeUndefined();
     expect((await callMcp("complete_task", { id: "BIT-4" })).isError).toBeUndefined();
     host.finishThread(umbrellaLaunch.threadId);
     expect((await request("/api/t3/runs")).status).toBe(200);
@@ -211,9 +271,7 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
     // Meanwhile the queue stays `active` because WOR-1 failed earlier.
     const queueAfterBitLanePr = required((await getQueues())[0], "queueAfterBitLanePr");
     expect(queueAfterBitLanePr.state).toBe("active");
-    expect(
-      queueAfterBitLanePr.entries.map((entry) => ({ code: entry.taskCode, state: entry.state })),
-    ).toEqual([
+    expect(queueAfterBitLanePr.entries.map((entry) => ({ code: entry.taskCode, state: entry.state }))).toEqual([
       { code: "BIT-1", state: "done" },
       { code: "BIT-2", state: "done" },
       { code: "BIT-3", state: "done" },
@@ -241,7 +299,17 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
     });
 
     const worLanePrUrl = "https://github.com/acme/workouse/pull/7";
-    expect((await reportGit({ taskId: "WOR-1", runId: worRetryRun.id, threadId: worRetryLaunch.threadId, shaDigit: "8", extra: { pullRequestUrls: [worLanePrUrl] } })).isError).toBeUndefined();
+    expect(
+      (
+        await reportGit({
+          taskId: "WOR-1",
+          runId: worRetryRun.id,
+          threadId: worRetryLaunch.threadId,
+          shaDigit: "8",
+          extra: { pullRequestUrls: [worLanePrUrl] },
+        })
+      ).isError,
+    ).toBeUndefined();
     expect((await callMcp("complete_task", { id: "WOR-1" })).isError).toBeUndefined();
     host.finishThread(worRetryLaunch.threadId);
     expect((await request("/api/t3/runs")).status).toBe(200);

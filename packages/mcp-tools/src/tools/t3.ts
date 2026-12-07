@@ -24,9 +24,7 @@ import { PROJECT_REF, TASK_REF } from "./schemas";
 const T3_NOT_CONFIGURED = "T3 integration is not configured on this server";
 
 function t3NotConfigured(tool: string, input: unknown): ValidationError {
-  return new ValidationError(tool, [
-    { code: "custom", path: ["t3Connection"], message: T3_NOT_CONFIGURED, input },
-  ]);
+  return new ValidationError(tool, [{ code: "custom", path: ["t3Connection"], message: T3_NOT_CONFIGURED, input }]);
 }
 
 function registerReportGitMetadata({ server, storage, options }: ToolContext): void {
@@ -117,7 +115,9 @@ async function assertChildOfUmbrella(
   const task = await context.storage.getTask(link.taskId, opts);
   if (!task || task.parentId === link.parentTaskId) return;
   const parentTask = await context.storage.getTask(link.parentTaskId, opts);
-  const parentLabel = parentTask ? ((await context.withCode(parentTask, opts)).code ?? parentTask.id) : link.parentTaskId;
+  const parentLabel = parentTask
+    ? ((await context.withCode(parentTask, opts)).code ?? parentTask.id)
+    : link.parentTaskId;
   throw new ValidationError("start_t3_thread", [
     {
       code: "custom",
@@ -140,10 +140,7 @@ async function launchDependencies(
   return task ? (task.dependsOn ?? []).filter((id) => id !== link.parentTaskId) : undefined;
 }
 
-async function isLegacyLaunch(
-  options: ToolContext["options"],
-  parentTaskId: string | undefined,
-): Promise<boolean> {
+async function isLegacyLaunch(options: ToolContext["options"], parentTaskId: string | undefined): Promise<boolean> {
   if (options?.hierarchyMode === "legacy") return true;
   return parentTaskId !== undefined && (await options?.isLegacyHierarchyParent?.(parentTaskId)) === true;
 }
@@ -161,10 +158,16 @@ async function startT3Thread(context: ToolContext, args: StartT3ThreadArgs, extr
     await assertChildOfUmbrella(context, args, { taskId, parentTaskId }, opts);
   }
   const dependsOn = await launchDependencies(context, { taskId, parentTaskId }, opts, isLegacyMode);
-  await checkStatusChange({ storage: storage, id: taskId, status: "in_progress", context: "start_t3_thread", opts: {
-    signal: opts.signal,
-    ...(dependsOn ? { dependsOn } : {}),
-  } });
+  await checkStatusChange({
+    storage: storage,
+    id: taskId,
+    status: "in_progress",
+    context: "start_t3_thread",
+    opts: {
+      signal: opts.signal,
+      ...(dependsOn ? { dependsOn } : {}),
+    },
+  });
   if (!options?.startT3Thread) throw t3NotConfigured("start_t3_thread", args.taskId);
   const { workspaceStrategy, providerInstanceId, model, level } = args;
   const result = await options.startT3Thread({
@@ -209,7 +212,9 @@ function registerStartReadyChildren(context: ToolContext): void {
           .min(1)
           .max(10)
           .optional()
-          .describe("Optional maximum number of children to start in this call (capped by the project's max_parallel_children)"),
+          .describe(
+            "Optional maximum number of children to start in this call (capped by the project's max_parallel_children)",
+          ),
       },
     },
     (args, extra) =>

@@ -8,9 +8,7 @@ const STOP_REASON_MAX_PAGES = 5;
 const ASSISTANT_REASON_MAX = 300;
 
 function truncateStopReason(reason: string): string {
-  return reason.length <= T3_STOP_REASON_MAX
-    ? reason
-    : `${reason.slice(0, T3_STOP_REASON_MAX - 1).trimEnd()}…`;
+  return reason.length <= T3_STOP_REASON_MAX ? reason : `${reason.slice(0, T3_STOP_REASON_MAX - 1).trimEnd()}…`;
 }
 
 /** Joins an item's title and text, unless one repeats the start of the other. */

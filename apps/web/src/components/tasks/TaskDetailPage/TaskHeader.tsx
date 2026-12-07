@@ -41,9 +41,7 @@ function RunChips({ task, run }: { readonly task: Task; readonly run: TaskRunCon
         <WaitingChip
           t3={t3}
           needsHuman={task.needsHuman}
-          lastActivityAt={
-            activeRun?.state === "waiting_for_approval" ? badge?.lastActivityAt : undefined
-          }
+          lastActivityAt={activeRun?.state === "waiting_for_approval" ? badge?.lastActivityAt : undefined}
           now={now}
         />
       )}

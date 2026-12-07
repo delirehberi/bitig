@@ -28,10 +28,7 @@ export function listHrefFor(route: ConversationsRoute): string {
     : hrefFor({ name: "conversations" });
 }
 
-export function initialDraftFor(
-  discussRef: string | undefined,
-  resolveMention: MentionResolver | undefined,
-): string {
+export function initialDraftFor(discussRef: string | undefined, resolveMention: MentionResolver | undefined): string {
   if (!discussRef) return "";
   const seed = readConversationTaskSeed(discussRef);
   if (seed) return buildTaskDiscussionPrompt(seed);
@@ -89,7 +86,9 @@ export function deriveActiveThreadView(options: {
   readonly tasks: readonly Task[];
 }) {
   const allRows = buildAllConversationRows(options.route, options.scopedProject, options.threads, options.projectsById);
-  const activeRow = options.route.threadId ? allRows.find((row) => row.thread.id === options.route.threadId) : undefined;
+  const activeRow = options.route.threadId
+    ? allRows.find((row) => row.thread.id === options.route.threadId)
+    : undefined;
   const activeThread = activeRow?.thread;
   const currentMessages =
     activeThread && options.activeMessages?.threadId === activeThread.id ? options.activeMessages.messages : undefined;
@@ -140,7 +139,10 @@ export function deriveComposingView(options: {
   });
   const composingLinkedTasks =
     showNew && options.launch.discussRef
-      ? resolveConversationLinkedTasks({ pendingRef: options.launch.discussRef, resolveMention: options.resolveMention })
+      ? resolveConversationLinkedTasks({
+          pendingRef: options.launch.discussRef,
+          resolveMention: options.resolveMention,
+        })
       : [];
   return {
     showNew,

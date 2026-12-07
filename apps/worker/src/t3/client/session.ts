@@ -43,10 +43,7 @@ class StreamableHttpAdapter implements Transport {
     return this.inner.start();
   }
 
-  send(
-    message: Parameters<Transport["send"]>[0],
-    options?: Parameters<Transport["send"]>[1],
-  ): Promise<void> {
+  send(message: Parameters<Transport["send"]>[0], options?: Parameters<Transport["send"]>[1]): Promise<void> {
     return this.inner.send(message, options);
   }
 
@@ -68,12 +65,7 @@ class StreamableHttpAdapter implements Transport {
 }
 
 function isTextContentItem(item: unknown): item is { text: string } {
-  return (
-    typeof item === "object" &&
-    item !== null &&
-    "text" in item &&
-    typeof item.text === "string"
-  );
+  return typeof item === "object" && item !== null && "text" in item && typeof item.text === "string";
 }
 
 function parseJsonRecord(text: string): Record<string, unknown> | undefined {
@@ -113,10 +105,16 @@ function toT3McpError(err: unknown, host: string, signal: AbortSignal | undefine
     return new T3McpError("aborted", "The T3 request was cancelled before it finished");
   }
   if (err instanceof McpError && err.code === MCP_REQUEST_TIMEOUT_CODE) {
-    return new T3McpError("timeout", `T3 host "${host}" did not answer in time. Check that host's connection and retry.`);
+    return new T3McpError(
+      "timeout",
+      `T3 host "${host}" did not answer in time. Check that host's connection and retry.`,
+    );
   }
   const reason = err instanceof Error ? err.message : String(err);
-  return new T3McpError("connection_error", `T3 host "${host}" is unreachable. Check that host's connection and retry. ${reason}`);
+  return new T3McpError(
+    "connection_error",
+    `T3 host "${host}" is unreachable. Check that host's connection and retry. ${reason}`,
+  );
 }
 
 /** Opens an MCP session with a T3 host for the duration of `run`. */

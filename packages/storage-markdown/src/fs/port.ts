@@ -48,4 +48,3 @@ export interface FileSystemPort {
   /** Whether a regular file exists at `path`. */
   fileExists(path: string, opts?: FsOptions): Promise<boolean>;
 }
-

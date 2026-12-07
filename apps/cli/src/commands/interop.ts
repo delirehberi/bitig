@@ -2,11 +2,7 @@
  * 'bitig export', 'bitig import', 'bitig backup', 'bitig restore' subcommands.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import {
-  BackupBundleSchema,
-  ProjectBundleSchema,
-  parseOrThrow,
-} from "@bitig/core";
+import { BackupBundleSchema, ProjectBundleSchema, parseOrThrow } from "@bitig/core";
 import type { Command } from "commander";
 import type { StorageFactory } from "../storage-factory";
 

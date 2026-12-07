@@ -38,9 +38,7 @@ export function ConversationHeader({ project, onUpdateThread, onBack, ...actions
                 {project ? (project.key ?? project.name) : "No project"}
               </span>
               {isArchived && (
-                <span className="rounded-xs border border-rule bg-paper-2 px-1.5 py-0.5 text-ink-3">
-                  Archived
-                </span>
+                <span className="rounded-xs border border-rule bg-paper-2 px-1.5 py-0.5 text-ink-3">Archived</span>
               )}
               <span>
                 started <time dateTime={thread.startedAt}>{formatTimeAgo(thread.startedAt)}</time>

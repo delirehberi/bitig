@@ -63,9 +63,7 @@ describe("task links", () => {
       taskRef: "BIT-64",
     });
     expect(taskPageHref("BIT-123")).toBe("/tasks/BIT-123");
-    expect(hrefFor({ name: "task", ref: "BIT-123", taskRef: "BIT-64" })).toBe(
-      "/tasks/BIT-123?task=BIT-64",
-    );
+    expect(hrefFor({ name: "task", ref: "BIT-123", taskRef: "BIT-64" })).toBe("/tasks/BIT-123?task=BIT-64");
     expect(taskHref("BIT-64", "/tasks/BIT-123")).toBe("/tasks/BIT-123?task=BIT-64");
     expect(taskHref(undefined, "/tasks/BIT-123?task=BIT-64")).toBe("/tasks/BIT-123");
   });
@@ -78,7 +76,9 @@ describe("task links", () => {
 
   it("writes the open task into the URL and round-trips it across workspace routes", () => {
     expect(hrefFor({ name: "overview", taskRef: "BIT-64" })).toBe("/app?task=BIT-64");
-    expect(hrefFor({ name: "projects", archived: true, taskRef: "BIT-64" })).toBe("/projects?archived=true&task=BIT-64");
+    expect(hrefFor({ name: "projects", archived: true, taskRef: "BIT-64" })).toBe(
+      "/projects?archived=true&task=BIT-64",
+    );
     const route = { name: "tasks", projectId: "p1", taskRef: "BIT-64" } as const;
     expect(hrefFor({ name: "tasks", taskRef: "BIT-64" })).toBe("/tasks?task=BIT-64");
     expect(hrefFor(route)).toBe("/tasks?project=p1&task=BIT-64");

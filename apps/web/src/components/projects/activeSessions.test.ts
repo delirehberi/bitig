@@ -6,7 +6,15 @@ const STARTED_AT = "2026-01-01T00:00:00.000Z";
 const UPDATED_AT = "2026-01-01T01:00:00.000Z";
 
 function project(id: string, key: string): Project {
-  return { id, name: `Project ${key}`, description: "", kind: "hobby", key, createdAt: STARTED_AT, updatedAt: STARTED_AT };
+  return {
+    id,
+    name: `Project ${key}`,
+    description: "",
+    kind: "hobby",
+    key,
+    createdAt: STARTED_AT,
+    updatedAt: STARTED_AT,
+  };
 }
 
 function task(id: string, projectId: string, number: number): Task {
@@ -60,7 +68,12 @@ describe("resolveWorkspaceActiveSessions", () => {
         startedAt: STARTED_AT,
         updatedAt: UPDATED_AT,
       }),
-      expect.objectContaining({ threadId: "thread-b", projectId: BETA.id, taskCode: "BET-2", state: "waiting_for_approval" }),
+      expect.objectContaining({
+        threadId: "thread-b",
+        projectId: BETA.id,
+        taskCode: "BET-2",
+        state: "waiting_for_approval",
+      }),
     ]);
   });
 
@@ -129,7 +142,12 @@ describe("resolveWorkspaceActiveSessions", () => {
       ],
     );
     expect(sessions).toEqual([
-      expect.objectContaining({ threadId: "thread-project", projectId: BETA.id, title: "Ad-hoc session", updatedAt: UPDATED_AT }),
+      expect.objectContaining({
+        threadId: "thread-project",
+        projectId: BETA.id,
+        title: "Ad-hoc session",
+        updatedAt: UPDATED_AT,
+      }),
     ]);
     expect(sessions[0]?.taskId).toBeUndefined();
   });

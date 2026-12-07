@@ -13,11 +13,7 @@ export interface Stopped {
   readonly now: number;
 }
 
-export async function readStoppedVisit(
-  deps: FailoverDeps,
-  run: PlacedRun,
-  now: number,
-): Promise<Stopped | undefined> {
+export async function readStoppedVisit(deps: FailoverDeps, run: PlacedRun, now: number): Promise<Stopped | undefined> {
   const checkpointAt = await latestCheckpointAt(deps, run.taskId);
   const history = historyOf(run);
   const last = history.at(-1);

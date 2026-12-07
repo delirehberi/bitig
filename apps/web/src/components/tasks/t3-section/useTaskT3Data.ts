@@ -20,11 +20,7 @@ import {
   fetchT3Runs,
   fetchTaskT3Run,
 } from "../../../services/t3";
-import {
-  findActiveRootRun,
-  resolveWaitingChildDetails,
-  type WaitingChildDetails,
-} from "./t3-section-helpers";
+import { findActiveRootRun, resolveWaitingChildDetails, type WaitingChildDetails } from "./t3-section-helpers";
 
 interface LiveRunHandlers {
   readonly applyLiveRun: (live: T3TaskRunLiveResponse) => void;
@@ -152,11 +148,7 @@ export function useWaitingChildLookup(
   return waitingChild;
 }
 
-export function useRootCheckoutGuard(
-  canLookUpRootRuns: boolean,
-  t3ProjectId: string | undefined,
-  taskId: string,
-) {
+export function useRootCheckoutGuard(canLookUpRootRuns: boolean, t3ProjectId: string | undefined, taskId: string) {
   const [rootBusyRun, setRootBusyRun] = useState<AgentRun | null>(null);
 
   useEffect(() => {
@@ -181,12 +173,7 @@ export function useRootCheckoutGuard(
   return { visibleRootBusyRun: canLookUpRootRuns ? rootBusyRun : null, rootBusyRun, setRootBusyRun };
 }
 
-const REFRESH_TRIGGER_STATES = new Set<AgentRun["state"]>([
-  "waiting_for_approval",
-  "limited",
-  "failed",
-  "stopped",
-]);
+const REFRESH_TRIGGER_STATES = new Set<AgentRun["state"]>(["waiting_for_approval", "limited", "failed", "stopped"]);
 
 interface T3RealtimeParams {
   readonly taskId: string;

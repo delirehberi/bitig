@@ -7,7 +7,10 @@ export interface FailoverDeps {
     "claimAgentRunFailover" | "getAgentRunByTaskId" | "listRunLevels" | "getProjectRunSettings" | "providerFailover"
   >;
   storage: Pick<StorageProvider, "getTask" | "updateTask" | "addComment" | "getCheckpoints">;
-  runtime: Pick<AgentRuntime, "capabilities" | "listModels" | "switchModel" | "send" | "launch" | "readRun" | "readContinuationContext">;
+  runtime: Pick<
+    AgentRuntime,
+    "capabilities" | "listModels" | "switchModel" | "send" | "launch" | "readRun" | "readContinuationContext"
+  >;
   /** Author of the comments Bitig records on the task. */
   commentAuthor: string;
   now?: (() => number) | undefined;

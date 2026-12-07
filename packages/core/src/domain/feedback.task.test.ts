@@ -60,9 +60,7 @@ describe("taskFromFeedbackSubmission", () => {
       },
     );
 
-    expect(taskInput.description).toBe(
-      "> Would love to export tasks as CSV.\n\n- **Form:** Public Link",
-    );
+    expect(taskInput.description).toBe("> Would love to export tasks as CSV.\n\n- **Form:** Public Link");
     expect(taskInput.labels).toEqual(["feedback"]);
     expect(taskInput.pendingApproval).toBe(true);
     expect("priority" in taskInput).toBe(false);

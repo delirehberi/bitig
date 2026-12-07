@@ -19,22 +19,30 @@ const HTTP_NO_CONTENT = 204;
 const HTTP_BAD_GATEWAY = 502;
 
 describe("settleProjectT3Thread", () => {
-  afterEach(() => { vi.unstubAllGlobals(); });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it("encodes the path and accepts an empty 204 response", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: HTTP_NO_CONTENT }));
     vi.stubGlobal("fetch", fetchMock);
     const controller = new AbortController();
     await expect(settleProjectT3Thread("project/one", "thread/two", controller.signal)).resolves.toBeUndefined();
-    expect(fetchMock).toHaveBeenCalledWith("/api/t3/projects/project%2Fone/threads/thread%2Ftwo/settle", expect.objectContaining({
-      method: "POST", credentials: "same-origin", signal: controller.signal,
-    }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/t3/projects/project%2Fone/threads/thread%2Ftwo/settle",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "same-origin",
+        signal: controller.signal,
+      }),
+    );
   });
 
   it("surfaces host errors for the panel to display", async () => {
     stubFetchResponse({ message: "Host unavailable" }, HTTP_BAD_GATEWAY);
     await expect(settleProjectT3Thread(TASK_ID, "thread")).rejects.toMatchObject({
-      status: HTTP_BAD_GATEWAY, message: "Host unavailable",
+      status: HTTP_BAD_GATEWAY,
+      message: "Host unavailable",
     });
   });
 });
@@ -111,7 +119,10 @@ describe("startTaskT3Run workspace guard (#BIT-134)", () => {
     expect(other).not.toBeInstanceOf(T3WorkspaceBusyApiError);
     expect((other as T3ApiError).message).toBe("Switch models later.");
 
-    stubFetchResponse({ error: "workspace_busy", message: "busy", session: { threadId: "t", state: "finished" } }, HTTP_CONFLICT);
+    stubFetchResponse(
+      { error: "workspace_busy", message: "busy", session: { threadId: "t", state: "finished" } },
+      HTTP_CONFLICT,
+    );
     expect(await startError()).not.toBeInstanceOf(T3WorkspaceBusyApiError);
   });
 });
@@ -144,9 +155,11 @@ describe("multi-host client APIs (#BIT-152)", () => {
   });
 
   it("starts OAuth for a new or reauthorised host and updates or disconnects a host", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-      Response.json({ authorizationUrl: "https://t3.example.test/authorize", state: "s1" }, { status: HTTP_OK }),
-    );
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json({ authorizationUrl: "https://t3.example.test/authorize", state: "s1" }, { status: HTTP_OK }),
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     await startT3OAuth({
@@ -186,4 +199,3 @@ describe("multi-host client APIs (#BIT-152)", () => {
     await expect(fetchT3RemoteProjects(undefined, "host-1")).resolves.toEqual([{ id: "p1", title: "Repo" }]);
   });
 });
-

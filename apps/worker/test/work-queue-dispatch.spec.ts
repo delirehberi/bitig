@@ -28,7 +28,9 @@ describe("Work queue dispatcher (BIT-203)", () => {
     const queued = await queue([first, second]);
     await dispatch();
     expect(launches()).toHaveLength(2);
-    expect(launches().map((call) => call.args.clientRequestId)).toEqual(queued.entries.map((entry) => `wq:${entry.id}`));
+    expect(launches().map((call) => call.args.clientRequestId)).toEqual(
+      queued.entries.map((entry) => `wq:${entry.id}`),
+    );
     expect(launches().map((call) => call.args.workspaceStrategy)).toEqual([
       { type: "worktree", baseRef: "HEAD", branch: "bitig/ONE-1" },
       { type: "worktree", baseRef: "HEAD", branch: "bitig/TWO-1" },
@@ -52,8 +54,16 @@ describe("Work queue dispatcher (BIT-203)", () => {
   it("counts non-queue runs against the host cap and isolates other hosts", async () => {
     await queues.setHostMaxParallelRuns(HOST_ID, 1);
     const outside = await task("EXT");
-    await store.saveAgentRun({ id: defaultIdGenerator(), taskId: outside.id, hostId: HOST_ID, t3ProjectId: "external",
-      threadId: "external", state: "working", startedAt: sim.tick, updatedAt: sim.tick });
+    await store.saveAgentRun({
+      id: defaultIdGenerator(),
+      taskId: outside.id,
+      hostId: HOST_ID,
+      t3ProjectId: "external",
+      threadId: "external",
+      state: "working",
+      startedAt: sim.tick,
+      updatedAt: sim.tick,
+    });
     const held = await task("ONE");
     await host(SECOND_HOST_ID);
     const free = await task("TWO", SECOND_HOST_ID);
@@ -83,14 +93,24 @@ describe("Work queue dispatcher (BIT-203)", () => {
   it("launches only the umbrella and requires a reported merge for its dependents", async () => {
     const parent = await task("UMB");
     const first = await storage.saveTask({ projectId: parent.projectId, title: "first", parentId: parent.id });
-    const second = await storage.saveTask({ projectId: parent.projectId, title: "second", parentId: parent.id, dependsOn: [first.id] });
+    const second = await storage.saveTask({
+      projectId: parent.projectId,
+      title: "second",
+      parentId: parent.id,
+      dependsOn: [first.id],
+    });
     const queued = await queue([first, second], parent.id);
     await dispatch();
     expect(launches()).toHaveLength(1);
     expect((await store.getAgentRunByTaskId(parent.id))?.state).toBe("working");
     expect(await store.getAgentRunByTaskId(first.id)).toBeUndefined();
     await storage.completeTask(first.id);
-    await store.addAgentRunChild({ parentTaskId: parent.id, childTaskId: first.id, state: "done", startedAt: sim.tick });
+    await store.addAgentRunChild({
+      parentTaskId: parent.id,
+      childTaskId: first.id,
+      state: "done",
+      startedAt: sim.tick,
+    });
     await expect(checkWorkQueueLaunch(deps, second.id)).rejects.toThrow("merged");
     await reportChildMerge(deps, { parentTaskId: parent.id, childTaskId: first.id, mergedSha: "a".repeat(40) });
     await expect(checkWorkQueueLaunch(deps, second.id)).resolves.toBeDefined();
@@ -101,23 +121,46 @@ describe("Work queue dispatcher (BIT-203)", () => {
     await queues.setHostMaxParallelRuns(HOST_ID, 2);
     const parent = await task("UMB");
     const first = await storage.saveTask({ projectId: parent.projectId, title: "first", parentId: parent.id });
-    const second = await storage.saveTask({ projectId: parent.projectId, title: "second", parentId: parent.id, dependsOn: [first.id] });
+    const second = await storage.saveTask({
+      projectId: parent.projectId,
+      title: "second",
+      parentId: parent.id,
+      dependsOn: [first.id],
+    });
     const queued = await queue([first, second], parent.id);
     await dispatch();
     const umbrellaRun = await store.getAgentRunByTaskId(parent.id);
     if (!umbrellaRun) throw new Error("Expected umbrella run");
-    await store.updateAgentRunGitMetadata(parent.id, umbrellaRun.id, umbrellaRun.threadId,
-      { branch: "bitig/UMB-1", headSha: "a".repeat(40), worktreePath: "/tmp/umb", dirty: false }, ++sim.tick);
+    await store.updateAgentRunGitMetadata(
+      parent.id,
+      umbrellaRun.id,
+      umbrellaRun.threadId,
+      { branch: "bitig/UMB-1", headSha: "a".repeat(40), worktreePath: "/tmp/umb", dirty: false },
+      ++sim.tick,
+    );
     await storage.completeTask(first.id);
-    await store.addAgentRunChild({ parentTaskId: parent.id, childTaskId: first.id, state: "done", startedAt: sim.tick });
+    await store.addAgentRunChild({
+      parentTaskId: parent.id,
+      childTaskId: first.id,
+      state: "done",
+      startedAt: sim.tick,
+    });
     await reportChildMerge(deps, { parentTaskId: parent.id, childTaskId: first.id, mergedSha: "a".repeat(40) });
     // Two unrelated sessions fill the host while the umbrella merges, so its own start is held.
     const outsiders: Task[] = [];
     for (const key of ["EXA", "EXB"]) {
       const outside = await task(key);
       outsiders.push(outside);
-      await store.saveAgentRun({ id: defaultIdGenerator(), taskId: outside.id, hostId: HOST_ID, t3ProjectId: key,
-        threadId: key, state: "working", startedAt: sim.tick, updatedAt: sim.tick });
+      await store.saveAgentRun({
+        id: defaultIdGenerator(),
+        taskId: outside.id,
+        hostId: HOST_ID,
+        t3ProjectId: key,
+        threadId: key,
+        state: "working",
+        startedAt: sim.tick,
+        updatedAt: sim.tick,
+      });
     }
     await dispatch();
     expect(launches()).toHaveLength(1);
@@ -126,7 +169,9 @@ describe("Work queue dispatcher (BIT-203)", () => {
     await store.updateAgentRunState(outsiders[0]?.id ?? "", { state: "finished", now: ++sim.tick });
     await dispatch();
     expect(launches()).toHaveLength(2);
-    expect(launches()[1]?.args.workspaceStrategy).toMatchObject({ branch: expect.stringContaining("bitig/") as unknown });
+    expect(launches()[1]?.args.workspaceStrategy).toMatchObject({
+      branch: expect.stringContaining("bitig/") as unknown,
+    });
     expect((await store.getAgentRunChild(parent.id, second.id))?.state).toBe("running");
     expect((await store.getAgentRunByTaskId(parent.id))?.state).toBe("waiting_subagent");
     expect((await queues.listEntries(queued.id))[1]?.state).toBe("running");
@@ -142,10 +187,19 @@ describe("Work queue dispatcher (BIT-203)", () => {
     await dispatch();
     const umbrellaRun = await store.getAgentRunByTaskId(parent.id);
     if (!umbrellaRun) throw new Error("Expected umbrella run");
-    await store.updateAgentRunGitMetadata(parent.id, umbrellaRun.id, umbrellaRun.threadId,
-      { branch: "bitig/UMB-1", headSha: "a".repeat(40), worktreePath: "/tmp/umb", dirty: false }, ++sim.tick);
+    await store.updateAgentRunGitMetadata(
+      parent.id,
+      umbrellaRun.id,
+      umbrellaRun.threadId,
+      { branch: "bitig/UMB-1", headSha: "a".repeat(40), worktreePath: "/tmp/umb", dirty: false },
+      ++sim.tick,
+    );
     // The working umbrella fills the only slot, yet its own child may take it.
-    const started = await launchTaskInT3(deps, { taskRef: child.id, parentTaskRef: parent.id, workspaceStrategy: "worktree" });
+    const started = await launchTaskInT3(deps, {
+      taskRef: child.id,
+      parentTaskRef: parent.id,
+      workspaceStrategy: "worktree",
+    });
     expect(started.run.state).toBe("working");
     expect((await store.getAgentRunByTaskId(parent.id))?.state).toBe("waiting_subagent");
   });

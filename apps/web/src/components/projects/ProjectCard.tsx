@@ -1,13 +1,4 @@
-import {
-  Archive,
-  ArchiveRestore,
-  Edit2,
-  FolderKanban,
-  ListTodo,
-  MessagesSquare,
-  Server,
-  Trash2,
-} from "lucide-react";
+import { Archive, ArchiveRestore, Edit2, FolderKanban, ListTodo, MessagesSquare, Server, Trash2 } from "lucide-react";
 import type { Project, ProjectKind, Task } from "@bitig/core";
 import { Link } from "../../routing/Link";
 import { newConversationHref } from "../conversations/conversation-model";
@@ -314,4 +305,3 @@ export function ProjectCard(props: ProjectCardProps) {
     </article>
   );
 }
-

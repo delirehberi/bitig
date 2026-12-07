@@ -31,12 +31,11 @@ async function seedSingleHostRecords(): Promise<void> {
   await env.DB.prepare("INSERT INTO tasks (id, project_id, title) VALUES (?, ?, ?)")
     .bind(PARENT_TASK_ID, PROJECT_ID, "Migrate hosts")
     .run();
-  await env.DB
-    .prepare(
-      `INSERT INTO t3_connections
+  await env.DB.prepare(
+    `INSERT INTO t3_connections
         (id, org_id, mcp_url, issuer, client_id, encrypted_access_token, token_iv, scope, expires_at, connected_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
+  )
     .bind(
       "default",
       DEFAULT_ORGANISATION_ID,
@@ -51,25 +50,30 @@ async function seedSingleHostRecords(): Promise<void> {
       STARTED_AT,
     )
     .run();
-  await env.DB
-    .prepare(
-      `INSERT INTO t3_project_mappings (project_id, t3_project_id, t3_project_title, updated_at)
+  await env.DB.prepare(
+    `INSERT INTO t3_project_mappings (project_id, t3_project_id, t3_project_title, updated_at)
        VALUES (?, ?, ?, ?)`,
-    )
+  )
     .bind(PROJECT_ID, "t3-legacy-proj", "Legacy Project", STARTED_AT)
     .run();
-  await env.DB
-    .prepare(
-      `INSERT INTO agent_runs (id, task_id, t3_project_id, thread_id, state, started_at, updated_at)
+  await env.DB.prepare(
+    `INSERT INTO agent_runs (id, task_id, t3_project_id, thread_id, state, started_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      "01a14ecf-281e-7436-8c52-a524c5fabe01",
+      PARENT_TASK_ID,
+      "t3-legacy-proj",
+      "legacy-thread-1",
+      "working",
+      STARTED_AT,
+      STARTED_AT,
     )
-    .bind("01a14ecf-281e-7436-8c52-a524c5fabe01", PARENT_TASK_ID, "t3-legacy-proj", "legacy-thread-1", "working", STARTED_AT, STARTED_AT)
     .run();
-  await env.DB
-    .prepare(
-      `INSERT INTO project_t3_threads (id, project_id, t3_project_id, thread_id, title, state, workspace_strategy, started_at, updated_at)
+  await env.DB.prepare(
+    `INSERT INTO project_t3_threads (id, project_id, t3_project_id, thread_id, title, state, workspace_strategy, started_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
+  )
     .bind(
       "01a14ecf-281e-7436-8c52-a524c5fabe02",
       PROJECT_ID,
@@ -82,11 +86,10 @@ async function seedSingleHostRecords(): Promise<void> {
       STARTED_AT,
     )
     .run();
-  await env.DB
-    .prepare(
-      `INSERT INTO t3_run_requests (id, org_id, task_id, kind, payload, state, created_at)
+  await env.DB.prepare(
+    `INSERT INTO t3_run_requests (id, org_id, task_id, kind, payload, state, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    )
+  )
     .bind("req-legacy-1", DEFAULT_ORGANISATION_ID, PARENT_TASK_ID, "reply", "{}", "queued", STARTED_AT)
     .run();
 }

@@ -56,10 +56,7 @@ function DeleteProjectActions({ isDeleting, onClose, onDelete }: DeleteProjectAc
   );
 }
 
-function useDeleteProjectAction(
-  onConfirm: (id: string) => Promise<void>,
-  onClose: () => void,
-) {
+function useDeleteProjectAction(onConfirm: (id: string) => Promise<void>, onClose: () => void) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -123,4 +120,3 @@ export function DeleteProjectDialog({ isOpen, project, onClose, onConfirm }: Del
     </div>
   );
 }
-

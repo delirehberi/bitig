@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { startUmbrellaReadyChildren, stopAllUmbrellaChildren, stopTaskT3Run } from "../../../services/t3";
 
-type UmbrellaReload =(options?: { readonly quiet?: boolean | undefined }) => Promise<void>;
+type UmbrellaReload = (options?: { readonly quiet?: boolean | undefined }) => Promise<void>;
 
 function useBatchStartAction(
   taskId: string,

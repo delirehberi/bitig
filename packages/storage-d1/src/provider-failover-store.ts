@@ -140,11 +140,7 @@ export class D1ProviderFailoverStore {
       .select()
       .from(providerHealth)
       .where(
-        and(
-          eq(providerHealth.orgId, this.orgId),
-          eq(providerHealth.hostId, hostId),
-          gt(providerHealth.until, now),
-        ),
+        and(eq(providerHealth.orgId, this.orgId), eq(providerHealth.hostId, hostId), gt(providerHealth.until, now)),
       )
       .orderBy(asc(providerHealth.providerInstanceId), asc(providerHealth.pool));
     return rows.map(toProviderHealthEntry);
@@ -156,11 +152,7 @@ export class D1ProviderFailoverStore {
       .select()
       .from(providerHealth)
       .where(and(eq(providerHealth.orgId, this.orgId), gt(providerHealth.until, now)))
-      .orderBy(
-        asc(providerHealth.hostId),
-        asc(providerHealth.providerInstanceId),
-        asc(providerHealth.pool),
-      );
+      .orderBy(asc(providerHealth.hostId), asc(providerHealth.providerInstanceId), asc(providerHealth.pool));
     return rows.map(toProviderHealthEntry);
   }
 
@@ -168,11 +160,7 @@ export class D1ProviderFailoverStore {
    * Clears a provider's active health row(s) on one host (#BIT-301). Pass `pool` to clear one pool,
    * or omit it to clear every pool for that provider on the host.
    */
-  async clearProviderHealth(
-    hostId: string,
-    providerInstanceId: string,
-    pool?: string,
-  ): Promise<boolean> {
+  async clearProviderHealth(hostId: string, providerInstanceId: string, pool?: string): Promise<boolean> {
     const whereClause =
       pool === undefined
         ? and(
@@ -236,7 +224,11 @@ export class D1ProviderFailoverStore {
    * Replaces every mapping in one scope at once (BIT-296), so the Settings grid saves ranks, statuses
    * and removals together. The other scopes are left alone.
    */
-  async replaceModelLevels(hostId: string | null, entries: readonly ReplaceModelLevelEntry[], now: number): Promise<void> {
+  async replaceModelLevels(
+    hostId: string | null,
+    entries: readonly ReplaceModelLevelEntry[],
+    now: number,
+  ): Promise<void> {
     const rows = entries.map((entry) => ({
       orgId: this.orgId,
       hostId,
@@ -271,9 +263,7 @@ export class D1ProviderFailoverStore {
     const rows = await this.db
       .select()
       .from(modelLevels)
-      .where(
-        and(eq(modelLevels.orgId, this.orgId), or(eq(modelLevels.hostId, hostId), isNull(modelLevels.hostId))),
-      )
+      .where(and(eq(modelLevels.orgId, this.orgId), or(eq(modelLevels.hostId, hostId), isNull(modelLevels.hostId))))
       .orderBy(asc(modelLevels.providerInstanceId), asc(modelLevels.model));
     // Org-wide defaults go in first so the host's own rows overwrite them in the map.
     const ordered = [...rows].sort((left, right) => Number(left.hostId !== null) - Number(right.hostId !== null));

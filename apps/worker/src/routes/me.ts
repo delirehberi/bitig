@@ -2,10 +2,22 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { AvatarUrlSchema, DisplayNameSchema, IdSchema, UsernameSchema } from "@bitig/core";
-import { D1AccessTokenStore, D1AuthCodeStore, D1OrganisationStore, D1SessionStore, D1Storage, D1UserStore } from "@bitig/storage-d1";
+import {
+  D1AccessTokenStore,
+  D1AuthCodeStore,
+  D1OrganisationStore,
+  D1SessionStore,
+  D1Storage,
+  D1UserStore,
+} from "@bitig/storage-d1";
 import type { AppEnv } from "../index";
 import { deleteUserAccount, SoleOwnerConflictError } from "./me/account-deletion";
-import { RequestEmailChangeSchema, requestEmailChange, VerifyEmailChangeSchema, verifyEmailChange } from "./me/email-change";
+import {
+  RequestEmailChangeSchema,
+  requestEmailChange,
+  VerifyEmailChangeSchema,
+  verifyEmailChange,
+} from "./me/email-change";
 import { rejectInvalid } from "./request";
 
 export { deleteUserAccount } from "./me/account-deletion";
@@ -42,7 +54,10 @@ const CreateTokenSchema = z.object({
 });
 
 const ConfirmDeleteSchema = z.object({
-  code: z.string().trim().regex(/^\d{6}$/),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/),
 });
 
 export const meRouter = new Hono<AppEnv>()
@@ -250,19 +265,13 @@ export const meRouter = new Hono<AppEnv>()
         purpose: "account_delete",
       });
       if (!verified.ok || verified.record.payload?.userId !== user.id) {
-        return c.json(
-          { error: "invalid_code", message: "Invalid or expired verification code" },
-          HTTP_UNAUTHORIZED,
-        );
+        return c.json({ error: "invalid_code", message: "Invalid or expired verification code" }, HTTP_UNAUTHORIZED);
       }
       try {
         await deleteUserAccount(c.env, user.id);
       } catch (error) {
         if (error instanceof SoleOwnerConflictError) {
-          return c.json(
-            { error: "sole_owner_conflict", message: error.message, orgId: error.orgId },
-            HTTP_CONFLICT,
-          );
+          return c.json({ error: "sole_owner_conflict", message: error.message, orgId: error.orgId }, HTTP_CONFLICT);
         }
         throw error;
       }

@@ -69,4 +69,3 @@ describe("NodeFileSystem", () => {
     await expect(nodeFs.readText("link.txt")).rejects.toThrow(/symbolic link/i);
   });
 });
-

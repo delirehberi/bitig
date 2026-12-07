@@ -1,4 +1,11 @@
-import type { AgentRun, Project, ProjectT3Thread, ProjectT3ThreadMessagesResponse, ProjectT3ThreadsResponse, Task } from "@bitig/core";
+import type {
+  AgentRun,
+  Project,
+  ProjectT3Thread,
+  ProjectT3ThreadMessagesResponse,
+  ProjectT3ThreadsResponse,
+  Task,
+} from "@bitig/core";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { T3_ORIGIN } from "./helpers/constants";
@@ -124,8 +131,20 @@ describe("T3 Code integration: auto-titles and root checkout guard", () => {
     expect(afterManualMsg.thread.titleSource).toBe("manual");
 
     mockState.threadList = [
-      { threadId: "thread-manage-1", projectId: "t3-proj-bitig", status: "completed", activeRunId: null, settled: false },
-      { threadId: "thread-manage-2", projectId: "t3-proj-bitig", status: "completed", activeRunId: null, settled: false },
+      {
+        threadId: "thread-manage-1",
+        projectId: "t3-proj-bitig",
+        status: "completed",
+        activeRunId: null,
+        settled: false,
+      },
+      {
+        threadId: "thread-manage-2",
+        projectId: "t3-proj-bitig",
+        status: "completed",
+        activeRunId: null,
+        settled: false,
+      },
     ];
     const listedBeforeArchive = await (
       await request(`/api/t3/projects/${project.id}/threads`)
@@ -157,7 +176,13 @@ describe("T3 Code integration: auto-titles and root checkout guard", () => {
     ]);
 
     mockState.threadList = [
-      { threadId: "thread-manage-2", projectId: "t3-proj-bitig", status: "completed", activeRunId: null, settled: false },
+      {
+        threadId: "thread-manage-2",
+        projectId: "t3-proj-bitig",
+        status: "completed",
+        activeRunId: null,
+        settled: false,
+      },
     ];
     const defaultListAfterArchive = await (
       await request(`/api/t3/projects/${project.id}/threads`)

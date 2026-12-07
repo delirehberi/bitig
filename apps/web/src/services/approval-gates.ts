@@ -24,25 +24,52 @@ function taskPath(taskId: string): string {
 }
 
 export async function fetchProjectApprovalGates(projectId: string, signal: AbortSignal): Promise<ApprovalGateSettings> {
-  const body = await request(projectPath(projectId), {
-    signal, withActiveOrg: true, fallback: "Could not load approval gates",
-  }, isProjectGates);
+  const body = await request(
+    projectPath(projectId),
+    {
+      signal,
+      withActiveOrg: true,
+      fallback: "Could not load approval gates",
+    },
+    isProjectGates,
+  );
   return body.gates;
 }
 
-export async function saveProjectApprovalGates(projectId: string, gates: ApprovalGateSettings): Promise<ApprovalGateSettings> {
-  const body = await request(projectPath(projectId), {
-    method: "PUT", body: { gates }, withActiveOrg: true, fallback: "Could not save approval gates",
-  }, isProjectGates);
+export async function saveProjectApprovalGates(
+  projectId: string,
+  gates: ApprovalGateSettings,
+): Promise<ApprovalGateSettings> {
+  const body = await request(
+    projectPath(projectId),
+    {
+      method: "PUT",
+      body: { gates },
+      withActiveOrg: true,
+      fallback: "Could not save approval gates",
+    },
+    isProjectGates,
+  );
   return body.gates;
 }
 
 export function fetchTaskApprovalGates(taskId: string, signal: AbortSignal): Promise<TaskApprovalGates> {
-  return request(taskPath(taskId), { signal, withActiveOrg: true, fallback: "Could not load approval gates" }, isTaskGates);
+  return request(
+    taskPath(taskId),
+    { signal, withActiveOrg: true, fallback: "Could not load approval gates" },
+    isTaskGates,
+  );
 }
 
 export function saveTaskApprovalGates(taskId: string, gates: ApprovalGateSettings): Promise<TaskApprovalGates> {
-  return request(taskPath(taskId), {
-    method: "PUT", body: { gates }, withActiveOrg: true, fallback: "Could not save approval gates",
-  }, isTaskGates);
+  return request(
+    taskPath(taskId),
+    {
+      method: "PUT",
+      body: { gates },
+      withActiveOrg: true,
+      fallback: "Could not save approval gates",
+    },
+    isTaskGates,
+  );
 }

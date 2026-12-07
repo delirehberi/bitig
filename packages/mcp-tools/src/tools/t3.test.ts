@@ -26,7 +26,9 @@ describe("start_t3_thread workspace guard (#BIT-134)", () => {
       });
       expect(result.isError).toBe(true);
       expect((result.content as { text: string }[])[0]?.text).toBe(`[WORKSPACE_BUSY] ${busy.message}`);
-      expect(startT3Thread).toHaveBeenCalledWith(expect.objectContaining({ taskId: task.id, workspaceStrategy: "root" }));
+      expect(startT3Thread).toHaveBeenCalledWith(
+        expect.objectContaining({ taskId: task.id, workspaceStrategy: "root" }),
+      );
       expect((await storage.getTask(task.id))?.status).toBe("todo");
     } finally {
       await client.close();
@@ -135,7 +137,9 @@ describe("umbrella task child sessions (#BIT-141)", () => {
     const first = await storage.saveTask({ projectId: project.id, title: "First" });
     const second = await storage.saveTask({ projectId: project.id, title: "Second" });
     const third = await storage.saveTask({ projectId: project.id, title: "Third" });
-    const onTaskFinished = vi.fn<(task: { id: string; status: string }) => Promise<void>>().mockResolvedValue(undefined);
+    const onTaskFinished = vi
+      .fn<(task: { id: string; status: string }) => Promise<void>>()
+      .mockResolvedValue(undefined);
     const { client, server } = await connect(storage, { onTaskFinished });
 
     try {
@@ -146,11 +150,7 @@ describe("umbrella task child sessions (#BIT-141)", () => {
       await client.callTool({ name: "complete_task", arguments: { id: "BIT-1" } });
       await client.callTool({ name: "update_task", arguments: { id: "BIT-2", status: "done" } });
       await client.callTool({ name: "update_task", arguments: { id: "BIT-3", status: "archived" } });
-      expect(onTaskFinished.mock.calls.map(([task]) => task.id)).toEqual([
-        first.id,
-        second.id,
-        third.id,
-      ]);
+      expect(onTaskFinished.mock.calls.map(([task]) => task.id)).toEqual([first.id, second.id, third.id]);
       expect(onTaskFinished).toHaveBeenNthCalledWith(1, expect.objectContaining({ status: "done" }));
     } finally {
       await client.close();
@@ -178,9 +178,9 @@ describe("umbrella task child sessions (#BIT-141)", () => {
       ],
       skipped: [],
     });
-    const onTaskNeedsHuman = vi.fn<(task: { id: string; needsHuman?: string }) => Promise<void>>().mockResolvedValue(
-      undefined,
-    );
+    const onTaskNeedsHuman = vi
+      .fn<(task: { id: string; needsHuman?: string }) => Promise<void>>()
+      .mockResolvedValue(undefined);
     const onTaskNeedsHumanResolved = vi
       .fn<(task: { id: string; needsHuman?: string }) => Promise<void>>()
       .mockResolvedValue(undefined);
@@ -196,9 +196,7 @@ describe("umbrella task child sessions (#BIT-141)", () => {
         arguments: { parentTaskId: "BIT-1", max: 2 },
       });
       expect(batchRes.isError).toBeFalsy();
-      expect(startReadyChildren).toHaveBeenCalledWith(
-        expect.objectContaining({ parentTaskId: umbrella.id, max: 2 }),
-      );
+      expect(startReadyChildren).toHaveBeenCalledWith(expect.objectContaining({ parentTaskId: umbrella.id, max: 2 }));
       expect(JSON.parse((batchRes.content as { text: string }[])[0]?.text ?? "{}")).toMatchObject({
         started: [expect.objectContaining({ code: "BIT-2", threadId: "thread-child-1" })],
         skipped: [],
@@ -220,9 +218,7 @@ describe("umbrella task child sessions (#BIT-141)", () => {
       });
       expect(onTaskNeedsHuman).toHaveBeenCalledTimes(1);
       expect(onTaskNeedsHumanResolved).toHaveBeenCalledTimes(1);
-      expect(onTaskNeedsHumanResolved).toHaveBeenCalledWith(
-        expect.objectContaining({ id: child.id }),
-      );
+      expect(onTaskNeedsHumanResolved).toHaveBeenCalledWith(expect.objectContaining({ id: child.id }));
 
       // A no-op clear on a task without needsHuman must not fire onTaskNeedsHumanResolved.
       await client.callTool({

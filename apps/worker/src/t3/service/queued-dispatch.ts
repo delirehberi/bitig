@@ -25,7 +25,13 @@ async function clientForHost(
   const known = clients.get(hostKey);
   if (known) return known;
   const { store, encryptionKey, fetchFn } = deps;
-  const { connection, client } = await resolveActiveT3ConnectionAndClient({ store, encryptionKey, hostId, fetchFn, now });
+  const { connection, client } = await resolveActiveT3ConnectionAndClient({
+    store,
+    encryptionKey,
+    hostId,
+    fetchFn,
+    now,
+  });
   clients.set(hostKey, client);
   clients.set(connection.id, client);
   return client;
@@ -115,10 +121,7 @@ export function requirePersistedRun(run: AgentRun | null): AgentRun {
 /**
  * Drains all queued task runs/replies for the organisation when their T3 host is reachable (#BIT-161).
  */
-export async function drainAllQueuedT3Runs(
-  deps: T3ServiceDeps,
-  existingMcpClient?: T3McpClient,
-): Promise<void> {
+export async function drainAllQueuedT3Runs(deps: T3ServiceDeps, existingMcpClient?: T3McpClient): Promise<void> {
   const pendingTaskIds = await deps.store.requests.listPendingTaskIds();
   if (pendingTaskIds.length === 0) {
     return;

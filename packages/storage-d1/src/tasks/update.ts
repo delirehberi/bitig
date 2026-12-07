@@ -143,7 +143,14 @@ export async function updateTask(
   throwIfAborted(opts?.signal);
   const validId = parseOrThrow(IdSchema, id, "updateTask");
   const existing = await requireTask(ctx, validId, opts);
-  const next = applyTaskPatch({ task: existing, patch: patch, now: ctx.deps.clock(), actor: opts?.actor, overrideBlockedBy: opts?.overrideBlockedBy, user: userIdentity(opts) });
+  const next = applyTaskPatch({
+    task: existing,
+    patch: patch,
+    now: ctx.deps.clock(),
+    actor: opts?.actor,
+    overrideBlockedBy: opts?.overrideBlockedBy,
+    user: userIdentity(opts),
+  });
   const change: TaskChange = { existing, next };
 
   await assertHierarchyChange(ctx, change, opts);
@@ -164,7 +171,13 @@ export async function completeTask(ctx: D1Context, id: string, opts?: OperationO
   throwIfAborted(opts?.signal);
   const validId = parseOrThrow(IdSchema, id, "completeTask");
   const existing = await requireTask(ctx, validId, opts);
-  const next = completeTaskEntity({ task: existing, now: ctx.deps.clock(), actor: opts?.actor, overrideBlockedBy: opts?.overrideBlockedBy, user: userIdentity(opts) });
+  const next = completeTaskEntity({
+    task: existing,
+    now: ctx.deps.clock(),
+    actor: opts?.actor,
+    overrideBlockedBy: opts?.overrideBlockedBy,
+    user: userIdentity(opts),
+  });
 
   if (next.status !== existing.status || next.updatedAt !== existing.updatedAt) {
     await ctx.db

@@ -123,17 +123,6 @@ export async function setupFeedbackDatabase(): Promise<void> {
   await env.DB.prepare(
     "INSERT INTO `organisations` (`id`, `name`, `slug`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)",
   )
-    .bind(
-      DEFAULT_ORGANISATION_ID,
-      "Default Org",
-      "default",
-      now,
-      now,
-      SECOND_ORG_ID,
-      "Second Org",
-      "second",
-      now,
-      now,
-    )
+    .bind(DEFAULT_ORGANISATION_ID, "Default Org", "default", now, now, SECOND_ORG_ID, "Second Org", "second", now, now)
     .run();
 }

@@ -94,7 +94,12 @@ describe("conversations without a project (BIT-277)", () => {
     });
     vi.mocked(fetchIdeaT3Threads).mockResolvedValue({ threads: [IDEA], projectIds: [] });
     vi.mocked(fetchProjectT3Threads).mockResolvedValue([]);
-    vi.mocked(fetchProjectT3ThreadMessages).mockResolvedValue({ thread: IDEA, messages: [], nextPosition: 0, hasMore: false });
+    vi.mocked(fetchProjectT3ThreadMessages).mockResolvedValue({
+      thread: IDEA,
+      messages: [],
+      nextPosition: 0,
+      hasMore: false,
+    });
   });
 
   afterEach(() => {
@@ -125,7 +130,12 @@ describe("conversations without a project (BIT-277)", () => {
     const user = userEvent.setup();
     const proposed = { ...IDEA, projectProposal: PROPOSAL };
     vi.mocked(fetchIdeaT3Threads).mockResolvedValue({ threads: [proposed], projectIds: [] });
-    vi.mocked(fetchProjectT3ThreadMessages).mockResolvedValue({ thread: proposed, messages: [], nextPosition: 0, hasMore: false });
+    vi.mocked(fetchProjectT3ThreadMessages).mockResolvedValue({
+      thread: proposed,
+      messages: [],
+      nextPosition: 0,
+      hasMore: false,
+    });
     const moved = { ...IDEA, projectId: PROJECT.id };
     vi.mocked(createProjectFromConversation).mockResolvedValue({ project: PROJECT, thread: moved });
     const onProjectsChanged = renderIdeas();
@@ -140,7 +150,13 @@ describe("conversations without a project (BIT-277)", () => {
 
     expect(createProjectFromConversation).toHaveBeenCalledWith(
       "idea-thread",
-      { name: "Habits", key: "HAB", kind: "personal", description: "Track daily habits.", tasks: [{ title: "Sketch the data model", description: "" }] },
+      {
+        name: "Habits",
+        key: "HAB",
+        kind: "personal",
+        description: "Track daily habits.",
+        tasks: [{ title: "Sketch the data model", description: "" }],
+      },
       "host-1",
     );
     expect(onProjectsChanged).toHaveBeenCalled();

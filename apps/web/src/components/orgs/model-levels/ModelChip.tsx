@@ -41,12 +41,19 @@ interface ChipHeaderProps {
 function ModelChipHeader({ model, label, status, inherited }: ChipHeaderProps) {
   return (
     <div className="flex items-center gap-1">
-      <span className={`min-w-0 flex-1 truncate font-mono text-ink ${status === "rejected" ? "line-through" : ""}`} title={model}>
+      <span
+        className={`min-w-0 flex-1 truncate font-mono text-ink ${status === "rejected" ? "line-through" : ""}`}
+        title={model}
+      >
         {label}
       </span>
       {status === "suggested" && <span className="text-accent-ink">Suggested</span>}
       {status === "rejected" && <span className="text-ink-3">Rejected</span>}
-      {inherited && <span className="text-ink-3" title="Org-wide default; editing it here overrides it on this host">Default</span>}
+      {inherited && (
+        <span className="text-ink-3" title="Org-wide default; editing it here overrides it on this host">
+          Default
+        </span>
+      )}
     </div>
   );
 }
@@ -62,10 +69,26 @@ interface ShiftButtonsProps {
 function ModelChipShiftButtons({ name, disabled, canMoveUp, canMoveDown, onShift }: ShiftButtonsProps) {
   return (
     <>
-      <button type="button" aria-label={`Rank ${name} higher`} disabled={disabled || !canMoveUp} onClick={() => { onShift(-1); }} className={ICON_BUTTON}>
+      <button
+        type="button"
+        aria-label={`Rank ${name} higher`}
+        disabled={disabled || !canMoveUp}
+        onClick={() => {
+          onShift(-1);
+        }}
+        className={ICON_BUTTON}
+      >
         <ArrowUp size={12} />
       </button>
-      <button type="button" aria-label={`Rank ${name} lower`} disabled={disabled || !canMoveDown} onClick={() => { onShift(1); }} className={ICON_BUTTON}>
+      <button
+        type="button"
+        aria-label={`Rank ${name} lower`}
+        disabled={disabled || !canMoveDown}
+        onClick={() => {
+          onShift(1);
+        }}
+        className={ICON_BUTTON}
+      >
         <ArrowDown size={12} />
       </button>
     </>
@@ -83,17 +106,41 @@ function ModelChipStatusButtons({ name, status, disabled, onStatus }: StatusButt
   return (
     <>
       {status === "suggested" && (
-        <button type="button" aria-label={`Confirm ${name}`} disabled={disabled} onClick={() => { onStatus("confirmed"); }} className={ICON_BUTTON}>
+        <button
+          type="button"
+          aria-label={`Confirm ${name}`}
+          disabled={disabled}
+          onClick={() => {
+            onStatus("confirmed");
+          }}
+          className={ICON_BUTTON}
+        >
           <Check size={12} />
         </button>
       )}
       {status !== "rejected" && (
-        <button type="button" aria-label={`Reject ${name}`} disabled={disabled} onClick={() => { onStatus("rejected"); }} className={ICON_BUTTON}>
+        <button
+          type="button"
+          aria-label={`Reject ${name}`}
+          disabled={disabled}
+          onClick={() => {
+            onStatus("rejected");
+          }}
+          className={ICON_BUTTON}
+        >
           <X size={12} />
         </button>
       )}
       {status === "rejected" && (
-        <button type="button" aria-label={`Restore ${name}`} disabled={disabled} onClick={() => { onStatus("suggested"); }} className={ICON_BUTTON}>
+        <button
+          type="button"
+          aria-label={`Restore ${name}`}
+          disabled={disabled}
+          onClick={() => {
+            onStatus("suggested");
+          }}
+          className={ICON_BUTTON}
+        >
           <RotateCcw size={12} />
         </button>
       )}
@@ -144,7 +191,9 @@ export function ModelChip(props: ModelChipProps) {
             onShift={props.onShift}
           />
         )}
-        {props.onStatus && <ModelChipStatusButtons name={name} status={status} disabled={disabled} onStatus={props.onStatus} />}
+        {props.onStatus && (
+          <ModelChipStatusButtons name={name} status={status} disabled={disabled} onStatus={props.onStatus} />
+        )}
       </div>
     </li>
   );

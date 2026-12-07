@@ -19,9 +19,9 @@ export function IdeasWorkspaceSection({ settings }: { readonly settings: T3Setti
           Ideas workspace
         </h2>
         <p className="m-0 text-xs text-ink-2">
-          Conversations without a project run in this T3 project, in planning mode. Pick an empty folder such
-          as <code className="font-mono">bitig-ideas</code> so the agent has nothing to change. A project created
-          from an idea is not mapped to it.
+          Conversations without a project run in this T3 project, in planning mode. Pick an empty folder such as{" "}
+          <code className="font-mono">bitig-ideas</code> so the agent has nothing to change. A project created from an
+          idea is not mapped to it.
         </p>
       </div>
       <select

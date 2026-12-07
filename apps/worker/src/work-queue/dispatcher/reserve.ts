@@ -65,10 +65,7 @@ function requestId({ entry, umbrella }: QueueLaunch): string {
 }
 
 /** Reserve in the run table so competing Worker isolates see the same host occupancy. */
-export async function reserveWorkQueueLaunch(
-  deps: T3ServiceDeps,
-  taskId: string,
-): Promise<Reservation | undefined> {
+export async function reserveWorkQueueLaunch(deps: T3ServiceDeps, taskId: string): Promise<Reservation | undefined> {
   const checked = await checkWorkQueueLaunch(deps, taskId);
   if (!checked) return undefined;
   const { context, launch } = checked;

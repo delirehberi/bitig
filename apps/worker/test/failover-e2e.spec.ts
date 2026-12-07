@@ -61,7 +61,12 @@ async function setup(): Promise<Fixture> {
     now,
   });
   const project = await storage.createProject({ name: `Failover e2e ${defaultIdGenerator()}` });
-  await store.upsertProjectMapping({ projectId: project.id, hostId, t3ProjectId: "t3-project", t3ProjectTitle: "Bitig" });
+  await store.upsertProjectMapping({
+    projectId: project.id,
+    hostId,
+    t3ProjectId: "t3-project",
+    t3ProjectTitle: "Bitig",
+  });
   const task = await storage.saveTask({ projectId: project.id, title: "Keep going across providers" });
   for (const entry of [CLAUDE, CODEX]) {
     await store.providerFailover.setModelLevel({
@@ -113,9 +118,14 @@ describe("provider failover end to end (BIT-302)", () => {
     vi.setSystemTime(START);
     await applyD1Migrations(env.DB);
     await env.DB.batch(
-      ["agent_runs", "t3_project_mappings", "t3_connections", "provider_health", "model_levels", "host_provider_orders"].map(
-        (table) => env.DB.prepare(`DELETE FROM ${table}`),
-      ),
+      [
+        "agent_runs",
+        "t3_project_mappings",
+        "t3_connections",
+        "provider_health",
+        "model_levels",
+        "host_provider_orders",
+      ].map((table) => env.DB.prepare(`DELETE FROM ${table}`)),
     );
   });
 
@@ -136,7 +146,11 @@ describe("provider failover end to end (BIT-302)", () => {
     expect(fixture.host.sentMessages()).toEqual([expect.stringContaining("Run `git status` first")]);
     expect(fixture.host.launchedModels()).toHaveLength(1);
     expect(await fixture.store.providerFailover.listActiveProviderHealth(fixture.hostId, Date.now())).toEqual([
-      expect.objectContaining({ providerInstanceId: CLAUDE.providerInstanceId, status: "limited", untilSource: "parsed" }),
+      expect.objectContaining({
+        providerInstanceId: CLAUDE.providerInstanceId,
+        status: "limited",
+        untilSource: "parsed",
+      }),
     ]);
   });
 

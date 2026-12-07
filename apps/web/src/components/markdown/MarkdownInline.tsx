@@ -4,12 +4,7 @@ import type { MentionResolver } from "../../domain/task-mentions";
 import { Link } from "../../routing/Link";
 import { taskHref } from "../../routing/router";
 import { InlineAttachmentPreview } from "./InlineAttachmentPreview";
-import {
-  extractAttachmentIdFromUrl,
-  isSafeHref,
-  isSafeImageSrc,
-  unescapeMarkdownLabel,
-} from "./markdown-utils";
+import { extractAttachmentIdFromUrl, isSafeHref, isSafeImageSrc, unescapeMarkdownLabel } from "./markdown-utils";
 
 const MENTION_STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "To do",

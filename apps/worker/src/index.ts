@@ -1,11 +1,5 @@
 import { Hono } from "hono";
-import type {
-  HierarchyMode,
-  OrganisationRole,
-  StorageMode,
-  StorageProvider,
-  User,
-} from "@bitig/core";
+import type { HierarchyMode, OrganisationRole, StorageMode, StorageProvider, User } from "@bitig/core";
 import { registerApiRoutes } from "./app/api-routes";
 import { requestContext } from "./app/context";
 import { registerErrorHandlers } from "./app/errors";
@@ -76,16 +70,13 @@ export { runScheduledFeedbackCleanup } from "./routes/feedback";
 /** Frequent cron: reconciles work queues and active runs, so a stale run state cannot strand a queue for long. */
 export const WORK_QUEUE_CRON = "*/5 * * * *";
 
-export async function scheduled(
-  controller: ScheduledController,
-  env: Env,
-  ctx: ExecutionContext,
-): Promise<void> {
+export async function scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
   const now = controller.scheduledTime ? new Date(controller.scheduledTime) : undefined;
   const reconciliation = Promise.all([runScheduledWorkQueues(env), runScheduledActiveRunReconciliation(env)]);
-  const cleanupPromise = controller.cron === WORK_QUEUE_CRON
-    ? reconciliation
-    : Promise.all([runScheduledFeedbackCleanup(env, { now }), reconciliation]);
+  const cleanupPromise =
+    controller.cron === WORK_QUEUE_CRON
+      ? reconciliation
+      : Promise.all([runScheduledFeedbackCleanup(env, { now }), reconciliation]);
   ctx.waitUntil(cleanupPromise);
   await cleanupPromise;
 }

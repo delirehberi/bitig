@@ -39,10 +39,7 @@ export async function suggestApprovedTaskProfileInBackground(c: Context<AppEnv>,
  * without an execution context (e.g. `app.request` in tests) it is awaited instead.
  */
 export async function forwardCommentInBackground(c: Context<AppEnv>, comment: Comment): Promise<void> {
-  const isHumanSession =
-    Boolean(c.get("user")) &&
-    comment.authorType === "human" &&
-    !c.req.header("X-Bitig-Agent");
+  const isHumanSession = Boolean(c.get("user")) && comment.authorType === "human" && !c.req.header("X-Bitig-Agent");
   const actor = c.req.header("X-Bitig-Actor") ?? comment.author ?? "you";
   const work = forwardCommentToT3Run(buildServiceDeps(c), comment, {
     allowCommandLaunch: isHumanSession,

@@ -9,21 +9,37 @@ describe("REST API: Tasks", () => {
     await resetD1Schema(env.DB);
   });
 
-  it.each(["todo", "in_progress", "done", "archived"] as const)("returns %s to Backlog through the REST API", async (status) => {
-    async function send(path: string, method: string, body: unknown): Promise<Response> {
-      return apiRequest(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    }
-    const project = await (await send("/api/projects", "POST", { name: "Backlog project" })).json<Project>();
-    const blocker = await (await send("/api/tasks", "POST", { projectId: project.id, title: "Unfinished dependency" })).json<Task>();
-    const task = await (await send("/api/tasks", "POST", { projectId: project.id, title: "Return task", status })).json<Task>();
-    const response = await send(`/api/tasks/${task.id}`, "PATCH", { pendingApproval: true, status: "done", dependsOn: [blocker.id], order: 2 });
-    expect(response.status).toBe(200);
-    const updated = await response.json<Task>();
-    expect(updated).toMatchObject({ status: "todo", pendingApproval: true, order: 2, dependsOn: [blocker.id] });
-    expect(updated).not.toHaveProperty("startedAt");
-    expect(updated).not.toHaveProperty("completedAt");
-    expect(await (await apiRequest(`/api/tasks/${task.id}`)).json<Task>()).toEqual(updated);
-  });
+  it.each(["todo", "in_progress", "done", "archived"] as const)(
+    "returns %s to Backlog through the REST API",
+    async (status) => {
+      async function send(path: string, method: string, body: unknown): Promise<Response> {
+        return apiRequest(path, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      }
+      const project = await (await send("/api/projects", "POST", { name: "Backlog project" })).json<Project>();
+      const blocker = await (
+        await send("/api/tasks", "POST", { projectId: project.id, title: "Unfinished dependency" })
+      ).json<Task>();
+      const task = await (
+        await send("/api/tasks", "POST", { projectId: project.id, title: "Return task", status })
+      ).json<Task>();
+      const response = await send(`/api/tasks/${task.id}`, "PATCH", {
+        pendingApproval: true,
+        status: "done",
+        dependsOn: [blocker.id],
+        order: 2,
+      });
+      expect(response.status).toBe(200);
+      const updated = await response.json<Task>();
+      expect(updated).toMatchObject({ status: "todo", pendingApproval: true, order: 2, dependsOn: [blocker.id] });
+      expect(updated).not.toHaveProperty("startedAt");
+      expect(updated).not.toHaveProperty("completedAt");
+      expect(await (await apiRequest(`/api/tasks/${task.id}`)).json<Task>()).toEqual(updated);
+    },
+  );
 
   it("creates, filters, completes and deletes tasks", async () => {
     const pRes = await apiRequest("/api/projects", {
@@ -92,7 +108,11 @@ describe("REST API: Tasks", () => {
     }
     const project = await post<Project>("/api/projects", { name: "Bitig", key: "BIT" });
     const first = await post<Task>("/api/tasks", { projectId: project.id, title: "Schema" });
-    const second = await post<Task>("/api/tasks", { projectId: project.id, title: "Signup", description: "After #BIT-1" });
+    const second = await post<Task>("/api/tasks", {
+      projectId: project.id,
+      title: "Signup",
+      description: "After #BIT-1",
+    });
     await post(`/api/tasks/${first.id}/comments`, { body: "Unblocks #BIT-2" });
 
     const res = await apiRequest(`/api/tasks/${first.id}/links`);

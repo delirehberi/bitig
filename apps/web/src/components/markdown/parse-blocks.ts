@@ -32,7 +32,11 @@ function isTableStart(line: string, delimiter: string | undefined): boolean {
   return splitTableRow(line).length === splitTableRow(delimiter).length;
 }
 
-function collectPatternLines(lines: readonly string[], startIndex: number, pattern: RegExp): {
+function collectPatternLines(
+  lines: readonly string[],
+  startIndex: number,
+  pattern: RegExp,
+): {
   readonly items: string[];
   readonly nextIndex: number;
 } {
@@ -47,7 +51,11 @@ function collectPatternLines(lines: readonly string[], startIndex: number, patte
   return { items, nextIndex: i };
 }
 
-function parseCodeBlock(lines: readonly string[], startIndex: number, keyIndex: number): {
+function parseCodeBlock(
+  lines: readonly string[],
+  startIndex: number,
+  keyIndex: number,
+): {
   readonly block: MarkdownBlock;
   readonly nextIndex: number;
 } {
@@ -64,7 +72,11 @@ function parseCodeBlock(lines: readonly string[], startIndex: number, keyIndex: 
   };
 }
 
-function parseTableBlock(lines: readonly string[], startIndex: number, keyIndex: number): {
+function parseTableBlock(
+  lines: readonly string[],
+  startIndex: number,
+  keyIndex: number,
+): {
   readonly block: MarkdownBlock;
   readonly nextIndex: number;
 } {
@@ -96,7 +108,11 @@ function isBlockBoundary(lines: readonly string[], index: number): boolean {
   );
 }
 
-function parseParagraphBlock(lines: readonly string[], startIndex: number, keyIndex: number): {
+function parseParagraphBlock(
+  lines: readonly string[],
+  startIndex: number,
+  keyIndex: number,
+): {
   readonly block: MarkdownBlock;
   readonly nextIndex: number;
 } {
@@ -133,7 +149,11 @@ function parsePatternBlock(
   return null;
 }
 
-function parseNextBlock(lines: readonly string[], i: number, keyIndex: number): {
+function parseNextBlock(
+  lines: readonly string[],
+  i: number,
+  keyIndex: number,
+): {
   readonly block: MarkdownBlock;
   readonly nextIndex: number;
 } {

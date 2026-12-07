@@ -5,13 +5,7 @@
  * replaces it with the latest result.
  */
 import { z } from "zod";
-import {
-  ChecklistSchema,
-  CheckpointStatusSchema,
-  IdSchema,
-  NeedsHumanSchema,
-  TimestampSchema,
-} from "./schemas";
+import { ChecklistSchema, CheckpointStatusSchema, IdSchema, NeedsHumanSchema, TimestampSchema } from "./schemas";
 import { ApprovalMilestoneSchema } from "./approval-gates";
 import { AgentRunUsageSchema, T3GitMetadataSchema } from "./t3";
 import type { Checkpoint, ChecklistItem } from "./types";
@@ -35,7 +29,12 @@ const CheckStatusSchema = z.enum(CHECK_STATUSES);
 
 export const RunMilestoneDetailSchema = z.discriminatedUnion("kind", [
   RunStuckSchema.extend({ kind: z.literal("stuck") }),
-  z.strictObject({ kind: z.literal("steered"), requestId: z.uuid(), actor: z.string().min(1), text: z.string().trim().min(1).max(RUN_MILESTONE_NOTE_MAX) }),
+  z.strictObject({
+    kind: z.literal("steered"),
+    requestId: z.uuid(),
+    actor: z.string().min(1),
+    text: z.string().trim().min(1).max(RUN_MILESTONE_NOTE_MAX),
+  }),
   z.strictObject({ kind: z.literal("pause_requested"), requestId: z.uuid(), actor: z.string().min(1) }),
   z.strictObject({ kind: z.literal("resumed"), requestId: z.uuid(), actor: z.string().min(1) }),
   z.strictObject({ kind: z.literal("stopped"), requestId: z.uuid(), actor: z.string().min(1) }),

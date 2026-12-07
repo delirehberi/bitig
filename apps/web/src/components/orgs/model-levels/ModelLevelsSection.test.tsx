@@ -23,8 +23,26 @@ const GRID: ModelLevelGrid = {
     { key: "strong", label: "Strong", description: "Hard work", order: 1 },
   ],
   entries: [
-    { providerInstanceId: "claudeAgent", model: "claude-opus", options: null, levelKey: "strong", rank: 0, status: "confirmed", source: "manual", inherited: false },
-    { providerInstanceId: "codex", model: "gpt-mini", options: null, levelKey: "cheap", rank: 0, status: "suggested", source: "rule", inherited: false },
+    {
+      providerInstanceId: "claudeAgent",
+      model: "claude-opus",
+      options: null,
+      levelKey: "strong",
+      rank: 0,
+      status: "confirmed",
+      source: "manual",
+      inherited: false,
+    },
+    {
+      providerInstanceId: "codex",
+      model: "gpt-mini",
+      options: null,
+      levelKey: "cheap",
+      rank: 0,
+      status: "suggested",
+      source: "rule",
+      inherited: false,
+    },
   ],
   catalog: [
     { providerInstanceId: "claudeAgent", model: "claude-opus", label: "Claude Opus" },

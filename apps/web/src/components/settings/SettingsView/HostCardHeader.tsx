@@ -66,9 +66,7 @@ export function HostCardHeader(props: HostButtonsProps) {
             {host.kind === "container" ? "Container host" : "User host"}
           </span>
         </div>
-        {host.label && (
-          <p className="m-0 font-mono text-xs text-ink-2">{host.mcpUrl}</p>
-        )}
+        {host.label && <p className="m-0 font-mono text-xs text-ink-2">{host.mcpUrl}</p>}
       </div>
 
       <HostButtons {...props} />

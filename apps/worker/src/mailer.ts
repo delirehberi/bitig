@@ -68,11 +68,9 @@ export class CloudflareEmailMailer implements Mailer {
         subject: email.subject,
         error,
       });
-      throw new MailerError(
-        error instanceof Error ? error.message : "Cloudflare Email Sending failed",
-        undefined,
-        { cause: error },
-      );
+      throw new MailerError(error instanceof Error ? error.message : "Cloudflare Email Sending failed", undefined, {
+        cause: error,
+      });
     }
   }
 }

@@ -25,7 +25,10 @@ export function orgProjectIds(ctx: D1Context) {
 }
 
 export function orgTaskIds(ctx: D1Context) {
-  return ctx.db.select({ id: tasks.id }).from(tasks).where(inArray(tasks.projectId, orgProjectIds(ctx)));
+  return ctx.db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(inArray(tasks.projectId, orgProjectIds(ctx)));
 }
 
 export async function ignoreMissingTable(query: Promise<unknown>): Promise<void> {
@@ -33,9 +36,7 @@ export async function ignoreMissingTable(query: Promise<unknown>): Promise<void>
     await query;
   } catch (err) {
     const message =
-      err instanceof Error
-        ? `${err.message} ${err.cause instanceof Error ? err.cause.message : ""}`
-        : String(err);
+      err instanceof Error ? `${err.message} ${err.cause instanceof Error ? err.cause.message : ""}` : String(err);
     if (message.includes("no such table")) return;
     throw err;
   }

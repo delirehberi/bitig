@@ -1,10 +1,5 @@
 import { isActiveAgentRunState, taskCode } from "@bitig/core";
-import type {
-  AgentRun,
-  Project,
-  T3ContinueModelOption,
-  Task,
-} from "@bitig/core";
+import type { AgentRun, Project, T3ContinueModelOption, Task } from "@bitig/core";
 import { formatFailoverProviderName, formatLocalResetTime } from "../run-failover-labels";
 
 const MODEL_KEY_SEPARATOR = "::";
@@ -48,9 +43,7 @@ export function resolveWaitingChildDetails(
 ): WaitingChildDetails {
   if (!childTask) return { taskId: waitingForTaskId };
   const childProject =
-    childTask.projectId === project?.id
-      ? project
-      : projects?.find((p) => p.id === childTask.projectId);
+    childTask.projectId === project?.id ? project : projects?.find((p) => p.id === childTask.projectId);
   const code = taskCode(childTask, childProject);
   return {
     taskId: waitingForTaskId,

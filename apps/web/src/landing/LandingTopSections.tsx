@@ -64,8 +64,8 @@ export function HeroSection() {
           One task list for every AI you work with.
         </h1>
         <p className="max-w-xl text-xl leading-normal text-ink-2">
-          You're using a lot of AI models, tools and agents. How do you keep track of all the tasks? Bitig gives
-          Claude, Cursor, your CLI agents and you the same board, over MCP.
+          You're using a lot of AI models, tools and agents. How do you keep track of all the tasks? Bitig gives Claude,
+          Cursor, your CLI agents and you the same board, over MCP.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <ButtonLink href={APP_HREF} variant="primary" tracking={{ location: "hero", destination: "app" }}>
@@ -214,9 +214,9 @@ export function FounderQuoteSection() {
               “I built it for myself, and it can be yours.”
             </p>
             <p className="max-w-3xl text-lg leading-relaxed text-ink-2">
-              I was running Claude, Cursor and a handful of CLI agents across a dozen repos, and losing track of who
-              was doing what. Bitig is the task manager I wanted: plain files when I'm local, the edge when I'm not,
-              and one MCP endpoint for every agent.
+              I was running Claude, Cursor and a handful of CLI agents across a dozen repos, and losing track of who was
+              doing what. Bitig is the task manager I wanted: plain files when I'm local, the edge when I'm not, and one
+              MCP endpoint for every agent.
             </p>
           </blockquote>
           <figcaption className="flex items-center gap-3">

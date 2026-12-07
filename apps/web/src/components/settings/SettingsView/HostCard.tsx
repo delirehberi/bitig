@@ -36,10 +36,7 @@ function BoundProjects({ projects }: { readonly projects: readonly Project[] }) 
       <FolderGit2 size={12} aria-hidden="true" />
       <span>Bound projects:</span>
       {projects.map((project) => (
-        <span
-          key={project.id}
-          className="rounded-xs border border-rule bg-paper px-1.5 py-0.5 font-medium text-ink-2"
-        >
+        <span key={project.id} className="rounded-xs border border-rule bg-paper px-1.5 py-0.5 font-medium text-ink-2">
           {project.name}
         </span>
       ))}
@@ -66,13 +63,9 @@ export function HostCard({
     >
       <HostCardHeader host={host} name={name} actions={actions} onEdit={editor.open} />
 
-      {(host.expiringSoon || host.expired) && (
-        <HostExpiryAlert host={host} name={name} actions={actions} />
-      )}
+      {(host.expiringSoon || host.expired) && <HostExpiryAlert host={host} name={name} actions={actions} />}
 
-      {editor.isEditing && (
-        <HostEditForm hostId={host.id} editor={editor} isSubmitting={actions.isSubmitting} />
-      )}
+      {editor.isEditing && <HostEditForm hostId={host.id} editor={editor} isSubmitting={actions.isSubmitting} />}
 
       <HostDetails host={host} />
 

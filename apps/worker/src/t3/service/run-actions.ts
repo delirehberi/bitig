@@ -27,8 +27,7 @@ export async function settleTaskT3Run(deps: T3ServiceDeps, taskId: string): Prom
   await mcpClient.settleThread(existingRun.threadId);
 
   if (existingRun.state !== "finished") {
-    const updatedRun =
-      (await deps.store.updateAgentRunState(taskId, { state: "finished", now })) ?? existingRun;
+    const updatedRun = (await deps.store.updateAgentRunState(taskId, { state: "finished", now })) ?? existingRun;
     await recordRunSummary(deps, updatedRun);
     if (updatedRun.state !== existingRun.state) await publishRun(deps, updatedRun);
   }
@@ -49,10 +48,7 @@ export async function interruptRunThread(deps: T3ServiceDeps, run: AgentRun, now
   await (run.state === "queued" ? ifT3Reachable(interrupt) : interrupt());
 }
 
-export async function stopTaskT3Run(
-  deps: T3ServiceDeps,
-  taskId: string,
-): Promise<T3TaskRunLiveResponse> {
+export async function stopTaskT3Run(deps: T3ServiceDeps, taskId: string): Promise<T3TaskRunLiveResponse> {
   const existingRun = await deps.store.getAgentRunByTaskId(taskId);
   if (!existingRun) {
     throw new NotFoundError("task", taskId);

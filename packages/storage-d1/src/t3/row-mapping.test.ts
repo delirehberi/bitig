@@ -105,7 +105,10 @@ describe("toAgentRun Git metadata", () => {
 
 describe("toStoredTaskRunProfile", () => {
   it("reads a lone effort option as the profile's effort", () => {
-    const options = [{ id: "fastMode", value: true }, { id: "reasoningEffort", value: " high " }];
+    const options = [
+      { id: "fastMode", value: true },
+      { id: "reasoningEffort", value: " high " },
+    ];
     const profile = toStoredTaskRunProfile(profileRow({ options }));
     expect(profile.effort).toBe("high");
     expect(profile.selection).toBeUndefined();

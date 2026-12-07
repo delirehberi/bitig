@@ -103,12 +103,7 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
       selection: { providerInstanceId: "claudeAgent", model: "claude-opus-4-7" },
       now: LATER,
     });
-    expect((await orgA.listRunLevels()).map((l) => l.key)).toEqual([
-      "cheap",
-      "standard",
-      "strong",
-      "review",
-    ]);
+    expect((await orgA.listRunLevels()).map((l) => l.key)).toEqual(["cheap", "standard", "strong", "review"]);
     expect((await orgB.listRunLevels()).map((l) => l.key)).toEqual(["cheap", "standard", "strong"]);
     expect(await orgB.listRunLevelModels()).toEqual([]);
   });
@@ -137,12 +132,8 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
 
     // Refused without replacementKey
     await expect(orgA.deleteRunLevel("cheap")).rejects.toThrow(/still used by 1 task and 1 project/);
-    await expect(
-      orgA.deleteRunLevel("cheap", { replacementKey: "cheap" }),
-    ).rejects.toThrow(/must be different/);
-    await expect(
-      orgA.deleteRunLevel("cheap", { replacementKey: "nonexistent" }),
-    ).rejects.toThrow(/does not exist/);
+    await expect(orgA.deleteRunLevel("cheap", { replacementKey: "cheap" })).rejects.toThrow(/must be different/);
+    await expect(orgA.deleteRunLevel("cheap", { replacementKey: "nonexistent" })).rejects.toThrow(/does not exist/);
 
     // Succeeds with replacementKey and reassigns Org A's task and project without touching Org B
     expect(await orgA.deleteRunLevel("cheap", { replacementKey: "standard", now: LATER })).toBe(true);
@@ -168,9 +159,9 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
     expect((await orgA.getProjectRunSettings(PROJECT_ID))?.defaultRunLevel).toBe("strong");
 
     // Cannot delete the last remaining level in an organisation
-    await expect(
-      orgA.deleteRunLevel("strong", { replacementKey: "standard" }),
-    ).rejects.toThrow(/at least one run level/);
+    await expect(orgA.deleteRunLevel("strong", { replacementKey: "standard" })).rejects.toThrow(
+      /at least one run level/,
+    );
   });
 
   it("persists per-organisation AI router settings with encrypted token fields and tenant isolation", async () => {
@@ -239,5 +230,4 @@ describe("T3D1Store run orchestration tables and stores (BIT-185)", () => {
     expect(cleared.enabled).toBe(false);
     expect((await orgA.getAiRouterSettingsRecord())?.encryptedApiToken).toBeNull();
   });
-
 });

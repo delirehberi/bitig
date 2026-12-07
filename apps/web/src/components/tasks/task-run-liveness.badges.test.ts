@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TASK_RUN_BADGE_LABELS, taskRunBadge } from "./task-run-liveness";
-import {
-  FIVE_MIN_AGO,
-  NOW,
-  OVER_STUCK,
-  TWENTY_MIN_AGO,
-  TWO_HOURS_AGO,
-  makeRun,
-} from "./task-run-liveness-fixtures";
+import { FIVE_MIN_AGO, NOW, OVER_STUCK, TWENTY_MIN_AGO, TWO_HOURS_AGO, makeRun } from "./task-run-liveness-fixtures";
 
 describe("task-run-liveness badges", () => {
   it("maps every run state to the expected TaskRunBadge", () => {
@@ -254,11 +247,15 @@ describe("task-run-liveness badges", () => {
   });
 
   it("shows a person's pause on the card: stopping while the turn runs, paused once it has ended (BIT-287)", () => {
-    expect(taskRunBadge({ run: makeRun("working", { pauseRequested: true }), taskUpdatedAt: FIVE_MIN_AGO, now: NOW })).toMatchObject({
+    expect(
+      taskRunBadge({ run: makeRun("working", { pauseRequested: true }), taskUpdatedAt: FIVE_MIN_AGO, now: NOW }),
+    ).toMatchObject({
       kind: "paused",
       label: "Stopping after current step",
     });
-    expect(taskRunBadge({ run: makeRun("finished", { pauseRequested: true }), taskUpdatedAt: FIVE_MIN_AGO, now: NOW })).toMatchObject({
+    expect(
+      taskRunBadge({ run: makeRun("finished", { pauseRequested: true }), taskUpdatedAt: FIVE_MIN_AGO, now: NOW }),
+    ).toMatchObject({
       kind: "paused",
       label: "Paused",
     });

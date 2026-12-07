@@ -151,8 +151,15 @@ function useFeedbackPanelController(projectId: string) {
   }
 
   return {
-    forms, loadError, ...dlg, confirm, setConfirm, busyFormId,
-    ...msg, toggleEnabled, confirmPending,
+    forms,
+    loadError,
+    ...dlg,
+    confirm,
+    setConfirm,
+    busyFormId,
+    ...msg,
+    toggleEnabled,
+    confirmPending,
   };
 }
 
@@ -166,7 +173,11 @@ function FeedbackFormsList({
   const { forms, loadError, confirm, busyFormId } = ctrl;
   return (
     <>
-      {loadError && <p role="alert" className="m-0 text-2xs text-danger">{loadError}</p>}
+      {loadError && (
+        <p role="alert" className="m-0 text-2xs text-danger">
+          {loadError}
+        </p>
+      )}
       {forms === null && !loadError && <p className="m-0 text-xs text-ink-3">Loading feedback forms...</p>}
       {forms !== null && forms.length === 0 && <p className="m-0 text-xs text-ink-3">No feedback forms yet.</p>}
       {forms?.map((form) => (
@@ -229,8 +240,16 @@ export function ProjectFeedbackPanel({ projectId, canEdit }: ProjectFeedbackPane
 
       <FeedbackFormsList canEdit={canEdit} ctrl={ctrl} />
 
-      {ctrl.notice && <p role="status" className="m-0 text-2xs text-ink-3">{ctrl.notice}</p>}
-      {ctrl.actionError && <p role="alert" className="m-0 text-2xs text-danger">{ctrl.actionError}</p>}
+      {ctrl.notice && (
+        <p role="status" className="m-0 text-2xs text-ink-3">
+          {ctrl.notice}
+        </p>
+      )}
+      {ctrl.actionError && (
+        <p role="alert" className="m-0 text-2xs text-danger">
+          {ctrl.actionError}
+        </p>
+      )}
 
       {ctrl.dialog && (
         <FeedbackFormDialog

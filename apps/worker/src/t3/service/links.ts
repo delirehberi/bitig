@@ -19,7 +19,9 @@ export function httpLinkOrUndefined(rawLink: string | undefined): string | undef
  * Web-link template for a host, taken from a run's stored launch link: `<origin>/<environmentId>/<threadId>`
  * (#BIT-219). Returns undefined when the link is not http(s) or has no environment segment.
  */
-export function hostWebLinkTemplate(storedLink: string | undefined): { origin: string; environmentId: string } | undefined {
+export function hostWebLinkTemplate(
+  storedLink: string | undefined,
+): { origin: string; environmentId: string } | undefined {
   const httpLink = httpLinkOrUndefined(storedLink);
   if (!httpLink) return undefined;
   const url = new URL(httpLink);

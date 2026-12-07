@@ -11,10 +11,16 @@ describe("ApiStorage", () => {
     const returned = { id: VALID_TASK_ID, status: "todo", pendingApproval: true };
     const mockFetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify(returned), { status: 200 })));
     const storage = new ApiStorage({ baseUrl: "https://api.test", fetch: mockFetch });
-    expect(await storage.updateTask(VALID_TASK_ID, { pendingApproval: true, status: "done", order: 2 })).toEqual(returned);
-    expect(mockFetch).toHaveBeenCalledWith(`https://api.test/api/tasks/${VALID_TASK_ID}`, expect.objectContaining({
-      method: "PATCH", body: JSON.stringify({ status: "todo", order: 2, pendingApproval: true }),
-    }));
+    expect(await storage.updateTask(VALID_TASK_ID, { pendingApproval: true, status: "done", order: 2 })).toEqual(
+      returned,
+    );
+    expect(mockFetch).toHaveBeenCalledWith(
+      `https://api.test/api/tasks/${VALID_TASK_ID}`,
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({ status: "todo", order: 2, pendingApproval: true }),
+      }),
+    );
   });
 
   it("encodes basic auth credentials in Authorization header", async () => {
@@ -107,13 +113,9 @@ describe("ApiStorage", () => {
       fetch: mockFetch as unknown as typeof fetch,
     });
 
-    await expect(storage.updateProject(VALID_PROJECT_ID, { name: "New" })).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(storage.updateProject(VALID_PROJECT_ID, { name: "New" })).rejects.toBeInstanceOf(NotFoundError);
     await expect(storage.deleteProject(VALID_PROJECT_ID)).rejects.toBeInstanceOf(NotFoundError);
-    await expect(storage.updateTask(VALID_TASK_ID, { title: "New" })).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(storage.updateTask(VALID_TASK_ID, { title: "New" })).rejects.toBeInstanceOf(NotFoundError);
     await expect(storage.deleteTask(VALID_TASK_ID)).rejects.toBeInstanceOf(NotFoundError);
     await expect(storage.completeTask(VALID_TASK_ID)).rejects.toBeInstanceOf(NotFoundError);
   });
@@ -135,9 +137,7 @@ describe("ApiStorage", () => {
       fetch: mockFetch as unknown as typeof fetch,
     });
 
-    await expect(storage.createProject({ name: "Valid Length" })).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    await expect(storage.createProject({ name: "Valid Length" })).rejects.toBeInstanceOf(ValidationError);
   });
 
   it("rejects malformed IDs client-side before network", async () => {

@@ -6,10 +6,7 @@ export function ProjectsLoadingGrid() {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {[1, 2, 3].map((i) => (
-        <div
-          key={i}
-          className="h-44 animate-pulse rounded-lg border border-rule bg-paper-2"
-        />
+        <div key={i} className="h-44 animate-pulse rounded-lg border border-rule bg-paper-2" />
       ))}
     </div>
   );
@@ -33,11 +30,7 @@ function resolveEmptyHeading(hasActiveFilters: boolean, isArchivedView: boolean)
   return "No projects yet";
 }
 
-function resolveEmptyDescription(
-  searchQuery: string,
-  hasActiveFilters: boolean,
-  isArchivedView: boolean,
-): string {
+function resolveEmptyDescription(searchQuery: string, hasActiveFilters: boolean, isArchivedView: boolean): string {
   if (searchQuery) {
     return `No projects matched "${searchQuery}". Try a different search term.`;
   }

@@ -22,12 +22,7 @@ interface HostSelectorProps {
   readonly onSelectHost: (hostId: string) => void;
 }
 
-function HostSelectorField({
-  hosts,
-  effectiveHostId,
-  isSubmitting,
-  onSelectHost,
-}: HostSelectorProps) {
+function HostSelectorField({ hosts, effectiveHostId, isSubmitting, onSelectHost }: HostSelectorProps) {
   return (
     <div>
       <label htmlFor="project-t3-host" className="flex items-center gap-1.5 text-xs font-semibold text-ink-2">
@@ -60,12 +55,7 @@ interface FolderSuggestionsRowProps {
   readonly onSelectSuggestion: (suggestion: string) => void;
 }
 
-function FolderSuggestionsRow({
-  name,
-  selectedHost,
-  isSubmitting,
-  onSelectSuggestion,
-}: FolderSuggestionsRowProps) {
+function FolderSuggestionsRow({ name, selectedHost, isSubmitting, onSelectSuggestion }: FolderSuggestionsRowProps) {
   if (name.trim() === "") return null;
   const roots = selectedHost
     ? Array.from(new Set([selectedHost.projectsRoot, ...HOST_FOLDER_ROOTS]))
@@ -99,23 +89,23 @@ function FolderCheckStatusBanner({ folderCheck }: { readonly folderCheck: HostFo
     <div
       role={isConflict ? "alert" : "status"}
       className={`mt-2 flex items-start gap-1.5 rounded-md border px-2.5 py-1.5 text-xs ${
-        isConflict
-          ? "border-danger/30 bg-danger-soft text-danger"
-          : "border-accent/30 bg-accent-soft text-accent-ink"
+        isConflict ? "border-danger/30 bg-danger-soft text-danger" : "border-accent/30 bg-accent-soft text-accent-ink"
       }`}
     >
       {isConflict ? (
         <>
           <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
           <span>
-            This folder is already registered in T3 and bound to another Bitig project. Choose a different folder or detach the other project first.
+            This folder is already registered in T3 and bound to another Bitig project. Choose a different folder or
+            detach the other project first.
           </span>
         </>
       ) : folderCheck.t3Project ? (
         <>
           <CheckCircle2 size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
           <span>
-            Already registered in T3 as <strong>{folderCheck.t3Project.title}</strong>; creating the project will link to it.
+            Already registered in T3 as <strong>{folderCheck.t3Project.title}</strong>; creating the project will link
+            to it.
           </span>
         </>
       ) : (
@@ -156,10 +146,7 @@ interface FolderPathFieldProps {
   readonly hostDraft: ReturnType<typeof useHostFolderDraft>;
 }
 
-function FolderPathLabelRow({
-  isSubmitting,
-  hostDraft,
-}: Pick<FolderPathFieldProps, "isSubmitting" | "hostDraft">) {
+function FolderPathLabelRow({ isSubmitting, hostDraft }: Pick<FolderPathFieldProps, "isSubmitting" | "hostDraft">) {
   return (
     <div className="flex items-center justify-between gap-2">
       <label htmlFor="project-host-folder" className="block text-xs font-semibold text-ink-2">
@@ -207,14 +194,11 @@ function FolderPathField({ name, isSubmitting, hostDraft }: FolderPathFieldProps
         isSubmitting={isSubmitting}
         onSelectSuggestion={hostDraft.changeFolderPath}
       />
-      <FolderCheckFeedback
-        folderCheckError={hostDraft.folderCheckError}
-        folderCheck={hostDraft.folderCheck}
-      />
+      <FolderCheckFeedback folderCheckError={hostDraft.folderCheckError} folderCheck={hostDraft.folderCheck} />
       <p id="project-host-folder-hint" className="m-0 mt-1.5 text-xs text-ink-3">
-        The repository must already be cloned at an existing folder on the host ({HOST_PROJECTS_ROOT_USER} on
-        your own host, {HOST_PROJECTS_ROOT_CONTAINER} on containers; Git cloning from the web UI is deferred).
-        Bitig registers the folder with T3 and never creates or deletes files. Leave empty to link it later.
+        The repository must already be cloned at an existing folder on the host ({HOST_PROJECTS_ROOT_USER} on your own
+        host, {HOST_PROJECTS_ROOT_CONTAINER} on containers; Git cloning from the web UI is deferred). Bitig registers
+        the folder with T3 and never creates or deletes files. Leave empty to link it later.
       </p>
     </div>
   );
@@ -257,9 +241,7 @@ export function ProjectModalHostFolderSection({
           className="flex items-center gap-1.5 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-1.5 text-xs text-danger"
         >
           <AlertTriangle size={13} aria-hidden="true" />
-          <span>
-            OAuth token for this host has expired. Reauthorise it in Settings before registering a folder.
-          </span>
+          <span>OAuth token for this host has expired. Reauthorise it in Settings before registering a folder.</span>
         </div>
       )}
       <FolderPathField name={name} isSubmitting={isSubmitting} hostDraft={hostDraft} />

@@ -60,7 +60,12 @@ export function useTaskReview(
 
   function withCodes(ids: readonly string[]) {
     return source.tasks.flatMap((task) => {
-      const code = ids.includes(task.id) ? taskCode(task, projects.find((p) => p.id === task.projectId)) : undefined;
+      const code = ids.includes(task.id)
+        ? taskCode(
+            task,
+            projects.find((p) => p.id === task.projectId),
+          )
+        : undefined;
       return code ? [{ id: task.id, code }] : [];
     });
   }

@@ -49,13 +49,18 @@ interface Fixture {
 
 export async function setup(
   models: readonly ((typeof MODELS)[number] | typeof NEON)[] = MODELS,
-  launchedOn: { providerInstanceId: string; model: string } = { providerInstanceId: "claudeAgent", model: "claude-opus" },
+  launchedOn: { providerInstanceId: string; model: string } = {
+    providerInstanceId: "claudeAgent",
+    model: "claude-opus",
+  },
 ): Promise<Fixture> {
   const storage = new D1Storage(env.DB);
   const store = new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID);
   const project = await storage.createProject({ name: `Failover ${defaultIdGenerator()}` });
   const created = await storage.saveTask({ projectId: project.id, title: "Continue safely" });
-  await env.DB.prepare("UPDATE tasks SET pending_approval = 0, status = 'in_progress' WHERE id = ?").bind(created.id).run();
+  await env.DB.prepare("UPDATE tasks SET pending_approval = 0, status = 'in_progress' WHERE id = ?")
+    .bind(created.id)
+    .run();
   const task = (await storage.getTask(created.id)) ?? created;
 
   let clock = START;

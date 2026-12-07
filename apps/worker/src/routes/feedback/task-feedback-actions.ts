@@ -1,19 +1,8 @@
-import {
-  NotFoundError,
-  formatMergedFeedbackCommentBody,
-  type FeedbackEntry,
-  type Task,
-} from "@bitig/core";
+import { NotFoundError, formatMergedFeedbackCommentBody, type FeedbackEntry, type Task } from "@bitig/core";
 import type { D1FeedbackStore } from "@bitig/storage-d1";
 import type { Context } from "hono";
 import type { AppEnv } from "../../index";
-import {
-  actorOption,
-  createScopedFeedbackStore,
-  resolveFeedbackActor,
-  reviewedByOption,
-} from "./context";
-
+import { actorOption, createScopedFeedbackStore, resolveFeedbackActor, reviewedByOption } from "./context";
 
 export interface FeedbackTaskEntry {
   readonly store: D1FeedbackStore;
@@ -30,10 +19,7 @@ async function requireTask(c: Context<AppEnv>, id: string): Promise<Task> {
 }
 
 /** Loads the feedback entry linked to `feedbackTask`, throwing when there is none. */
-async function requireFeedbackEntry(
-  c: Context<AppEnv>,
-  feedbackTask: Task,
-): Promise<FeedbackTaskEntry> {
+async function requireFeedbackEntry(c: Context<AppEnv>, feedbackTask: Task): Promise<FeedbackTaskEntry> {
   const store = createScopedFeedbackStore(c);
   const entry = await store.getEntryByTaskId(feedbackTask.id, {
     signal: c.req.raw.signal,
@@ -58,23 +44,14 @@ function closeFeedbackEntry(
   });
 }
 
-async function deleteFeedbackTask(
-  c: Context<AppEnv>,
-  taskId: string,
-  actor: string | undefined,
-): Promise<void> {
+async function deleteFeedbackTask(c: Context<AppEnv>, taskId: string, actor: string | undefined): Promise<void> {
   await c.get("storage").deleteTask(taskId, {
     signal: c.req.raw.signal,
     ...actorOption(actor),
   });
 }
 
-function addMergedFeedbackComment(
-  c: Context<AppEnv>,
-  feedbackTask: Task,
-  targetTask: Task,
-  actor: string | undefined,
-) {
+function addMergedFeedbackComment(c: Context<AppEnv>, feedbackTask: Task, targetTask: Task, actor: string | undefined) {
   const user = c.get("user");
   return c.get("storage").addComment(
     {
@@ -95,10 +72,7 @@ function addMergedFeedbackComment(
 /** Merges the feedback task into `targetTaskId` as a comment, then deletes the feedback task. */
 export async function mergeTaskFeedback(c: Context<AppEnv>, id: string, targetTaskId: string) {
   const storage = c.get("storage");
-  const [feedbackTask, targetTask] = await Promise.all([
-    storage.getTask(id),
-    storage.getTask(targetTaskId),
-  ]);
+  const [feedbackTask, targetTask] = await Promise.all([storage.getTask(id), storage.getTask(targetTaskId)]);
   if (!feedbackTask) {
     throw new NotFoundError("task", id);
   }

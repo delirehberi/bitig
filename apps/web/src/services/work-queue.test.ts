@@ -45,7 +45,10 @@ describe("planWorkQueue", () => {
 
   it("uses the first validation issue as the error message", async () => {
     stubFetch({ error: "validation_error", details: [{ path: ["prompt"], message: "Too long" }] }, HTTP_BAD_REQUEST);
-    await expect(planWorkQueue({ prompt: "x" })).rejects.toMatchObject({ status: HTTP_BAD_REQUEST, message: "Too long" });
+    await expect(planWorkQueue({ prompt: "x" })).rejects.toMatchObject({
+      status: HTTP_BAD_REQUEST,
+      message: "Too long",
+    });
   });
 
   it("reports the HTTP status for a non-JSON error", async () => {
@@ -78,9 +81,12 @@ describe("confirmWorkQueue", () => {
   it("carries the server's fresh plan when nothing can be queued", async () => {
     const plan = samplePlan();
     stubFetch({ error: "nothing_to_queue", message: "No listed task can be queued.", plan }, HTTP_CONFLICT);
-    const error: unknown = await confirmWorkQueue({ prompt: "x", items: ["BIT-1"], approvals: [], overrides: [] }).catch(
-      (err: unknown) => err,
-    );
+    const error: unknown = await confirmWorkQueue({
+      prompt: "x",
+      items: ["BIT-1"],
+      approvals: [],
+      overrides: [],
+    }).catch((err: unknown) => err);
 
     expect(error).toBeInstanceOf(WorkQueueApiError);
     expect(error).toMatchObject({ status: HTTP_CONFLICT, message: "No listed task can be queued." });

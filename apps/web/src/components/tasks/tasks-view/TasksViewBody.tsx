@@ -86,10 +86,7 @@ export interface TasksViewDialogsProps {
   readonly feedbackApi: TaskFeedbackClient | undefined;
   readonly modalState: { readonly isOpen: boolean; readonly task: Task | null; readonly openKey: number };
   readonly onCloseModal: () => void;
-  readonly onModalSubmit: (
-    input: CreateTaskInput,
-    attachments?: readonly AddAttachmentFileInput[],
-  ) => Promise<void>;
+  readonly onModalSubmit: (input: CreateTaskInput, attachments?: readonly AddAttachmentFileInput[]) => Promise<void>;
   readonly onCloseViewTask: () => void;
   readonly onOpenEditModal: (task: Task) => void;
   readonly onRequestDelete: (task: Task) => void;

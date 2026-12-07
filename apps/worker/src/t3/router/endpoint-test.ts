@@ -118,9 +118,7 @@ async function sendTestRequest(
  * Sends a tiny diagnostic request to the organisation's AI router endpoint (`POST /api/orgs/:id/ai-router/test`)
  * and reports either `{ ok: true, suggestion }` or `{ ok: false, error, status }` without ever exposing the token.
  */
-export async function testAiRouterEndpoint(
-  options: TestAiRouterEndpointOptions,
-): Promise<TestAiRouterEndpointResult> {
+export async function testAiRouterEndpoint(options: TestAiRouterEndpointOptions): Promise<TestAiRouterEndpointResult> {
   const { model, levels, effortValuesByLevel, apiStyle = "cloudflare-run" } = options;
   const endpointUrl = buildAiRouterEndpointUrl(options.baseUrl, model, apiStyle);
   const apiToken = options.apiToken.trim();

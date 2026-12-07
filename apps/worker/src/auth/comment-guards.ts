@@ -21,10 +21,7 @@ function addAttributedComment(
   return storage.addComment(attributed, applyUserOpts(opts, guard));
 }
 
-type CommentGuards = Pick<
-  StorageProvider,
-  "getComments" | "addComment" | "deleteComment"
->;
+type CommentGuards = Pick<StorageProvider, "getComments" | "addComment" | "deleteComment">;
 
 export function commentGuards(storage: StorageProvider, guard: StorageGuardOptions): CommentGuards {
   const { orgRole } = guard;

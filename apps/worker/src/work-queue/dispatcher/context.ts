@@ -44,7 +44,9 @@ export class WorkQueueCapReachedError extends WorkQueueHeldError {
  */
 export async function workQueueContext(deps: T3ServiceDeps): Promise<WorkQueueContext | undefined> {
   if (deps.workQueue) return deps.workQueue;
-  const table = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'work_queues'").first();
+  const table = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'work_queues'",
+  ).first();
   if (!table) return undefined;
   const connections = await deps.store.listConnections();
   const connection = connections[0];

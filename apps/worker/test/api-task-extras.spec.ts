@@ -32,7 +32,9 @@ describe("REST API: Comments", () => {
 
     expect((await postJson(`/api/tasks/${task.id}/comments`, { body: " " })).status).toBe(400);
     expect((await postJson(`/api/tasks/${task.id}/comments`, { body: "x", taskId: task.id })).status).toBe(400);
-    expect((await postJson("/api/tasks/01940000-0000-7000-8fff-ffffffffffff/comments", { body: "x" })).status).toBe(404);
+    expect((await postJson("/api/tasks/01940000-0000-7000-8fff-ffffffffffff/comments", { body: "x" })).status).toBe(
+      404,
+    );
 
     const listRes = await apiRequest(`/api/tasks/${task.id}/comments`);
     expect(await listRes.json<Comment[]>()).toEqual([comment]);
@@ -117,8 +119,14 @@ describe("REST API: Comments", () => {
     expect(again.id).toBe(saved.id);
     await put(`${path}/3`, body("later"));
     expect(
-      (await (await apiRequest(path)).json<{ stepIndex: number; status: string }[]>()).map((c) => [c.stepIndex, c.status]),
-    ).toEqual([[0, "COMPLETED"], [3, "IN_PROGRESS"]]);
+      (await (await apiRequest(path)).json<{ stepIndex: number; status: string }[]>()).map((c) => [
+        c.stepIndex,
+        c.status,
+      ]),
+    ).toEqual([
+      [0, "COMPLETED"],
+      [3, "IN_PROGRESS"],
+    ]);
 
     // Strict input: unknown fields, a body that tries to set the task or step, bad step segments, unknown tasks
     expect((await put(`${path}/0`, { ...body("x"), taskId: task.id })).status).toBe(400);
@@ -165,14 +173,22 @@ describe("REST API & Incoming Receiver: Webhooks", () => {
 
   it("resolves existing Sentry tasks once and never creates tasks from lifecycle notifications", async () => {
     const project = await (await postJson("/api/projects", { name: "Resolution", key: "RES" })).json<Project>();
-    const webhook = await (await postJson("/api/webhooks", {
-      projectId: project.id, name: "Sentry", provider: "sentry",
-    })).json<Webhook>();
+    const webhook = await (
+      await postJson("/api/webhooks", {
+        projectId: project.id,
+        name: "Sentry",
+        provider: "sentry",
+      })
+    ).json<Webhook>();
     const issue = { id: "42", title: "An error", permalink: "https://sentry.io/issues/42/" };
     async function deliver(payload: unknown): Promise<Response> {
-      return exports.default.fetch(new Request(`${BASE_URL}/webhooks/${webhook.token}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
-      }));
+      return exports.default.fetch(
+        new Request(`${BASE_URL}/webhooks/${webhook.token}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }),
+      );
     }
     const created = await deliver({ action: "created", data: { issue } });
     expect(created.status).toBe(201);
@@ -186,7 +202,10 @@ describe("REST API & Incoming Receiver: Webhooks", () => {
     expect(completed.pendingApproval).toBeUndefined();
     const comments = await (await apiRequest(`/api/tasks/${task.id}/comments`)).json<Comment[]>();
     expect(comments).toHaveLength(1);
-    expect(comments[0]).toMatchObject({ author: "sentry", body: "Marked done because the linked issue was resolved in Sentry." });
+    expect(comments[0]).toMatchObject({
+      author: "sentry",
+      body: "Marked done because the linked issue was resolved in Sentry.",
+    });
     for (const action of ["resolved", "resolved", "assigned", "ignored", "deleted", "unknown"]) {
       expect((await deliver({ action, data: { issue } })).status).toBe(200);
     }

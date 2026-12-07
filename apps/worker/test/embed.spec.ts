@@ -34,7 +34,7 @@ describe("buildEmbedWidgetScript (#BIT-182)", () => {
 
   it("reads the form id from data-form and validates it against the shared public-id pattern", () => {
     expect(script).toContain('DATA_FORM_ATTRIBUTE = "data-form"');
-    expect(script).toContain('script.getAttribute(DATA_FORM_ATTRIBUTE)');
+    expect(script).toContain("script.getAttribute(DATA_FORM_ATTRIBUTE)");
     expect(script).toContain('new RegExp("^[A-Za-z0-9_-]{16,64}$")');
   });
 

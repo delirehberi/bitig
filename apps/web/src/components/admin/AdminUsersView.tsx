@@ -33,7 +33,10 @@ function useAdminData(isAdmin: boolean, search: string, roleFilter: "" | Platfor
     ]).then(
       ([userRes, orgRes]) => {
         if (!active) return;
-        setUsers(userRes.users); setOrgs(orgRes.organisations); setError(null); setLoading(false);
+        setUsers(userRes.users);
+        setOrgs(orgRes.organisations);
+        setError(null);
+        setLoading(false);
       },
       (err: unknown) => {
         if (!active) return;
@@ -41,7 +44,9 @@ function useAdminData(isAdmin: boolean, search: string, roleFilter: "" | Platfor
         setLoading(false);
       },
     );
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [isAdmin, search, roleFilter, statusFilter]);
 
   async function updateUser(id: string, patch: { platformRole?: PlatformRole; status?: UserStatus }) {
@@ -70,7 +75,10 @@ function useAdminData(isAdmin: boolean, search: string, roleFilter: "" | Platfor
 function AdminOrganisationsSection({ orgs }: { readonly orgs: readonly AdminOrganisationItem[] }) {
   return (
     <section aria-labelledby="admin-orgs-heading" className="rounded-lg border border-rule bg-paper p-6 shadow-xs">
-      <h2 id="admin-orgs-heading" className="m-0 mb-4 flex items-center gap-2 font-display text-base font-bold text-ink">
+      <h2
+        id="admin-orgs-heading"
+        className="m-0 mb-4 flex items-center gap-2 font-display text-base font-bold text-ink"
+      >
         <Building2 size={16} aria-hidden="true" className="text-accent-ink" />
         All Organisations ({String(orgs.length)})
       </h2>
@@ -79,13 +87,19 @@ function AdminOrganisationsSection({ orgs }: { readonly orgs: readonly AdminOrga
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {orgs.map((org) => (
-            <li key={org.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule bg-paper-2 px-4 py-2.5 text-xs">
+            <li
+              key={org.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule bg-paper-2 px-4 py-2.5 text-xs"
+            >
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-ink">{org.name}</span>
                 <span className="font-mono text-2xs text-ink-3">/{org.slug}</span>
               </div>
               <span className="text-2xs text-ink-3">
-                Created <time dateTime={org.createdAt} title={formatFullTimestamp(org.createdAt)}>{formatTimeAgo(org.createdAt)}</time>
+                Created{" "}
+                <time dateTime={org.createdAt} title={formatFullTimestamp(org.createdAt)}>
+                  {formatTimeAgo(org.createdAt)}
+                </time>
               </span>
             </li>
           ))}
@@ -117,14 +131,34 @@ export function AdminUsersView() {
           <Shield size={22} aria-hidden="true" className="text-accent-ink" />
           Platform Administration
         </h1>
-        <p className="m-0 mt-1 text-sm text-ink-3">Manage platform users, administrator roles, account status, and organisations.</p>
+        <p className="m-0 mt-1 text-sm text-ink-3">
+          Manage platform users, administrator roles, account status, and organisations.
+        </p>
       </div>
-      {state.error && (<div role="alert" className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">{state.error}</div>)}
-      <AdminCreateUserSection onUserCreated={(u) => { state.setUsers((prev) => [u, ...prev]); }} onError={state.setError} />
+      {state.error && (
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
+        >
+          {state.error}
+        </div>
+      )}
+      <AdminCreateUserSection
+        onUserCreated={(u) => {
+          state.setUsers((prev) => [u, ...prev]);
+        }}
+        onError={state.setError}
+      />
       <AdminUsersListSection
-        users={state.users} currentUserId={profile?.id} loading={state.loading}
-        search={search} roleFilter={roleFilter} statusFilter={statusFilter}
-        onSearchChange={setSearch} onRoleFilterChange={setRoleFilter} onStatusFilterChange={setStatusFilter}
+        users={state.users}
+        currentUserId={profile?.id}
+        loading={state.loading}
+        search={search}
+        roleFilter={roleFilter}
+        statusFilter={statusFilter}
+        onSearchChange={setSearch}
+        onRoleFilterChange={setRoleFilter}
+        onStatusFilterChange={setStatusFilter}
         onUpdateUser={(id, patch) => void state.updateUser(id, patch)}
         onDeleteUser={(id) => void state.removeUser(id)}
       />

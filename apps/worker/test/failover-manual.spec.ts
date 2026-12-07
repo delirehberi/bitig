@@ -1,9 +1,22 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ValidationError } from "@bitig/core";
-import { TRANSIENT_RETRY_PROMPT, continueRunOnModel, listRunContinueOptions, resumeLimitedRunNow } from "../src/failover/continue";
+import {
+  TRANSIENT_RETRY_PROMPT,
+  continueRunOnModel,
+  listRunContinueOptions,
+  resumeLimitedRunNow,
+} from "../src/failover/continue";
 import { applyD1Migrations } from "./helpers/d1-migrations";
-import { HOST, START, HOUR_MS, USAGE_LIMIT_TEXT, TRANSIENT_TEXT, setup, comments } from "./helpers/failover-continuation";
+import {
+  HOST,
+  START,
+  HOUR_MS,
+  USAGE_LIMIT_TEXT,
+  TRANSIENT_TEXT,
+  setup,
+  comments,
+} from "./helpers/failover-continuation";
 
 describe("manual Resume now, Continue on, and provider health endpoints (#BIT-301)", () => {
   beforeEach(async () => {
@@ -18,9 +31,7 @@ describe("manual Resume now, Continue on, and provider health endpoints (#BIT-30
 
   it("lists confirmed models at the run's level or above with active health status", async () => {
     const fixture = await setup();
-    await env.DB.prepare("UPDATE agent_runs SET level_key = 'standard' WHERE task_id = ?")
-      .bind(fixture.task.id)
-      .run();
+    await env.DB.prepare("UPDATE agent_runs SET level_key = 'standard' WHERE task_id = ?").bind(fixture.task.id).run();
     await fixture.store.providerFailover.setModelLevel({
       hostId: HOST,
       providerInstanceId: "claudeAgent",
@@ -138,9 +149,7 @@ describe("manual Resume now, Continue on, and provider health endpoints (#BIT-30
       { providerInstanceId: "claudeAgent", model: "claude-opus" },
       { providerInstanceId: "codex", model: "gpt-codex", options: [{ id: "reasoningEffort", value: "high" }] },
     ]);
-    await env.DB.prepare("UPDATE agent_runs SET level_key = 'standard' WHERE task_id = ?")
-      .bind(fixture.task.id)
-      .run();
+    await env.DB.prepare("UPDATE agent_runs SET level_key = 'standard' WHERE task_id = ?").bind(fixture.task.id).run();
     await fixture.store.providerFailover.setModelLevel({
       hostId: HOST,
       providerInstanceId: "claudeAgent",

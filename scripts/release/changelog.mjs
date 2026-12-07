@@ -15,7 +15,8 @@ const SHORT_HASH_LENGTH = 7;
 const DEFAULT_TARGET = "HEAD";
 const DEFAULT_CHANGELOG_PATH = "CHANGELOG.md";
 const CHANGELOG_TITLE = "# Changelog";
-const CHANGELOG_INTRO = "All notable changes to this project are documented in this file. Each section is generated from Git history between release tags.";
+const CHANGELOG_INTRO =
+  "All notable changes to this project are documented in this file. Each section is generated from Git history between release tags.";
 const VERSION_HEADING_PREFIX = "## [";
 const NO_CHANGES_LINE = "No notable changes.";
 const RELEASE_COMMIT_PATTERN = /^chore\((?:release|deploy)\): v/;
@@ -71,7 +72,12 @@ function parentOf(cwd, commit) {
 // Reads the commits in `from..to` (or everything up to `to` when there is no earlier tag), newest first.
 export function readCommits(cwd, { from, to }) {
   const range = from === null ? to : `${from}..${to}`;
-  const raw = git(cwd, ["log", "--no-merges", `--format=%H${FIELD_SEPARATOR}%s${FIELD_SEPARATOR}%b${RECORD_SEPARATOR}`, range]);
+  const raw = git(cwd, [
+    "log",
+    "--no-merges",
+    `--format=%H${FIELD_SEPARATOR}%s${FIELD_SEPARATOR}%b${RECORD_SEPARATOR}`,
+    range,
+  ]);
   return parseLog(raw);
 }
 

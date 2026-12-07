@@ -36,9 +36,7 @@ describe("Landing page", () => {
     const hosting = screen.getByRole("region", { name: "Run it our way, or yours." });
     expect(within(hosting).getByRole("heading", { level: 3, name: "T3 Cloud Hosts" })).toBeInTheDocument();
     expect(within(hosting).getByText("Isolated execution environment per project")).toBeInTheDocument();
-    expect(
-      within(hosting).getByText("Clone your Git repository directly into the cloud host"),
-    ).toBeInTheDocument();
+    expect(within(hosting).getByText("Clone your Git repository directly into the cloud host")).toBeInTheDocument();
     expect(
       within(hosting).getByText("Configure ACP & T3 Code agents with your own credentials (BYOK)"),
     ).toBeInTheDocument();
@@ -54,9 +52,7 @@ describe("Landing page", () => {
     expect(within(pricing).getByRole("link", { name: "Connect in Settings" })).toHaveAttribute("href", "/settings");
     expect(within(pricing).getByText("100 MCP requests a month")).toBeInTheDocument();
     expect(within(pricing).getByText("Isolated execution environment per project")).toBeInTheDocument();
-    expect(
-      within(pricing).getByText("Clone your Git repository directly into the cloud host"),
-    ).toBeInTheDocument();
+    expect(within(pricing).getByText("Clone your Git repository directly into the cloud host")).toBeInTheDocument();
     expect(
       within(pricing).getByText("Configure ACP & T3 Code agents with your own credentials (BYOK)"),
     ).toBeInTheDocument();
@@ -77,10 +73,7 @@ describe("Landing page", () => {
     expect(within(roadmap).getByText(ROADMAP_SECTION.eyebrow)).toBeInTheDocument();
     expect(within(roadmap).getByText(ROADMAP_SECTION.lead)).toBeInTheDocument();
     expect(within(roadmap).getByText(ROADMAP_SECTION.tagline)).toBeInTheDocument();
-    expect(within(roadmap).getByRole("link", { name: ROADMAP_SECTION.ctaLabel })).toHaveAttribute(
-      "href",
-      "/register",
-    );
+    expect(within(roadmap).getByRole("link", { name: ROADMAP_SECTION.ctaLabel })).toHaveAttribute("href", "/register");
 
     const list = within(roadmap).getByRole("list", { name: "Product roadmap milestones" });
     const items = within(list).getAllByRole("listitem");
@@ -161,9 +154,7 @@ describe("Landing page", () => {
     await user.click(screen.getByRole("link", { name: "Sign in" }));
 
     expect(window.location.pathname).toBe("/app");
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Overview" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
   });
 
   it("routes from the roadmap CTA to /register without a reload", async () => {

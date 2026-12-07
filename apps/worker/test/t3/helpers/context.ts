@@ -115,16 +115,23 @@ export async function createT3TestContext(): Promise<T3TestContext> {
   async function setupProjectSettlement(): Promise<{ project: Project; store: T3D1Store }> {
     await connectT3Host();
     const response = await request("/api/projects", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: "Settlement", key: "SET" }),
     });
     const project = await response.json<Project>();
     const store = new T3D1Store(env.DB);
     const now = Date.now();
     await store.saveProjectThread({
-      id: defaultIdGenerator(), projectId: project.id, t3ProjectId: "t3-proj-bitig",
-      threadId: "settle-thread", title: "Settle me", state: "finished",
-      workspaceStrategy: "root", startedAt: now, updatedAt: now,
+      id: defaultIdGenerator(),
+      projectId: project.id,
+      t3ProjectId: "t3-proj-bitig",
+      threadId: "settle-thread",
+      title: "Settle me",
+      state: "finished",
+      workspaceStrategy: "root",
+      startedAt: now,
+      updatedAt: now,
     });
     return { project, store };
   }

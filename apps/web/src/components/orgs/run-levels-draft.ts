@@ -18,8 +18,12 @@ const EDGE_DASHES = /^-+|-+$/g;
 /** Turns a label into a run level key (`^[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?$`) not in `taken`. */
 export function levelKeyFromLabel(label: string, taken: ReadonlySet<string>): string {
   const base =
-    label.toLowerCase().replace(NON_KEY_CHARS, "-").replace(EDGE_DASHES, "").slice(0, RUN_LEVEL_KEY_MAX).replace(EDGE_DASHES, "") ||
-    FALLBACK_KEY;
+    label
+      .toLowerCase()
+      .replace(NON_KEY_CHARS, "-")
+      .replace(EDGE_DASHES, "")
+      .slice(0, RUN_LEVEL_KEY_MAX)
+      .replace(EDGE_DASHES, "") || FALLBACK_KEY;
   if (!taken.has(base)) return base;
   for (let n = 2; ; n += 1) {
     const suffix = `-${String(n)}`;

@@ -49,9 +49,7 @@ export function StagedCommentAttachmentList({
           <StagedAttachmentThumbnail item={item} />
           <span className="min-w-0">
             <span className="block truncate font-medium text-ink">{item.name}</span>
-            <span className="block font-mono text-2xs text-ink-3">
-              {formatByteSize(item.data.byteLength)}
-            </span>
+            <span className="block font-mono text-2xs text-ink-3">{formatByteSize(item.data.byteLength)}</span>
           </span>
           <button
             type="button"
@@ -107,7 +105,9 @@ export function CommentDraftAndFileFields({
           }
         }}
       />
-      <label htmlFor={inputId} className="sr-only">{labelText}</label>
+      <label htmlFor={inputId} className="sr-only">
+        {labelText}
+      </label>
       <CommentTextarea
         inputId={inputId}
         draft={draft}

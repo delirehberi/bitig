@@ -1,5 +1,12 @@
 import type { ExtractedFields } from "./values";
-import { asNonEmptyString, extractTextOrAdf, normalizeExternalPriority, normalizeExternalLabels, isRecord, resolveJsonPath } from "./values";
+import {
+  asNonEmptyString,
+  extractTextOrAdf,
+  normalizeExternalPriority,
+  normalizeExternalLabels,
+  isRecord,
+  resolveJsonPath,
+} from "./values";
 import { LABEL_MAX, LABELS_MAX_COUNT, TASK_TITLE_MAX, DESCRIPTION_MAX } from "../constants";
 import type { Webhook, CreateTaskInput } from "../types";
 import { ValidationError, parseOrThrow } from "../errors";
@@ -17,9 +24,7 @@ function extractGenericFields(payload: Readonly<Record<string, unknown>>): Extra
     asNonEmptyString(payload.message);
 
   const description =
-    extractTextOrAdf(payload.description) ??
-    extractTextOrAdf(payload.body) ??
-    extractTextOrAdf(payload.details);
+    extractTextOrAdf(payload.description) ?? extractTextOrAdf(payload.body) ?? extractTextOrAdf(payload.details);
 
   return {
     title,
@@ -83,7 +88,11 @@ function mappedFields(webhook: Webhook, payload: Readonly<Record<string, unknown
 /** Appends Sentry identity lines, reserving space for them even when the description is at the limit. */
 function describeWithReferences(rawDescription: string, references: readonly string[]): string {
   if (references.length === 0) return rawDescription.slice(0, DESCRIPTION_MAX);
-  const content = rawDescription.split("\n").filter((line) => !references.includes(line)).join("\n").trimEnd();
+  const content = rawDescription
+    .split("\n")
+    .filter((line) => !references.includes(line))
+    .join("\n")
+    .trimEnd();
   const suffix = `\n\n${references.join("\n")}`;
   return `${content.slice(0, Math.max(0, DESCRIPTION_MAX - suffix.length))}${suffix}`;
 }

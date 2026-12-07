@@ -22,10 +22,19 @@ export function TaskT3Section(props: TaskT3SectionProps) {
   });
 
   return (
-    <section aria-labelledby="task-t3-heading" className="mb-5 flex flex-col gap-3 rounded-md border border-rule bg-paper-2 p-3.5">
+    <section
+      aria-labelledby="task-t3-heading"
+      className="mb-5 flex flex-col gap-3 rounded-md border border-rule bg-paper-2 p-3.5"
+    >
       <div>
         <h3 id="task-t3-heading" className="m-0">
-          <RailSectionToggle expanded={sectionOpen} controlsId="task-t3-body" onToggle={() => { setSectionOpen((prev) => !prev); }}>
+          <RailSectionToggle
+            expanded={sectionOpen}
+            controlsId="task-t3-body"
+            onToggle={() => {
+              setSectionOpen((prev) => !prev);
+            }}
+          >
             <Terminal size={12} aria-hidden="true" />
             T3 Code Agent
           </RailSectionToggle>

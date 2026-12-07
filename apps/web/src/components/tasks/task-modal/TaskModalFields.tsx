@@ -1,10 +1,4 @@
-import {
-  TASK_PRIORITIES,
-  TASK_STATUSES,
-  type Project,
-  type TaskPriority,
-  type TaskStatus,
-} from "@bitig/core";
+import { TASK_PRIORITIES, TASK_STATUSES, type Project, type TaskPriority, type TaskStatus } from "@bitig/core";
 import { PRIORITY_LABELS, STATUS_LABELS } from "./constants";
 import type { TaskModalFormValues } from "./types";
 
@@ -20,12 +14,7 @@ interface TaskProjectFieldProps {
   readonly onProjectChange: (nextProjectId: string) => void;
 }
 
-function TaskProjectField({
-  projectId,
-  projects,
-  disabled,
-  onProjectChange,
-}: TaskProjectFieldProps) {
+function TaskProjectField({ projectId, projects, disabled, onProjectChange }: TaskProjectFieldProps) {
   return (
     <div>
       <label htmlFor="task-project" className="block text-xs font-semibold text-ink-2">

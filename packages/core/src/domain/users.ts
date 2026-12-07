@@ -21,15 +21,9 @@ const EMAIL_MAX = 320;
 const AVATAR_URL_MAX = 2048;
 const NIP05_MAX = 320;
 /** NIP-05 identifier `<local-part>@<domain>`; the local part is limited to a-z0-9-_. per the NIP. */
-const NIP05_PATTERN =
-  /^[a-z0-9._-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const NIP05_PATTERN = /^[a-z0-9._-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
-export const EmailSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .max(EMAIL_MAX)
-  .pipe(z.email());
+export const EmailSchema = z.string().trim().toLowerCase().max(EMAIL_MAX).pipe(z.email());
 
 export const UsernameSchema = z
   .string()
@@ -150,10 +144,13 @@ export function buildUser(input: CreateUserInput, deps: RuntimeDeps = defaultRun
 }
 
 function clearableUserField(value: string | null | undefined, current: string | undefined): string | undefined {
-  return value === undefined ? current : value ?? undefined;
+  return value === undefined ? current : (value ?? undefined);
 }
 
-function patchedUserIdentity(user: User, patch: UpdateUserInput): Pick<User, "email" | "username" | "displayName" | "platformRole" | "status"> {
+function patchedUserIdentity(
+  user: User,
+  patch: UpdateUserInput,
+): Pick<User, "email" | "username" | "displayName" | "platformRole" | "status"> {
   return {
     email: patch.email ?? user.email,
     username: patch.username ?? user.username,
@@ -168,7 +165,9 @@ function checkLastAdmin(user: User, patch: UpdateUserInput, users: readonly User
   const demoting = patch.platformRole !== undefined && patch.platformRole !== "admin";
   const disabling = patch.status === "disabled" && user.status === "active";
   if (!demoting && !disabling) return;
-  const adminCount = users.filter((candidate) => candidate.platformRole === "admin" && candidate.status === "active").length;
+  const adminCount = users.filter(
+    (candidate) => candidate.platformRole === "admin" && candidate.status === "active",
+  ).length;
   if (adminCount > 1) return;
   if (demoting) parseOrThrow(z.never(), patch.platformRole, "updateUser: cannot demote the last platform admin");
   if (disabling) parseOrThrow(z.never(), patch.status, "updateUser: cannot disable the last platform admin");
@@ -228,18 +227,10 @@ export class InMemoryUserStore implements UserStore {
       const user = buildUser(input, this.#deps);
       for (const existing of this.#users.values()) {
         if (existing.email === user.email) {
-          parseOrThrow(
-            z.never(),
-            user.email,
-            "createUser: email already taken",
-          );
+          parseOrThrow(z.never(), user.email, "createUser: email already taken");
         }
         if (existing.username === user.username) {
-          parseOrThrow(
-            z.never(),
-            user.username,
-            "createUser: username already taken",
-          );
+          parseOrThrow(z.never(), user.username, "createUser: username already taken");
         }
       }
       this.#users.set(user.id, user);
@@ -283,9 +274,7 @@ export class InMemoryUserStore implements UserStore {
 
   list(filter?: UserListFilter): Promise<User[]> {
     return new Promise((resolve) => {
-      const users = [...this.#users.values()]
-        .sort(compareUsers)
-        .filter((user) => matchesUserFilter(user, filter));
+      const users = [...this.#users.values()].sort(compareUsers).filter((user) => matchesUserFilter(user, filter));
       const offset = filter?.offset ?? 0;
       const limit = filter?.limit;
       const sliced = limit !== undefined ? users.slice(offset, offset + limit) : users.slice(offset);
@@ -320,7 +309,9 @@ export class InMemoryUserStore implements UserStore {
       const existing = this.#users.get(validId);
       if (!existing) throw new NotFoundError("user", validId);
       if (existing.platformRole === "admin" && existing.status === "active") {
-        const adminCount = [...this.#users.values()].filter((u) => u.platformRole === "admin" && u.status === "active").length;
+        const adminCount = [...this.#users.values()].filter(
+          (u) => u.platformRole === "admin" && u.status === "active",
+        ).length;
         if (adminCount <= 1) {
           parseOrThrow(z.never(), validId, "deleteUser: cannot delete the last platform admin");
         }

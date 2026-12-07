@@ -22,11 +22,17 @@ describe("FileLock", () => {
     let inside = false;
     await lock.withLock(async () => {
       inside = true;
-      const exists = await fs.stat(lockPath).then(() => true).catch(() => false);
+      const exists = await fs
+        .stat(lockPath)
+        .then(() => true)
+        .catch(() => false);
       expect(exists).toBe(true);
     });
     expect(inside).toBe(true);
-    const existsAfter = await fs.stat(lockPath).then(() => true).catch(() => false);
+    const existsAfter = await fs
+      .stat(lockPath)
+      .then(() => true)
+      .catch(() => false);
     expect(existsAfter).toBe(false);
   });
 

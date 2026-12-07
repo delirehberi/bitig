@@ -21,4 +21,3 @@ const require = __createRequire(import.meta.url);
 });
 
 chmodSync("dist/bitig.js", 0o755);
-

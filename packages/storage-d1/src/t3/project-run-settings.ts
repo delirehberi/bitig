@@ -18,9 +18,7 @@ import {
 
 function toProjectRunSettings(row: ProjectRunSettingsRecord): ProjectRunSettings {
   const serialPaths =
-    row.serialPaths && row.serialPaths.length > 0
-      ? RunProfileTouchesSchema.safeParse(row.serialPaths)
-      : undefined;
+    row.serialPaths && row.serialPaths.length > 0 ? RunProfileTouchesSchema.safeParse(row.serialPaths) : undefined;
   return ProjectRunSettingsSchema.parse({
     projectId: row.projectId,
     ...(row.defaultRunLevel !== null ? { defaultRunLevel: row.defaultRunLevel } : {}),
@@ -90,8 +88,7 @@ export class ProjectRunSettingsStore {
     const columns = {
       defaultRunLevel: orNull(firstDefined(parsed.defaultRunLevel, existing?.defaultRunLevel)),
       serialPaths: orNull(firstDefined(parsed.serialPaths, existing?.serialPaths)),
-      maxParallelChildren:
-        parsed.maxParallelChildren ?? existing?.maxParallelChildren ?? DEFAULT_MAX_PARALLEL_CHILDREN,
+      maxParallelChildren: parsed.maxParallelChildren ?? existing?.maxParallelChildren ?? DEFAULT_MAX_PARALLEL_CHILDREN,
       updatedAt: now,
     };
     if (columns.defaultRunLevel !== null) {

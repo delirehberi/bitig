@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildAiRouterEndpointUrl, buildClefRequest, resolveClefModelSelector, validateClefResponse } from "../src/t3/router";
+import {
+  buildAiRouterEndpointUrl,
+  buildClefRequest,
+  resolveClefModelSelector,
+  validateClefResponse,
+} from "../src/t3/router";
 import { CF_BASE, CLEF_MODEL, LEVELS, TASK, EFFORTS_BY_LEVEL, clefAnswer } from "./helpers/router-clef";
 
 describe("Clef router style (#BIT-210)", () => {
@@ -12,9 +17,7 @@ describe("Clef router style (#BIT-210)", () => {
   });
 
   it("builds the same endpoint URL as cloudflare-run", () => {
-    expect(buildAiRouterEndpointUrl(CF_BASE, CLEF_MODEL, "cloudflare-clef")).toBe(
-      `${CF_BASE}/${CLEF_MODEL}`,
-    );
+    expect(buildAiRouterEndpointUrl(CF_BASE, CLEF_MODEL, "cloudflare-clef")).toBe(`${CF_BASE}/${CLEF_MODEL}`);
   });
 
   it("builds model, state and choice questions from the organisation's levels", () => {
@@ -68,11 +71,7 @@ describe("Clef router style (#BIT-210)", () => {
   });
 
   describe("validateClefResponse", () => {
-    const built = buildClefRequest(
-      TASK,
-      { levels: LEVELS, effortValuesByLevel: EFFORTS_BY_LEVEL },
-      "clef",
-    );
+    const built = buildClefRequest(TASK, { levels: LEVELS, effortValuesByLevel: EFFORTS_BY_LEVEL }, "clef");
 
     function validate(raw: unknown, minConfidence?: number) {
       if (!built) throw new Error("expected a built Clef request");

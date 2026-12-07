@@ -19,10 +19,7 @@ export interface T3SubagentBatchHandbackInput {
   readonly children: readonly T3SubagentBatchHandbackChildItem[];
 }
 
-function buildBatchChildSection(
-  parentLabel: string,
-  item: T3SubagentBatchHandbackChildItem,
-): string {
+function buildBatchChildSection(parentLabel: string, item: T3SubagentBatchHandbackChildItem): string {
   const extra: string[] = [`- Result: ${item.state}`];
   if (item.state === "needs_human" && item.child.needsHuman) {
     extra.push(`- Needs human: ${truncateText(item.child.needsHuman, T3_STOP_REASON_MAX)}`);

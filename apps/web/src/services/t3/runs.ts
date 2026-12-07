@@ -33,8 +33,7 @@ function normalizeRunsLiveResponse(body: Partial<T3RunsLiveResponse> | null): T3
 }
 
 async function throwTaskLaunchError(response: Response, fallback: string): Promise<never> {
-  const busySession =
-    response.status === HTTP_CONFLICT ? await readWorkspaceBusySession(response.clone()) : undefined;
+  const busySession = response.status === HTTP_CONFLICT ? await readWorkspaceBusySession(response.clone()) : undefined;
   const message = await parseErrorMessage(response, fallback);
   if (busySession) {
     throw new T3WorkspaceBusyApiError(response.status, message, busySession);
@@ -55,10 +54,7 @@ export async function fetchT3Runs(signal?: AbortSignal): Promise<T3RunsLiveRespo
   return normalizeRunsLiveResponse(body);
 }
 
-export async function fetchTaskT3Run(
-  taskId: string,
-  signal?: AbortSignal,
-): Promise<T3TaskRunLiveResponse> {
+export async function fetchTaskT3Run(taskId: string, signal?: AbortSignal): Promise<T3TaskRunLiveResponse> {
   const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/t3-run`, {
     headers: baseHeaders(),
     credentials: "same-origin",
@@ -164,10 +160,7 @@ export async function resumeTaskT3Run(taskId: string): Promise<T3ResumeRunRespon
 }
 
 /** Continues a paused or stopped run on a confirmed model at the same level or above (#BIT-301). */
-export async function continueTaskT3Run(
-  taskId: string,
-  selection: T3ModelSelection,
-): Promise<T3TaskRunLiveResponse> {
+export async function continueTaskT3Run(taskId: string, selection: T3ModelSelection): Promise<T3TaskRunLiveResponse> {
   const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/t3-run/continue`, {
     method: "POST",
     headers: jsonHeaders(),

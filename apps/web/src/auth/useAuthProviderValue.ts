@@ -59,8 +59,7 @@ function resolveNextOrgRef(
   fallbackSlug: string,
 ): string {
   const stillMember =
-    prev !== null &&
-    membershipsList.some((m) => m.organisation.id === prev || m.organisation.slug === prev);
+    prev !== null && membershipsList.some((m) => m.organisation.id === prev || m.organisation.slug === prev);
   const next = stillMember ? prev : fallbackSlug;
   writeStoredOrgRef(next);
   return next;
@@ -160,7 +159,18 @@ function useAuthState(enabled: boolean) {
     setStatus((current) => (current === "disabled" ? current : "unauthenticated"));
   }, []);
 
-  return { status, setStatus, user, profile, memberships, needsOnboarding, selectedOrgRef, applySessionData, selectOrg, expire };
+  return {
+    status,
+    setStatus,
+    user,
+    profile,
+    memberships,
+    needsOnboarding,
+    selectedOrgRef,
+    applySessionData,
+    selectOrg,
+    expire,
+  };
 }
 
 type VerifyAuthInput = Parameters<typeof apiVerifyAuthCode>[0];
@@ -170,7 +180,10 @@ function useAuthMethods(applySessionData: (data: SessionPayload) => void, expire
     const me = await fetchAuthMe();
     if (me) {
       applySessionData({
-        user: me.profile.username, profile: me.profile, memberships: me.memberships, needsOnboarding: me.needsOnboarding,
+        user: me.profile.username,
+        profile: me.profile,
+        memberships: me.memberships,
+        needsOnboarding: me.needsOnboarding,
       });
     }
   }, [applySessionData]);
@@ -204,7 +217,13 @@ function useAuthMethods(applySessionData: (data: SessionPayload) => void, expire
 
   return useMemo(
     () => ({
-      refreshAuth, requestSignInCode, requestRegistrationCode, verifyAuthCode, loginWithPassword, loginWithNostr, logout,
+      refreshAuth,
+      requestSignInCode,
+      requestRegistrationCode,
+      verifyAuthCode,
+      loginWithPassword,
+      loginWithNostr,
+      logout,
     }),
     [refreshAuth, verifyAuthCode, loginWithPassword, loginWithNostr, logout],
   );

@@ -1,6 +1,11 @@
 import type { StorageProvider, OperationOptions } from "../../storage/provider";
 import type { Attachment } from "../types";
-import type { PromptAttachment, LoadPromptAttachmentsInput, LoadPromptAttachmentsOptions, LaunchPromptAttachments } from "./prompt-model";
+import type {
+  PromptAttachment,
+  LoadPromptAttachmentsInput,
+  LoadPromptAttachmentsOptions,
+  LaunchPromptAttachments,
+} from "./prompt-model";
 import { isTextAttachmentMimeType } from "./mime";
 import { decodeUtf8 } from "./utf8";
 import { resolveInlineBudget } from "./prompt-format";
@@ -54,15 +59,10 @@ export async function loadLaunchPromptAttachments(
   input: LoadPromptAttachmentsInput,
   options?: LoadPromptAttachmentsOptions,
 ): Promise<LaunchPromptAttachments> {
-  const umbrellaId =
-    input.umbrellaTaskId && input.umbrellaTaskId !== input.taskId
-      ? input.umbrellaTaskId
-      : undefined;
+  const umbrellaId = input.umbrellaTaskId && input.umbrellaTaskId !== input.taskId ? input.umbrellaTaskId : undefined;
   const [rawTaskAttachments, rawUmbrellaAttachments] = await Promise.all([
     storage.getAttachments(input.taskId, options?.operationOptions),
-    umbrellaId
-      ? storage.getAttachments(umbrellaId, options?.operationOptions)
-      : Promise.resolve([] as Attachment[]),
+    umbrellaId ? storage.getAttachments(umbrellaId, options?.operationOptions) : Promise.resolve([] as Attachment[]),
   ]);
   const { maxInlineBytes, maxTotalInlineBytes } = resolveInlineBudget(options);
   const budget = { maxInlineBytes, remainingTotalBytes: maxTotalInlineBytes };

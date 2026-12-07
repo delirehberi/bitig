@@ -7,7 +7,8 @@ import {
   saveTaskApprovalGates,
 } from "../services/approval-gates";
 
-export type ApprovalGatesScope = { readonly kind: "project"; readonly id: string } | { readonly kind: "task"; readonly id: string };
+export type ApprovalGatesScope =
+  { readonly kind: "project"; readonly id: string } | { readonly kind: "task"; readonly id: string };
 
 async function load(scope: ApprovalGatesScope, signal: AbortSignal): Promise<TaskApprovalGates> {
   if (scope.kind === "task") return fetchTaskApprovalGates(scope.id, signal);

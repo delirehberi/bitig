@@ -44,12 +44,21 @@ async function setup(projectGates: Record<string, boolean> = { delete_files: tru
     now,
   });
   const project = await storage.createProject({ name: `Approvals ${defaultIdGenerator()}` });
-  await store.upsertProjectMapping({ projectId: project.id, hostId, t3ProjectId: "t3-project", t3ProjectTitle: "Bitig" });
+  await store.upsertProjectMapping({
+    projectId: project.id,
+    hostId,
+    t3ProjectId: "t3-project",
+    t3ProjectTitle: "Bitig",
+  });
   const task = await storage.saveTask({ projectId: project.id, title: "Tidy the hooks" });
 
   const request = (path: string, init: RequestInit = {}) =>
     Promise.resolve(
-      app.request(`${BASE_URL}${path}`, { ...init, headers: { Authorization: TEST_AUTH_HEADER, "Content-Type": "application/json" } }, env),
+      app.request(
+        `${BASE_URL}${path}`,
+        { ...init, headers: { Authorization: TEST_AUTH_HEADER, "Content-Type": "application/json" } },
+        env,
+      ),
     );
   const put = (path: string, gates: Record<string, boolean>) =>
     request(path, { method: "PUT", body: JSON.stringify({ gates }) });
@@ -59,7 +68,11 @@ async function setup(projectGates: Record<string, boolean> = { delete_files: tru
       `${BASE_URL}/mcp`,
       {
         method: "POST",
-        headers: { Authorization: TEST_MCP_AUTH_HEADER, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+        headers: {
+          Authorization: TEST_MCP_AUTH_HEADER,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
       },
       env,
@@ -69,7 +82,12 @@ async function setup(projectGates: Record<string, boolean> = { delete_files: tru
 
   /** Calls `request_approval` as the agent would and returns the approval the run now waits on. */
   async function requestApproval(): Promise<string> {
-    const text = await tool("request_approval", { task: task.id, gate: "delete_files", action: DELETE_ACTION, reason: "Unused since the list was rewritten" });
+    const text = await tool("request_approval", {
+      task: task.id,
+      gate: "delete_files",
+      action: DELETE_ACTION,
+      reason: "Unused since the list was rewritten",
+    });
     expect(text).not.toContain('"isError":true');
     const approvalId = (await store.getAgentRunByTaskId(task.id))?.awaitingApproval?.id;
     if (!approvalId) throw new Error(`No pending approval after: ${text}`);
@@ -125,10 +143,15 @@ describe("approval gates (BIT-288)", () => {
     expect(prompt).toContain("`delete_files`");
     expect(prompt).toContain("`run_commands`");
 
-    const saved = await fixture.put(`/api/tasks/${fixture.task.id}/approval-gates`, { run_commands: false, change_plan: true });
+    const saved = await fixture.put(`/api/tasks/${fixture.task.id}/approval-gates`, {
+      run_commands: false,
+      change_plan: true,
+    });
     expect(saved.status).toBe(200);
     expect(TaskApprovalGatesSchema.parse(await saved.json()).active).toEqual(["delete_files", "change_plan"]);
-    expect((await fixture.put(`/api/tasks/${fixture.task.id}/approval-gates`, { delete_everything: true })).status).toBe(400);
+    expect(
+      (await fixture.put(`/api/tasks/${fixture.task.id}/approval-gates`, { delete_everything: true })).status,
+    ).toBe(400);
   });
 
   it("stops the run on a delete request and continues it on approval", async () => {
@@ -142,8 +165,9 @@ describe("approval gates (BIT-288)", () => {
     expect(blocked?.detail).toMatchObject({ kind: "blocked", approval: { id: approvalId } });
 
     // A second request while one waits is refused: the agent must end its turn first.
-    expect(await fixture.tool("request_approval", { task: fixture.task.id, action: "Delete more", reason: "Also unused" }))
-      .toContain('"isError":true');
+    expect(
+      await fixture.tool("request_approval", { task: fixture.task.id, action: "Delete more", reason: "Also unused" }),
+    ).toContain('"isError":true');
 
     // The agent ended its turn to wait.
     await fixture.store.updateAgentRunState(fixture.task.id, { state: "finished", now: Date.now() });
@@ -191,7 +215,9 @@ describe("approval gates (BIT-288)", () => {
     const fixture = await setup();
     expect((await fixture.answer({ action: "approve", approvalId: defaultIdGenerator() })).status).toBe(409);
     const idle = await fixture.storage.saveTask({ projectId: fixture.project.id, title: "No run" });
-    expect(await fixture.tool("request_approval", { task: idle.id, action: "Delete x", reason: "y" })).toContain("no T3 run in progress");
+    expect(await fixture.tool("request_approval", { task: idle.id, action: "Delete x", reason: "y" })).toContain(
+      "no T3 run in progress",
+    );
   });
 
   it("clears umbrella needsHuman and restores waiting_subagent when a child approval gate is approved (#BIT-337)", async () => {

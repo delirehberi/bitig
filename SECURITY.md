@@ -11,9 +11,9 @@ Please **do not** report security vulnerabilities through public GitHub issues.
 Instead, please report vulnerabilities privately using [GitHub Private Vulnerability Reporting](https://github.com/delirehberi/bitig/security/advisories/new) on this repository.
 
 When reporting a vulnerability, please include:
+
 - A clear description of the issue and the affected package or app (`@bitig/core`, `@bitig/storage-markdown`, `@bitig/worker`, etc.).
 - Steps to reproduce or a minimal proof-of-concept.
 - The potential impact and deployment mode affected (`local` or `cloudflare`).
 
 We will acknowledge receipt of your report within 72 hours and work with you to validate and remediate the issue before public disclosure.
-

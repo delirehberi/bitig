@@ -75,7 +75,9 @@ function attachSocketListeners(socket: WebSocket, session: RealtimeSession, sche
       }
     }, PING_INTERVAL_MS);
   });
-  socket.addEventListener("message", (message) => { handleSocketMessage(session, message); });
+  socket.addEventListener("message", (message) => {
+    handleSocketMessage(session, message);
+  });
   socket.addEventListener("close", () => {
     clearPingTimer(session);
     if (!session.disposed) scheduleReconnect();

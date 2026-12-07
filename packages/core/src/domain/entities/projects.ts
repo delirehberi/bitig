@@ -38,9 +38,7 @@ export function buildProject(input: CreateProjectInput, deps: RuntimeDeps, taken
         createdAt: now,
         updatedAt: now,
         key: parsed.key ?? deriveProjectKey(parsed.name, taken),
-        ...(parsed.runNotificationLevel !== undefined
-          ? { runNotificationLevel: parsed.runNotificationLevel }
-          : {}),
+        ...(parsed.runNotificationLevel !== undefined ? { runNotificationLevel: parsed.runNotificationLevel } : {}),
       },
       parsed.resources,
     ),
@@ -73,9 +71,7 @@ export function applyProjectPatch(
         updatedAt: nextUpdatedAt(project.updatedAt, now),
         ...(parsed.key !== undefined ? { key: parsed.key } : {}),
         ...(nextArchived !== undefined ? { archived: nextArchived } : {}),
-        ...(nextRunNotificationLevel !== undefined
-          ? { runNotificationLevel: nextRunNotificationLevel }
-          : {}),
+        ...(nextRunNotificationLevel !== undefined ? { runNotificationLevel: nextRunNotificationLevel } : {}),
       },
       resolveClearable(resources, parsed.resources),
     ),
@@ -104,10 +100,7 @@ export function compareProjects(a: Project, b: Project): number {
  * `updatedAt` among the project and its tasks, so editing any task moves its
  * project up. Ties fall back to `compareProjects`.
  */
-export function sortProjectsByActivity(
-  projects: readonly Project[],
-  tasks: readonly Task[],
-): Project[] {
+export function sortProjectsByActivity(projects: readonly Project[], tasks: readonly Task[]): Project[] {
   const activity = new Map<string, number>();
   for (const project of projects) activity.set(project.id, Date.parse(project.updatedAt));
   for (const task of tasks) {
@@ -116,8 +109,5 @@ export function sortProjectsByActivity(
     const touched = Date.parse(task.updatedAt);
     if (touched > current) activity.set(task.projectId, touched);
   }
-  return [...projects].sort(
-    (a, b) =>
-      (activity.get(b.id) ?? 0) - (activity.get(a.id) ?? 0) || compareProjects(a, b),
-  );
+  return [...projects].sort((a, b) => (activity.get(b.id) ?? 0) - (activity.get(a.id) ?? 0) || compareProjects(a, b));
 }

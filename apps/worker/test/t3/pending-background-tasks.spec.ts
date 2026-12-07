@@ -187,9 +187,7 @@ describe("T3 Code integration: pending background tasks and questions", () => {
     ];
 
     const syncedFromList = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
-    expect(syncedFromList.runs).toEqual([
-      expect.objectContaining({ taskId: task.id, state: "waiting_for_approval" }),
-    ]);
+    expect(syncedFromList.runs).toEqual([expect.objectContaining({ taskId: task.id, state: "waiting_for_approval" })]);
     const taskAfterListSync = await (await request(`/api/tasks/${task.id}`)).json<Task>();
     expect(taskAfterListSync.needsHuman).toBe("Deploy: Ship to staging first?");
     expect(taskAfterListSync.updatedBy).toBe("bitig");
@@ -211,7 +209,9 @@ describe("T3 Code integration: pending background tasks and questions", () => {
     expect(taskAfterRespond.needsHuman).toBeUndefined();
 
     // 3. Fallback thread-read branch (no live fields in list) also sets task.needsHuman.
-    mockState.threadList = [{ threadId: "thread-abc-123", projectId: "t3-proj-bitig", status: "waiting", settled: false }];
+    mockState.threadList = [
+      { threadId: "thread-abc-123", projectId: "t3-proj-bitig", status: "waiting", settled: false },
+    ];
     mockState.threadStatus = "waiting";
     mockState.pendingRequestCount = 1;
     mockState.pendingRequestIds = ["req-read-2"];

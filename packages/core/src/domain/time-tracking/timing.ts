@@ -30,9 +30,7 @@ function activeEndMs(task: Task, nowMs: number | undefined): number | undefined 
 
 /** Total of the recorded subtask durations, or `undefined` when no subtask has one. */
 function subtaskSpentMs(task: Task, nowMs: number | undefined): number | undefined {
-  const durations = getSubtaskTimings(task, nowMs).flatMap((sub) =>
-    sub.spentMs === undefined ? [] : [sub.spentMs],
-  );
+  const durations = getSubtaskTimings(task, nowMs).flatMap((sub) => (sub.spentMs === undefined ? [] : [sub.spentMs]));
   return durations.length > 0 ? durations.reduce((total, ms) => total + ms, 0) : undefined;
 }
 
@@ -50,10 +48,7 @@ export function getTaskTiming(task: Task, nowMs?: number): TaskTiming {
     startedAt: task.startedAt,
     completedAt: task.completedAt,
     leadTimeMs: durationMs(createdMs, startedMs),
-    spentMs:
-      startedMs === undefined
-        ? subtaskSpentMs(task, nowMs)
-        : durationMs(startedMs, activeEndMs(task, nowMs)),
+    spentMs: startedMs === undefined ? subtaskSpentMs(task, nowMs) : durationMs(startedMs, activeEndMs(task, nowMs)),
     totalTurnaroundMs: durationMs(createdMs, parseMs(task.completedAt)),
   };
 }

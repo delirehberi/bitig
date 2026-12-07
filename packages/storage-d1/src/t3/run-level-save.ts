@@ -25,11 +25,13 @@ export interface SaveRunLevelsInput {
     order?: number | undefined;
     selection?: T3ModelSelection | null | undefined;
   }[];
-  models?: readonly {
-    levelKey: string;
-    hostId?: string | null | undefined;
-    selection: T3ModelSelection;
-  }[] | undefined;
+  models?:
+    | readonly {
+        levelKey: string;
+        hostId?: string | null | undefined;
+        selection: T3ModelSelection;
+      }[]
+    | undefined;
   replacementKeys?: Readonly<Record<string, string>> | undefined;
   defaultReplacementKey?: string | null | undefined;
   now?: number | undefined;

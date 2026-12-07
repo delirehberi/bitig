@@ -20,7 +20,9 @@ export function SettingsTabContent({ tab, mode, projects, role }: SettingsViewPr
     return mode === "cloudflare" ? (
       <LegacyHierarchyPanel projects={projects} role={role} />
     ) : (
-      <CloudflareOnlyNote>Legacy task hierarchy inventory requires the Cloudflare Worker storage mode.</CloudflareOnlyNote>
+      <CloudflareOnlyNote>
+        Legacy task hierarchy inventory requires the Cloudflare Worker storage mode.
+      </CloudflareOnlyNote>
     );
   }
   return mode === "cloudflare" ? (

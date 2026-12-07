@@ -67,7 +67,9 @@ function resolveNewConversationTarget(
   const projectId = chosenProjectId ?? props.defaultProjectId ?? props.projects[0]?.id ?? NO_PROJECT_VALUE;
   const project = props.projects.find((item) => item.id === projectId);
   const isIdea = projectId === NO_PROJECT_VALUE;
-  const isReady = isIdea ? props.ideasHostId !== undefined : project !== undefined && props.readyProjectIds.has(project.id);
+  const isReady = isIdea
+    ? props.ideasHostId !== undefined
+    : project !== undefined && props.readyProjectIds.has(project.id);
   return {
     projectId,
     isIdea,
@@ -137,7 +139,11 @@ function NewConversationHeader(props: NewConversationHeaderProps) {
               aria-label={isRailOpen ? "Hide details panel" : "Show details panel"}
               className="hidden items-center gap-1 rounded-md border border-rule bg-paper px-2 py-1 text-2xs text-ink-2 hover:bg-paper-3 md:inline-flex"
             >
-              {isRailOpen ? <PanelRightClose size={RAIL_ICON_SIZE} aria-hidden="true" /> : <PanelRightOpen size={RAIL_ICON_SIZE} aria-hidden="true" />}
+              {isRailOpen ? (
+                <PanelRightClose size={RAIL_ICON_SIZE} aria-hidden="true" />
+              ) : (
+                <PanelRightOpen size={RAIL_ICON_SIZE} aria-hidden="true" />
+              )}
               {isRailOpen ? "Hide details" : "Details"}
             </button>
           )}
@@ -167,7 +173,9 @@ function ProjectPickerField({
         id="new-conversation-project"
         value={projectId}
         disabled={disabled}
-        onChange={(event) => { onSelect(event.target.value); }}
+        onChange={(event) => {
+          onSelect(event.target.value);
+        }}
         className="w-full max-w-sm rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm text-ink focus-visible:outline-focus"
       >
         <option value={NO_PROJECT_VALUE}>No project (just an idea)</option>
@@ -228,7 +236,9 @@ function NewConversationDock(props: NewConversationDockProps) {
       placeholder="What would you like to plan? e.g. outline the next milestone\u2026"
       value={form.draft}
       onChange={form.setDraft}
-      onSubmit={() => { void form.start(); }}
+      onSubmit={() => {
+        void form.start();
+      }}
       submitLabel="Start conversation"
       isSubmitting={form.isSending}
       submitDisabled={form.draft.trim() === "" || !target.isReady}

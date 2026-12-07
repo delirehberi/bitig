@@ -147,17 +147,26 @@ export function AiRouterSection({ orgSlug }: AiRouterSectionProps) {
   const actions = createAiRouterActions(orgSlug, state, state.form);
 
   return (
-    <section aria-labelledby="org-ai-router-heading" className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs">
-      <h2 id="org-ai-router-heading" className="m-0 mb-1 flex items-center gap-2 font-display text-base font-bold text-ink">
+    <section
+      aria-labelledby="org-ai-router-heading"
+      className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs"
+    >
+      <h2
+        id="org-ai-router-heading"
+        className="m-0 mb-1 flex items-center gap-2 font-display text-base font-bold text-ink"
+      >
         <Bot size={16} aria-hidden="true" className="text-accent-ink" />
         AI router
       </h2>
       <p className="m-0 mb-4 text-xs text-ink-3">
-        An endpoint that reads a task and the task levels above, then suggests a level, effort and touched paths.
-        Its suggestions never replace a level set by you or an agent.
+        An endpoint that reads a task and the task levels above, then suggests a level, effort and touched paths. Its
+        suggestions never replace a level set by you or an agent.
       </p>
       {state.error && (
-        <div role="alert" className="mb-3 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+        <div
+          role="alert"
+          className="mb-3 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
+        >
           {state.error}
         </div>
       )}

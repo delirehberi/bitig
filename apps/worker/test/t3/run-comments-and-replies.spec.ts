@@ -59,7 +59,9 @@ describe("T3 Code integration: comment forwarding and replies", () => {
     });
 
     // Agent comments never wake the agent
-    expect((await postComment(task.id, { body: "Progress note", authorType: "agent", author: "claude" })).status).toBe(201);
+    expect((await postComment(task.id, { body: "Progress note", authorType: "agent", author: "claude" })).status).toBe(
+      201,
+    );
     expect(sendCount()).toBe(0);
 
     // A person's comment on a finished run is sent with the task code and author, and the run resumes
@@ -110,9 +112,7 @@ describe("T3 Code integration: comment forwarding and replies", () => {
     expect((await postComment(task.id, { body: commentWithImage, author: "emre" })).status).toBe(201);
     const forwardedWithAtt = mockState.toolCalls.filter((c) => c.name === "t3_thread_send").at(-1);
     expect(forwardedWithAtt?.arguments.threadId).toBe("thread-abc-123");
-    expect(String(forwardedWithAtt?.arguments.message)).toContain(
-      `get_attachment({ id: "${uploadedAtt.id}" })`,
-    );
+    expect(String(forwardedWithAtt?.arguments.message)).toContain(`get_attachment({ id: "${uploadedAtt.id}" })`);
 
     mockState.threadStatus = "waiting";
     mockState.pendingRequestCount = 1;
@@ -128,9 +128,7 @@ describe("T3 Code integration: comment forwarding and replies", () => {
     expect(replyRes.status).toBe(201);
     const repliedWithAtt = mockState.toolCalls.filter((c) => c.name === "t3_thread_send").at(-1);
     expect(repliedWithAtt?.arguments.threadId).toBe("thread-abc-123");
-    expect(String(repliedWithAtt?.arguments.message)).toContain(
-      `get_attachment({ id: "${uploadedAtt.id}" })`,
-    );
+    expect(String(repliedWithAtt?.arguments.message)).toContain(`get_attachment({ id: "${uploadedAtt.id}" })`);
   });
 
   it("replies to a waiting thread and switches its model first, only while the thread is not mid-turn (BIT-119)", async () => {
@@ -187,8 +185,13 @@ describe("T3 Code integration: comment forwarding and replies", () => {
     mockState.activeRunId = "run-1";
     const busyRes = await reply(task.id, { body: "Use Codex", modelSelection: codexSelection });
     expect(busyRes.status).toBe(409);
-    expect(await busyRes.json<{ error: string; state: string }>()).toMatchObject({ error: "thread_busy", state: "working" });
-    expect(mockState.toolCalls.some((call) => call.name === "t3_thread_configure" && call.arguments.modelSelection)).toBe(false);
+    expect(await busyRes.json<{ error: string; state: string }>()).toMatchObject({
+      error: "thread_busy",
+      state: "working",
+    });
+    expect(
+      mockState.toolCalls.some((call) => call.name === "t3_thread_configure" && call.arguments.modelSelection),
+    ).toBe(false);
     expect(mockState.toolCalls.some((call) => call.name === "t3_thread_send")).toBe(false);
     expect(await listComments()).toHaveLength(0);
 
@@ -196,24 +199,42 @@ describe("T3 Code integration: comment forwarding and replies", () => {
     mockState.threadStatus = "waiting";
     mockState.pendingRequestCount = 1;
     mockState.pendingRequestIds = ["req-limit"];
-    const switchRes = await reply(task.id, { body: "Out of budget, continue on Codex.", author: "emre", modelSelection: codexSelection });
+    const switchRes = await reply(task.id, {
+      body: "Out of budget, continue on Codex.",
+      author: "emre",
+      modelSelection: codexSelection,
+    });
     expect(switchRes.status).toBe(201);
-    const switched = await switchRes.json<{ comment: { body: string }; switchComment?: { body: string; author?: string }; run: AgentRun }>();
+    const switched = await switchRes.json<{
+      comment: { body: string };
+      switchComment?: { body: string; author?: string };
+      run: AgentRun;
+    }>();
 
-    const configureIndex = mockState.toolCalls.findIndex((call) => call.name === "t3_thread_configure" && call.arguments.modelSelection);
+    const configureIndex = mockState.toolCalls.findIndex(
+      (call) => call.name === "t3_thread_configure" && call.arguments.modelSelection,
+    );
     const sendIndex = mockState.toolCalls.findIndex((call) => call.name === "t3_thread_send");
     expect(configureIndex).toBeGreaterThanOrEqual(0);
     expect(sendIndex).toBeGreaterThan(configureIndex);
     expect(mockState.toolCalls[configureIndex]?.arguments).toEqual({
       threadId: "thread-abc-123",
-      modelSelection: { instanceId: "prov-codex", model: "gpt-6-sol", options: [{ id: "reasoningEffort", value: "high" }] },
+      modelSelection: {
+        instanceId: "prov-codex",
+        model: "gpt-6-sol",
+        options: [{ id: "reasoningEffort", value: "high" }],
+      },
     });
     const sentMessage = String(mockState.toolCalls[sendIndex]?.arguments.message);
     expect(mockState.toolCalls[sendIndex]?.arguments.mode).toBe("auto");
     expect(sentMessage).toMatch(/^The thread switched to gpt-6-sol \(prov-codex, reasoningEffort: high\)\./);
-    expect(sentMessage).toContain(`resume_from_checkpoint({ taskId: "BIT-${String(task.number)}" }) if that tool is available`);
+    expect(sentMessage).toContain(
+      `resume_from_checkpoint({ taskId: "BIT-${String(task.number)}" }) if that tool is available`,
+    );
     expect(sentMessage).toContain(`otherwise call get_task({ id: "BIT-${String(task.number)}" })`);
-    expect(sentMessage).toContain(`New comment on BIT-${String(task.number)} from emre:\n\nOut of budget, continue on Codex.`);
+    expect(sentMessage).toContain(
+      `New comment on BIT-${String(task.number)} from emre:\n\nOut of budget, continue on Codex.`,
+    );
 
     expect(switched.switchComment?.body).toBe(
       "Model switched from claude-opus-4-7 (prov-claude) to gpt-6-sol (prov-codex, reasoningEffort: high).",
@@ -260,9 +281,9 @@ describe("T3 Code integration: comment forwarding and replies", () => {
     const same = await sameRes.json<{ switchComment?: unknown }>();
     expect(same.switchComment).toBeUndefined();
     expect(configureCalls()).toBe(1);
-    expect(String(mockState.toolCalls.filter((call) => call.name === "t3_thread_send").at(-1)?.arguments.message)).toMatch(
-      /^New comment on BIT-/,
-    );
+    expect(
+      String(mockState.toolCalls.filter((call) => call.name === "t3_thread_send").at(-1)?.arguments.message),
+    ).toMatch(/^New comment on BIT-/);
 
     // Finished turn: switching again is allowed
     const backRes = await reply(task.id, {

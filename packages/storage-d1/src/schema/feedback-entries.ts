@@ -25,10 +25,7 @@ export const feedbackEntries = sqliteTable(
     projectId: text("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
-    outcome: text("outcome")
-      .$type<FeedbackEntryOutcome>()
-      .notNull()
-      .default(DEFAULT_FEEDBACK_ENTRY_OUTCOME),
+    outcome: text("outcome").$type<FeedbackEntryOutcome>().notNull().default(DEFAULT_FEEDBACK_ENTRY_OUTCOME),
     category: text("category"),
     submitterEmail: text("submitter_email"),
     submitterName: text("submitter_name"),
@@ -44,12 +41,7 @@ export const feedbackEntries = sqliteTable(
   (table) => [
     index("feedback_entries_form_outcome_idx").on(table.formId, table.outcome),
     index("feedback_entries_task_id_idx").on(table.taskId),
-    index("feedback_entries_duplicate_idx").on(
-      table.formId,
-      table.ipHash,
-      table.bodyHash,
-      table.createdAt,
-    ),
+    index("feedback_entries_duplicate_idx").on(table.formId, table.ipHash, table.bodyHash, table.createdAt),
   ],
 );
 

@@ -6,10 +6,7 @@ export interface TaskCommentsT3Context {
   readonly capabilities: readonly T3ModelCapability[];
 }
 
-function displayNameFromCapabilities(
-  run: AgentRun,
-  capabilities: readonly T3ModelCapability[],
-): string | undefined {
+function displayNameFromCapabilities(run: AgentRun, capabilities: readonly T3ModelCapability[]): string | undefined {
   if (run.providerInstanceId) {
     const byProvider = capabilities.find((c) => c.providerInstanceId === run.providerInstanceId);
     if (byProvider?.displayName) return byProvider.displayName;
@@ -55,10 +52,7 @@ function resolveT3RunAgentName({ run, capabilities }: TaskCommentsT3Context): st
 }
 
 /** Picks a human-friendly agent label (e.g. "Codex", "Claude") from the T3 run and capability list. */
-export function agentNameForT3(
-  t3: TaskCommentsT3Context | undefined,
-  fallbackAuthor?: string,
-): string {
+export function agentNameForT3(t3: TaskCommentsT3Context | undefined, fallbackAuthor?: string): string {
   if (t3) {
     const resolved = resolveT3RunAgentName(t3);
     if (resolved) return resolved;
@@ -93,4 +87,3 @@ export const STATE_BADGE_CLASSES: Record<AgentRunState, string> = {
   stopped: "border-rule bg-paper-3 text-ink-3",
   offline: "border-rule bg-paper-3 text-ink-3",
 };
-

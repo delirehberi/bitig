@@ -15,7 +15,13 @@ function waitingRun(milestone: RunMilestone, run: AgentRun | null | undefined): 
  * One milestone as a single line, expandable when there is more to read. An approval the run still
  * waits on shows Approve / Reject under it.
  */
-export function MilestoneRow({ milestone, run }: { readonly milestone: RunMilestone; readonly run?: AgentRun | null | undefined }) {
+export function MilestoneRow({
+  milestone,
+  run,
+}: {
+  readonly milestone: RunMilestone;
+  readonly run?: AgentRun | null | undefined;
+}) {
   const view = milestoneView(milestone.detail);
   const awaiting = waitingRun(milestone, run);
   const Icon = view.icon;
@@ -37,7 +43,9 @@ export function MilestoneRow({ milestone, run }: { readonly milestone: RunMilest
       ) : (
         <details>
           <summary className="flex cursor-pointer items-center gap-1 focus-visible:outline-focus">
-            <span aria-hidden="true" className="w-3 shrink-0 text-center">›</span>
+            <span aria-hidden="true" className="w-3 shrink-0 text-center">
+              ›
+            </span>
             {line}
           </summary>
           <div className="ml-4 mt-1 border-l border-rule pl-3">
@@ -55,7 +63,9 @@ export function MilestoneRow({ milestone, run }: { readonly milestone: RunMilest
         </div>
       )}
       {milestone.detail.kind === "stuck" && run?.id === milestone.runId && run.state === "working" && (
-        <div className="pl-4"><RunStuckActions taskId={milestone.taskId} run={run} /></div>
+        <div className="pl-4">
+          <RunStuckActions taskId={milestone.taskId} run={run} />
+        </div>
       )}
     </li>
   );

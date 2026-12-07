@@ -1,7 +1,13 @@
 import type { ChecklistItem, RunLogEntry, RunLogKind } from "@bitig/core";
 
 /** Kinds that repeat a lot and collapse into one "Ran 2 commands"-style block (#BIT-286). */
-const COLLAPSIBLE_KINDS: ReadonlySet<RunLogKind> = new Set<RunLogKind>(["command", "edit", "read", "thinking", "other"]);
+const COLLAPSIBLE_KINDS: ReadonlySet<RunLogKind> = new Set<RunLogKind>([
+  "command",
+  "edit",
+  "read",
+  "thinking",
+  "other",
+]);
 
 export function isCollapsibleKind(kind: RunLogKind): boolean {
   return COLLAPSIBLE_KINDS.has(kind);

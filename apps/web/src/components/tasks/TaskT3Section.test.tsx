@@ -38,7 +38,16 @@ describe("TaskT3Section", () => {
   it("renders saved Git metadata and safe PR links even while offline", async () => {
     const url = "https://github.com/example/repo/pull/162";
     const headSha = "abcdef0" + "1".repeat(33);
-    vi.mocked(fetchTaskT3Run).mockResolvedValue({ run: { ...makeRun(task.id, "offline"), branch: "feature/bit-162", headSha, diffStat: { filesChanged: 3, insertions: 12, deletions: 4 }, pullRequestUrls: [url, "javascript:alert(1)", url] }, pendingQuestions: [] });
+    vi.mocked(fetchTaskT3Run).mockResolvedValue({
+      run: {
+        ...makeRun(task.id, "offline"),
+        branch: "feature/bit-162",
+        headSha,
+        diffStat: { filesChanged: 3, insertions: 12, deletions: 4 },
+        pullRequestUrls: [url, "javascript:alert(1)", url],
+      },
+      pendingQuestions: [],
+    });
     const user = userEvent.setup();
     render(<TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} />);
     await openT3Section(user);
@@ -52,7 +61,14 @@ describe("TaskT3Section", () => {
   });
 
   it("shows a known clean diff and hides missing metadata", async () => {
-    vi.mocked(fetchTaskT3Run).mockResolvedValue({ run: { ...makeRun(task.id, "finished"), diffStat: { filesChanged: 0, insertions: 0, deletions: 0 }, pullRequestUrls: [] }, pendingQuestions: [] });
+    vi.mocked(fetchTaskT3Run).mockResolvedValue({
+      run: {
+        ...makeRun(task.id, "finished"),
+        diffStat: { filesChanged: 0, insertions: 0, deletions: 0 },
+        pullRequestUrls: [],
+      },
+      pendingQuestions: [],
+    });
     render(<TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} />);
     expect(await screen.findByText("0 files changed · +0 / −0")).toBeInTheDocument();
   });
@@ -65,14 +81,7 @@ describe("TaskT3Section", () => {
       headSha: "1234567890abcdef1234567890abcdef12345678",
       diffStat: { filesChanged: 5, insertions: 80, deletions: 12 },
     };
-    render(
-      <TaskT3Section
-        task={task}
-        project={project}
-        initialRun={initialRun}
-        hasUnfinishedDependencies={false}
-      />,
-    );
+    render(<TaskT3Section task={task} project={project} initialRun={initialRun} hasUnfinishedDependencies={false} />);
     expect(screen.getByTestId("t3-git-metadata")).toBeInTheDocument();
     expect(screen.getByText("t3code/bit-162")).toBeInTheDocument();
     expect(screen.getByText("1234567")).toBeInTheDocument();
@@ -82,27 +91,21 @@ describe("TaskT3Section", () => {
   it("shows elapsed time for a finished run (#BIT-163)", () => {
     vi.mocked(fetchTaskT3Run).mockReturnValue(new Promise(() => undefined));
     const initialRun: AgentRun = { ...makeRun(task.id, "finished"), elapsedMs: 125_500 };
-    render(
-      <TaskT3Section task={task} project={project} initialRun={initialRun} hasUnfinishedDependencies={false} />,
-    );
+    render(<TaskT3Section task={task} project={project} initialRun={initialRun} hasUnfinishedDependencies={false} />);
     expect(screen.getByTestId("t3-run-usage")).toHaveTextContent("Elapsed 2m 06s");
   });
 
   it("says when T3 gave no timing for a finished run instead of showing zero (#BIT-163)", () => {
     vi.mocked(fetchTaskT3Run).mockReturnValue(new Promise(() => undefined));
     const initialRun: AgentRun = makeRun(task.id, "finished");
-    render(
-      <TaskT3Section task={task} project={project} initialRun={initialRun} hasUnfinishedDependencies={false} />,
-    );
+    render(<TaskT3Section task={task} project={project} initialRun={initialRun} hasUnfinishedDependencies={false} />);
     expect(screen.getByTestId("t3-run-usage")).toHaveTextContent("Elapsed not reported");
   });
 
   it("hides the usage row while the run is still active (#BIT-163)", () => {
     vi.mocked(fetchTaskT3Run).mockReturnValue(new Promise(() => undefined));
     const initialRun: AgentRun = { ...makeRun(task.id, "working"), elapsedMs: 30_000 };
-    render(
-      <TaskT3Section task={task} project={project} initialRun={initialRun} hasUnfinishedDependencies={false} />,
-    );
+    render(<TaskT3Section task={task} project={project} initialRun={initialRun} hasUnfinishedDependencies={false} />);
     expect(screen.queryByTestId("t3-run-usage")).not.toBeInTheDocument();
   });
 
@@ -130,10 +133,17 @@ describe("TaskT3Section", () => {
     vi.mocked(fetchTaskT3Run).mockResolvedValue({ run, pendingQuestions: [] });
     const onT3ContextChange = vi.fn();
     render(
-      <TaskT3Section task={task} project={project} hasUnfinishedDependencies={false} onT3ContextChange={onT3ContextChange} />,
+      <TaskT3Section
+        task={task}
+        project={project}
+        hasUnfinishedDependencies={false}
+        onT3ContextChange={onT3ContextChange}
+      />,
     );
 
-    expect(await screen.findByTestId("t3-thread-chip")).toHaveTextContent("T3 thread · waiting for approval · gpt-6-sol");
+    expect(await screen.findByTestId("t3-thread-chip")).toHaveTextContent(
+      "T3 thread · waiting for approval · gpt-6-sol",
+    );
     await waitFor(() => {
       expect(onT3ContextChange).toHaveBeenLastCalledWith({ run, capabilities: [] });
     });
@@ -215,12 +225,7 @@ describe("TaskT3Section", () => {
 
     const user = userEvent.setup();
     render(
-      <TaskT3Section
-        task={umbrella}
-        project={keyedProject}
-        storage={storage}
-        hasUnfinishedDependencies={false}
-      />,
+      <TaskT3Section task={umbrella} project={keyedProject} storage={storage} hasUnfinishedDependencies={false} />,
     );
     await openT3Section(user);
 

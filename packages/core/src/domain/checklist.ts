@@ -21,7 +21,9 @@ export function checklistProgress(checklist: readonly ChecklistItem[] | undefine
 
 function assertIndex(checklist: readonly ChecklistItem[], index: number): void {
   if (!Number.isInteger(index) || index < 0 || index >= checklist.length) {
-    throw new RangeError(`No checklist item at position ${String(index + 1)} (the list has ${String(checklist.length)})`);
+    throw new RangeError(
+      `No checklist item at position ${String(index + 1)} (the list has ${String(checklist.length)})`,
+    );
   }
 }
 

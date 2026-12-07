@@ -37,22 +37,13 @@ export async function blockIpHash(
 ): Promise<FeedbackForm> {
   throwIfAborted(opts?.signal);
   const validFormId = parseOrThrow(IdSchema, formId, "blockFeedbackIpHash formId");
-  const validIpHash = parseOrThrow(
-    FeedbackBlockedIpHashSchema,
-    ipHash,
-    "blockFeedbackIpHash ipHash",
-  );
+  const validIpHash = parseOrThrow(FeedbackBlockedIpHashSchema, ipHash, "blockFeedbackIpHash ipHash");
   const form = await requireForm(ctx, validFormId, opts);
   const existing = blockedHashesOf(form);
   if (existing.includes(validIpHash)) {
     return form;
   }
-  return updateForm(
-    ctx,
-    validFormId,
-    { blockedIpHashes: [...existing, validIpHash] },
-    { value: undefined, opts },
-  );
+  return updateForm(ctx, validFormId, { blockedIpHashes: [...existing, validIpHash] }, { value: undefined, opts });
 }
 
 /** Unblocks an `ipHash` on the given form (idempotent). */
@@ -71,12 +62,7 @@ export async function unblockIpHash(
     return form;
   }
   const next = existing.filter((h) => h.toLowerCase() !== trimmed);
-  return updateForm(
-    ctx,
-    validFormId,
-    { blockedIpHashes: next.length > 0 ? next : null },
-    { value: undefined, opts },
-  );
+  return updateForm(ctx, validFormId, { blockedIpHashes: next.length > 0 ? next : null }, { value: undefined, opts });
 }
 
 /** Checks whether an `ipHash` is blocked on the given form. */

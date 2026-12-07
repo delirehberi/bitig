@@ -57,7 +57,12 @@ export async function reportRunChecks(
   const run = await deps.store.getAgentRunByTaskId(taskId);
   if (!run) {
     throw new ValidationError("report_checks", [
-      { code: "custom", path: ["task"], input: task, message: "This task has no recorded T3 run; the result was not saved." },
+      {
+        code: "custom",
+        path: ["task"],
+        input: task,
+        message: "This task has no recorded T3 run; the result was not saved.",
+      },
     ]);
   }
   signal?.throwIfAborted();

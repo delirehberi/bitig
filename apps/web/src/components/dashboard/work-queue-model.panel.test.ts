@@ -18,7 +18,13 @@ describe("queue panel helpers", () => {
   const levels: RunLevel[] = [
     { key: "cheap", label: "Cheap", description: "", order: 0, selection: { providerInstanceId: "p", model: "small" } },
     { key: "mid", label: "Mid", description: "", order: 1, selection: { providerInstanceId: "p", model: "medium" } },
-    { key: "strong", label: "Strong", description: "", order: 2, selection: { providerInstanceId: "p", model: "large" } },
+    {
+      key: "strong",
+      label: "Strong",
+      description: "",
+      order: 2,
+      selection: { providerInstanceId: "p", model: "large" },
+    },
   ];
 
   function entry(id: string, overrides: Partial<WorkQueueEntryView> = {}): WorkQueueEntryView {
@@ -159,7 +165,8 @@ describe("queue panel helpers", () => {
     });
 
     it("keeps entries when a queue's fields change", () => {
-      const [updated] = applyRealtimeEvent([queue()], { type: "work_queue.updated", queue: queueUpdate("paused") }) ?? [];
+      const [updated] =
+        applyRealtimeEvent([queue()], { type: "work_queue.updated", queue: queueUpdate("paused") }) ?? [];
       expect(updated?.state).toBe("paused");
       expect(updated?.entries).toHaveLength(1);
     });
@@ -173,35 +180,39 @@ describe("queue panel helpers", () => {
     });
 
     it("replaces an entry and keeps the task code it already had", () => {
-      const [updated] = applyRealtimeEvent([queue()], {
-        type: "work_queue_item.updated",
-        entry: entry("1", { state: "running", taskCode: undefined }),
-      }) ?? [];
+      const [updated] =
+        applyRealtimeEvent([queue()], {
+          type: "work_queue_item.updated",
+          entry: entry("1", { state: "running", taskCode: undefined }),
+        }) ?? [];
       expect(updated?.entries[0]).toMatchObject({ state: "running", taskCode: "BIT-1" });
     });
 
     it("appends an entry that the queue does not list yet", () => {
-      const [updated] = applyRealtimeEvent([queue()], {
-        type: "work_queue_item.updated",
-        entry: {
-          id: "2",
-          queueId: QUEUE,
-          taskId: "task-2",
-          position: 1,
-          lane: LANE,
-          state: "waiting",
-          waitingReason: null,
-          resolvedSelection: null,
-          umbrellaTaskId: null,
-          createdAt: AT,
-          updatedAt: AT,
-        },
-      }) ?? [];
+      const [updated] =
+        applyRealtimeEvent([queue()], {
+          type: "work_queue_item.updated",
+          entry: {
+            id: "2",
+            queueId: QUEUE,
+            taskId: "task-2",
+            position: 1,
+            lane: LANE,
+            state: "waiting",
+            waitingReason: null,
+            resolvedSelection: null,
+            umbrellaTaskId: null,
+            createdAt: AT,
+            updatedAt: AT,
+          },
+        }) ?? [];
       expect(updated?.entries.map((item) => item.id)).toEqual(["1", "2"]);
     });
 
     it("returns null for an entry whose queue is not in the list", () => {
-      expect(applyRealtimeEvent([queue()], { type: "work_queue_item.updated", entry: { ...entry("9"), queueId: "gone" } })).toBeNull();
+      expect(
+        applyRealtimeEvent([queue()], { type: "work_queue_item.updated", entry: { ...entry("9"), queueId: "gone" } }),
+      ).toBeNull();
     });
 
     it("returns the list unchanged for other events", () => {

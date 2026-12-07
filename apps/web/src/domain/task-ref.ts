@@ -5,7 +5,12 @@ import { findTaskByCode, parseTaskCode, taskCode, type Project, type Task } from
  * yet, so every task can still be linked to.
  */
 export function taskRef(task: Task, projects: readonly Project[]): string {
-  return taskCode(task, projects.find((p) => p.id === task.projectId)) ?? task.id;
+  return (
+    taskCode(
+      task,
+      projects.find((p) => p.id === task.projectId),
+    ) ?? task.id
+  );
 }
 
 /** Finds the task a ticket code (any case) or task ID points at, among the loaded tasks. */

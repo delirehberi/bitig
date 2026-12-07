@@ -155,7 +155,9 @@ describe("runtime-agnostic launch prompt attachments (BIT-304)", () => {
 
     const umbrellaSection = formatted.umbrellaSection ?? "";
     expect(umbrellaSection).toContain("## Umbrella Task Attachments (BIT-1)");
-    expect(umbrellaSection).toContain(`### \`plan.md\` (\`text/markdown\`, ${String(umbrellaPlan.size)} bytes, id: \`${umbrellaPlan.id}\`)`);
+    expect(umbrellaSection).toContain(
+      `### \`plan.md\` (\`text/markdown\`, ${String(umbrellaPlan.size)} bytes, id: \`${umbrellaPlan.id}\`)`,
+    );
     expect(umbrellaSection).toContain("# Plan");
     expect(umbrellaSection).toContain(
       `\`extra.yaml\` (id: \`${umbrellaExtra.id}\`, application/yaml, ${String(umbrellaExtra.size)} bytes, omitted inline to stay within prompt attachment budget) — inspect with \`get_attachment({ id: "${umbrellaExtra.id}" })\``,

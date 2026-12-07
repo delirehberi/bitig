@@ -18,8 +18,11 @@ describe("T3 Code integration: parallel child batches", () => {
   });
 
   it("orchestrates parallel child batches via start_ready_children and start_t3_thread, enforces overlap/serial/cap/worktree gates, and resumes the umbrella once when all batch children end (#BIT-189)", async () => {
-    const { project, umbrella, childA, childB, childC, callMcpTool } =
-      await setupChildBatchesFixture({ mockState, request, connectT3Host });
+    const { project, umbrella, childA, childB, childC, callMcpTool } = await setupChildBatchesFixture({
+      mockState,
+      request,
+      connectT3Host,
+    });
 
     // 2. Refusal gate on workspaceStrategy: "root" when parentTaskId is passed
     const rootRefusal = await callMcpTool("start_t3_thread", {

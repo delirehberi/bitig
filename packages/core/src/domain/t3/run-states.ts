@@ -24,7 +24,13 @@ export const AgentRunStateSchema = z.enum(AGENT_RUN_STATES);
  * `limited` counts as active for its task and for umbrella batches (#BIT-299), but it holds no host
  * slot: the work queue's host cap lists its own slot-holding states.
  */
-export const ACTIVE_AGENT_RUN_STATES = ["queued", "working", "waiting_for_approval", "waiting_subagent", "limited"] as const;
+export const ACTIVE_AGENT_RUN_STATES = [
+  "queued",
+  "working",
+  "waiting_for_approval",
+  "waiting_subagent",
+  "limited",
+] as const;
 export type ActiveAgentRunState = (typeof ACTIVE_AGENT_RUN_STATES)[number];
 
 /**

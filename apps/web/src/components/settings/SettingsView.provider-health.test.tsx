@@ -110,7 +110,8 @@ describe("T3 member views and provider health (BIT-152, BIT-301)", () => {
     ];
     const fetchMock = vi.fn<typeof fetch>((input, init) => {
       const url = settingsRequestUrl(input);
-      if (init?.method === "DELETE" && url.includes("/provider-health/")) return Promise.resolve(Response.json({ cleared: true }));
+      if (init?.method === "DELETE" && url.includes("/provider-health/"))
+        return Promise.resolve(Response.json({ cleared: true }));
       if (url.includes("/api/t3/hosts")) return Promise.resolve(Response.json(SETTINGS_HOSTS));
       if (url.includes("/api/t3/mappings")) return Promise.resolve(Response.json(SETTINGS_MAPPINGS));
       if (url.includes("/api/t3/provider-health")) return Promise.resolve(Response.json({ entries }));
@@ -123,15 +124,21 @@ describe("T3 member views and provider health (BIT-152, BIT-301)", () => {
 
     const claudeEntry = await screen.findByTestId(`provider-health-entry-${SETTINGS_HOST_LAPTOP.id}-claudeAgent`);
     expect(claudeEntry).toHaveTextContent("Claude");
-    expect(screen.getByTestId(`provider-health-entry-${SETTINGS_HOST_SERVER.id}-codex`)).toHaveTextContent("Degraded until");
+    expect(screen.getByTestId(`provider-health-entry-${SETTINGS_HOST_SERVER.id}-codex`)).toHaveTextContent(
+      "Degraded until",
+    );
 
     await user.click(screen.getByRole("button", { name: "Clear Claude health on Laptop" }));
 
     await waitFor(() => {
-      expect(screen.queryByTestId(`provider-health-entry-${SETTINGS_HOST_LAPTOP.id}-claudeAgent`)).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId(`provider-health-entry-${SETTINGS_HOST_LAPTOP.id}-claudeAgent`),
+      ).not.toBeInTheDocument();
     });
     const deleteCall = fetchMock.mock.calls.find(
-      ([u, init]) => settingsRequestUrl(u).includes(`/api/t3/hosts/${SETTINGS_HOST_LAPTOP.id}/provider-health/claudeAgent`) && init?.method === "DELETE",
+      ([u, init]) =>
+        settingsRequestUrl(u).includes(`/api/t3/hosts/${SETTINGS_HOST_LAPTOP.id}/provider-health/claudeAgent`) &&
+        init?.method === "DELETE",
     );
     expect(deleteCall).toBeDefined();
     expect(screen.getByTestId(`provider-health-entry-${SETTINGS_HOST_SERVER.id}-codex`)).toBeInTheDocument();

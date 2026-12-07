@@ -1,10 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import {
-  extractTaskMentions,
-  type Project,
-  type ProjectT3Thread,
-  type UpdateProjectT3ThreadInput,
-} from "@bitig/core";
+import { extractTaskMentions, type Project, type ProjectT3Thread, type UpdateProjectT3ThreadInput } from "@bitig/core";
 import { hrefFor, navigate, type ConversationsRoute } from "../../routing/router";
 import { distillProjectT3Thread, updateProjectT3Thread } from "../../services/t3";
 import {
@@ -128,8 +123,12 @@ export function createConversationsPageActions(ctx: PageActionContext) {
 
   return {
     goToList,
-    handleProjectSelect: (nextValue: string) => { handleProjectSelectWithContext(nextValue, ctx); },
-    handleCreated: (thread: ProjectT3Thread, prompt: string) => { handleCreatedWithContext(thread, prompt, ctx); },
+    handleProjectSelect: (nextValue: string) => {
+      handleProjectSelectWithContext(nextValue, ctx);
+    },
+    handleCreated: (thread: ProjectT3Thread, prompt: string) => {
+      handleCreatedWithContext(thread, prompt, ctx);
+    },
     handleProjectCreated: async (created: { readonly project: Project; readonly thread: ProjectT3Thread }) => {
       await Promise.all([ctx.onProjectsChanged(), ctx.taskSource.resyncTasks()]);
       ctx.threads.upsertThread(created.thread);

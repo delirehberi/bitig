@@ -170,9 +170,7 @@ async function assertNotLinkedElsewhere(
   { hostId, workspaceRoot }: FolderLink,
   t3ProjectId: string,
 ): Promise<void> {
-  const other = mappings.find(
-    (mapping) => sameHostId(mapping.hostId, hostId) && mapping.t3ProjectId === t3ProjectId,
-  );
+  const other = mappings.find((mapping) => sameHostId(mapping.hostId, hostId) && mapping.t3ProjectId === t3ProjectId);
   if (!other) return;
   throw new HostFolderError(
     "folder_mapped_to_other_project",

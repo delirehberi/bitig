@@ -12,11 +12,14 @@ function trackedEvents(name: string): unknown[][] {
 describe("T3 host callback analytics", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => {
-      const url = input instanceof Request ? input.url : input.toString();
-      if (url.includes("/api/t3/connection")) return Promise.resolve(Response.json({ connected: false }));
-      return Promise.resolve(Response.json([]));
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((input) => {
+        const url = input instanceof Request ? input.url : input.toString();
+        if (url.includes("/api/t3/connection")) return Promise.resolve(Response.json({ connected: false }));
+        return Promise.resolve(Response.json([]));
+      }),
+    );
   });
 
   it("tracks host_connected once and strips the callback params so a refresh does not repeat it", async () => {

@@ -10,7 +10,11 @@ describe("Markdown tables (BIT-272)", () => {
     render(<Markdown content={sample} />);
 
     const table = screen.getByRole("table");
-    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Task", "Status"]);
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Task", "Status"]);
     const rows = within(table).getAllByRole("row");
     expect(rows).toHaveLength(3);
     expect(within(rows[1] ?? table).getByText("done", { selector: "code" })).toBeInTheDocument();
@@ -60,11 +64,7 @@ describe("Markdown", () => {
   });
 
   it("renders safe http(s) links and refuses unsafe schemes", () => {
-    render(
-      <Markdown
-        content="Visit [Docs](https://example.com/docs) or [Bad](javascript:alert(1))"
-      />,
-    );
+    render(<Markdown content="Visit [Docs](https://example.com/docs) or [Bad](javascript:alert(1))" />);
 
     const safeLink = screen.getByRole("link", { name: "Docs" });
     expect(safeLink).toHaveAttribute("href", "https://example.com/docs");
@@ -111,5 +111,3 @@ describe("Markdown", () => {
     expect(screen.getByRole("button", { name: "Download notes.txt" })).toBeInTheDocument();
   });
 });
-
-

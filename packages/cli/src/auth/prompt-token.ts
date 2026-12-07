@@ -20,18 +20,13 @@ async function chooseAuthMethod(settingsUrl: string, hasSavedToken: boolean): Pr
     options: [
       { value: "browser", label: `Open ${settingsUrl} in browser and paste API token` },
       { value: "paste", label: "Paste an existing Bitig API token directly" },
-      ...(hasSavedToken
-        ? [{ value: "saved", label: "Use saved token from ~/.config/bitig/config.json" }]
-        : []),
+      ...(hasSavedToken ? [{ value: "saved", label: "Use saved token from ~/.config/bitig/config.json" }] : []),
     ],
   });
   return clack.isCancel(method) ? cancelAuthentication() : method;
 }
 
-async function openSettingsPage(
-  settingsUrl: string,
-  openBrowserFn: (url: string) => Promise<unknown>,
-): Promise<void> {
+async function openSettingsPage(settingsUrl: string, openBrowserFn: (url: string) => Promise<unknown>): Promise<void> {
   try {
     await openBrowserFn(settingsUrl);
     clack.log.info(`Opened ${settingsUrl} in your browser.`);

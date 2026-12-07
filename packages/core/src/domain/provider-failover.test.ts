@@ -91,7 +91,12 @@ describe("pickAvailableModel (#BIT-295)", () => {
   it("keeps the preferred selection while its provider is available", () => {
     const preferred = { providerInstanceId: CODEX, model: "gpt-codex-max" };
 
-    expect(pick({ preferred })).toEqual({ available: true, selection: preferred, levelKey: "strong", substituted: false });
+    expect(pick({ preferred })).toEqual({
+      available: true,
+      selection: preferred,
+      levelKey: "strong",
+      substituted: false,
+    });
   });
 
   it("skips a limited provider and takes the next confirmed model at the same level in provider order", () => {
@@ -239,7 +244,10 @@ describe("carryEffortOption", () => {
     const target = {
       providerInstanceId: GEMINI,
       model: "gemini-pro",
-      options: [{ id: "fastMode", value: true }, { id: "thinking_level", value: "low" }],
+      options: [
+        { id: "fastMode", value: true },
+        { id: "thinking_level", value: "low" },
+      ],
     };
 
     expect(carryEffortOption(target, "high", CATALOG).options).toEqual([
@@ -251,7 +259,12 @@ describe("carryEffortOption", () => {
 
 describe("readEffortOption", () => {
   it("reads effort under any provider's alias and ignores other options", () => {
-    expect(readEffortOption([{ id: "fastMode", value: false }, { id: "reasoningEffort", value: "low" }])).toBe("low");
+    expect(
+      readEffortOption([
+        { id: "fastMode", value: false },
+        { id: "reasoningEffort", value: "low" },
+      ]),
+    ).toBe("low");
     expect(readEffortOption([{ id: "thinking_level", value: "high" }])).toBe("high");
     expect(readEffortOption([{ id: "fastMode", value: false }])).toBeUndefined();
   });
@@ -259,7 +272,9 @@ describe("readEffortOption", () => {
 
 describe("levelForSelection", () => {
   it("takes a manually picked model's level from its confirmed mapping", () => {
-    expect(levelForSelection({ providerInstanceId: CODEX, model: "gpt-codex" }, MODEL_LEVELS, "strong")).toBe("standard");
+    expect(levelForSelection({ providerInstanceId: CODEX, model: "gpt-codex" }, MODEL_LEVELS, "strong")).toBe(
+      "standard",
+    );
   });
 
   it("falls back to the project's default level for an unmapped or unconfirmed model", () => {
@@ -294,7 +309,9 @@ describe("listContinueModelOptions (#BIT-301)", () => {
       health: [{ providerInstanceId: CLAUDE, status: "limited", until: RESET_EARLY }],
     });
 
-    expect(options.map((item) => `${item.levelKey}:${item.providerInstanceId}:${item.model}:${String(item.available)}`)).toEqual([
+    expect(
+      options.map((item) => `${item.levelKey}:${item.providerInstanceId}:${item.model}:${String(item.available)}`),
+    ).toEqual([
       `standard:${CLAUDE}:claude-sonnet:false`,
       `standard:${CODEX}:gpt-codex:true`,
       `strong:${CLAUDE}:claude-opus:false`,
@@ -321,4 +338,3 @@ describe("listContinueModelOptions (#BIT-301)", () => {
     expect(options.some((item) => item.levelKey === "strong")).toBe(true);
   });
 });
-

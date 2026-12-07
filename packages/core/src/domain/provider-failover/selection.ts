@@ -14,12 +14,15 @@ function preferredUntil(input: PickAvailableModelInput): string | undefined {
   return latestProviderEntries(input.unavailable).get(input.preferred.providerInstanceId)?.until;
 }
 
-function pickLevel(input: PickAvailableModelInput, levelKey: string):
-  { selection?: T3ModelSelection; until?: string | undefined } {
+function pickLevel(
+  input: PickAvailableModelInput,
+  levelKey: string,
+): { selection?: T3ModelSelection; until?: string | undefined } {
   const excluded = new Set(input.exclude ?? []);
   const unavailable = latestProviderEntries(input.unavailable);
-  const confirmed = confirmedLevelCandidates(input.modelLevels, levelKey)
-    .sort((left, right) => left.rank - right.rank || left.model.localeCompare(right.model));
+  const confirmed = confirmedLevelCandidates(input.modelLevels, levelKey).sort(
+    (left, right) => left.rank - right.rank || left.model.localeCompare(right.model),
+  );
   let earliest: string | undefined;
   for (const providerInstanceId of input.providerOrder) {
     if (excluded.has(providerInstanceId)) continue;

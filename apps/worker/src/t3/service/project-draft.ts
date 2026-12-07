@@ -35,7 +35,10 @@ export async function requestProjectDraft(
       hostId,
     });
   } catch (err) {
-    await deps.store.updateProjectThread(null, existing.threadId, { hostId: existing.hostId, proposalRequestedAt: null });
+    await deps.store.updateProjectThread(null, existing.threadId, {
+      hostId: existing.hostId,
+      proposalRequestedAt: null,
+    });
     throw err;
   }
 }

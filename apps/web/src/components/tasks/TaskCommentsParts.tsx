@@ -107,13 +107,7 @@ interface CommentFormFooterProps {
   readonly onResolveSubmit: (() => void) | undefined;
 }
 
-export function CommentFormFooter({
-  isBusy,
-  isSaving,
-  canSubmit,
-  onAttach,
-  onResolveSubmit,
-}: CommentFormFooterProps) {
+export function CommentFormFooter({ isBusy, isSaving, canSubmit, onAttach, onResolveSubmit }: CommentFormFooterProps) {
   return (
     <div className="mt-2 flex items-center justify-between gap-2">
       <button
@@ -158,13 +152,7 @@ interface CommentsListViewProps {
   readonly onRemove: (id: string) => void;
 }
 
-export function CommentsListView({
-  comments,
-  isLoading,
-  error,
-  storage,
-  onRemove,
-}: CommentsListViewProps) {
+export function CommentsListView({ comments, isLoading, error, storage, onRemove }: CommentsListViewProps) {
   return (
     <>
       {isLoading && <p className="m-0 mb-2 text-sm text-ink-3">Loading comments{"\u2026"}</p>}
@@ -173,9 +161,7 @@ export function CommentsListView({
           {error}
         </p>
       )}
-      {!isLoading && !error && comments.length === 0 && (
-        <p className="m-0 mb-2 text-sm text-ink-3">No comments yet</p>
-      )}
+      {!isLoading && !error && comments.length === 0 && <p className="m-0 mb-2 text-sm text-ink-3">No comments yet</p>}
       {comments.length > 0 && (
         <ul className="m-0 mb-3 flex list-none flex-col gap-2 p-0">
           {comments.map((comment) => (

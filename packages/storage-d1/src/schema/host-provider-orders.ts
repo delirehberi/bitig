@@ -14,11 +14,7 @@ export const hostProviderOrders = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
   },
   (table) => [
-    uniqueIndex("host_provider_orders_host_provider_unique").on(
-      table.orgId,
-      table.hostId,
-      table.providerInstanceId,
-    ),
+    uniqueIndex("host_provider_orders_host_provider_unique").on(table.orgId, table.hostId, table.providerInstanceId),
     uniqueIndex("host_provider_orders_host_position_unique").on(table.orgId, table.hostId, table.position),
   ],
 );

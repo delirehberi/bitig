@@ -22,9 +22,7 @@ export const webhooks = sqliteTable(
     name: text("name").notNull(),
     provider: text("provider").$type<WebhookProvider>().notNull().default(DEFAULT_WEBHOOK_PROVIDER),
     token: text("token").notNull(),
-    enabled: integer("enabled", { mode: "boolean" })
-      .notNull()
-      .default(DEFAULT_WEBHOOK_ENABLED),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(DEFAULT_WEBHOOK_ENABLED),
     mapping: text("mapping", { mode: "json" }).$type<WebhookMappingRecord>(),
     defaultPriority: text("default_priority").$type<TaskPriority>(),
     defaultLabels: text("default_labels", { mode: "json" }).$type<string[]>(),
@@ -33,10 +31,7 @@ export const webhooks = sqliteTable(
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
-  (table) => [
-    index("webhooks_project_id_idx").on(table.projectId),
-    uniqueIndex("webhooks_token_idx").on(table.token),
-  ],
+  (table) => [index("webhooks_project_id_idx").on(table.projectId), uniqueIndex("webhooks_token_idx").on(table.token)],
 );
 
 export type WebhookRecord = typeof webhooks.$inferSelect;

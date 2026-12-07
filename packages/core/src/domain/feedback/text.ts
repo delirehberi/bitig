@@ -67,12 +67,7 @@ function hasOnlyOriginComponents(parts: OriginParts): boolean {
 }
 
 function isValidOriginHostname(hostname: string): boolean {
-  return !(
-    hostname === "" ||
-    hostname.startsWith(".") ||
-    hostname.endsWith(".") ||
-    hostname.includes("..")
-  );
+  return !(hostname === "" || hostname.startsWith(".") || hostname.endsWith(".") || hostname.includes(".."));
 }
 
 function isValidOriginPort(port: string): boolean {
@@ -99,11 +94,7 @@ export function normalizeAllowedOrigin(raw: string): string | null {
   if (!match) return null;
 
   const parts = parseOriginParts(match);
-  if (
-    !hasOnlyOriginComponents(parts) ||
-    !isValidOriginHostname(parts.hostname) ||
-    !isValidOriginPort(parts.port)
-  ) {
+  if (!hasOnlyOriginComponents(parts) || !isValidOriginHostname(parts.hostname) || !isValidOriginPort(parts.port)) {
     return null;
   }
   return formatOrigin(parts);

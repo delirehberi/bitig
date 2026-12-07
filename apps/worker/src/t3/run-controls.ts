@@ -24,7 +24,12 @@ const ACTIVE_STATES = new Set<AgentRun["state"]>(["working", "waiting_for_approv
 const PAUSED_STATES = new Set<AgentRun["state"]>(["finished", "stopped"]);
 const CONTROL_TIMEOUT_MS = 20_000;
 const CONTROL_MILESTONE_KINDS = {
-  steer: "steered", pause: "pause_requested", resume: "resumed", stop: "stopped", approve: "blocked", reject: "blocked",
+  steer: "steered",
+  pause: "pause_requested",
+  resume: "resumed",
+  stop: "stopped",
+  approve: "blocked",
+  reject: "blocked",
 } as const satisfies Record<RunControlInput["action"], RunMilestoneDetail["kind"]>;
 
 export class RunControlConflict extends Error {}
@@ -45,7 +50,11 @@ function checkApprovalState(run: AgentRun, input: ApprovalControl): void {
 }
 
 function approvalDecision(input: ApprovalControl, actor: string): ApprovalDecision {
-  return { outcome: input.action === "approve" ? "approved" : "rejected", actor, ...(input.note ? { note: input.note } : {}) };
+  return {
+    outcome: input.action === "approve" ? "approved" : "rejected",
+    actor,
+    ...(input.note ? { note: input.note } : {}),
+  };
 }
 
 function isResumable(run: AgentRun): boolean {
@@ -87,7 +96,11 @@ function milestoneDetail(input: RunControlInput, run: AgentRun, actor: string): 
   if (isApprovalControl(input)) {
     const approval = run.awaitingApproval;
     if (!approval) throw new RunControlConflict("This approval is no longer pending.");
-    return { kind: "blocked", reason: approvalNeedsHuman(approval), approval: { ...approval, decision: approvalDecision(input, actor) } };
+    return {
+      kind: "blocked",
+      reason: approvalNeedsHuman(approval),
+      approval: { ...approval, decision: approvalDecision(input, actor) },
+    };
   }
   const common = { requestId: input.requestId, actor };
   if (input.action === "steer") return { ...common, kind: "steered", text: input.text };
@@ -98,18 +111,22 @@ function milestoneDetail(input: RunControlInput, run: AgentRun, actor: string): 
 
 async function preserveStopCheckpoint(deps: T3ServiceDeps, run: AgentRun, actor: string): Promise<void> {
   const latest = (await deps.storage.getCheckpoints(run.taskId)).at(-1);
-  await deps.storage.saveCheckpoint({
-    taskId: run.taskId,
-    stepIndex: latest ? latest.stepIndex + 1 : 0,
-    status: "IN_PROGRESS",
-    stateSnapshot: {
-      modifiedArtifacts: latest?.stateSnapshot.modifiedArtifacts ?? run.changedPaths ?? [],
-      decisionsMade: latest?.stateSnapshot.decisionsMade ?? [],
-      summary: `Run stopped by ${actor}. Work after the latest agent checkpoint may be incomplete.`,
-      nextStepInstructions: latest?.stateSnapshot.nextStepInstructions ?? "Inspect the worktree and task state before continuing.",
-      metadata: { stoppedRunId: run.id, ...(latest ? { previousCheckpointId: latest.id } : {}) },
+  await deps.storage.saveCheckpoint(
+    {
+      taskId: run.taskId,
+      stepIndex: latest ? latest.stepIndex + 1 : 0,
+      status: "IN_PROGRESS",
+      stateSnapshot: {
+        modifiedArtifacts: latest?.stateSnapshot.modifiedArtifacts ?? run.changedPaths ?? [],
+        decisionsMade: latest?.stateSnapshot.decisionsMade ?? [],
+        summary: `Run stopped by ${actor}. Work after the latest agent checkpoint may be incomplete.`,
+        nextStepInstructions:
+          latest?.stateSnapshot.nextStepInstructions ?? "Inspect the worktree and task state before continuing.",
+        metadata: { stoppedRunId: run.id, ...(latest ? { previousCheckpointId: latest.id } : {}) },
+      },
     },
-  }, { actor });
+    { actor },
+  );
 }
 
 async function sendToThread(
@@ -119,12 +136,18 @@ async function sendToThread(
   options: { actor: string; signal: AbortSignal },
 ): Promise<void> {
   const client = await createActiveT3McpClient({
-    store: deps.store, encryptionKey: deps.encryptionKey, hostId: run.hostId,
-    fetchFn: deps.fetchFn, now: currentTime(deps),
+    store: deps.store,
+    encryptionKey: deps.encryptionKey,
+    hostId: run.hostId,
+    fetchFn: deps.fetchFn,
+    now: currentTime(deps),
   });
   await client.sendThreadMessage({
-    threadId: run.threadId, prompt: controlPrompt(input, run, options.actor), clientRequestId: input.requestId,
-    signal: options.signal, timeoutMs: CONTROL_TIMEOUT_MS,
+    threadId: run.threadId,
+    prompt: controlPrompt(input, run, options.actor),
+    clientRequestId: input.requestId,
+    signal: options.signal,
+    timeoutMs: CONTROL_TIMEOUT_MS,
   });
 }
 
@@ -256,7 +279,8 @@ async function findReplay(
   if (isApprovalControl(input)) return findAnsweredApproval(deps, taskId, input, actor);
   const replay = await deps.store.milestones.getControl(taskId, input.runId, input.requestId);
   if (!replay) return undefined;
-  const steerChanged = input.action === "steer" && replay.detail.kind === "steered" && replay.detail.text !== input.text;
+  const steerChanged =
+    input.action === "steer" && replay.detail.kind === "steered" && replay.detail.text !== input.text;
   if (replay.detail.kind !== CONTROL_MILESTONE_KINDS[input.action] || steerChanged) {
     throw new RunControlConflict("This request ID has already been used for a different control.");
   }
@@ -308,6 +332,11 @@ export async function stopTaskRunWithMilestone(
 ): Promise<T3TaskRunLiveResponse> {
   const run = await deps.store.getAgentRunByTaskId(taskId);
   if (!run || !isControllableStop(run)) return stopTaskT3Run(deps, taskId);
-  const result = await controlTaskRun(deps, taskId, { action: "stop", runId: run.id, requestId: defaultIdGenerator() }, options);
+  const result = await controlTaskRun(
+    deps,
+    taskId,
+    { action: "stop", runId: run.id, requestId: defaultIdGenerator() },
+    options,
+  );
   return { run: result.run, pendingQuestions: [] };
 }

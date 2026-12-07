@@ -42,7 +42,7 @@ function makeTask(number: number, overrides: Partial<Task> = {}): Task {
 }
 
 describe("umbrella domain helpers (#BIT-191, #BIT-195)", () => {
-describe("buildUmbrellaIndex", () => {
+  describe("buildUmbrellaIndex", () => {
     it("defaults to explicit mode: uses strictly same-project task.parentId and ignores mentions, dependsOn, or run ancestry", () => {
       const parent = makeTask(100, {
         title: "Umbrella: Explicit Parent",

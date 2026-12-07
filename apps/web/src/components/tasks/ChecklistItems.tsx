@@ -117,7 +117,9 @@ export function ChecklistEditorItem({ items, item, index, disabled, onChange }: 
         checked={item.done}
         aria-label={`Done: ${item.text}`}
         disabled={disabled}
-        onChange={(e) => { onChange(setChecklistItemDone(items, index, e.target.checked)); }}
+        onChange={(e) => {
+          onChange(setChecklistItemDone(items, index, e.target.checked));
+        }}
         className="rounded border-rule text-accent focus-visible:outline-focus"
       />
       <input
@@ -125,28 +127,42 @@ export function ChecklistEditorItem({ items, item, index, disabled, onChange }: 
         value={item.text}
         aria-label={`Subtask ${String(index + 1)}`}
         disabled={disabled}
-        onChange={(e) => { onChange(renameChecklistItem(items, index, e.target.value)); }}
+        onChange={(e) => {
+          onChange(renameChecklistItem(items, index, e.target.value));
+        }}
         className={`min-w-0 flex-1 rounded-md border border-rule bg-paper-2 px-2 py-1 text-sm focus-visible:outline-focus ${
           item.done ? "text-ink-3 line-through" : "text-ink"
         }`}
       />
       <button
-        type="button" aria-label={`Move up: ${item.text}`} disabled={disabled || index === 0}
-        onClick={() => { onChange(moveChecklistItem(items, index, index - 1)); }}
+        type="button"
+        aria-label={`Move up: ${item.text}`}
+        disabled={disabled || index === 0}
+        onClick={() => {
+          onChange(moveChecklistItem(items, index, index - 1));
+        }}
         className={EDITOR_BUTTON_CLASS}
       >
         <ArrowUp size={ICON_SIZE} aria-hidden="true" />
       </button>
       <button
-        type="button" aria-label={`Move down: ${item.text}`} disabled={disabled || index === items.length - 1}
-        onClick={() => { onChange(moveChecklistItem(items, index, index + 1)); }}
+        type="button"
+        aria-label={`Move down: ${item.text}`}
+        disabled={disabled || index === items.length - 1}
+        onClick={() => {
+          onChange(moveChecklistItem(items, index, index + 1));
+        }}
         className={EDITOR_BUTTON_CLASS}
       >
         <ArrowDown size={ICON_SIZE} aria-hidden="true" />
       </button>
       <button
-        type="button" aria-label={`Remove: ${item.text}`} disabled={disabled}
-        onClick={() => { onChange(removeChecklistItem(items, index)); }}
+        type="button"
+        aria-label={`Remove: ${item.text}`}
+        disabled={disabled}
+        onClick={() => {
+          onChange(removeChecklistItem(items, index));
+        }}
         className={`${EDITOR_BUTTON_CLASS} hover:bg-danger-soft hover:text-danger`}
       >
         <X size={ICON_SIZE} aria-hidden="true" />
@@ -171,7 +187,9 @@ export function ChecklistSubtaskAddInput({ draft, disabled = false, onDraftChang
         aria-label="New subtask"
         placeholder="Add a subtask"
         disabled={disabled}
-        onChange={(e) => { onDraftChange(e.target.value); }}
+        onChange={(e) => {
+          onDraftChange(e.target.value);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();

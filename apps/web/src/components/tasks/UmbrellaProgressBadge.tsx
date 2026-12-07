@@ -74,11 +74,7 @@ function AttentionChipIcon({ icon }: { readonly icon: AttentionChip["icon"] }) {
  * for board cards, list rows, and umbrella headers (#BIT-191, #BIT-256).
  * Renders nothing when `progress` is absent or empty.
  */
-export function UmbrellaProgressBadge({
-  progress,
-  className = "",
-  showAttention = true,
-}: UmbrellaProgressBadgeProps) {
+export function UmbrellaProgressBadge({ progress, className = "", showAttention = true }: UmbrellaProgressBadgeProps) {
   if (!progress || progress.total === 0) return null;
 
   const label = formatUmbrellaProgress(progress);

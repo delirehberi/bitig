@@ -82,11 +82,7 @@ describe("classifyCommit", () => {
 
 describe("groupCommits", () => {
   it("orders sections by the fixed heading order and omits empty ones", () => {
-    const groups = groupCommits([
-      commit("docs: guide"),
-      commit("feat: new thing"),
-      commit("feat!: remove thing"),
-    ]);
+    const groups = groupCommits([commit("docs: guide"), commit("feat: new thing"), commit("feat!: remove thing")]);
     assert.deepEqual(
       groups.map((group) => group.title),
       ["Breaking changes", "Features", "Documentation"],

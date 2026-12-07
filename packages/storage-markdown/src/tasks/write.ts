@@ -39,7 +39,13 @@ export async function saveTask(ctx: MarkdownContext, input: CreateTaskInput, opt
   return locked(ctx, opts?.signal, async () => {
     const projectId = parseOrThrow(IdSchema, input.projectId, "saveTask");
     const siblings = await readProjectTasks(ctx, projectId, opts?.signal);
-    const task = buildTask({ input: input, deps: ctx.deps, number: nextTaskNumber(siblings), actor: opts?.actor, user: userIdentity(opts) });
+    const task = buildTask({
+      input: input,
+      deps: ctx.deps,
+      number: nextTaskNumber(siblings),
+      actor: opts?.actor,
+      user: userIdentity(opts),
+    });
     await assertProjectExists(ctx, task.projectId, opts?.signal);
     await assertNewTaskValid(ctx, task, opts?.signal);
 
@@ -75,7 +81,13 @@ export async function completeTask(ctx: MarkdownContext, id: string, opts?: Oper
 
   return locked(ctx, opts?.signal, async () => {
     const { location, task } = await requireTask(ctx, validId, opts?.signal);
-    const next = completeTaskEntity({ task: task, now: ctx.deps.clock(), actor: opts?.actor, overrideBlockedBy: opts?.overrideBlockedBy, user: userIdentity(opts) });
+    const next = completeTaskEntity({
+      task: task,
+      now: ctx.deps.clock(),
+      actor: opts?.actor,
+      overrideBlockedBy: opts?.overrideBlockedBy,
+      user: userIdentity(opts),
+    });
     await ctx.fs.writeTextAtomic(location.filePath, encodeTask(next), { signal: opts?.signal });
     return withTaskCounts(ctx, { projectId: location.projectId, task: next }, opts?.signal);
   });

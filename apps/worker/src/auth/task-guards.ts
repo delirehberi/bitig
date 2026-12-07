@@ -36,10 +36,7 @@ export function taskGuards(storage: StorageProvider, guard: StorageGuardOptions)
   };
 }
 
-type CheckpointGuards = Pick<
-  StorageProvider,
-  "getCheckpoints" | "saveCheckpoint"
->;
+type CheckpointGuards = Pick<StorageProvider, "getCheckpoints" | "saveCheckpoint">;
 
 export function checkpointGuards(storage: StorageProvider, guard: StorageGuardOptions): CheckpointGuards {
   const { orgRole } = guard;

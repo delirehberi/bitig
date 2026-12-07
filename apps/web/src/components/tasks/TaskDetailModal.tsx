@@ -2,26 +2,14 @@ import { useRef } from "react";
 import { getTaskTiming, type Task } from "@bitig/core";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { TaskComments } from "./TaskComments";
-import {
-  ModalActionFooter,
-  ModalActivitySection,
-} from "./detail-modal/ModalActivityAndFooter";
-import {
-  ModalDescriptionAndChecklist,
-  ModalStorageAndRelationPanels,
-} from "./detail-modal/ModalBodySections";
+import { ModalActionFooter, ModalActivitySection } from "./detail-modal/ModalActivityAndFooter";
+import { ModalDescriptionAndChecklist, ModalStorageAndRelationPanels } from "./detail-modal/ModalBodySections";
 import { ModalHeader } from "./detail-modal/ModalHeader";
 import { ModalMetadataList } from "./detail-modal/ModalMetadataList";
-import {
-  ModalRunAndUmbrellaSection,
-  ModalStatusNotes,
-} from "./detail-modal/ModalNotesAndRunSection";
+import { ModalRunAndUmbrellaSection, ModalStatusNotes } from "./detail-modal/ModalNotesAndRunSection";
 import { computeHasCandidateChildren, getTaskSpentMs } from "./detail-modal/helpers";
 import type { TaskDetailModalProps, TaskT3ModalContext } from "./detail-modal/types";
-import {
-  useEscapeToClose,
-  useTaskDetailModalState,
-} from "./detail-modal/useTaskDetailModalState";
+import { useEscapeToClose, useTaskDetailModalState } from "./detail-modal/useTaskDetailModalState";
 
 interface ModalCommentsSectionProps {
   readonly task: Task;
@@ -43,13 +31,7 @@ function ModalCommentsSection({ task, modal, t3Context }: ModalCommentsSectionPr
 
   return (
     /* Keyed so a draft never carries over to another task. */
-    <TaskComments
-      key={task.id}
-      storage={storage}
-      taskId={task.id}
-      t3={activeT3}
-      onResolve={handleResolve}
-    />
+    <TaskComments key={task.id} storage={storage} taskId={task.id} t3={activeT3} onResolve={handleResolve} />
   );
 }
 
@@ -59,11 +41,7 @@ interface ModalDialogContentProps {
   readonly state: ReturnType<typeof useTaskDetailModalState>;
 }
 
-function deriveModalView(
-  task: Task,
-  modal: TaskDetailModalProps,
-  t3Context: TaskT3ModalContext | null,
-) {
+function deriveModalView(task: Task, modal: TaskDetailModalProps, t3Context: TaskT3ModalContext | null) {
   const project = modal.projects.find((p) => p.id === task.projectId);
   const isDone = task.status === "done" || task.status === "archived";
   const timing = getTaskTiming(task);
@@ -112,11 +90,7 @@ function ModalRunSectionIfStored({
 }
 
 function ModalDialogContent({ task, modal, state }: ModalDialogContentProps) {
-  const { project, isDone, timing, spentMs, hasCandidateChildren } = deriveModalView(
-    task,
-    modal,
-    state.t3Context,
-  );
+  const { project, isDone, timing, spentMs, hasCandidateChildren } = deriveModalView(task, modal, state.t3Context);
 
   return (
     <>

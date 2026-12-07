@@ -110,21 +110,11 @@ interface TaskHierarchyProps {
 }
 
 /** Explicit same-project parent and children of a task, completely distinct from dependencies and mentions. */
-export function TaskHierarchy({
-  hierarchy,
-  tasks,
-  agentRuns,
-  activeSessions,
-  now,
-  onApprove,
-}: TaskHierarchyProps) {
+export function TaskHierarchy({ hierarchy, tasks, agentRuns, activeSessions, now, onApprove }: TaskHierarchyProps) {
   if (hierarchy.parent === null && hierarchy.children.length === 0) return null;
   return (
     <section aria-labelledby="task-detail-hierarchy" className="mb-5">
-      <h3
-        id="task-detail-hierarchy"
-        className="m-0 mb-2 text-2xs font-semibold uppercase tracking-wider text-ink-3"
-      >
+      <h3 id="task-detail-hierarchy" className="m-0 mb-2 text-2xs font-semibold uppercase tracking-wider text-ink-3">
         Hierarchy
       </h3>
       <div className="flex flex-col gap-3">

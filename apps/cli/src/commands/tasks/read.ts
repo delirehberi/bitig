@@ -55,14 +55,13 @@ function formatTaskListTable(list: readonly ListedTask[], width: number): string
 
 function formatTaskListPlain(list: readonly ListedTask[]): string {
   return list
-    .map((t) => `${t.id}\t${t.status}\t${t.priority ?? "-"}\t${t.title}\t${t.code ?? ""}\t${t.blockedBy?.join(",") ?? ""}`)
+    .map(
+      (t) => `${t.id}\t${t.status}\t${t.priority ?? "-"}\t${t.title}\t${t.code ?? ""}\t${t.blockedBy?.join(",") ?? ""}`,
+    )
     .join("\n");
 }
 
-function formatTaskMetadataLines(
-  task: Task & { readonly code?: string },
-  blockerLabels: readonly string[],
-): string[] {
+function formatTaskMetadataLines(task: Task & { readonly code?: string }, blockerLabels: readonly string[]): string[] {
   const approval = task.pendingApproval === true ? "awaiting approval" : "approved";
   const blocked = blockerLabels.length > 0 ? blockerLabels.join(", ") : "-";
   return [
@@ -134,7 +133,12 @@ function registerTaskListCommand(tasks: Command, getStorage: () => Promise<Stora
         return blockers.length > 0 ? { ...t, blockedBy: blockers } : t;
       });
       const width = Math.max(4, ...list.map((t) => label(t).length));
-      const output = formatOutput(list, () => formatTaskListPlain(list), () => formatTaskListTable(list, width), options);
+      const output = formatOutput(
+        list,
+        () => formatTaskListPlain(list),
+        () => formatTaskListTable(list, width),
+        options,
+      );
       if (output !== "") console.log(output);
     });
 }

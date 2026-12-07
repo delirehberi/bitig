@@ -52,13 +52,13 @@ export function registerProjectsContract(ctx: ContractContext): void {
     it("rejects invalid project input", async () => {
       const project = await createProject(ctx);
       await expect(ctx.storage.createProject({ name: "" })).rejects.toBeInstanceOf(ValidationError);
-      await expect(
-        ctx.storage.createProject({ name: "p", kind: "commercial" } as never),
-      ).rejects.toBeInstanceOf(ValidationError);
+      await expect(ctx.storage.createProject({ name: "p", kind: "commercial" } as never)).rejects.toBeInstanceOf(
+        ValidationError,
+      );
       await expect(ctx.storage.updateProject(project.id, {})).rejects.toBeInstanceOf(ValidationError);
-      await expect(
-        ctx.storage.updateProject(project.id, { kind: null } as never),
-      ).rejects.toBeInstanceOf(ValidationError);
+      await expect(ctx.storage.updateProject(project.id, { kind: null } as never)).rejects.toBeInstanceOf(
+        ValidationError,
+      );
       expect(await ctx.storage.getProjects()).toEqual([project]);
     });
 
@@ -154,9 +154,9 @@ export function registerProjectsContract(ctx: ContractContext): void {
         { type: "other", label: "x" },
       ];
       for (const resource of invalid) {
-        await expect(
-          ctx.storage.createProject({ name: "p", resources: [resource] as never }),
-        ).rejects.toBeInstanceOf(ValidationError);
+        await expect(ctx.storage.createProject({ name: "p", resources: [resource] as never })).rejects.toBeInstanceOf(
+          ValidationError,
+        );
       }
       expect(await ctx.storage.getProjects()).toEqual([]);
     });
@@ -167,9 +167,7 @@ export function registerProjectsContract(ctx: ContractContext): void {
     });
 
     it("throws NotFoundError when mutating a missing project", async () => {
-      await expect(ctx.storage.updateProject(UNKNOWN_ID, { name: "x" })).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
+      await expect(ctx.storage.updateProject(UNKNOWN_ID, { name: "x" })).rejects.toBeInstanceOf(NotFoundError);
       await expect(ctx.storage.deleteProject(UNKNOWN_ID)).rejects.toBeInstanceOf(NotFoundError);
     });
   });

@@ -2,11 +2,7 @@ import type { Project, StorageProvider, Task } from "@bitig/core";
 import { ChecklistEditor } from "../Checklist";
 import { DependsOnPicker } from "../DependsOnPicker";
 import { ParentTaskPicker } from "../ParentTaskPicker";
-import {
-  StagedTaskAttachments,
-  TaskAttachments,
-  type StagedAttachmentItem,
-} from "../TaskAttachments";
+import { StagedTaskAttachments, TaskAttachments, type StagedAttachmentItem } from "../TaskAttachments";
 import type { UpdateTaskModalField } from "./TaskModalFields";
 import type { TaskModalFormValues } from "./types";
 
@@ -19,21 +15,11 @@ interface HierarchyPickerSharedProps {
   readonly onChange: UpdateTaskModalField;
 }
 
-function ParentTaskFieldset({
-  values,
-  projects,
-  tasks,
-  excludeId,
-  disabled,
-  onChange,
-}: HierarchyPickerSharedProps) {
+function ParentTaskFieldset({ values, projects, tasks, excludeId, disabled, onChange }: HierarchyPickerSharedProps) {
   return (
     <fieldset className="m-0 border-0 p-0">
       <legend className="mb-1 block text-xs font-semibold text-ink-2">
-        Parent task{" "}
-        <span className="font-normal text-ink-3">
-          (optional same-project umbrella or parent container)
-        </span>
+        Parent task <span className="font-normal text-ink-3">(optional same-project umbrella or parent container)</span>
       </legend>
       <ParentTaskPicker
         value={values.parentId}
@@ -50,21 +36,12 @@ function ParentTaskFieldset({
   );
 }
 
-function DependsOnFieldset({
-  values,
-  projects,
-  tasks,
-  excludeId,
-  disabled,
-  onChange,
-}: HierarchyPickerSharedProps) {
+function DependsOnFieldset({ values, projects, tasks, excludeId, disabled, onChange }: HierarchyPickerSharedProps) {
   return (
     <fieldset className="m-0 border-0 p-0">
       <legend className="mb-1 block text-xs font-semibold text-ink-2">
         Depends on{" "}
-        <span className="font-normal text-ink-3">
-          (it cannot be started or completed until these are done)
-        </span>
+        <span className="font-normal text-ink-3">(it cannot be started or completed until these are done)</span>
       </legend>
       <DependsOnPicker
         value={values.dependsOn}
@@ -95,11 +72,7 @@ interface TaskRelationsAndAttachmentsProps {
 function ModalAttachmentsSection({ props }: { readonly props: TaskRelationsAndAttachmentsProps }) {
   if (props.task && props.storage) {
     return (
-      <TaskAttachments
-        key={`modal-attachments-${props.task.id}`}
-        storage={props.storage}
-        taskId={props.task.id}
-      />
+      <TaskAttachments key={`modal-attachments-${props.task.id}`} storage={props.storage} taskId={props.task.id} />
     );
   }
   return (
@@ -161,12 +134,7 @@ interface TaskModalFooterProps {
   readonly onClose: () => void;
 }
 
-export function TaskModalFooter({
-  isEditing,
-  isSubmitting,
-  hasProjects,
-  onClose,
-}: TaskModalFooterProps) {
+export function TaskModalFooter({ isEditing, isSubmitting, hasProjects, onClose }: TaskModalFooterProps) {
   const submitLabel = isSubmitting ? "Saving\u2026" : isEditing ? "Save Changes" : "Create Task";
   return (
     <div className="mt-2 flex items-center justify-end gap-2">

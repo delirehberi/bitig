@@ -23,9 +23,7 @@ async function readValidatedCommentAttachment(file: File): Promise<StagedAttachm
     throw new Error(`Attachment "${input.name}" is empty`);
   }
   if (input.data.byteLength > ATTACHMENT_MAX_BYTES) {
-    throw new Error(
-      `Attachment "${input.name}" exceeds maximum size of ${formatByteSize(ATTACHMENT_MAX_BYTES)}`,
-    );
+    throw new Error(`Attachment "${input.name}" exceeds maximum size of ${formatByteSize(ATTACHMENT_MAX_BYTES)}`);
   }
   return {
     ...input,

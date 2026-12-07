@@ -10,9 +10,7 @@ function ReadyBatchRow({ item }: { readonly item: ReadyBatchItem }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded border border-rule bg-paper-2/60 px-2.5 py-1.5 text-xs">
       <div className="flex min-w-0 items-center gap-1.5">
-        {item.code && (
-          <span className="shrink-0 font-mono text-2xs font-semibold text-ink-2">{item.code}</span>
-        )}
+        {item.code && <span className="shrink-0 font-mono text-2xs font-semibold text-ink-2">{item.code}</span>}
         <span className="truncate font-medium text-ink">{item.title}</span>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 text-2xs text-ink-2">
@@ -127,9 +125,7 @@ function BatchConfirmActions({
         className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1 text-xs font-semibold text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-focus"
       >
         <Play size={11} aria-hidden="true" />
-        <span>
-          {isStartingBatch ? "Starting…" : `Start ${String(readyCount)} ${childNoun}`}
-        </span>
+        <span>{isStartingBatch ? "Starting…" : `Start ${String(readyCount)} ${childNoun}`}</span>
       </button>
     </div>
   );

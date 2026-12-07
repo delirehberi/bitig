@@ -6,4 +6,3 @@ export class AuthError extends BitigError {
     this.name = "AuthError";
   }
 }
-

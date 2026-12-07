@@ -7,9 +7,7 @@ const HTTP_BAD_REQUEST = 400;
 const HTTP_UNAUTHORIZED = 401;
 
 /** Answers 401 unless a person is signed in, and hands them to the handler. */
-export function withUser<Path extends string>(
-  handler: (c: Context<AppEnv, Path>, user: User) => Promise<Response>,
-) {
+export function withUser<Path extends string>(handler: (c: Context<AppEnv, Path>, user: User) => Promise<Response>) {
   return async (c: Context<AppEnv, Path>): Promise<Response> => {
     const user = c.get("user");
     if (!user) {

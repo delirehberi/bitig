@@ -73,7 +73,9 @@ describe("T3 Code integration: nested umbrella reconciliation and stale hosts", 
     });
     expect(noopPatch.status).toBe(200);
     expect((await (await request(`/api/tasks/${parent.id}`)).json<Task>()).needsHuman).toBe("Waiting on child tasks");
-    expect((await (await request(`/api/tasks/${grandparent.id}`)).json<Task>()).needsHuman).toBe("Waiting on nested subtree");
+    expect((await (await request(`/api/tasks/${grandparent.id}`)).json<Task>()).needsHuman).toBe(
+      "Waiting on nested subtree",
+    );
 
     // Add two blocked children under parent.
     const childA = await (
@@ -115,7 +117,9 @@ describe("T3 Code integration: nested umbrella reconciliation and stale hosts", 
     ).toBe(200);
     expect((await (await request(`/api/tasks/${childA.id}`)).json<Task>()).needsHuman).toBeUndefined();
     expect((await (await request(`/api/tasks/${parent.id}`)).json<Task>()).needsHuman).toBe("Waiting on child tasks");
-    expect((await (await request(`/api/tasks/${grandparent.id}`)).json<Task>()).needsHuman).toBe("Waiting on nested subtree");
+    expect((await (await request(`/api/tasks/${grandparent.id}`)).json<Task>()).needsHuman).toBe(
+      "Waiting on nested subtree",
+    );
 
     // Clearing the last blocked child (childB) via MCP update_task clears both parent and grandparent.
     const mcpApp = new Hono<AppEnv>();

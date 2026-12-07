@@ -50,9 +50,13 @@ export async function createMultiHostContext(): Promise<MultiHostContext> {
   const multiApp = createApp({ t3Fetch: multiFetch });
   // The app creates the user tables on its first request; tests that start from
   // the token helpers need them before any other request has run.
-  await multiApp.request(`${BASE_URL}/api/projects`, {
-    headers: { Authorization: TEST_AUTH_HEADER, "cf-connecting-ip": getTestClientIp() },
-  }, env);
+  await multiApp.request(
+    `${BASE_URL}/api/projects`,
+    {
+      headers: { Authorization: TEST_AUTH_HEADER, "cf-connecting-ip": getTestClientIp() },
+    },
+    env,
+  );
   return { hostAState, hostBState, multiApp, testClientIp: getTestClientIp() };
 }
 
@@ -77,10 +81,7 @@ function parseMcpSsePayload(raw: string): { isError?: boolean; text: string } {
 }
 
 /** Request helpers bound to the current app and client IP of the running test. */
-export function createMultiHostRequests(
-  getApp: () => ReturnType<typeof createApp>,
-  getClientIp: () => string,
-) {
+export function createMultiHostRequests(getApp: () => ReturnType<typeof createApp>, getClientIp: () => string) {
   function multiRequest(path: string, init?: RequestInit): Promise<Response> {
     const headers = new Headers(init?.headers);
     if (!headers.has("Authorization")) {

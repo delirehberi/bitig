@@ -19,7 +19,11 @@ function isSuggestResult(body: unknown): body is ModelLevelSuggestResult {
 }
 
 /** `hostId: null` is the org-wide default that applies to every host without its own mapping. */
-export function fetchModelLevelGrid(orgIdOrSlug: string, hostId: string | null, signal?: AbortSignal): Promise<ModelLevelGrid> {
+export function fetchModelLevelGrid(
+  orgIdOrSlug: string,
+  hostId: string | null,
+  signal?: AbortSignal,
+): Promise<ModelLevelGrid> {
   const query = hostId ? `?hostId=${encodeURIComponent(hostId)}` : "";
   return request(
     orgPath(orgIdOrSlug, `model-levels${query}`),

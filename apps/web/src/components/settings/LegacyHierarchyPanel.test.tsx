@@ -60,9 +60,7 @@ describe("LegacyHierarchyPanel (#BIT-195)", () => {
 
   it("loads read-only inventory without auto-importing and requires explicit human confirmation", async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi
-      .spyOn(hierarchyService, "fetchLegacyHierarchyInventory")
-      .mockResolvedValue(INVENTORY);
+    const fetchSpy = vi.spyOn(hierarchyService, "fetchLegacyHierarchyInventory").mockResolvedValue(INVENTORY);
     const importSpy = vi.spyOn(hierarchyService, "importLegacyHierarchy").mockResolvedValue({
       imported: [
         {

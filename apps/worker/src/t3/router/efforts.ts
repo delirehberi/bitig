@@ -22,10 +22,7 @@ export function withDefaultEfforts(effort: string | undefined): string[] {
   return effort === undefined || efforts.includes(effort) ? efforts : [...efforts, effort];
 }
 
-function capabilityEfforts(
-  selection: RunLevel["selection"],
-  capabilities: readonly T3ModelCapability[],
-): string[] {
+function capabilityEfforts(selection: RunLevel["selection"], capabilities: readonly T3ModelCapability[]): string[] {
   if (!selection) return [];
   const capability = capabilities.find(
     (candidate) =>
@@ -46,8 +43,7 @@ export function buildEffortValuesByLevel(
   const result: Record<string, readonly string[]> = {};
   for (const level of levels) {
     const efforts = capabilityEfforts(level.selection, capabilities);
-    result[level.key] =
-      efforts.length > 0 ? efforts : withDefaultEfforts(configuredEffort(level.selection));
+    result[level.key] = efforts.length > 0 ? efforts : withDefaultEfforts(configuredEffort(level.selection));
   }
   return result;
 }

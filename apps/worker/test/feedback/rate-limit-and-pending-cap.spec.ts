@@ -1,10 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FEEDBACK_PENDING_CAP, type Project, type Task } from "@bitig/core";
-import {
-  GENERIC_FEEDBACK_SUBMISSION_ERROR,
-  type FeedbackFormResponse,
-} from "../../src/routes/feedback";
+import { GENERIC_FEEDBACK_SUBMISSION_ERROR, type FeedbackFormResponse } from "../../src/routes/feedback";
 import { TEST_AUTH_HEADER } from "../constants";
 import {
   BASE_URL,
@@ -153,13 +150,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     const statements = Array.from({ length: FEEDBACK_PENDING_CAP }, (_, i) =>
       env.DB.prepare(
         "INSERT INTO `feedback_entries` (`id`, `form_id`, `org_id`, `project_id`, `outcome`, `spam_score`, `created_at`) VALUES (?, ?, ?, ?, 'pending', 0, ?)",
-      ).bind(
-        `01950000-0000-7000-8000-${String(i).padStart(12, "0")}`,
-        form.id,
-        form.orgId,
-        form.projectId,
-        now,
-      ),
+      ).bind(`01950000-0000-7000-8000-${String(i).padStart(12, "0")}`, form.id, form.orgId, form.projectId, now),
     );
     await env.DB.batch(statements);
 

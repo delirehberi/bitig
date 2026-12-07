@@ -35,10 +35,7 @@ export function progressWidth(done: number, total: number): string {
   return `${String(Math.round((done / total) * 100))}%`;
 }
 
-export function waitingChipLabel(
-  t3: TaskCommentsT3Context | undefined,
-  needsHuman: string | undefined,
-): string {
+export function waitingChipLabel(t3: TaskCommentsT3Context | undefined, needsHuman: string | undefined): string {
   const agentName = agentNameForT3(t3);
   if (t3 !== undefined) return `${agentName} is waiting for you`;
   return needsHuman ? `Needs you: ${needsHuman}` : "Waiting for you";
@@ -50,8 +47,7 @@ export function runDotClass(run: AgentRun, needsHuman: string | undefined): stri
 }
 
 export function runStateLabel(run: AgentRun, needsHuman: string | undefined): string {
-  const waiting =
-    run.state === "waiting_for_approval" || (needsHuman !== undefined && run.state !== "working");
+  const waiting = run.state === "waiting_for_approval" || (needsHuman !== undefined && run.state !== "working");
   return waiting ? "Waiting for input" : STATE_LABELS[run.state];
 }
 
@@ -63,11 +59,9 @@ export function findWaitingForCode(
 ): string | undefined {
   const waitingForTaskId = run?.waitingForTaskId;
   if (waitingForTaskId === undefined) return undefined;
-  return [
-    ...(hierarchy?.children ?? []),
-    ...(links?.mentions ?? []),
-    ...(dependencies?.dependents ?? []),
-  ].find((related) => related.id === waitingForTaskId)?.code;
+  return [...(hierarchy?.children ?? []), ...(links?.mentions ?? []), ...(dependencies?.dependents ?? [])].find(
+    (related) => related.id === waitingForTaskId,
+  )?.code;
 }
 
 /** Signals that only count as children when the workspace still infers hierarchy (legacy mode). */

@@ -1,6 +1,5 @@
 import { normalizePathGlob } from "./normalize";
 
-
 /**
  * Checks whether two single path segments (no `/`) can match a common segment name.
  * Supports `*` (any characters within the segment) and `?` (any single character).
@@ -33,7 +32,8 @@ function segmentPatternsOverlap(a: string, b: string): boolean {
     for (let j = 1; j <= n; j++) {
       const cb = b.charAt(j - 1);
       dp[i * stride + j] = matchSegmentCharacters(ca, cb, [
-        Boolean(dp[(i - 1) * stride + j]), Boolean(dp[i * stride + (j - 1)]),
+        Boolean(dp[(i - 1) * stride + j]),
+        Boolean(dp[i * stride + (j - 1)]),
         Boolean(dp[(i - 1) * stride + (j - 1)]),
       ]);
     }
@@ -53,7 +53,10 @@ function expandBraces(pattern: string): string[] {
   const prefix = pattern.slice(0, open);
   const suffix = pattern.slice(close + 1);
   const body = pattern.slice(open + 1, close);
-  const alternatives = body.split(",").map((part) => part.trim()).filter(Boolean);
+  const alternatives = body
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
   if (alternatives.length === 0 || alternatives.length > 16) return [pattern];
   const results: string[] = [];
   for (const alt of alternatives) {
@@ -187,10 +190,7 @@ export function findOverlappingPaths(
  * Empty or missing glob lists do not overlap via `pathsOverlap` (note that `pickParallelBatch`
  * separately treats a task with no `touches` as non-parallelizable alongside others).
  */
-export function pathsOverlap(
-  a: Iterable<string> | null | undefined,
-  b: Iterable<string> | null | undefined,
-): boolean {
+export function pathsOverlap(a: Iterable<string> | null | undefined, b: Iterable<string> | null | undefined): boolean {
   return findOverlappingPaths(a, b) !== undefined;
 }
 

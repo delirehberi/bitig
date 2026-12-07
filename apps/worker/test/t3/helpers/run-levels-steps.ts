@@ -2,14 +2,8 @@ import { DEFAULT_ORGANISATION_ID } from "@bitig/core";
 import type { Project, T3HostConnectionStatus } from "@bitig/core";
 import { expect } from "vitest";
 import type { MockT3ServerState } from "./mock-state";
-import type {
-  createMultiHostRequests} from "./multi-host";
-import {
-  HOST_A_MCP_URL,
-  HOST_B_MCP_URL,
-  createOrgMemberToken,
-  createOutsiderOwnerToken,
-} from "./multi-host";
+import type { createMultiHostRequests } from "./multi-host";
+import { HOST_A_MCP_URL, HOST_B_MCP_URL, createOrgMemberToken, createOutsiderOwnerToken } from "./multi-host";
 
 type MultiRequests = ReturnType<typeof createMultiHostRequests>;
 

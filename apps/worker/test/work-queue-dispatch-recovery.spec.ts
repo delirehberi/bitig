@@ -58,7 +58,14 @@ describe("Work queue dispatcher (BIT-203)", () => {
     await store.updateAgentRunState(failed.id, { state: "failed", now: ++sim.tick });
     await dispatch();
     expect((await queues.listEntries(queued.id)).map((entry) => entry.state)).toEqual(["failed", "waiting", "running"]);
-    const retry = await queues.addEntry({ id: defaultIdGenerator(), queueId: queued.id, taskId: failed.id, lane: failed.projectId, position: 3, now: ++sim.tick });
+    const retry = await queues.addEntry({
+      id: defaultIdGenerator(),
+      queueId: queued.id,
+      taskId: failed.id,
+      lane: failed.projectId,
+      position: 3,
+      now: ++sim.tick,
+    });
     await dispatch();
     expect(launches().at(-1)?.args.clientRequestId).toBe(`wq:${retry.id}`);
   });
@@ -84,7 +91,8 @@ describe("Work queue dispatcher (BIT-203)", () => {
     const revived = await task("BACK");
     const queued = await queue([done, revived]);
     await dispatch();
-    for (const candidate of [done, revived]) await store.updateAgentRunState(candidate.id, { state: "failed", now: ++sim.tick });
+    for (const candidate of [done, revived])
+      await store.updateAgentRunState(candidate.id, { state: "failed", now: ++sim.tick });
     await dispatch();
     expect((await queues.listEntries(queued.id)).map((entry) => entry.state)).toEqual(["failed", "failed"]);
     await storage.completeTask(done.id);
@@ -102,8 +110,13 @@ describe("Work queue dispatcher (BIT-203)", () => {
     await dispatch();
     const umbrellaRun = await store.getAgentRunByTaskId(parent.id);
     if (!umbrellaRun) throw new Error("Expected umbrella run");
-    await store.updateAgentRunGitMetadata(parent.id, umbrellaRun.id, umbrellaRun.threadId,
-      { branch: "bitig/UMB-1", headSha: "a".repeat(40), worktreePath: "/tmp/umb", dirty: false }, ++sim.tick);
+    await store.updateAgentRunGitMetadata(
+      parent.id,
+      umbrellaRun.id,
+      umbrellaRun.threadId,
+      { branch: "bitig/UMB-1", headSha: "a".repeat(40), worktreePath: "/tmp/umb", dirty: false },
+      ++sim.tick,
+    );
     await store.updateAgentRunState(parent.id, { state: "finished", now: ++sim.tick });
     await dispatch();
     expect((await store.getAgentRunChild(parent.id, first.id))?.state).toBe("running");
@@ -126,9 +139,20 @@ describe("Work queue dispatcher (BIT-203)", () => {
     const [original] = await queues.listEntries(queued.id);
     if (!original) throw new Error("Expected an entry");
     await queues.transitionEntry(original.id, { to: "running", now: ++sim.tick });
-    await queues.transitionEntry(original.id, { to: "failed", waitingReason: "Run ended before the task was completed", now: ++sim.tick });
-    const retry = await queues.addEntry({ id: defaultIdGenerator(), queueId: queued.id, taskId: first.id, lane: first.projectId,
-      position: 1, umbrellaTaskId: parent.id, now: ++sim.tick });
+    await queues.transitionEntry(original.id, {
+      to: "failed",
+      waitingReason: "Run ended before the task was completed",
+      now: ++sim.tick,
+    });
+    const retry = await queues.addEntry({
+      id: defaultIdGenerator(),
+      queueId: queued.id,
+      taskId: first.id,
+      lane: first.projectId,
+      position: 1,
+      umbrellaTaskId: parent.id,
+      now: ++sim.tick,
+    });
     await queues.transitionEntry(retry.id, { to: "skipped", waitingReason: "Task is done", now: ++sim.tick });
     // The child finished without a reported merge, and the umbrella task is done.
     await storage.completeTask(first.id);
@@ -145,31 +169,45 @@ describe("Work queue dispatcher (BIT-203)", () => {
     await store.updateAgentRunState(candidate.id, { state: "failed", now: ++sim.tick });
     await dispatch();
     expect((await queues.listEntries(queued.id))[0]?.state).toBe("failed");
-    await store.requests.enqueue({ id: defaultIdGenerator(), hostId: HOST_ID, taskId: candidate.id, kind: "message",
-      payload: JSON.stringify({ hostId: HOST_ID, prompt: "approved, go ahead", clientRequestId: "c1:r1", taskLabel: "MSG-1" }), now: ++sim.tick });
+    await store.requests.enqueue({
+      id: defaultIdGenerator(),
+      hostId: HOST_ID,
+      taskId: candidate.id,
+      kind: "message",
+      payload: JSON.stringify({
+        hostId: HOST_ID,
+        prompt: "approved, go ahead",
+        clientRequestId: "c1:r1",
+        taskLabel: "MSG-1",
+      }),
+      now: ++sim.tick,
+    });
     await dispatchQueuedTaskT3Run(deps, candidate.id);
     expect(calls.some((call) => call.name === "t3_thread_send")).toBe(true);
   });
 
-  it.each(["archived", "approval", "parent", "dependency"])("rechecks %s edits immediately before offline delivery", async (edit) => {
-    const candidate = await task("EDIT");
-    await queue([candidate]);
-    sim.offline = true;
-    await dispatch();
-    if (edit === "archived") await storage.updateTask(candidate.id, { status: "archived" });
-    if (edit === "approval") await storage.updateTask(candidate.id, { pendingApproval: true });
-    if (edit === "dependency") {
-      const dependency = await task("DEP");
-      await storage.updateTask(candidate.id, { dependsOn: [dependency.id] });
-    }
-    if (edit === "parent") {
-      const parent = await storage.saveTask({ projectId: candidate.projectId, title: "new parent" });
-      await storage.updateTask(candidate.id, { parentId: parent.id });
-    }
-    sim.offline = false;
-    await dispatchQueuedTaskT3Run(deps, candidate.id);
-    expect(launches()).toHaveLength(0);
-  });
+  it.each(["archived", "approval", "parent", "dependency"])(
+    "rechecks %s edits immediately before offline delivery",
+    async (edit) => {
+      const candidate = await task("EDIT");
+      await queue([candidate]);
+      sim.offline = true;
+      await dispatch();
+      if (edit === "archived") await storage.updateTask(candidate.id, { status: "archived" });
+      if (edit === "approval") await storage.updateTask(candidate.id, { pendingApproval: true });
+      if (edit === "dependency") {
+        const dependency = await task("DEP");
+        await storage.updateTask(candidate.id, { dependsOn: [dependency.id] });
+      }
+      if (edit === "parent") {
+        const parent = await storage.saveTask({ projectId: candidate.projectId, title: "new parent" });
+        await storage.updateTask(candidate.id, { parentId: parent.id });
+      }
+      sim.offline = false;
+      await dispatchQueuedTaskT3Run(deps, candidate.id);
+      expect(launches()).toHaveLength(0);
+    },
+  );
 
   it("pauses a queue when T3 sign-in expires", async () => {
     const candidate = await task("EXP");

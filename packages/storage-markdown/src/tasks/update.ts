@@ -80,7 +80,14 @@ export async function updateTask(
   return locked(ctx, signal, async () => {
     const { location, task: existing } = await requireTask(ctx, validId, signal);
     const identity = userIdentity(opts);
-    const next = applyTaskPatch({ task: existing, patch: patch, now: ctx.deps.clock(), actor: opts?.actor, overrideBlockedBy: opts?.overrideBlockedBy, user: identity });
+    const next = applyTaskPatch({
+      task: existing,
+      patch: patch,
+      now: ctx.deps.clock(),
+      actor: opts?.actor,
+      overrideBlockedBy: opts?.overrideBlockedBy,
+      user: identity,
+    });
     await assertChangeValid(ctx, { existing, next }, signal);
 
     if (next.projectId !== existing.projectId) return moveTask(ctx, { existing, next, location }, signal);

@@ -64,7 +64,12 @@ function FeedbackDetailsCard({ detail }: { readonly detail: TaskFeedbackDetail }
         <dt className="text-ink-3">Submitter</dt>
         <dd className="m-0 text-ink">
           {submitterName}
-          {submitterEmail !== undefined && <span className="text-ink-3"> {"\u00b7"} {submitterEmail}</span>}
+          {submitterEmail !== undefined && (
+            <span className="text-ink-3">
+              {" "}
+              {"\u00b7"} {submitterEmail}
+            </span>
+          )}
         </dd>
 
         <dt className="text-ink-3">Page</dt>

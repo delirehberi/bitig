@@ -49,4 +49,3 @@ export function registerInitCommand(program: Command, getStorage: StorageFactory
       console.log(output);
     });
 }
-

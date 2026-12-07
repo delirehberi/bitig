@@ -1,10 +1,5 @@
 import { useState } from "react";
-import {
-  appendAttachmentsToCommentBody,
-  type Comment,
-  type StorageProvider,
-  type T3ModelSelection,
-} from "@bitig/core";
+import { appendAttachmentsToCommentBody, type Comment, type StorageProvider, type T3ModelSelection } from "@bitig/core";
 import { useRunControl } from "../../hooks/useRunControl";
 import { agentNameForT3, type TaskCommentsT3Context } from "./t3-run-state";
 import { sendTaskT3Reply, useStagedCommentAttachments } from "./comment-attachments";
@@ -108,7 +103,13 @@ export function useTaskComposerController(props: TaskComposerProps): TaskCompose
   const isBusy = isSaving || attachments.isStaging;
   const canSubmit = (draft.trim() !== "" || attachments.stagedAttachments.length > 0) && !isBusy;
   const submit = createComposerSubmit({
-    taskId, draft, canSubmit, flags, needsHuman, onResolve, addComment,
+    taskId,
+    draft,
+    canSubmit,
+    flags,
+    needsHuman,
+    onResolve,
+    addComment,
     steerRun: (text) => control({ action: "steer", text }),
     uploadStagedAttachments: attachments.uploadStagedAttachments,
     clearStagedAttachments: attachments.clearStagedAttachments,

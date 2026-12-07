@@ -32,8 +32,5 @@ export type ReplyToT3RunInput = z.input<typeof ReplyToT3RunInputSchema>;
 
 export const RespondT3PendingRequestInputSchema = z.strictObject({
   requestId: z.string().trim().min(1).max(256),
-  answers: z.record(
-    z.string().min(1).max(200),
-    z.union([z.string().max(4000), z.array(z.string().max(4000)).max(50)]),
-  ),
+  answers: z.record(z.string().min(1).max(200), z.union([z.string().max(4000), z.array(z.string().max(4000)).max(50)])),
 });

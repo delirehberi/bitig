@@ -10,8 +10,7 @@ import {
 } from "@bitig/core";
 import type { FeedbackFormDraft } from "./feedback-form-draft";
 
-const FIELD_CLASS =
-  "w-full rounded-md border border-rule bg-paper px-2 py-1.5 text-xs text-ink disabled:opacity-50";
+const FIELD_CLASS = "w-full rounded-md border border-rule bg-paper px-2 py-1.5 text-xs text-ink disabled:opacity-50";
 const LABEL_CLASS = "flex flex-col gap-1 text-2xs font-semibold uppercase tracking-wider text-ink-3";
 const CHECK_CLASS = "flex items-center gap-2 text-xs font-medium normal-case tracking-normal text-ink";
 

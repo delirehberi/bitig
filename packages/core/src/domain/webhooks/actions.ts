@@ -17,7 +17,9 @@ function sentryIssue(payload: Readonly<Record<string, unknown>>): Readonly<Recor
 function sentryAction(action: unknown): string | undefined {
   if (action === undefined) return undefined;
   if (typeof action !== "string" || action.trim().length === 0) {
-    throw new ValidationError("webhookPayload", [{ code: "custom", path: ["action"], message: "Sentry action must be a non-empty string" }]);
+    throw new ValidationError("webhookPayload", [
+      { code: "custom", path: ["action"], message: "Sentry action must be a non-empty string" },
+    ]);
   }
   return action;
 }
@@ -30,7 +32,9 @@ function isSentryId(value: unknown): value is string | number {
 /** Classify before extracting a title: lifecycle notifications need not contain one. */
 export function classifyWebhookPayload(webhook: Webhook, payload: unknown): WebhookAction {
   if (!isRecord(payload)) {
-    throw new ValidationError("webhookPayload", [{ code: "custom", path: [], message: "Webhook payload must be a JSON object" }]);
+    throw new ValidationError("webhookPayload", [
+      { code: "custom", path: [], message: "Webhook payload must be a JSON object" },
+    ]);
   }
   if (webhook.provider !== "sentry") return "create";
   const action = sentryAction(payload.action);

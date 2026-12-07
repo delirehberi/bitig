@@ -42,7 +42,10 @@ export function planRelease({
 }
 
 // Writes the planned files, commits them and tags the commit. Each step names what it was doing on failure.
-export function applyRelease(plan, { cwd = REPO_ROOT, packagePath = ROOT_PACKAGE_PATH, changelogPath = join(cwd, CHANGELOG_FILE) }) {
+export function applyRelease(
+  plan,
+  { cwd = REPO_ROOT, packagePath = ROOT_PACKAGE_PATH, changelogPath = join(cwd, CHANGELOG_FILE) },
+) {
   try {
     writeVersion(packagePath, plan.next);
     writeFileSync(changelogPath, plan.changelog);
@@ -60,9 +63,12 @@ export function applyRelease(plan, { cwd = REPO_ROOT, packagePath = ROOT_PACKAGE
   try {
     git(cwd, ["tag", "-a", plan.tag, "-m", plan.tag]);
   } catch (error) {
-    throw new Error(`tagging ${plan.tag}: ${String(error)}. The release commit exists; create the tag with: git tag -a ${plan.tag} -m ${plan.tag}`, {
-      cause: error,
-    });
+    throw new Error(
+      `tagging ${plan.tag}: ${String(error)}. The release commit exists; create the tag with: git tag -a ${plan.tag} -m ${plan.tag}`,
+      {
+        cause: error,
+      },
+    );
   }
   return git(cwd, ["rev-parse", "HEAD"]);
 }

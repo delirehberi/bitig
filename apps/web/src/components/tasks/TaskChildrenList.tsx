@@ -45,10 +45,7 @@ function isClosedStatus(status: TaskStatus): boolean {
   return status === "done" || status === "archived";
 }
 
-function getPendingChildren(
-  childrenTasks: readonly TaskLinkSummary[],
-  tasksById: ReadonlyMap<string, Task>,
-): Task[] {
+function getPendingChildren(childrenTasks: readonly TaskLinkSummary[], tasksById: ReadonlyMap<string, Task>): Task[] {
   const pending: Task[] = [];
   for (const child of childrenTasks) {
     if (isClosedStatus(child.status)) continue;
@@ -107,24 +104,39 @@ function ChildRowChips({
   const needsHumanText = needsHuman ? `Needs you: ${needsHuman}` : "Needs you";
   return (
     <div className="flex flex-wrap items-center gap-1">
-      <span data-testid="child-status-chip" className={`inline-flex shrink-0 items-center rounded-pill border px-1.5 py-0.5 text-2xs font-semibold ${STATUS_BADGE_CLASSES[status]}`}>
+      <span
+        data-testid="child-status-chip"
+        className={`inline-flex shrink-0 items-center rounded-pill border px-1.5 py-0.5 text-2xs font-semibold ${STATUS_BADGE_CLASSES[status]}`}
+      >
         {STATUS_LABELS[status]}
       </span>
       {runBadge !== undefined && <TaskRunBadge badge={runBadge} now={effectiveNow} />}
       {needsHuman !== undefined && (
-        <span data-testid="child-needs-human-chip" title={needsHumanText} className="inline-flex max-w-full shrink-0 items-center gap-1 rounded-pill border border-accent/30 bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent-ink">
+        <span
+          data-testid="child-needs-human-chip"
+          title={needsHumanText}
+          className="inline-flex max-w-full shrink-0 items-center gap-1 rounded-pill border border-accent/30 bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent-ink"
+        >
           <Hand size={10} aria-hidden="true" className="shrink-0" />
           <span className="truncate">{needsHumanText}</span>
         </span>
       )}
       {blockedBy.length > 0 && (
-        <span data-testid="child-blocked-chip" title={`Blocked by ${blockedBy.join(", ")}`} className="inline-flex shrink-0 items-center gap-1 rounded-pill border border-danger/30 bg-danger-soft px-1.5 py-0.5 text-2xs font-semibold text-danger">
+        <span
+          data-testid="child-blocked-chip"
+          title={`Blocked by ${blockedBy.join(", ")}`}
+          className="inline-flex shrink-0 items-center gap-1 rounded-pill border border-danger/30 bg-danger-soft px-1.5 py-0.5 text-2xs font-semibold text-danger"
+        >
           <Ban size={10} aria-hidden="true" className="shrink-0" />
           Blocked
         </span>
       )}
       {isPendingApproval && (
-        <span data-testid="child-approval-chip" title="In Backlog; approve it before it can be worked on" className="inline-flex shrink-0 items-center gap-1 rounded-pill border border-dashed border-rule-strong bg-paper-3 px-1.5 py-0.5 text-2xs font-semibold text-ink">
+        <span
+          data-testid="child-approval-chip"
+          title="In Backlog; approve it before it can be worked on"
+          className="inline-flex shrink-0 items-center gap-1 rounded-pill border border-dashed border-rule-strong bg-paper-3 px-1.5 py-0.5 text-2xs font-semibold text-ink"
+        >
           <ShieldQuestionMark size={10} aria-hidden="true" className="shrink-0" />
           Awaiting approval
         </span>
@@ -199,8 +211,17 @@ function ChildTaskRow(props: {
   const needsHuman = closed ? undefined : childTask?.needsHuman;
 
   return (
-    <li data-testid={`child-task-row-${child.id}`} className="flex flex-col gap-1.5 rounded-md border border-rule bg-paper-2/50 px-2.5 py-2 text-xs">
-      <ChildTaskTopLine child={child} closed={closed} locationHref={props.locationHref} pendingChildTask={pendingChildTask} onApprove={props.onApprove} />
+    <li
+      data-testid={`child-task-row-${child.id}`}
+      className="flex flex-col gap-1.5 rounded-md border border-rule bg-paper-2/50 px-2.5 py-2 text-xs"
+    >
+      <ChildTaskTopLine
+        child={child}
+        closed={closed}
+        locationHref={props.locationHref}
+        pendingChildTask={pendingChildTask}
+        onApprove={props.onApprove}
+      />
       <ChildRowChips
         status={child.status}
         runBadge={runBadge}
@@ -212,7 +233,6 @@ function ChildTaskRow(props: {
     </li>
   );
 }
-
 
 export function TaskChildrenList({
   childrenTasks,

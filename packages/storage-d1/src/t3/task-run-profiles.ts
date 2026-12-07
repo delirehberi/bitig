@@ -129,17 +129,11 @@ export function toStoredTaskRunProfile(row: TaskRunProfileRecord): StoredTaskRun
 
 /** Run profiles of tasks (#BIT-185). */
 export class TaskRunProfileStore {
-  constructor(
-    private readonly scope: T3StoreScope,
-  ) {}
+  constructor(private readonly scope: T3StoreScope) {}
 
   async getTaskRunProfile(taskId: string): Promise<StoredTaskRunProfile | undefined> {
     if (!(await this.scope.canAccessTask(taskId))) return undefined;
-    const rows = await this.scope.db
-      .select()
-      .from(taskRunProfiles)
-      .where(eq(taskRunProfiles.taskId, taskId))
-      .limit(1);
+    const rows = await this.scope.db.select().from(taskRunProfiles).where(eq(taskRunProfiles.taskId, taskId)).limit(1);
     const row = rows[0];
     return row ? toStoredTaskRunProfile(row) : undefined;
   }
@@ -147,10 +141,7 @@ export class TaskRunProfileStore {
   async listTaskRunProfiles(projectId?: string): Promise<StoredTaskRunProfile[]> {
     if (projectId !== undefined) {
       if (!(await this.scope.canAccessProject(projectId))) return [];
-      const projectTaskIds = this.scope.db
-        .select({ id: tasks.id })
-        .from(tasks)
-        .where(eq(tasks.projectId, projectId));
+      const projectTaskIds = this.scope.db.select({ id: tasks.id }).from(tasks).where(eq(tasks.projectId, projectId));
       const rows = await this.scope.db
         .select()
         .from(taskRunProfiles)

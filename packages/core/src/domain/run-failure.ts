@@ -6,11 +6,7 @@
 
 /** Classes a provider reports. Failover acts on these. */
 type ProviderRunFailureClass =
-  | "usage_limit"
-  | "transient"
-  | "credit"
-  | "provider_sign_in"
-  | "provider_entity_not_found";
+  "usage_limit" | "transient" | "credit" | "provider_sign_in" | "provider_entity_not_found";
 
 /** Classes read from a runtime's stop text. */
 type StopTextOnlyFailureClass = "model_unavailable" | "context_limit" | "agent_error" | "unknown";
@@ -78,7 +74,8 @@ const SHARED_PATTERNS: readonly StopPattern[] = [
   { class: "provider_entity_not_found", pattern: ENTITY_NOT_FOUND_PATTERN },
   {
     class: "model_unavailable",
-    pattern: /did not accept the model|no model\b|model .*(?:not found|does not exist)|unsupported value|invalid (?:model|option)/i,
+    pattern:
+      /did not accept the model|no model\b|model .*(?:not found|does not exist)|unsupported value|invalid (?:model|option)/i,
   },
   { class: "context_limit", pattern: /context_length_exceeded|context (?:length|window)|prompt is too long/i },
   {
@@ -91,9 +88,11 @@ const SHARED_PATTERNS: readonly StopPattern[] = [
 
 const MODEL_NAME_PATTERN = /\bmodel\s*[`"']([^`"']+)[`"']/i;
 /** "resets in 2h 13m", "resets in 45m", "try again in 2h". */
-const RELATIVE_RESET_PATTERN = /\b(?:resets?|try again)\s+in\s+(?:(\d+)\s*h(?:ours?|rs?)?\s*)?(?:(\d+)\s*m(?:in(?:utes?)?)?\b)?/i;
+const RELATIVE_RESET_PATTERN =
+  /\b(?:resets?|try again)\s+in\s+(?:(\d+)\s*h(?:ours?|rs?)?\s*)?(?:(\d+)\s*m(?:in(?:utes?)?)?\b)?/i;
 /** "resets 3pm (Europe/Istanbul)", "resets at 18:00 UTC", "try again at 3:15 PM (America/New_York)". */
-const CLOCK_RESET_PATTERN = /\b(?:resets?|try again at)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\)|\s*(UTC|GMT)\b)?/i;
+const CLOCK_RESET_PATTERN =
+  /\b(?:resets?|try again at)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\)|\s*(UTC|GMT)\b)?/i;
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_HOUR = 60 * MS_PER_MINUTE;
@@ -220,11 +219,7 @@ function parseRelativeResetAt(text: string, now: Date): string | undefined {
   return undefined;
 }
 
-function describeClass(
-  cls: StopTextRunFailureClass,
-  family: ProviderFamily,
-  model: string | undefined,
-): string {
+function describeClass(cls: StopTextRunFailureClass, family: ProviderFamily, model: string | undefined): string {
   const label = PROVIDER_LABELS[family];
   switch (cls) {
     case "usage_limit":
@@ -249,7 +244,9 @@ function describeClass(
 }
 
 function describeUnavailableModel(label: string, model: string | undefined): string {
-  return model === undefined ? `${label} rejected the requested model or an option.` : `${label} has no model ${model}.`;
+  return model === undefined
+    ? `${label} rejected the requested model or an option.`
+    : `${label} has no model ${model}.`;
 }
 
 /**

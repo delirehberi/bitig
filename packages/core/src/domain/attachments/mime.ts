@@ -48,13 +48,7 @@ const TEXT_MIME_TYPES = new Set<string>([
   "application/yaml",
 ]);
 
-const IMAGE_MIME_TYPES = new Set<string>([
-  "image/png",
-  "image/jpeg",
-  "image/gif",
-  "image/webp",
-  "image/avif",
-]);
+const IMAGE_MIME_TYPES = new Set<string>(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
 
 /** Infers an attachment MIME type from its file extension, or `application/octet-stream`. */
 export function inferAttachmentMimeType(fileName: string): AttachmentMimeType {
@@ -81,12 +75,7 @@ export function normalizeAttachmentMimeType(
   }
   const canonical = MIME_ALIASES[base] ?? base;
   if (!ALLOWED_MIME_TYPES.has(canonical)) {
-    throw customValidationError(
-      context,
-      ["mimeType"],
-      `Unsupported attachment MIME type "${base}"`,
-      mimeType,
-    );
+    throw customValidationError(context, ["mimeType"], `Unsupported attachment MIME type "${base}"`, mimeType);
   }
   return canonical as AttachmentMimeType;
 }

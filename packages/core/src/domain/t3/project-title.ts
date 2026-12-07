@@ -91,7 +91,11 @@ function countWords(text: string): number {
 /** The person's opening prompt, or the assistant's reply when the prompt is empty or just a greeting. */
 function pickTitleCandidate(promptOrTitle: string, assistantReply: string | undefined): string {
   const fromPrompt = extractFirstCleanTitleLine(promptOrTitle);
-  const normalizedPrompt = fromPrompt.toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
+  const normalizedPrompt = fromPrompt
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   const fromAssistant = assistantReply ? extractFirstCleanTitleLine(assistantReply) : "";
   const isGenericPrompt = !fromPrompt || GENERIC_CONVERSATION_OPENERS.has(normalizedPrompt);
   return isGenericPrompt && fromAssistant ? fromAssistant : fromPrompt || fromAssistant;
@@ -126,7 +130,10 @@ function isTrailingStopWord(word: string | undefined): boolean {
 function limitTitleWords(candidate: string): string {
   const words = candidate.split(/\s+/).filter((word) => word.length > 0);
   if (words.length <= PROJECT_T3_SHORT_TITLE_MAX_WORDS) {
-    return words.join(" ").replace(/[,:;-]+$/g, "").trim();
+    return words
+      .join(" ")
+      .replace(/[,:;-]+$/g, "")
+      .trim();
   }
   const kept = words.slice(0, PROJECT_T3_SHORT_TITLE_MAX_WORDS);
   while (kept.length > MIN_CLAUSE_WORDS && isTrailingStopWord(kept.at(-1))) {

@@ -146,13 +146,7 @@ function DashboardConversationsBody(props: DashboardConversationsBodyProps) {
  * Homepage conversations card (#BIT-274): sits next to Start work with a one-click
  * "Start a conversation" action and the 3 most recently active conversations.
  */
-export function DashboardConversations({
-  enabled,
-  projects,
-  t3Connected,
-  threads,
-  now,
-}: DashboardConversationsProps) {
+export function DashboardConversations({ enabled, projects, t3Connected, threads, now }: DashboardConversationsProps) {
   const shouldLoad = enabled && threads === undefined && t3Connected !== false;
   const loaded = useConversationThreads(projects, shouldLoad);
 

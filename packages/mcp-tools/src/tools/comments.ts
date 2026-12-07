@@ -1,13 +1,7 @@
 /**
  * Comment tools: list, add and delete task comments.
  */
-import {
-  CommentAuthorSchema,
-  CommentAuthorTypeSchema,
-  CommentBodySchema,
-  IdSchema,
-  resolveTaskRef,
-} from "@bitig/core";
+import { CommentAuthorSchema, CommentAuthorTypeSchema, CommentBodySchema, IdSchema, resolveTaskRef } from "@bitig/core";
 import { formatSuccessResult } from "../errors";
 import { registerCheckpointTools } from "./checkpoints";
 import { runTool, type ToolContext } from "./context";

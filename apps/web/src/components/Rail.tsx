@@ -40,15 +40,7 @@ export type NavigationTab =
   | "admin_users";
 
 interface NavItem {
-  readonly id:
-    | "overview"
-    | "projects"
-    | "tasks"
-    | "conversations"
-    | "queue"
-    | "webhooks"
-    | "reports"
-    | "settings";
+  readonly id: "overview" | "projects" | "tasks" | "conversations" | "queue" | "webhooks" | "reports" | "settings";
   readonly label: string;
   readonly icon: LucideIcon;
 }
@@ -117,20 +109,38 @@ function AccountOrgNavSection({
   readonly hasProfile: boolean;
   readonly isAdmin: boolean;
 }) {
-  const isProfileTab =
-    activeTab === "profile" || activeTab === "settings_profile" || activeTab === "settings_security";
+  const isProfileTab = activeTab === "profile" || activeTab === "settings_profile" || activeTab === "settings_security";
   return (
     <div className="mt-6 hidden border-t border-rule pt-4 md:block">
       <p className="m-0 mb-2 px-3 text-2xs font-semibold uppercase tracking-wider text-ink-3">Account & Org</p>
       <ul className="flex flex-col gap-1">
         {orgSlug !== undefined && (
           <>
-            <SecondaryNavLink href={hrefFor({ name: "org_members", slug: orgSlug })} active={activeTab === "org_members"} icon={Users} label="Members" />
-            <SecondaryNavLink href={hrefFor({ name: "org_settings", slug: orgSlug })} active={activeTab === "org_settings"} icon={Building2} label="Org Settings" />
+            <SecondaryNavLink
+              href={hrefFor({ name: "org_members", slug: orgSlug })}
+              active={activeTab === "org_members"}
+              icon={Users}
+              label="Members"
+            />
+            <SecondaryNavLink
+              href={hrefFor({ name: "org_settings", slug: orgSlug })}
+              active={activeTab === "org_settings"}
+              icon={Building2}
+              label="Org Settings"
+            />
           </>
         )}
-        {hasProfile && <SecondaryNavLink href={hrefFor({ name: "profile" })} active={isProfileTab} icon={User} label="Profile" />}
-        {isAdmin && <SecondaryNavLink href={hrefFor({ name: "admin_users" })} active={activeTab === "admin_users"} icon={Shield} label="Admin Users" />}
+        {hasProfile && (
+          <SecondaryNavLink href={hrefFor({ name: "profile" })} active={isProfileTab} icon={User} label="Profile" />
+        )}
+        {isAdmin && (
+          <SecondaryNavLink
+            href={hrefFor({ name: "admin_users" })}
+            active={activeTab === "admin_users"}
+            icon={Shield}
+            label="Admin Users"
+          />
+        )}
       </ul>
     </div>
   );
@@ -193,7 +203,12 @@ export function Rail({ activeTab, onCollapse }: RailProps) {
       <nav aria-label="Primary">
         <PrimaryNavList primaryActiveTab={primaryActiveTab} />
         {showAccountSection && (
-          <AccountOrgNavSection activeTab={activeTab} orgSlug={currentOrg?.slug} hasProfile={profile !== null} isAdmin={isAdmin} />
+          <AccountOrgNavSection
+            activeTab={activeTab}
+            orgSlug={currentOrg?.slug}
+            hasProfile={profile !== null}
+            isAdmin={isAdmin}
+          />
         )}
       </nav>
 

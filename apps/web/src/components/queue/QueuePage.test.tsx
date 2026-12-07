@@ -37,7 +37,16 @@ const CREATED_AT = "2026-11-16T00:00:00.000Z";
 const ORG_ID = "01940000-0000-7000-8000-0000000000aa";
 
 function queue(id: string, state: WorkQueueView["state"], prompt: string): WorkQueueView {
-  return { id, orgId: ORG_ID, createdBy: "Emre", prompt, state, createdAt: CREATED_AT, updatedAt: CREATED_AT, entries: [] };
+  return {
+    id,
+    orgId: ORG_ID,
+    createdBy: "Emre",
+    prompt,
+    state,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+    entries: [],
+  };
 }
 
 function renderPage({
@@ -115,7 +124,9 @@ describe("QueuePage", () => {
 
   it("explains that queues need Cloudflare mode, and loads nothing, in local mode", () => {
     renderPage({ mode: "local" });
-    expect(screen.getByText("Work queues are available in Cloudflare mode with a connected T3 host.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Work queues are available in Cloudflare mode with a connected T3 host."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "History" })).not.toBeInTheDocument();
     expect(fetchAllWorkQueues).not.toHaveBeenCalled();
   });

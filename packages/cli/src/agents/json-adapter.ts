@@ -19,10 +19,7 @@ export interface JsonMcpAdapterOptions {
   detectRelDirs: readonly string[];
   containerKey: "mcpServers" | "mcp";
   buildEntry: (config: AgentConnectionConfig) => Record<string, unknown>;
-  preferCliCommand?: (
-    ctx: AgentContext,
-    config: AgentConnectionConfig,
-  ) => Promise<boolean>;
+  preferCliCommand?: (ctx: AgentContext, config: AgentConnectionConfig) => Promise<boolean>;
   removeCliCommand?: (ctx: AgentContext) => Promise<boolean>;
 }
 

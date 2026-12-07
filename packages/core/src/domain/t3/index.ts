@@ -25,10 +25,7 @@ export {
   type T3RuntimeMode,
   type T3InteractionMode,
 } from "./launch-modes";
-export {
-  T3_ALLOWED_MCP_TOOLS,
-  type T3AllowedMcpTool,
-} from "./constants";
+export { T3_ALLOWED_MCP_TOOLS, type T3AllowedMcpTool } from "./constants";
 export {
   T3ModelOptionSchema,
   T3ModelSelectionOptionsSchema,
@@ -149,11 +146,7 @@ export {
 export { buildT3ModelSwitchComment, buildT3ModelSwitchNotice } from "./model-switch-text";
 export { normalizeT3McpUrl } from "./mcp-url";
 export { computeT3ConnectionStatus, computeT3HostConnectionStatus } from "./connection-status";
-export {
-  buildT3LaunchPrompt,
-  type BuildT3LaunchPromptInput,
-  type BuiltT3LaunchPrompt,
-} from "./launch-prompt";
+export { buildT3LaunchPrompt, type BuildT3LaunchPromptInput, type BuiltT3LaunchPrompt } from "./launch-prompt";
 export { deriveLiveAgentRunState } from "./live-state";
 export { T3_HANDBACK_CHECKLIST_MAX } from "./handback-context";
 export {

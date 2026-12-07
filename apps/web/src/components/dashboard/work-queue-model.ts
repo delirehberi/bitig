@@ -302,9 +302,7 @@ export function nextLevelUp(levels: readonly RunLevel[], selection: T3ModelSelec
       level.selection?.providerInstanceId === selection.providerInstanceId && level.selection.model === selection.model,
   );
   if (!current) return null;
-  const higher = levels
-    .filter((level) => level.order > current.order)
-    .sort((a, b) => a.order - b.order);
+  const higher = levels.filter((level) => level.order > current.order).sort((a, b) => a.order - b.order);
   return higher[0] ?? null;
 }
 
@@ -324,7 +322,10 @@ export function applyQueueUpdate(queues: readonly WorkQueueView[], queue: WorkQu
  * Replaces an entry in its queue, keeping the task code and title the list already had when the
  * update does not carry them. Null when the entry's queue is not in the list.
  */
-export function applyEntryUpdate(queues: readonly WorkQueueView[], entry: WorkQueueEntryView): readonly WorkQueueView[] | null {
+export function applyEntryUpdate(
+  queues: readonly WorkQueueView[],
+  entry: WorkQueueEntryView,
+): readonly WorkQueueView[] | null {
   const index = queues.findIndex((candidate) => candidate.id === entry.queueId);
   const queue = queues[index];
   if (index < 0 || !queue) return null;
@@ -344,7 +345,10 @@ export function applyEntryUpdate(queues: readonly WorkQueueView[], entry: WorkQu
  * Applies one realtime event to the panel's list. Returns the list unchanged for events the panel
  * does not show, and null when the event refers to a queue the list does not have (the caller reloads).
  */
-export function applyRealtimeEvent(queues: readonly WorkQueueView[], event: RealtimeEvent): readonly WorkQueueView[] | null {
+export function applyRealtimeEvent(
+  queues: readonly WorkQueueView[],
+  event: RealtimeEvent,
+): readonly WorkQueueView[] | null {
   switch (event.type) {
     case "work_queue.updated":
       return applyQueueUpdate(queues, event.queue);

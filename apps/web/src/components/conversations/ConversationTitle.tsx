@@ -30,7 +30,9 @@ function ConversationTitleForm({ initialTitle, isUpdating, onSave, onCancel }: C
         maxLength={PROJECT_T3_THREAD_TITLE_MAX}
         disabled={isUpdating}
         autoFocus
-        onChange={(event) => { setTitleDraft(event.target.value); }}
+        onChange={(event) => {
+          setTitleDraft(event.target.value);
+        }}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -77,7 +79,10 @@ export function ConversationTitle({ thread, management }: ConversationTitleProps
   async function submitTitleEdit(rawDraft: string) {
     const nextTitle = rawDraft.trim();
     if (!nextTitle) return;
-    if (nextTitle === thread.title || (await management.update({ title: nextTitle }, "Could not rename conversation."))) {
+    if (
+      nextTitle === thread.title ||
+      (await management.update({ title: nextTitle }, "Could not rename conversation."))
+    ) {
       setIsEditingTitle(false);
     }
   }
@@ -88,7 +93,9 @@ export function ConversationTitle({ thread, management }: ConversationTitleProps
         initialTitle={thread.title}
         isUpdating={management.isUpdating}
         onSave={submitTitleEdit}
-        onCancel={() => { setIsEditingTitle(false); }}
+        onCancel={() => {
+          setIsEditingTitle(false);
+        }}
       />
     );
   }

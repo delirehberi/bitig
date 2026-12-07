@@ -36,7 +36,9 @@ function useProjectsState(storage: StorageProvider) {
         setIsLoading(false);
       });
 
-    return () => { controller.abort(); };
+    return () => {
+      controller.abort();
+    };
   }, [storage]);
 
   useProjectsRealtime(storage, setProjects);
@@ -56,8 +58,12 @@ function useProjectsRealtime(storage: StorageProvider, setProjects: Dispatch<Set
       case "sync":
         void storage
           .getProjects()
-          .then((result) => { setProjects(result); })
-          .catch((err: unknown) => { console.warn("failed to resync projects", err); });
+          .then((result) => {
+            setProjects(result);
+          })
+          .catch((err: unknown) => {
+            console.warn("failed to resync projects", err);
+          });
         break;
       default:
         break;

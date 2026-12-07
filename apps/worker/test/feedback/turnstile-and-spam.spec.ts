@@ -72,10 +72,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     };
 
     // GET /f/:publicId embeds data-sitekey when TURNSTILE_SITE_KEY is configured
-    const getPageRes = await app.fetch(
-      new Request(`${BASE_URL}/f/${form.publicId}`),
-      envWithTurnstile,
-    );
+    const getPageRes = await app.fetch(new Request(`${BASE_URL}/f/${form.publicId}`), envWithTurnstile);
     expect(await getPageRes.text()).toContain('data-sitekey="0x4AAAAAAATestSiteKey"');
 
     // Missing token is rejected without calling siteverify
@@ -88,10 +85,10 @@ describe("REST API: Feedback form management (BIT-176)", () => {
       expect(params.get("secret")).toBe("0x4AAAAAAATestSecretKey");
       const token = params.get("response");
       return Promise.resolve(
-        new Response(
-          JSON.stringify({ success: token === "valid-turnstile-token" }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        ),
+        new Response(JSON.stringify({ success: token === "valid-turnstile-token" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
       );
     });
 

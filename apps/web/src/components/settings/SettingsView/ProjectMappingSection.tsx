@@ -35,18 +35,14 @@ export function ProjectMappingSection({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2
-            id="t3-mapping-heading"
-            className="m-0 flex items-center gap-2 font-display text-lg font-bold text-ink"
-          >
+          <h2 id="t3-mapping-heading" className="m-0 flex items-center gap-2 font-display text-lg font-bold text-ink">
             <Link2 size={18} aria-hidden="true" className="text-accent-ink" />
             Project Mapping
           </h2>
           <p className="m-0 text-xs text-ink-2">
-            Link each Bitig project to an existing T3 project from{" "}
-            <code className="font-mono">t3_project_list</code>. To register a new folder on a
-            host, create a project or open the project&apos;s T3 panel (owners only). Bitig never edits or clones
-            T3 projects, and never creates or deletes files on the host.
+            Link each Bitig project to an existing T3 project from <code className="font-mono">t3_project_list</code>.
+            To register a new folder on a host, create a project or open the project&apos;s T3 panel (owners only).
+            Bitig never edits or clones T3 projects, and never creates or deletes files on the host.
           </p>
         </div>
 

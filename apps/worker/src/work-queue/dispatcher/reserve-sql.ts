@@ -22,7 +22,9 @@ export async function insertSlotReservation(reservation: SlotReservation): Promi
   // A single SQL statement arbitrates the last slot. Include non-queue task runs, active failover
   // continuation leases, and project threads; exclude paused `limited` runs from occupancy while
   // protecting them from overwrite via `HOST_ACTIVE_STATES_SQL`.
-  return context.db.prepare(`INSERT INTO agent_runs
+  return context.db
+    .prepare(
+      `INSERT INTO agent_runs
     (id, task_id, host_id, t3_project_id, thread_id, state, workspace_strategy, started_at, updated_at)
     SELECT ?, ?, ?, ?, ?, 'queued', 'worktree', ?, ?
     WHERE (SELECT state FROM work_queues WHERE id = ? AND org_id = ?) = 'active'
@@ -34,8 +36,28 @@ export async function insertSlotReservation(reservation: SlotReservation): Promi
       t3_project_id = excluded.t3_project_id, thread_id = excluded.thread_id, state = 'queued',
       started_at = excluded.started_at, updated_at = excluded.updated_at
     WHERE agent_runs.state NOT IN ${HOST_ACTIVE_STATES_SQL}
-      AND (agent_runs.started_at < ? OR (agent_runs.thread_id LIKE 'queued:%' AND agent_runs.state = 'failed'))`)
-    .bind(runId, taskId, connection.id, t3ProjectId, marker, at, at, queueId, context.orgId,
-      context.orgId, connection.id, connection.id, at, launchingUmbrellaId, context.orgId, connection.id, connection.id, cap,
-      Date.parse(entry.createdAt)).run();
+      AND (agent_runs.started_at < ? OR (agent_runs.thread_id LIKE 'queued:%' AND agent_runs.state = 'failed'))`,
+    )
+    .bind(
+      runId,
+      taskId,
+      connection.id,
+      t3ProjectId,
+      marker,
+      at,
+      at,
+      queueId,
+      context.orgId,
+      context.orgId,
+      connection.id,
+      connection.id,
+      at,
+      launchingUmbrellaId,
+      context.orgId,
+      connection.id,
+      connection.id,
+      cap,
+      Date.parse(entry.createdAt),
+    )
+    .run();
 }

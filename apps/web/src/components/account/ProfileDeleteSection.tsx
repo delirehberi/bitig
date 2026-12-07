@@ -19,15 +19,30 @@ function DeleteConfirmForm({ deleteCode, deleteBusy, onChange, onCancel, onSubmi
           Enter the 6-digit confirmation code sent to your email
         </label>
         <input
-          id="delete-account-code" type="text" inputMode="numeric" maxLength={6} required placeholder="123456"
-          value={deleteCode} onChange={(e) => { onChange(e.target.value); }}
-          className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 font-mono text-sm text-ink" disabled={deleteBusy}
+          id="delete-account-code"
+          type="text"
+          inputMode="numeric"
+          maxLength={6}
+          required
+          placeholder="123456"
+          value={deleteCode}
+          onChange={(e) => {
+            onChange(e.target.value);
+          }}
+          className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 font-mono text-sm text-ink"
+          disabled={deleteBusy}
         />
       </div>
-      <button type="submit" disabled={deleteBusy || !deleteCode.trim()} className="rounded-md bg-danger px-4 py-2 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50">
+      <button
+        type="submit"
+        disabled={deleteBusy || !deleteCode.trim()}
+        className="rounded-md bg-danger px-4 py-2 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-50"
+      >
         {deleteBusy ? "Deleting\u2026" : "Confirm account deletion"}
       </button>
-      <button type="button" onClick={onCancel} className="rounded-md border border-rule px-3 py-2 text-xs text-ink-2">Cancel</button>
+      <button type="button" onClick={onCancel} className="rounded-md border border-rule px-3 py-2 text-xs text-ink-2">
+        Cancel
+      </button>
     </form>
   );
 }
@@ -82,19 +97,31 @@ export function ProfileDeleteSection({ expire }: { readonly expire: () => void }
         your memberships. You must transfer ownership or delete any organisation where you are the sole owner first.
       </p>
       {state.error && (
-        <div role="alert" className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">{state.error}</div>
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
+        >
+          {state.error}
+        </div>
       )}
       {state.step === "idle" ? (
         <button
-          type="button" disabled={state.busy} onClick={() => void state.requestCode()}
+          type="button"
+          disabled={state.busy}
+          onClick={() => void state.requestCode()}
           className="rounded-md border border-danger/40 bg-danger-soft px-4 py-2 text-xs font-semibold text-danger hover:opacity-90 disabled:opacity-50"
         >
           {state.busy ? "Sending confirmation code\u2026" : "Delete my account\u2026"}
         </button>
       ) : (
         <DeleteConfirmForm
-          deleteCode={state.code} deleteBusy={state.busy} onChange={state.setCode}
-          onCancel={() => { state.setStep("idle"); state.setCode(""); }}
+          deleteCode={state.code}
+          deleteBusy={state.busy}
+          onChange={state.setCode}
+          onCancel={() => {
+            state.setStep("idle");
+            state.setCode("");
+          }}
           onSubmit={(e) => void state.confirmDelete(e)}
         />
       )}

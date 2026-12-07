@@ -1,4 +1,12 @@
-import type { AgentRun, Project, T3ConnectionStatus, T3ModelCapability, T3ProjectMapping, T3RemoteProject, Task } from "@bitig/core";
+import type {
+  AgentRun,
+  Project,
+  T3ConnectionStatus,
+  T3ModelCapability,
+  T3ProjectMapping,
+  T3RemoteProject,
+  Task,
+} from "@bitig/core";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resolveT3OAuthScope } from "../../src/t3/client";
@@ -122,7 +130,8 @@ describe("T3 Code integration: OAuth connection, mappings and launch gates", () 
     ]);
 
     // The model list is cached: a second request does not call orchestrator_capabilities again
-    const capCalls = (): number => mockState.toolCalls.filter((call) => call.name === "orchestrator_capabilities").length;
+    const capCalls = (): number =>
+      mockState.toolCalls.filter((call) => call.name === "orchestrator_capabilities").length;
     expect(capCalls()).toBe(1);
     const cachedRes = await request("/api/t3/capabilities");
     expect(await cachedRes.json<{ capabilities: T3ModelCapability[] }>()).toEqual({ capabilities });
@@ -257,9 +266,9 @@ describe("T3 Code integration: OAuth connection, mappings and launch gates", () 
 
   describe("OAuth scope request (BIT-148)", () => {
     it("requests every scope the host advertises, preferring the protected resource's list", () => {
-      expect(
-        resolveT3OAuthScope({ scopes_supported: ["orchestration:read", "orchestration:operate"] }, {}),
-      ).toBe("orchestration:read orchestration:operate");
+      expect(resolveT3OAuthScope({ scopes_supported: ["orchestration:read", "orchestration:operate"] }, {})).toBe(
+        "orchestration:read orchestration:operate",
+      );
       expect(resolveT3OAuthScope({ scopes_supported: ["a"] }, { scopes_supported: ["b"] })).toBe("a");
       expect(resolveT3OAuthScope({}, { scopes_supported: ["b", "b", "c"] })).toBe("b c");
     });
@@ -285,5 +294,4 @@ describe("T3 Code integration: OAuth connection, mappings and launch gates", () 
       expect(new URL(authorizationUrl).searchParams.get("scope")).toBe("orchestration:read orchestration:operate");
     });
   });
-
 });

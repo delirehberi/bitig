@@ -1,5 +1,11 @@
 import { DEFAULT_ORGANISATION_ID, defaultIdGenerator } from "@bitig/core";
-import type { Project, ProjectT3ThreadMessagesResponse, T3ConnectionStatus, T3HostConnectionStatus, T3RemoteProject } from "@bitig/core";
+import type {
+  Project,
+  ProjectT3ThreadMessagesResponse,
+  T3ConnectionStatus,
+  T3HostConnectionStatus,
+  T3RemoteProject,
+} from "@bitig/core";
 import { T3D1Store } from "@bitig/storage-d1";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -144,17 +150,27 @@ describe("multi-host T3 persistence: connections", () => {
     const hostA = hosts.find((host) => host.mcpUrl === HOST_A_MCP_URL);
     const hostB = hosts.find((host) => host.mcpUrl === HOST_B_MCP_URL);
     if (!hostA || !hostB) throw new Error("Expected both hosts");
-    const project = await (await multiRequest("/api/projects", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "Host collisions", key: "COL" }),
-    })).json<Project>();
+    const project = await (
+      await multiRequest("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Host collisions", key: "COL" }),
+      })
+    ).json<Project>();
     const now = Date.now();
     const threadId = "same-remote-id";
     for (const host of [hostA, hostB]) {
       await store.saveProjectThread({
-        id: defaultIdGenerator(), projectId: project.id, hostId: host.id,
-        t3ProjectId: "same-project-id", threadId, title: host.id, state: "finished",
-        workspaceStrategy: "worktree", startedAt: now, updatedAt: now,
+        id: defaultIdGenerator(),
+        projectId: project.id,
+        hostId: host.id,
+        t3ProjectId: "same-project-id",
+        threadId,
+        title: host.id,
+        state: "finished",
+        workspaceStrategy: "worktree",
+        startedAt: now,
+        updatedAt: now,
       });
     }
     const path = `/api/t3/projects/${project.id}/threads/${threadId}`;
@@ -181,7 +197,9 @@ describe("multi-host T3 persistence: connections", () => {
     expect(offline.status).toBe(502);
     expect(await offline.text()).toContain(hostB.id);
     hostBState.failMcpConnection = false;
-    await env.DB.prepare("UPDATE t3_connections SET expires_at = ? WHERE id = ?").bind(now - 1, hostB.id).run();
+    await env.DB.prepare("UPDATE t3_connections SET expires_at = ? WHERE id = ?")
+      .bind(now - 1, hostB.id)
+      .run();
     const expired = await multiRequest(`${path}/messages?hostId=${hostB.id}`);
     expect(expired.status).toBe(400);
     expect(await expired.text()).toContain(hostB.id);

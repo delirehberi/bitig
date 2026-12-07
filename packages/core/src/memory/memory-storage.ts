@@ -15,11 +15,7 @@ import {
   withTaskAttachmentCount,
   withTaskCommentCount,
 } from "../domain/entities";
-import {
-  assertTaskContainment,
-  assertTaskDeletable,
-  assertTaskProjectMoveAllowed,
-} from "../domain/containment";
+import { assertTaskContainment, assertTaskDeletable, assertTaskProjectMoveAllowed } from "../domain/containment";
 import { assertTaskDependencies, hasNewDependencies } from "../domain/dependencies";
 import { nextTaskNumber } from "../domain/ticket-codes";
 import { compareCheckpoints } from "../domain/checkpoints";
@@ -125,7 +121,13 @@ export class InMemoryStorage extends MemoryTaskContent implements StorageProvide
   saveTask(input: CreateTaskInput, opts?: OperationOptions): Promise<Task> {
     return run(opts?.signal, () => {
       const projectId = parseOrThrow(IdSchema, input.projectId, "saveTask");
-      const task = buildTask({ input: input, deps: this.deps, number: nextTaskNumber(this.tasksOf(projectId)), actor: opts?.actor, user: opts ? { userId: opts.userId, userAvatarUrl: opts.userAvatarUrl } : undefined });
+      const task = buildTask({
+        input: input,
+        deps: this.deps,
+        number: nextTaskNumber(this.tasksOf(projectId)),
+        actor: opts?.actor,
+        user: opts ? { userId: opts.userId, userAvatarUrl: opts.userAvatarUrl } : undefined,
+      });
       this.requireProject(task.projectId);
       if (task.parentId !== undefined) assertTaskContainment(task, this.tasks.values(), "saveTask");
       if (hasNewDependencies(undefined, task)) assertTaskDependencies(task, this.tasks.values(), "saveTask");
@@ -137,7 +139,14 @@ export class InMemoryStorage extends MemoryTaskContent implements StorageProvide
   updateTask(id: string, patch: UpdateTaskInput, opts?: OperationOptions): Promise<Task> {
     return run(opts?.signal, () => {
       const existing = this.requireTask(parseId(id, "updateTask"));
-      let next = applyTaskPatch({ task: existing, patch: patch, now: this.deps.clock(), actor: opts?.actor, overrideBlockedBy: opts?.overrideBlockedBy, user: opts ? { userId: opts.userId, userAvatarUrl: opts.userAvatarUrl } : undefined });
+      let next = applyTaskPatch({
+        task: existing,
+        patch: patch,
+        now: this.deps.clock(),
+        actor: opts?.actor,
+        overrideBlockedBy: opts?.overrideBlockedBy,
+        user: opts ? { userId: opts.userId, userAvatarUrl: opts.userAvatarUrl } : undefined,
+      });
       if (next.projectId !== existing.projectId) {
         this.requireProject(next.projectId);
         assertTaskProjectMoveAllowed(existing, next.projectId, this.tasks.values(), "updateTask");
@@ -164,7 +173,13 @@ export class InMemoryStorage extends MemoryTaskContent implements StorageProvide
   completeTask(id: string, opts?: OperationOptions): Promise<Task> {
     return run(opts?.signal, () => {
       const existing = this.requireTask(parseId(id, "completeTask"));
-      const next = completeTaskEntity({ task: existing, now: this.deps.clock(), actor: opts?.actor, overrideBlockedBy: opts?.overrideBlockedBy, user: opts ? { userId: opts.userId, userAvatarUrl: opts.userAvatarUrl } : undefined });
+      const next = completeTaskEntity({
+        task: existing,
+        now: this.deps.clock(),
+        actor: opts?.actor,
+        overrideBlockedBy: opts?.overrideBlockedBy,
+        user: opts ? { userId: opts.userId, userAvatarUrl: opts.userAvatarUrl } : undefined,
+      });
       this.tasks.set(next.id, next);
       return this.withTaskCounts(next);
     });
@@ -188,7 +203,12 @@ export class InMemoryStorage extends MemoryTaskContent implements StorageProvide
         tasks,
         comments: this.commentsOf(tasks.map((t) => t.id)).map(cloneComment),
         ...([...this.checkpoints.values()].some((checkpoint) => tasks.some((task) => task.id === checkpoint.taskId))
-          ? { checkpoints: [...this.checkpoints.values()].filter((checkpoint) => tasks.some((task) => task.id === checkpoint.taskId)).sort(compareCheckpoints) } : {}),
+          ? {
+              checkpoints: [...this.checkpoints.values()]
+                .filter((checkpoint) => tasks.some((task) => task.id === checkpoint.taskId))
+                .sort(compareCheckpoints),
+            }
+          : {}),
         ...(webhooks.length > 0 ? { webhooks } : {}),
       };
       return parseOrThrow(ProjectBundleSchema, bundle, "exportProject result");
@@ -206,7 +226,10 @@ export class InMemoryStorage extends MemoryTaskContent implements StorageProvide
         this.comments.set(comment.id, cloneComment(comment));
       }
       for (const checkpoint of validated.checkpoints ?? []) {
-        this.checkpoints.set(`${checkpoint.taskId}:${String(checkpoint.stepIndex)}`, CheckpointSchema.parse(checkpoint));
+        this.checkpoints.set(
+          `${checkpoint.taskId}:${String(checkpoint.stepIndex)}`,
+          CheckpointSchema.parse(checkpoint),
+        );
       }
       for (const webhook of validated.webhooks ?? []) {
         this.webhooks.set(webhook.id, cloneWebhook(webhook));

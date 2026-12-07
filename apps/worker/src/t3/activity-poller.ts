@@ -1,10 +1,4 @@
-import {
-  type AgentRun,
-  isActiveAgentRunState,
-  type RealtimeEvent,
-  type RunActivity,
-  type RunStuck,
-} from "@bitig/core";
+import { type AgentRun, isActiveAgentRunState, type RealtimeEvent, type RunActivity, type RunStuck } from "@bitig/core";
 import type { ActivityReadout } from "./activity-read";
 import { StuckDetector } from "./stuck-detector";
 
@@ -43,12 +37,14 @@ export class RunActivityPoller {
   private readonly runs = new Map<string, TrackedRun>();
   private readonly ended = new Map<string, { updatedAt: string; expiresAt: number }>();
 
-  constructor(private readonly deps: {
-    readonly read: (run: AgentRun, signal: AbortSignal) => Promise<ActivityReadout>;
-    readonly publish: (event: ActivityEvent) => void;
-    readonly now: () => number;
-    readonly alert?: (run: AgentRun, alert: RunStuck, signal: AbortSignal) => Promise<void>;
-  }) {}
+  constructor(
+    private readonly deps: {
+      readonly read: (run: AgentRun, signal: AbortSignal) => Promise<ActivityReadout>;
+      readonly publish: (event: ActivityEvent) => void;
+      readonly now: () => number;
+      readonly alert?: (run: AgentRun, alert: RunStuck, signal: AbortSignal) => Promise<void>;
+    },
+  ) {}
 
   track(run: AgentRun): void {
     this.prune();
@@ -73,18 +69,23 @@ export class RunActivityPoller {
     if (this.runs.size >= MAX_TRACKED_RUNS) this.finish(this.runs.keys().next().value);
     this.ended.delete(run.id);
     this.runs.set(run.id, {
-      run, controller: new AbortController(), expiresAt: this.deps.now() + ACTIVITY_TTL_MS,
+      run,
+      controller: new AbortController(),
+      expiresAt: this.deps.now() + ACTIVITY_TTL_MS,
       emittedAt: Number.NEGATIVE_INFINITY,
-      detector: new StuckDetector(), alerted: new Set(),
+      detector: new StuckDetector(),
+      alerted: new Set(),
     });
   }
 
-  get active(): boolean { return this.runs.size > 0; }
+  get active(): boolean {
+    return this.runs.size > 0;
+  }
 
   snapshots(): ActivityEvent[] {
-    return [...this.runs.values()].flatMap(({ run, activity }) => activity
-      ? [{ type: "agent_run.activity", runId: run.id, taskId: run.taskId, activity }]
-      : []);
+    return [...this.runs.values()].flatMap(({ run, activity }) =>
+      activity ? [{ type: "agent_run.activity", runId: run.id, taskId: run.taskId, activity }] : [],
+    );
   }
 
   async poll(): Promise<void> {
@@ -112,7 +113,12 @@ export class RunActivityPoller {
       if (this.runs.get(entry.run.id) !== entry) return;
       if (now - entry.emittedAt < ACTIVITY_POLL_INTERVAL_MS) return;
       entry.emittedAt = now;
-      this.deps.publish({ type: "agent_run.activity", runId: entry.run.id, taskId: entry.run.taskId, activity: entry.activity });
+      this.deps.publish({
+        type: "agent_run.activity",
+        runId: entry.run.id,
+        taskId: entry.run.taskId,
+        activity: entry.activity,
+      });
     } catch (error) {
       if (!entry.controller.signal.aborted) console.warn("T3 activity polling failed", { runId: entry.run.id, error });
     }

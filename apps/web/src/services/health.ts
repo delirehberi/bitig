@@ -42,10 +42,7 @@ function isRawHealthPayload(value: unknown): value is RawHealthPayload {
   );
 }
 
-export async function fetchHealth(
-  signal: AbortSignal,
-  fetchImpl: typeof fetch = fetch,
-): Promise<HealthPayload> {
+export async function fetchHealth(signal: AbortSignal, fetchImpl: typeof fetch = fetch): Promise<HealthPayload> {
   const combined = AbortSignal.any([signal, AbortSignal.timeout(HEALTH_TIMEOUT_MS)]);
 
   let response: Response;

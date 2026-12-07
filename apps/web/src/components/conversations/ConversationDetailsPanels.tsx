@@ -11,7 +11,12 @@ export interface ConversationDetailsPanelsProps {
 }
 
 /** The conversation details as the desktop side rail and as the phone's bottom sheet (#BIT-272). */
-export function ConversationDetailsPanels({ details, isRailOpen, isSheetOpen, onCloseSheet }: ConversationDetailsPanelsProps) {
+export function ConversationDetailsPanels({
+  details,
+  isRailOpen,
+  isSheetOpen,
+  onCloseSheet,
+}: ConversationDetailsPanelsProps) {
   return (
     <>
       {isRailOpen && (

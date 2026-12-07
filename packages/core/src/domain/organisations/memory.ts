@@ -1,9 +1,24 @@
-import type { OrganisationStore, Organisation, Membership, CreateOrganisationInput, UserOrganisationMembership, UpdateOrganisationInput, OrganisationRole } from "./model";
+import type {
+  OrganisationStore,
+  Organisation,
+  Membership,
+  CreateOrganisationInput,
+  UserOrganisationMembership,
+  UpdateOrganisationInput,
+  OrganisationRole,
+} from "./model";
 import type { RuntimeDeps } from "../../runtime/ids";
 import { defaultRuntimeDeps, toTimestamp } from "../../runtime/ids";
 import { parseOrThrow, NotFoundError } from "../errors";
 import { IdSchema } from "../schemas";
-import { buildOrganisation, MembershipSchema, cloneOrganisation, applyOrganisationPatch, cloneMembership, OrganisationRoleSchema } from "./model";
+import {
+  buildOrganisation,
+  MembershipSchema,
+  cloneOrganisation,
+  applyOrganisationPatch,
+  cloneMembership,
+  OrganisationRoleSchema,
+} from "./model";
 import { z } from "zod";
 
 export class InMemoryOrganisationStore implements OrganisationStore {
@@ -164,11 +179,7 @@ export class InMemoryOrganisationStore implements OrganisationStore {
           (m) => m.orgId === validOrgId && m.role === "owner",
         ).length;
         if (ownerCount <= 1) {
-          parseOrThrow(
-            z.never(),
-            validRole,
-            "updateMemberRole: organisation must have at least one owner",
-          );
+          parseOrThrow(z.never(), validRole, "updateMemberRole: organisation must have at least one owner");
         }
       }
       const next: Membership = { ...existing, role: validRole };
@@ -189,11 +200,7 @@ export class InMemoryOrganisationStore implements OrganisationStore {
           (m) => m.orgId === validOrgId && m.role === "owner",
         ).length;
         if (ownerCount <= 1) {
-          parseOrThrow(
-            z.never(),
-            validUserId,
-            "removeMember: organisation must have at least one owner",
-          );
+          parseOrThrow(z.never(), validUserId, "removeMember: organisation must have at least one owner");
         }
       }
       this.#memberships.delete(key);

@@ -35,16 +35,18 @@ function registerCommentAddCommand(comment: Command, getStorage: () => Promise<S
           authorType: options.agent === true ? "agent" : "human",
           author: options.author,
         });
-        const output = formatOutput(added, () => added.id, () => `Added comment ${added.id} to ${taskRef}`, options);
+        const output = formatOutput(
+          added,
+          () => added.id,
+          () => `Added comment ${added.id} to ${taskRef}`,
+          options,
+        );
         console.log(output);
       },
     );
 }
 
-export function registerTaskCommentCommands(
-  tasks: Command,
-  getStorage: () => Promise<StorageProvider>,
-): void {
+export function registerTaskCommentCommands(tasks: Command, getStorage: () => Promise<StorageProvider>): void {
   // comment: notes on a task, oldest first. Agents keep context here; people answer questions here.
   const comment = tasks.command("comment").description("Comment on a task");
 

@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { encryptT3Token } from "../src/t3/crypto";
-import { parseWorkQueuePromptWithFallback, resolveWorkQueueRouterState, WORK_QUEUE_PROMPT_MAX_CHARS } from "../src/work-queue/parse-fallback";
+import {
+  parseWorkQueuePromptWithFallback,
+  resolveWorkQueueRouterState,
+  WORK_QUEUE_PROMPT_MAX_CHARS,
+} from "../src/work-queue/parse-fallback";
 import {
   ENCRYPTION_KEY,
   API_TOKEN,
@@ -55,7 +59,13 @@ describe("parseWorkQueuePromptWithFallback", () => {
     const fetchFn = vi.fn<typeof fetch>(
       (_input, init) =>
         new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () => { reject(new Error("aborted")); }, { once: true });
+          init?.signal?.addEventListener(
+            "abort",
+            () => {
+              reject(new Error("aborted"));
+            },
+            { once: true },
+          );
         }),
     );
 
@@ -77,7 +87,13 @@ describe("parseWorkQueuePromptWithFallback", () => {
     const fetchFn = vi.fn<typeof fetch>(
       (_input, init) =>
         new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () => { reject(new Error("aborted")); }, { once: true });
+          init?.signal?.addEventListener(
+            "abort",
+            () => {
+              reject(new Error("aborted"));
+            },
+            { once: true },
+          );
           controller.abort();
         }),
     );

@@ -65,9 +65,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     // 2. The iframe loads the embed form with the host page URL passed through pageUrl.
     const hostPageUrl = "https://app.acme.test/settings";
     const frameRes = await app.fetch(
-      new Request(
-        `${BASE_URL}/f/${form.publicId}?embed=1&pageUrl=${encodeURIComponent(hostPageUrl)}`,
-      ),
+      new Request(`${BASE_URL}/f/${form.publicId}?embed=1&pageUrl=${encodeURIComponent(hostPageUrl)}`),
       env,
     );
     expect(frameRes.status).toBe(200);

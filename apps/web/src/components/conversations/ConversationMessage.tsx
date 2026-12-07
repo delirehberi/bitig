@@ -3,7 +3,13 @@ import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { Markdown } from "../Markdown";
 
 /** One message of a conversation. */
-export function ConversationMessage({ message, link }: { readonly message: T3ThreadMessage; readonly link: string | undefined }) {
+export function ConversationMessage({
+  message,
+  link,
+}: {
+  readonly message: T3ThreadMessage;
+  readonly link: string | undefined;
+}) {
   const isUser = message.role === "user";
   return (
     <li

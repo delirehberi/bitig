@@ -58,8 +58,8 @@ function WorkingNowAlerts({ error, hostErrors, onRetry }: WorkingNowAlertsProps)
           className="rounded-md border border-danger/40 bg-danger-soft p-3 text-sm text-danger"
         >
           <span>
-            A T3 host could not be read: {hostError.message}. Its sessions below are the last known state and are
-            marked stale.
+            A T3 host could not be read: {hostError.message}. Its sessions below are the last known state and are marked
+            stale.
           </span>
         </div>
       ))}
@@ -86,7 +86,11 @@ function useQueuedTaskRunner() {
     }
   }
 
-  return { busyTaskId, actionErrors, onRunAction: (id: string, action: (taskId: string) => Promise<void>) => void runQueuedAction(id, action) };
+  return {
+    busyTaskId,
+    actionErrors,
+    onRunAction: (id: string, action: (taskId: string) => Promise<void>) => void runQueuedAction(id, action),
+  };
 }
 
 /** Every T3 thread an agent is working on, across projects. */

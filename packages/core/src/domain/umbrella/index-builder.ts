@@ -36,10 +36,7 @@ function runLookups(input: BuildUmbrellaIndexInput): UmbrellaRunLookups {
 }
 
 /** Containment from persisted same-project `parentId` links only. */
-function explicitChildren(
-  tasks: readonly Task[],
-  taskById: ReadonlyMap<string, Task>,
-): Map<string, Task[]> {
+function explicitChildren(tasks: readonly Task[], taskById: ReadonlyMap<string, Task>): Map<string, Task[]> {
   const grouped = new Map<string, Task[]>();
   for (const task of tasks) {
     if (!task.parentId || task.parentId === task.id) continue;
@@ -75,8 +72,7 @@ function inferredChildren(input: BuildUmbrellaIndexInput): Map<string, Task[]> {
 export function buildUmbrellaIndex(input: BuildUmbrellaIndexInput): UmbrellaIndex {
   const mode = input.mode ?? DEFAULT_HIERARCHY_MODE;
   const lookups = runLookups(input);
-  const grouped =
-    mode === "explicit" ? explicitChildren(input.tasks, lookups.taskById) : inferredChildren(input);
+  const grouped = mode === "explicit" ? explicitChildren(input.tasks, lookups.taskById) : inferredChildren(input);
 
   const childrenByParent = new Map<string, readonly Task[]>();
   const progressByParent = new Map<string, UmbrellaProgressSummary>();

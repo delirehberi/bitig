@@ -66,13 +66,8 @@ export function formatActivityAction(entry: TaskActivityEntry): string {
   }
 }
 
-export function getTaskSpentMs(
-  task: Task,
-  timing: ReturnType<typeof getTaskTiming>,
-): number | undefined {
-  return task.startedAt !== undefined || task.completedAt !== undefined
-    ? timing.spentMs
-    : undefined;
+export function getTaskSpentMs(task: Task, timing: ReturnType<typeof getTaskTiming>): number | undefined {
+  return task.startedAt !== undefined || task.completedAt !== undefined ? timing.spentMs : undefined;
 }
 
 export function hasUnfinishedDependencies(dependencies: DependencyLinks | undefined): boolean {
@@ -127,8 +122,5 @@ export function computeHasCandidateChildren(input: CandidateChildrenInput): bool
   const activeRun = resolveActiveRunForChildren(input.task.id, input.t3Context, input.agentRun);
   if (isRunWaitingOnChild(activeRun)) return true;
   const mode = input.hierarchyMode ?? DEFAULT_HIERARCHY_MODE;
-  return (
-    mode === "legacy" &&
-    hasLegacyCandidateChildren(input.task, input.dependencies, input.links)
-  );
+  return mode === "legacy" && hasLegacyCandidateChildren(input.task, input.dependencies, input.links);
 }

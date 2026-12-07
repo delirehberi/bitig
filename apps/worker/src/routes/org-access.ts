@@ -22,10 +22,7 @@ export async function resolveOrgForMember(db: D1Database, idOrSlug: string, user
 }
 
 function isBearerOrHeaderScoped(c: Context<AppEnv>): boolean {
-  return (
-    Boolean(c.req.header("Authorization")?.startsWith("Bearer ")) ||
-    Boolean(c.req.header("X-Bitig-Org")?.trim())
-  );
+  return Boolean(c.req.header("Authorization")?.startsWith("Bearer ")) || Boolean(c.req.header("X-Bitig-Org")?.trim());
 }
 
 /**

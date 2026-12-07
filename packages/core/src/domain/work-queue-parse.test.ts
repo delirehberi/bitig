@@ -59,9 +59,7 @@ describe("parseWorkQueuePrompt: ranges", () => {
     "BIT-92 until 102",
   ])("expands %j to 92..102", (text) => {
     const result = parseWorkQueuePrompt(text, PROJECTS);
-    expect(result.items.map((item) => item.number)).toEqual([
-      92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102,
-    ]);
+    expect(result.items.map((item) => item.number)).toEqual([92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102]);
     expect(result.items.every((item) => item.key === "BIT")).toBe(true);
     expect(result.items[0]?.raw).toBe(text);
     expect(result.warnings).toEqual([]);

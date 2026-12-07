@@ -3,7 +3,15 @@ import type { Project, Task } from "@bitig/core";
 import { findTaskByRef, taskRef } from "./task-ref";
 
 const NOW = "2026-10-21T12:00:00.000Z";
-const project: Project = { id: "p1", name: "Bitig", key: "BIT", description: "", kind: "hobby", createdAt: NOW, updatedAt: NOW };
+const project: Project = {
+  id: "p1",
+  name: "Bitig",
+  key: "BIT",
+  description: "",
+  kind: "hobby",
+  createdAt: NOW,
+  updatedAt: NOW,
+};
 const keyless: Project = { ...project, id: "p2", name: "Old" };
 delete (keyless as { key?: string }).key;
 const task: Task = {

@@ -1,6 +1,10 @@
 import type { WorkQueue, WorkQueueEntry } from "@bitig/core";
 import { UNKNOWN_RESET_MS } from "../../failover/continue";
-import { ProvidersUnavailableError, ignoreMissingT3Table, recordLaunchProviderLimitIfNeeded } from "../../t3/provider-availability";
+import {
+  ProvidersUnavailableError,
+  ignoreMissingT3Table,
+  recordLaunchProviderLimitIfNeeded,
+} from "../../t3/provider-availability";
 import { launchTaskInT3 } from "../../t3/service";
 import { classifyLaunchError, formatAllProvidersAtLimit } from "../provider-wait";
 import { now, WorkQueueHeldError, type WorkQueueDispatchDeps } from "./context";
@@ -94,8 +98,10 @@ export async function launchQueueEntry(deps: WorkQueueDispatchDeps, attempt: Lau
   try {
     if (entry.state === "waiting") entry = await updateEntry(deps, entry, "ready");
     const result = await launchTaskInT3(deps.t3, {
-      taskRef: targetId, workspaceStrategy: "worktree", actor: queue.createdBy,
-      ...(entry.umbrellaTaskId ? {} : entry.resolvedSelection ?? {}),
+      taskRef: targetId,
+      workspaceStrategy: "worktree",
+      actor: queue.createdBy,
+      ...(entry.umbrellaTaskId ? {} : (entry.resolvedSelection ?? {})),
     });
     if (entry.umbrellaTaskId) startedUmbrellas.add(targetId);
     else if (result.run.state !== "queued") await runningEntry(deps, entry);

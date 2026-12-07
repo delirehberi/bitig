@@ -5,11 +5,7 @@ export interface OrderChange {
   readonly order: number;
 }
 
-function findMidpointBetween(
-  prev: number,
-  next: number,
-  reserved: ReadonlySet<number>,
-): number | undefined {
+function findMidpointBetween(prev: number, next: number, reserved: ReadonlySet<number>): number | undefined {
   const firstMid = (prev + next) / 2;
   if (!(firstMid > prev && firstMid < next)) return undefined;
   if (!reserved.has(firstMid)) return firstMid;
@@ -74,12 +70,7 @@ function trySingleOrderSlot(
   return undefined;
 }
 
-function renumberColumn(
-  rest: readonly Task[],
-  at: number,
-  task: Task,
-  reserved: ReadonlySet<number>,
-): OrderChange[] {
+function renumberColumn(rest: readonly Task[], at: number, task: Task, reserved: ReadonlySet<number>): OrderChange[] {
   const final = [...rest.slice(0, at), task, ...rest.slice(at)];
   let nextOrder = 0;
   return final.flatMap((t) => {

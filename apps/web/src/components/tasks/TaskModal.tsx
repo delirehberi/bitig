@@ -1,15 +1,8 @@
 import { useRef } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import {
-  TaskDetailTextFields,
-  TaskProjectAndTitleFields,
-  TaskScheduleFields,
-} from "./task-modal/TaskModalFields";
+import { TaskDetailTextFields, TaskProjectAndTitleFields, TaskScheduleFields } from "./task-modal/TaskModalFields";
 import { TaskModalHeader } from "./task-modal/TaskModalHeader";
-import {
-  TaskModalFooter,
-  TaskRelationsAndAttachments,
-} from "./task-modal/TaskModalRelationsSection";
+import { TaskModalFooter, TaskRelationsAndAttachments } from "./task-modal/TaskModalRelationsSection";
 import type { TaskModalProps } from "./task-modal/types";
 import { useTaskModalForm } from "./task-modal/useTaskModalForm";
 
@@ -29,16 +22,8 @@ function TaskModalFormBody({ modal, form, isEditing }: TaskModalFormBodyProps) {
         onProjectChange={form.handleProjectChange}
         onChange={form.updateField}
       />
-      <TaskScheduleFields
-        values={form.values}
-        disabled={form.isSubmitting}
-        onChange={form.updateField}
-      />
-      <TaskDetailTextFields
-        values={form.values}
-        disabled={form.isSubmitting}
-        onChange={form.updateField}
-      />
+      <TaskScheduleFields values={form.values} disabled={form.isSubmitting} onChange={form.updateField} />
+      <TaskDetailTextFields values={form.values} disabled={form.isSubmitting} onChange={form.updateField} />
       <TaskRelationsAndAttachments
         values={form.values}
         task={modal.task}

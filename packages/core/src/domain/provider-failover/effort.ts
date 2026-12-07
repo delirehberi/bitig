@@ -6,7 +6,12 @@ import type { RuntimeModel } from "../agent-runtime";
  * Claude, `reasoningEffort` on Codex, `thinking_level` on Antigravity (`thinkingEffort` is an older
  * spelling Bitig already accepts). Failover keeps one effort value across all of them.
  */
-export const EFFORT_OPTION_ALIASES: readonly string[] = ["effort", "reasoningEffort", "thinking_level", "thinkingEffort"];
+export const EFFORT_OPTION_ALIASES: readonly string[] = [
+  "effort",
+  "reasoningEffort",
+  "thinking_level",
+  "thinkingEffort",
+];
 
 function isEffortOptionId(id: string): boolean {
   return EFFORT_OPTION_ALIASES.includes(id);
@@ -32,9 +37,7 @@ export function carryEffortOption(
   const model = catalog.find(
     (entry) => entry.providerInstanceId === target.providerInstanceId && entry.model === target.model,
   );
-  const supported = model?.options?.find(
-    (option) => isEffortOptionId(option.id) && option.values.includes(effort),
-  );
+  const supported = model?.options?.find((option) => isEffortOptionId(option.id) && option.values.includes(effort));
   if (!supported) return target;
   const kept = (target.options ?? []).filter((option) => !isEffortOptionId(option.id));
   return { ...target, options: [...kept, { id: supported.id, value: effort }] };

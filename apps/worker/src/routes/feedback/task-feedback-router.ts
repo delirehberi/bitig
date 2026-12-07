@@ -10,11 +10,7 @@ import {
   reviewedByOption,
 } from "./context";
 import { formatTaskFeedbackEntryResponse } from "./format";
-import {
-  markTaskFeedbackSpam,
-  mergeTaskFeedback,
-  rejectTaskFeedback,
-} from "./task-feedback-actions";
+import { markTaskFeedbackSpam, mergeTaskFeedback, rejectTaskFeedback } from "./task-feedback-actions";
 import { MergeTaskFeedbackInputSchema, jsonBody } from "./validation";
 
 /**
@@ -22,10 +18,7 @@ import { MergeTaskFeedbackInputSchema, jsonBody } from "./validation";
  * approves the task (`pendingApproval: null`). Silently no-ops when the task has no
  * feedback entry or when a custom test storage factory without D1 tables is active.
  */
-export async function markTaskFeedbackApproved(
-  c: Context<AppEnv>,
-  taskId: string,
-): Promise<void> {
+export async function markTaskFeedbackApproved(c: Context<AppEnv>, taskId: string): Promise<void> {
   if (c.get("customStorageFactory")) {
     return;
   }

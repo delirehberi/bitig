@@ -44,7 +44,13 @@ const TASKS: Task[] = [
 describe("FeedbackMergeDialog", () => {
   it("lists only open, non-feedback tasks from the feedback's own project", () => {
     render(
-      <FeedbackMergeDialog source={SOURCE} tasks={TASKS} projects={[ALPHA, ZETA]} onClose={vi.fn()} onConfirm={vi.fn()} />,
+      <FeedbackMergeDialog
+        source={SOURCE}
+        tasks={TASKS}
+        projects={[ALPHA, ZETA]}
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
     );
 
     expect(screen.getByRole("button", { name: /Speed up login/ })).toBeInTheDocument();
@@ -57,7 +63,13 @@ describe("FeedbackMergeDialog", () => {
   it("filters candidates by title", async () => {
     const user = userEvent.setup();
     render(
-      <FeedbackMergeDialog source={SOURCE} tasks={TASKS} projects={[ALPHA, ZETA]} onClose={vi.fn()} onConfirm={vi.fn()} />,
+      <FeedbackMergeDialog
+        source={SOURCE}
+        tasks={TASKS}
+        projects={[ALPHA, ZETA]}
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
     );
 
     await user.type(screen.getByRole("searchbox"), "nothing matches");
@@ -69,7 +81,13 @@ describe("FeedbackMergeDialog", () => {
     const onConfirm = vi.fn(() => Promise.resolve());
     const onClose = vi.fn();
     render(
-      <FeedbackMergeDialog source={SOURCE} tasks={TASKS} projects={[ALPHA, ZETA]} onClose={onClose} onConfirm={onConfirm} />,
+      <FeedbackMergeDialog
+        source={SOURCE}
+        tasks={TASKS}
+        projects={[ALPHA, ZETA]}
+        onClose={onClose}
+        onConfirm={onConfirm}
+      />,
     );
 
     await user.click(screen.getByRole("button", { name: /Speed up login/ }));
@@ -85,7 +103,13 @@ describe("FeedbackMergeDialog", () => {
     const onClose = vi.fn();
     const onConfirm = vi.fn(() => Promise.reject(new Error("Target task was deleted")));
     render(
-      <FeedbackMergeDialog source={SOURCE} tasks={TASKS} projects={[ALPHA, ZETA]} onClose={onClose} onConfirm={onConfirm} />,
+      <FeedbackMergeDialog
+        source={SOURCE}
+        tasks={TASKS}
+        projects={[ALPHA, ZETA]}
+        onClose={onClose}
+        onConfirm={onConfirm}
+      />,
     );
 
     await user.click(screen.getByRole("button", { name: /Speed up login/ }));

@@ -28,9 +28,7 @@ function renderModal(project: Project | null) {
 
 describe("project resources", () => {
   it("links each resource from the card in a new tab", () => {
-    render(
-      <ProjectCard project={PROJECT} tasks={[]} onEdit={vi.fn()} onDelete={vi.fn()} onSelect={vi.fn()} />,
-    );
+    render(<ProjectCard project={PROJECT} tasks={[]} onEdit={vi.fn()} onDelete={vi.fn()} onSelect={vi.fn()} />);
 
     const link = screen.getByRole("link", { name: "GitHub" });
     expect(link).toHaveAttribute("href", "https://github.com/acme/bitig");

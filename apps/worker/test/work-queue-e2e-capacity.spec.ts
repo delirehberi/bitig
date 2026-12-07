@@ -48,8 +48,14 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
 
     // Both host slots (cap = 2) are now occupied by BIT-3 (umbrella) and WOR-1 (single-task lane).
     expect(host.launches).toHaveLength(2);
-    const umbrellaLaunch = required(host.launches.find((launch) => launch.projectId === "t3-bit"), "umbrellaLaunch");
-    const worLaunch = required(host.launches.find((launch) => launch.projectId === "t3-wor"), "worLaunch");
+    const umbrellaLaunch = required(
+      host.launches.find((launch) => launch.projectId === "t3-bit"),
+      "umbrellaLaunch",
+    );
+    const worLaunch = required(
+      host.launches.find((launch) => launch.projectId === "t3-wor"),
+      "worLaunch",
+    );
     const umbrellaRun = await runFor(bitUmbrella.taskId);
 
     await reportGit({ taskId: "BIT-3", runId: umbrellaRun.id, threadId: umbrellaLaunch.threadId, shaDigit: "a" });
@@ -72,7 +78,13 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
 
     const worRun = await runFor(wor1.id);
     const worPrUrl = "https://github.com/acme/workouse/pull/19";
-    await reportGit({ taskId: "WOR-1", runId: worRun.id, threadId: worLaunch.threadId, shaDigit: "b", extra: { pullRequestUrls: [worPrUrl] } });
+    await reportGit({
+      taskId: "WOR-1",
+      runId: worRun.id,
+      threadId: worLaunch.threadId,
+      shaDigit: "b",
+      extra: { pullRequestUrls: [worPrUrl] },
+    });
     expect((await callMcp("complete_task", { id: "WOR-1" })).isError).toBeUndefined();
     host.finishThread(worLaunch.threadId);
     expect((await request("/api/t3/runs")).status).toBe(200);
@@ -83,14 +95,22 @@ describe("Work queue end-to-end: prompt to lane pull requests (#BIT-207)", () =>
       { code: "BIT-2", state: "waiting" },
       { code: "WOR-1", state: "done" },
     ]);
-    expect(required(openQueue.entries[0], "first entry").waitingReason).toContain("Lane paused: Merge conflict in worker routes");
+    expect(required(openQueue.entries[0], "first entry").waitingReason).toContain(
+      "Lane paused: Merge conflict in worker routes",
+    );
     expect((await runFor(wor1.id)).pullRequestUrls).toEqual([worPrUrl]);
 
     // Stop the paused umbrella run and skip unstarted BIT-1 and BIT-2: they detach from BIT-3 and the queue closes as `done`.
     host.finishThread(umbrellaLaunch.threadId);
     expect((await request("/api/t3/runs")).status).toBe(200);
-    const bit1Entry = required(openQueue.entries.find((entry) => entry.taskCode === "BIT-1"), "bit1Entry");
-    const bit2Entry = required(openQueue.entries.find((entry) => entry.taskCode === "BIT-2"), "bit2Entry");
+    const bit1Entry = required(
+      openQueue.entries.find((entry) => entry.taskCode === "BIT-1"),
+      "bit1Entry",
+    );
+    const bit2Entry = required(
+      openQueue.entries.find((entry) => entry.taskCode === "BIT-2"),
+      "bit2Entry",
+    );
     expect((await postJson(`/api/work-queue-items/${bit1Entry.id}/skip`)).status).toBe(200);
     expect((await postJson(`/api/work-queue-items/${bit2Entry.id}/skip`)).status).toBe(200);
 

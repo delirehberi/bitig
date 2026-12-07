@@ -73,10 +73,22 @@ function ResourceRowActions(props: ResourceRowActionsProps) {
   const { name, isFirst, isLast, disabled, onMoveUp, onMoveDown, onRemove } = props;
   return (
     <>
-      <button type="button" aria-label={`Move up: ${name}`} disabled={disabled || isFirst} onClick={onMoveUp} className={BUTTON_CLASS}>
+      <button
+        type="button"
+        aria-label={`Move up: ${name}`}
+        disabled={disabled || isFirst}
+        onClick={onMoveUp}
+        className={BUTTON_CLASS}
+      >
         <ArrowUp size={ICON_SIZE} aria-hidden="true" />
       </button>
-      <button type="button" aria-label={`Move down: ${name}`} disabled={disabled || isLast} onClick={onMoveDown} className={BUTTON_CLASS}>
+      <button
+        type="button"
+        aria-label={`Move down: ${name}`}
+        disabled={disabled || isLast}
+        onClick={onMoveDown}
+        className={BUTTON_CLASS}
+      >
         <ArrowDown size={ICON_SIZE} aria-hidden="true" />
       </button>
       <button

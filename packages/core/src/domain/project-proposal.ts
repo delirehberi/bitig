@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { DescriptionSchema, ProjectKeySchema, ProjectKindSchema, ProjectNameSchema, TaskPrioritySchema, TaskTitleSchema } from "./schema-base";
+import {
+  DescriptionSchema,
+  ProjectKeySchema,
+  ProjectKindSchema,
+  ProjectNameSchema,
+  TaskPrioritySchema,
+  TaskTitleSchema,
+} from "./schema-base";
 
 /** Most first tasks one project proposal carries (#BIT-277). */
 export const PROJECT_PROPOSAL_TASKS_MAX = 20;

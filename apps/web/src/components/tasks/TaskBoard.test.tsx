@@ -33,7 +33,10 @@ describe("TaskBoard — Backlog drops", () => {
 
   it("reorders within Backlog without changing approval or status", () => {
     const onMove = vi.fn();
-    renderBoard(onMove, [{ ...FIRST, pendingApproval: true }, { ...SECOND, pendingApproval: true }]);
+    renderBoard(onMove, [
+      { ...FIRST, pendingApproval: true },
+      { ...SECOND, pendingApproval: true },
+    ]);
     const card = screen.getByText(FIRST.title).closest("[data-task-id]");
     if (!card) throw new Error("backlog card not found");
     const backlog = screen.getByTestId("column-backlog");

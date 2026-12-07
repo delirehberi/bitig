@@ -24,9 +24,24 @@ describe("NotificationTracker per-task notification levels (#BIT-290)", () => {
     { label: "plan_set", detail: { kind: "plan_set", steps: ["Design", "Build"] } },
     { label: "plan_changed", detail: { kind: "plan_changed", steps: ["Design", "Build", "Verify"] } },
     { label: "step_done", detail: { kind: "step_done", index: 1, total: 3, text: "Design" } },
-    { label: "checks_passed", detail: { kind: "checks_result", command: "make test", status: "passed", summary: "10 passed" } },
-    { label: "checks_failed", detail: { kind: "checks_result", command: "make lint", status: "failed", summary: "1 error" } },
-    { label: "checkpoint", detail: { kind: "checkpoint", checkpointId: CHECKPOINT_ID, stepIndex: 1, status: "IN_PROGRESS", summary: "Halfway" } },
+    {
+      label: "checks_passed",
+      detail: { kind: "checks_result", command: "make test", status: "passed", summary: "10 passed" },
+    },
+    {
+      label: "checks_failed",
+      detail: { kind: "checks_result", command: "make lint", status: "failed", summary: "1 error" },
+    },
+    {
+      label: "checkpoint",
+      detail: {
+        kind: "checkpoint",
+        checkpointId: CHECKPOINT_ID,
+        stepIndex: 1,
+        status: "IN_PROGRESS",
+        summary: "Halfway",
+      },
+    },
     { label: "steered", detail: { kind: "steered", requestId: REQ_ID, actor: "Emre", text: "Keep it small" } },
     { label: "pause_requested", detail: { kind: "pause_requested", requestId: REQ_ID, actor: "Emre" } },
     { label: "resumed", detail: { kind: "resumed", requestId: REQ_ID, actor: "Emre" } },
@@ -93,13 +108,22 @@ describe("NotificationTracker per-task notification levels (#BIT-290)", () => {
 
     const doneTask = { ...task, status: "done" as const, needsHuman: "Help" };
     expect(tracker.handleEvent({ type: "task.updated", task: doneTask }, silentLabels)).toEqual([]);
-    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "failed") }, silentLabels)).toEqual([]);
-    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "waiting_for_approval") }, silentLabels)).toEqual([]);
+    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "failed") }, silentLabels)).toEqual(
+      [],
+    );
+    expect(
+      tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "waiting_for_approval") }, silentLabels),
+    ).toEqual([]);
 
     // Switching to milestones later does not replay already-observed events.
     const milestonesLabels = labelsWithLevel("milestones");
     expect(tracker.handleEvent({ type: "task.updated", task: doneTask }, milestonesLabels)).toEqual([]);
-    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "waiting_for_approval") }, milestonesLabels)).toEqual([]);
+    expect(
+      tracker.handleEvent(
+        { type: "agent_run.updated", run: notifyRun(task, "waiting_for_approval") },
+        milestonesLabels,
+      ),
+    ).toEqual([]);
   });
 
   it("blocked_only sends exactly blocked, question, stuck, and failed events", () => {
@@ -114,10 +138,18 @@ describe("NotificationTracker per-task notification levels (#BIT-290)", () => {
     const tracker = new NotificationTracker();
     const task = notifyTask(1);
     const blockedOnly = labelsWithLevel("blocked_only");
-    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "finished") }, blockedOnly)).toEqual([]);
-    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "stopped") }, blockedOnly)).toEqual([]);
-    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "waiting_for_approval") }, blockedOnly)).toHaveLength(1);
-    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "failed") }, blockedOnly)).toHaveLength(1);
+    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "finished") }, blockedOnly)).toEqual(
+      [],
+    );
+    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "stopped") }, blockedOnly)).toEqual(
+      [],
+    );
+    expect(
+      tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "waiting_for_approval") }, blockedOnly),
+    ).toHaveLength(1);
+    expect(
+      tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "failed") }, blockedOnly),
+    ).toHaveLength(1);
 
     // Child batch finished is also suppressed under blocked_only.
     const child = notifyTask(2);
@@ -125,7 +157,10 @@ describe("NotificationTracker per-task notification levels (#BIT-290)", () => {
     tracker.observeRunChildren([{ parentTaskId: task.id, childTaskId: child.id, state: "running", startedAt }]);
     expect(
       tracker.handleEvent(
-        { type: "agent_run_child.updated", child: { parentTaskId: task.id, childTaskId: child.id, state: "done", startedAt } },
+        {
+          type: "agent_run_child.updated",
+          child: { parentTaskId: task.id, childTaskId: child.id, state: "done", startedAt },
+        },
         blockedOnly,
       ),
     ).toEqual([]);
@@ -144,10 +179,15 @@ describe("NotificationTracker per-task notification levels (#BIT-290)", () => {
     expect(tracker.handleEvent({ type: "run_milestone.saved", milestone: step }, milestonesLabels)).toEqual([]);
 
     // agent_run.updated (failed) followed by run_milestone.saved (run_summary failed) notifies once.
-    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "failed") }, milestonesLabels)).toHaveLength(1);
+    expect(
+      tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "failed") }, milestonesLabels),
+    ).toHaveLength(1);
     expect(
       tracker.handleEvent(
-        { type: "run_milestone.saved", milestone: notifyMilestone(task, { kind: "run_summary", state: "failed", elapsedMs: 500 }, 2) },
+        {
+          type: "run_milestone.saved",
+          milestone: notifyMilestone(task, { kind: "run_summary", state: "failed", elapsedMs: 500 }, 2),
+        },
         milestonesLabels,
       ),
     ).toEqual([]);

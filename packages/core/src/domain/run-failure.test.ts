@@ -6,7 +6,9 @@ const AFTERNOON_UTC = new Date("2026-12-03T13:00:00.000Z");
 
 describe("classifyRunStop: usage limits", () => {
   it("classifies the Claude limit message without a reset time", () => {
-    expect(classifyRunStop("Usage limit reached: Claude API rate limit reached. Try again later.", "claude", MORNING_UTC)).toEqual({
+    expect(
+      classifyRunStop("Usage limit reached: Claude API rate limit reached. Try again later.", "claude", MORNING_UTC),
+    ).toEqual({
       class: "usage_limit",
       message: "Claude has hit its usage limit.",
       resetAt: undefined,
@@ -61,7 +63,11 @@ describe("classifyRunStop: usage limits", () => {
 describe("classifyRunStop: credit and sign-in", () => {
   it("classifies an exhausted Claude API balance as credit with no reset", () => {
     const result = classifyRunStop("Credit balance is too low to access the Anthropic API.", "claude", MORNING_UTC);
-    expect(result).toEqual({ class: "credit", message: "Claude has no credit left for this account.", resetAt: undefined });
+    expect(result).toEqual({
+      class: "credit",
+      message: "Claude has no credit left for this account.",
+      resetAt: undefined,
+    });
   });
 
   it("classifies an OpenAI quota error as credit, not a usage limit", () => {
@@ -157,11 +163,7 @@ describe("classifyRunStop: provider NOT_FOUND (BIT-336)", () => {
 
 describe("classifyRunStop: context and agent errors", () => {
   it("classifies an oversized prompt as context_limit", () => {
-    const result = classifyRunStop(
-      "Error: prompt is too long: 201340 tokens > 200000 maximum",
-      "claude",
-      MORNING_UTC,
-    );
+    const result = classifyRunStop("Error: prompt is too long: 201340 tokens > 200000 maximum", "claude", MORNING_UTC);
     expect(result).toEqual({
       class: "context_limit",
       message: "The run exceeded the Claude context window.",

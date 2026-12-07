@@ -17,10 +17,11 @@ describe("host folder registration (BIT-148)", () => {
     ({ mockState, request, connectT3Host } = await createT3TestContext());
   });
 
-  const { createProject, registerFolder, unregisterFolder, checkFolder, projectToolCalls, memberAuthHeader } = createHostFolderHelpers(
-    (path, init) => request(path, init),
-    () => mockState,
-  );
+  const { createProject, registerFolder, unregisterFolder, checkFolder, projectToolCalls, memberAuthHeader } =
+    createHostFolderHelpers(
+      (path, init) => request(path, init),
+      () => mockState,
+    );
 
   beforeEach(() => {
     mockState.remoteProjects = [];
@@ -136,7 +137,8 @@ describe("host folder registration (BIT-148)", () => {
       t3_project_create: JSON.stringify({
         _tag: "OrchestratorMcpFailure",
         code: "capability_denied",
-        message: "Changing projects or environment settings needs a live full-access/default calling thread or a full-access client.",
+        message:
+          "Changing projects or environment settings needs a live full-access/default calling thread or a full-access client.",
       }),
     };
 

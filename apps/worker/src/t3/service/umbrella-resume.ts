@@ -8,17 +8,8 @@ import {
   type T3SubagentBatchHandbackChildItem,
   type Task,
 } from "@bitig/core";
-import {
-  buildBatchChildHandbackItem,
-  ensureParentChildRows,
-  selectCurrentBatchChildren,
-} from "./child-batch";
-import {
-  type AgentRunChildEndState,
-  claimChildEnd,
-  endedChildState,
-  FINISHED_TASK_STATUSES,
-} from "./child-state";
+import { buildBatchChildHandbackItem, ensureParentChildRows, selectCurrentBatchChildren } from "./child-batch";
+import { type AgentRunChildEndState, claimChildEnd, endedChildState, FINISHED_TASK_STATUSES } from "./child-state";
 import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
 import { connectT3Host } from "./connection";
 import { currentTime, publishRun, publishRunChild, requireRecordedHostId, type T3ServiceDeps } from "./deps";
@@ -53,7 +44,11 @@ async function endTargetChild(
 }
 
 /** Ends running siblings whose tasks finished or whose sessions ended concurrently. */
-async function endFinishedSiblings(deps: T3ServiceDeps, siblings: readonly AgentRunChild[], now: number): Promise<void> {
+async function endFinishedSiblings(
+  deps: T3ServiceDeps,
+  siblings: readonly AgentRunChild[],
+  now: number,
+): Promise<void> {
   for (const sibling of siblings) {
     if (sibling.state !== "running") continue;
     const [task, run] = await Promise.all([
@@ -160,7 +155,11 @@ async function endBatchChildren(
   const runEnded = endState === "failed" || endState === "stopped";
   if (runEnded && run && isActiveAgentRunState(run.state)) return false;
   await endTargetChild(deps, targetRow, { state: endState, run, now });
-  await endFinishedSiblings(deps, children.filter((child) => child !== targetRow), now);
+  await endFinishedSiblings(
+    deps,
+    children.filter((child) => child !== targetRow),
+    now,
+  );
   return true;
 }
 

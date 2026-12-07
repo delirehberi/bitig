@@ -16,7 +16,9 @@ const SERVER = {
     { key: "cheap", label: "Cheap", description: "Small edits", order: 0 },
     { key: "strong", label: "Strong", description: "Hard problems", order: 1 },
   ],
-  models: [{ levelKey: "strong", hostId: null, selection: { providerInstanceId: "prov-claude", model: "claude-opus" } }],
+  models: [
+    { levelKey: "strong", hostId: null, selection: { providerInstanceId: "prov-claude", model: "claude-opus" } },
+  ],
 };
 
 function rowAt(rows: readonly HTMLElement[], index: number): HTMLElement {

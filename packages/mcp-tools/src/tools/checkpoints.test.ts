@@ -31,15 +31,25 @@ describe("MCP checkpoint tools", () => {
     it("saves by ticket code with a compact confirmation and resumes from the latest step", async () => {
       const task = await seed();
       const saved = await call("save_checkpoint", {
-        taskId: "BIT-1", stepIndex: 0, status: "COMPLETED", stateSnapshot: snapshot("Schema done"),
+        taskId: "BIT-1",
+        stepIndex: 0,
+        status: "COMPLETED",
+        stateSnapshot: snapshot("Schema done"),
       });
       expect(saved.isError).toBe(false);
       expect(saved.data).toEqual({
-        success: true, taskId: "BIT-1", checkpointId: expect.any(String) as string, stepIndex: 0, status: "COMPLETED",
+        success: true,
+        taskId: "BIT-1",
+        checkpointId: expect.any(String) as string,
+        stepIndex: 0,
+        status: "COMPLETED",
       });
       expect(JSON.stringify(saved.data)).not.toContain("Schema done");
       await call("save_checkpoint", {
-        taskId: "BIT-1", stepIndex: 1, status: "IN_PROGRESS", stateSnapshot: snapshot("Routes half done"),
+        taskId: "BIT-1",
+        stepIndex: 1,
+        status: "IN_PROGRESS",
+        stateSnapshot: snapshot("Routes half done"),
       });
 
       const resumed = (await call("resume_from_checkpoint", { taskId: "BIT-1" })).data as {
@@ -62,7 +72,9 @@ describe("MCP checkpoint tools", () => {
       const args = { taskId: "BIT-1", stepIndex: 2, status: "IN_PROGRESS" };
       await call("save_checkpoint", { ...args, stateSnapshot: snapshot("first") });
       await call("save_checkpoint", { ...args, status: "FAILED", stateSnapshot: snapshot("second") });
-      expect(await storage.getCheckpoints(task.id)).toMatchObject([{ status: "FAILED", stateSnapshot: { summary: "second" } }]);
+      expect(await storage.getCheckpoints(task.id)).toMatchObject([
+        { status: "FAILED", stateSnapshot: { summary: "second" } },
+      ]);
     });
 
     it("rejects unknown fields, oversize snapshots, bad steps and unknown tasks", async () => {
@@ -86,7 +98,11 @@ describe("MCP checkpoint tools", () => {
     it("never changes approval, blocking or needs-human state, and reports the live gates on resume", async () => {
       const project = await storage.createProject({ name: "Bitig", key: "BIT" });
       const blocker = await storage.saveTask({ projectId: project.id, title: "Blocker" });
-      const secondBlocker = await storage.saveTask({ projectId: project.id, title: "Second blocker", status: "in_progress" });
+      const secondBlocker = await storage.saveTask({
+        projectId: project.id,
+        title: "Second blocker",
+        status: "in_progress",
+      });
       const gated = await storage.saveTask({
         projectId: project.id,
         title: "Gated",
@@ -96,7 +112,10 @@ describe("MCP checkpoint tools", () => {
       });
       const before = await storage.getTask(gated.id);
       await call("save_checkpoint", {
-        taskId: "BIT-3", stepIndex: 0, status: "WAITING_HUMAN_APPROVAL", stateSnapshot: snapshot("Waiting"),
+        taskId: "BIT-3",
+        stepIndex: 0,
+        status: "WAITING_HUMAN_APPROVAL",
+        stateSnapshot: snapshot("Waiting"),
       });
       expect(await storage.getTask(gated.id)).toEqual(before);
 
@@ -123,7 +142,9 @@ describe("MCP checkpoint tools", () => {
 
       // Transition first prerequisite: todo -> in_progress -> done -> archived while second remains in_progress
       await call("update_task", { id: "BIT-1", status: "in_progress" });
-      expect(((await call("resume_from_checkpoint", { taskId: "BIT-3" })).data as ResumeGates).gates.dependencies).toEqual([
+      expect(
+        ((await call("resume_from_checkpoint", { taskId: "BIT-3" })).data as ResumeGates).gates.dependencies,
+      ).toEqual([
         { id: blocker.id, status: "in_progress", blocked: true },
         { id: secondBlocker.id, status: "in_progress", blocked: true },
       ]);

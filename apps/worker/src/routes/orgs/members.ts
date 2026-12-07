@@ -59,11 +59,7 @@ membersRouter.patch(
 membersRouter.delete(
   "/:id/members/:userId",
   withUser<"/:id/members/:userId">(async (c, user) => {
-    const { orgStore, org, membership } = await resolveOrgForMember(
-      c.env.DB,
-      c.req.param("id"),
-      user.id,
-    );
+    const { orgStore, org, membership } = await resolveOrgForMember(c.env.DB, c.req.param("id"), user.id);
     const targetUserId = c.req.param("userId");
     const isSelf = targetUserId === user.id;
     if (!isSelf && !hasMinimumOrgRole(membership.role, "owner")) {

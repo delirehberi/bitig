@@ -1,11 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  DEFAULT_ORGANISATION_ID,
-  RunMilestoneListSchema,
-  defaultIdGenerator,
-  type RunMilestone,
-} from "@bitig/core";
+import { DEFAULT_ORGANISATION_ID, RunMilestoneListSchema, defaultIdGenerator, type RunMilestone } from "@bitig/core";
 import { D1Storage, T3D1Store } from "@bitig/storage-d1";
 import { createApp } from "../src/index";
 import { encryptT3Token } from "../src/t3/crypto";
@@ -40,12 +35,21 @@ async function setup() {
     now,
   });
   const project = await storage.createProject({ name: `Milestones ${defaultIdGenerator()}` });
-  await store.upsertProjectMapping({ projectId: project.id, hostId, t3ProjectId: "t3-project", t3ProjectTitle: "Bitig" });
+  await store.upsertProjectMapping({
+    projectId: project.id,
+    hostId,
+    t3ProjectId: "t3-project",
+    t3ProjectTitle: "Bitig",
+  });
   const task = await storage.saveTask({ projectId: project.id, title: "Record milestones" });
 
   const request = (path: string, init: RequestInit = {}) =>
     Promise.resolve(
-      app.request(`${BASE_URL}${path}`, { ...init, headers: { Authorization: TEST_AUTH_HEADER, "Content-Type": "application/json" } }, env),
+      app.request(
+        `${BASE_URL}${path}`,
+        { ...init, headers: { Authorization: TEST_AUTH_HEADER, "Content-Type": "application/json" } },
+        env,
+      ),
     );
 
   async function tool(name: string, args: Record<string, unknown>): Promise<string> {
@@ -53,7 +57,11 @@ async function setup() {
       `${BASE_URL}/mcp`,
       {
         method: "POST",
-        headers: { Authorization: TEST_MCP_AUTH_HEADER, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+        headers: {
+          Authorization: TEST_MCP_AUTH_HEADER,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
       },
       env,
@@ -114,7 +122,12 @@ describe("run milestones (BIT-285)", () => {
         taskId: task,
         stepIndex: index,
         status: "IN_PROGRESS",
-        stateSnapshot: { summary: `After step ${String(index + 1)}`, modifiedArtifacts: [], decisionsMade: [], nextStepInstructions: "Go on" },
+        stateSnapshot: {
+          summary: `After step ${String(index + 1)}`,
+          modifiedArtifacts: [],
+          decisionsMade: [],
+          nextStepInstructions: "Go on",
+        },
       });
     }
     await fixture.tool("report_checks", { task, command: "make check", status: "failed", summary: "2 failed" });
@@ -127,13 +140,33 @@ describe("run milestones (BIT-285)", () => {
     await fixture.endRun();
 
     const saved = await fixture.milestones();
-    expect(kinds(saved)).toEqual(["checkpoint", "checks_result", "plan_set", "run_summary", "step_done", "step_done", "step_done", "step_done"]);
-    expect(saved.every((milestone) => milestone.runId === fixture.run.id && milestone.runModel === MODEL.model)).toBe(true);
+    expect(kinds(saved)).toEqual([
+      "checkpoint",
+      "checks_result",
+      "plan_set",
+      "run_summary",
+      "step_done",
+      "step_done",
+      "step_done",
+      "step_done",
+    ]);
+    expect(saved.every((milestone) => milestone.runId === fixture.run.id && milestone.runModel === MODEL.model)).toBe(
+      true,
+    );
     const details = saved.map((milestone) => milestone.detail);
-    expect(details).toContainEqual({ kind: "checks_result", command: "make check", status: "passed", summary: "640 passed" });
+    expect(details).toContainEqual({
+      kind: "checks_result",
+      command: "make check",
+      status: "passed",
+      summary: "640 passed",
+    });
     expect(details).toContainEqual(expect.objectContaining({ kind: "checkpoint", summary: "After step 4" }));
     expect(details).toContainEqual(
-      expect.objectContaining({ kind: "run_summary", state: "failed", diffStat: { filesChanged: 4, insertions: 120, deletions: 30 } }),
+      expect.objectContaining({
+        kind: "run_summary",
+        state: "failed",
+        diffStat: { filesChanged: 4, insertions: 120, deletions: 30 },
+      }),
     );
 
     // The run has ended: later edits of the task are not part of it.

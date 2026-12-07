@@ -80,11 +80,7 @@ describe("MCP actor attribution", () => {
   it("resolves actor precedence across headers, clientInfo, fallback, and user-agent", () => {
     const freshServer = new McpServer({ name: "bitig", version: "1.0.0" });
     expect(
-      resolveMcpActor(
-        server,
-        { requestInfo: { headers: { "x-bitig-agent": "antigravity" } } },
-        "fallback-agent",
-      ),
+      resolveMcpActor(server, { requestInfo: { headers: { "x-bitig-agent": "antigravity" } } }, "fallback-agent"),
     ).toBe("antigravity");
     expect(resolveMcpActor(server, undefined, "fallback-agent")).toBe("client-test");
     expect(resolveMcpActor(freshServer, undefined, () => "claude-code")).toBe("claude-code");

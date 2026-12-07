@@ -29,11 +29,16 @@ export function T3SectionBody({ props, state, derived, actions, locationHref }: 
         projectNotificationLevel={props.project?.runNotificationLevel}
         isBusy={state.isBusy}
         onNotificationLevelChange={props.onNotificationLevelChange}
-        onRefresh={() => { void state.refreshRunStatus(); }}
+        onRefresh={() => {
+          void state.refreshRunStatus();
+        }}
       />
 
       {state.error && (
-        <div role="alert" className="flex items-center gap-1.5 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-1.5 text-xs text-danger">
+        <div
+          role="alert"
+          className="flex items-center gap-1.5 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-1.5 text-xs text-danger"
+        >
           <AlertTriangle size={13} aria-hidden="true" />
           <span>{state.error}</span>
         </div>
@@ -79,30 +84,44 @@ interface T3ExistingRunBranchProps {
 
 function T3ExistingRunBranch({ task, run, state, derived, actions, locationHref }: T3ExistingRunBranchProps) {
   return (
-          <T3ExistingRunView
-            task={task}
-            run={run}
-            locationHref={locationHref}
-            isBusy={state.isBusy}
-            isDone={derived.isDone}
-            stopReason={state.stopReason}
-            resumeNotice={state.resumeNotice}
-            continueOptions={state.continueOptions}
-            selectedContinueKey={state.selectedContinueKey}
-            waitingChild={derived.waitingChild}
-            pendingRequestId={state.pendingRequestId}
-            pendingQuestions={state.pendingQuestions}
-            answers={state.answers}
-            nextLevelUp={derived.runProfile?.nextLevelUp}
-            onSelectContinueKey={state.setSelectedContinueKey}
-            onDispatch={() => { void actions.handleDispatchRun(); }}
-            onStop={() => { void actions.handleStopRun(); }}
-            onResumeNow={() => { void actions.handleResumeNow(); }}
-            onContinueOn={(opt) => { void actions.handleContinueOn(opt); }}
-            onRetryNextLevel={(key) => { void actions.handleRetryNextLevel(key); }}
-            onAnswerChange={(id, val) => { state.setAnswers((prev) => ({ ...prev, [id]: val })); }}
-            onSubmitAnswers={(e) => { void actions.handleRespondQuestions(e); }}
-          />
+    <T3ExistingRunView
+      task={task}
+      run={run}
+      locationHref={locationHref}
+      isBusy={state.isBusy}
+      isDone={derived.isDone}
+      stopReason={state.stopReason}
+      resumeNotice={state.resumeNotice}
+      continueOptions={state.continueOptions}
+      selectedContinueKey={state.selectedContinueKey}
+      waitingChild={derived.waitingChild}
+      pendingRequestId={state.pendingRequestId}
+      pendingQuestions={state.pendingQuestions}
+      answers={state.answers}
+      nextLevelUp={derived.runProfile?.nextLevelUp}
+      onSelectContinueKey={state.setSelectedContinueKey}
+      onDispatch={() => {
+        void actions.handleDispatchRun();
+      }}
+      onStop={() => {
+        void actions.handleStopRun();
+      }}
+      onResumeNow={() => {
+        void actions.handleResumeNow();
+      }}
+      onContinueOn={(opt) => {
+        void actions.handleContinueOn(opt);
+      }}
+      onRetryNextLevel={(key) => {
+        void actions.handleRetryNextLevel(key);
+      }}
+      onAnswerChange={(id, val) => {
+        state.setAnswers((prev) => ({ ...prev, [id]: val }));
+      }}
+      onSubmitAnswers={(e) => {
+        void actions.handleRespondQuestions(e);
+      }}
+    />
   );
 }
 
@@ -121,21 +140,23 @@ function T3LaunchBranch({ state, derived, actions }: T3LaunchBranchProps) {
     derived.visibleRootBusyRun === null;
 
   return (
-          <T3LaunchForm
-            gateReason={derived.gateReason}
-            showSettingsLink={derived.showSettingsLink}
-            useWorktree={state.useWorktree}
-            selectedRuntimeMode={state.selectedRuntimeMode}
-            selectedModelKey={state.selectedModelKey}
-            capabilities={derived.capabilities}
-            runProfile={derived.runProfile}
-            levels={derived.levels}
-            visibleRootBusyRun={derived.visibleRootBusyRun}
-            canStart={canStart}
-            onWorktreeChange={state.setUseWorktree}
-            onRuntimeModeChange={state.setSelectedRuntimeMode}
-            onSelectModelKey={state.setSelectedModelKey}
-            onStart={() => { void actions.handleStartInT3(); }}
-          />
+    <T3LaunchForm
+      gateReason={derived.gateReason}
+      showSettingsLink={derived.showSettingsLink}
+      useWorktree={state.useWorktree}
+      selectedRuntimeMode={state.selectedRuntimeMode}
+      selectedModelKey={state.selectedModelKey}
+      capabilities={derived.capabilities}
+      runProfile={derived.runProfile}
+      levels={derived.levels}
+      visibleRootBusyRun={derived.visibleRootBusyRun}
+      canStart={canStart}
+      onWorktreeChange={state.setUseWorktree}
+      onRuntimeModeChange={state.setSelectedRuntimeMode}
+      onSelectModelKey={state.setSelectedModelKey}
+      onStart={() => {
+        void actions.handleStartInT3();
+      }}
+    />
   );
 }

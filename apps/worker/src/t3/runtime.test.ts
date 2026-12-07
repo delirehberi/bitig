@@ -6,7 +6,11 @@ import { T3AgentRuntime, type T3RuntimeClient } from "./runtime";
 const HOST_ID = "build-host";
 const THREAD_ID = "thread-1";
 const RUN = { hostId: HOST_ID, sessionId: THREAD_ID };
-const SELECTION = { providerInstanceId: "codex", model: "gpt-test", options: [{ id: "reasoningEffort", value: "high" }] };
+const SELECTION = {
+  providerInstanceId: "codex",
+  model: "gpt-test",
+  options: [{ id: "reasoningEffort", value: "high" }],
+};
 
 function readout(overrides: Partial<T3LiveThreadReadout>): T3LiveThreadReadout {
   return { pendingRequestIds: [], pendingQuestions: [], ...overrides };
@@ -17,7 +21,9 @@ function setup(live: T3LiveThreadReadout = readout({})) {
     listModelCapabilities: vi.fn<T3RuntimeClient["listModelCapabilities"]>().mockResolvedValue([]),
     launchThread: vi.fn<T3RuntimeClient["launchThread"]>().mockResolvedValue({ threadId: THREAD_ID }),
     readThreadLiveStatus: vi.fn<T3RuntimeClient["readThreadLiveStatus"]>().mockResolvedValue(live),
-    readThreadMessages: vi.fn<T3RuntimeClient["readThreadMessages"]>().mockResolvedValue({ messages: [], recentRuns: [], nextPosition: null, hasMore: false }),
+    readThreadMessages: vi
+      .fn<T3RuntimeClient["readThreadMessages"]>()
+      .mockResolvedValue({ messages: [], recentRuns: [], nextPosition: null, hasMore: false }),
     configureThreadModel: vi.fn<T3RuntimeClient["configureThreadModel"]>().mockResolvedValue(),
     sendThreadMessage: vi.fn<T3RuntimeClient["sendThreadMessage"]>().mockResolvedValue(),
   };
@@ -86,16 +92,25 @@ describe("T3AgentRuntime (#BIT-292)", () => {
 
   it("preserves existing checkout binding and approval scope when launching", async () => {
     const { runtime, client } = setup();
-    const input = { projectId: "project-1", title: "Continue", prompt: "Checkpoint", clientRequestId: "relaunch-1",
-      workspaceStrategy: "worktree" as const, worktreePath: "/worktrees/BIT-1", branch: "bitig/BIT-1",
-      runtimeMode: "approval-required" as const };
+    const input = {
+      projectId: "project-1",
+      title: "Continue",
+      prompt: "Checkpoint",
+      clientRequestId: "relaunch-1",
+      workspaceStrategy: "worktree" as const,
+      worktreePath: "/worktrees/BIT-1",
+      branch: "bitig/BIT-1",
+      runtimeMode: "approval-required" as const,
+    };
     await runtime.launch({ ...input, selection: SELECTION });
     expect(client.launchThread).toHaveBeenCalledWith({ ...input, ...SELECTION });
   });
 
   it("normalizes explicit capability refusals but preserves uncertain transport errors", async () => {
     const { runtime, client } = setup(readout({ thread: { status: "failed" } }));
-    client.configureThreadModel.mockRejectedValueOnce(new T3McpError("tool_error", "Delegated thread", { t3Code: "capability_denied" }));
+    client.configureThreadModel.mockRejectedValueOnce(
+      new T3McpError("tool_error", "Delegated thread", { t3Code: "capability_denied" }),
+    );
     await expect(runtime.switchModel(RUN, SELECTION)).rejects.toBeInstanceOf(ModelSwitchRefusedError);
     const error = new T3McpError("connection_error", "Connection lost");
     client.configureThreadModel.mockRejectedValueOnce(error);
@@ -105,11 +120,20 @@ describe("T3AgentRuntime (#BIT-292)", () => {
   it("reads the latest messages across pages and preserves live git metadata", async () => {
     const gitMetadata = { branch: "bitig/BIT-1", worktreePath: "/worktrees/BIT-1", dirty: true };
     const { runtime, client } = setup(readout({ gitMetadata }));
-    const messages = Array.from({ length: 8 }, (_, position) => ({ position, role: "assistant" as const, text: `message-${String(position)}`, truncated: false }));
-    client.readThreadMessages.mockResolvedValueOnce({ messages: messages.slice(0, 4), recentRuns: [], nextPosition: 3, hasMore: true })
+    const messages = Array.from({ length: 8 }, (_, position) => ({
+      position,
+      role: "assistant" as const,
+      text: `message-${String(position)}`,
+      truncated: false,
+    }));
+    client.readThreadMessages
+      .mockResolvedValueOnce({ messages: messages.slice(0, 4), recentRuns: [], nextPosition: 3, hasMore: true })
       .mockResolvedValueOnce({ messages: messages.slice(4), recentRuns: [], nextPosition: 7, hasMore: false });
     await expect(runtime.readContinuationContext(RUN)).resolves.toEqual({ gitMetadata, messages: messages.slice(2) });
-    expect(client.readThreadMessages).toHaveBeenLastCalledWith(THREAD_ID, expect.objectContaining({ afterPosition: 3 }));
+    expect(client.readThreadMessages).toHaveBeenLastCalledWith(
+      THREAD_ID,
+      expect.objectContaining({ afterPosition: 3 }),
+    );
   });
 
   it("refuses incomplete history when pagination cannot advance", async () => {

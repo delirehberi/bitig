@@ -9,7 +9,10 @@ export interface T3GitBadgesProps {
   readonly className?: string | undefined;
 }
 
-function BranchAndShaBadges({ branch, headSha }: {
+function BranchAndShaBadges({
+  branch,
+  headSha,
+}: {
   readonly branch: string | null | undefined;
   readonly headSha: string | null | undefined;
 }) {
@@ -46,16 +49,8 @@ function DiffStatBadge({ diffStat }: { readonly diffStat: NonNullable<AgentRun["
   );
 }
 
-export function T3GitBadges({
-  branch,
-  headSha,
-  diffStat,
-  pullRequestUrls,
-  className = "",
-}: T3GitBadgesProps) {
-  const safePrUrls = [...new Set(pullRequestUrls ?? [])].filter(
-    (url) => T3PullRequestUrlSchema.safeParse(url).success,
-  );
+export function T3GitBadges({ branch, headSha, diffStat, pullRequestUrls, className = "" }: T3GitBadgesProps) {
+  const safePrUrls = [...new Set(pullRequestUrls ?? [])].filter((url) => T3PullRequestUrlSchema.safeParse(url).success);
   if (!branch && !headSha && !diffStat && safePrUrls.length === 0) return null;
 
   return (

@@ -1,12 +1,7 @@
 import type { FeedbackForm } from "@bitig/core";
 import type { Context } from "hono";
 import type { AppEnv } from "../../index";
-import {
-  GENERIC_FEEDBACK_SUBMISSION_ERROR,
-  HTTP_BAD_REQUEST,
-  HTTP_NOT_FOUND,
-  HTTP_OK,
-} from "./constants";
+import { GENERIC_FEEDBACK_SUBMISSION_ERROR, HTTP_BAD_REQUEST, HTTP_NOT_FOUND, HTTP_OK } from "./constants";
 import { signFeedbackTimestamp } from "./crypto";
 import type { FeedbackFormValues } from "./html-form-fields";
 import { renderPublicFeedbackPage } from "./html-form-page";

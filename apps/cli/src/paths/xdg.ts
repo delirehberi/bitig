@@ -32,4 +32,3 @@ export function resolveXdgPaths(opts: XdgEnvironment): XdgPaths {
     runtimeDir,
   };
 }
-

@@ -65,9 +65,9 @@ describe("session cookie", () => {
     ).toBe(401);
     const valid = cookiePair(await submitLogin(await signedLoginEvent()));
     expect((await request(AUTHENTICATED_PATH, { cookie: `${valid}x` })).status).toBe(401);
-    expect((await request(AUTHENTICATED_PATH, { cookie: await signedCookie("nonexistent-session-token") })).status).toBe(
-      401,
-    );
+    expect(
+      (await request(AUTHENTICATED_PATH, { cookie: await signedCookie("nonexistent-session-token") })).status,
+    ).toBe(401);
   });
 });
 

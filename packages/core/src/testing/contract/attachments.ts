@@ -101,9 +101,9 @@ export function registerAttachmentsContract(ctx: ContractContext): void {
       await expect(
         ctx.storage.addAttachment({ taskId: task.id, name: "sub/path.md", data: "x" }),
       ).rejects.toBeInstanceOf(ValidationError);
-      await expect(
-        ctx.storage.addAttachment({ taskId: task.id, name: "empty.txt", data: "" }),
-      ).rejects.toBeInstanceOf(ValidationError);
+      await expect(ctx.storage.addAttachment({ taskId: task.id, name: "empty.txt", data: "" })).rejects.toBeInstanceOf(
+        ValidationError,
+      );
       await expect(
         ctx.storage.addAttachment({
           taskId: task.id,

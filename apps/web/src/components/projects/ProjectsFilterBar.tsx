@@ -1,10 +1,6 @@
 import { Archive, ArrowLeft, Hand, Plus, RefreshCw, X } from "lucide-react";
 import { PROJECT_KINDS, type ProjectKind } from "@bitig/core";
-import type {
-  ProjectFilterState,
-  ProjectT3Filter,
-  ProjectTaskFilter,
-} from "./projects-view-model";
+import type { ProjectFilterState, ProjectT3Filter, ProjectTaskFilter } from "./projects-view-model";
 import type { HostFolderNotice } from "./useProjectsT3Hosts";
 
 const ICON_SIZE = 16;
@@ -24,12 +20,7 @@ interface ProjectsViewHeaderProps {
   readonly onNewProject: () => void;
 }
 
-function HeaderActions({
-  isArchivedView,
-  archivedCount,
-  onSetArchivedView,
-  onNewProject,
-}: ProjectsViewHeaderProps) {
+function HeaderActions({ isArchivedView, archivedCount, onSetArchivedView, onNewProject }: ProjectsViewHeaderProps) {
   if (isArchivedView) {
     return (
       <button

@@ -4,12 +4,7 @@ import { isActiveAgentRunState } from "@bitig/core";
 import type { AgentRun, RunLevel, T3ContinueModelOption, T3PendingQuestion, Task } from "@bitig/core";
 import { RunLogDrawer } from "../run-log/RunLogDrawer";
 import { TaskRunProviderHistory } from "../TaskRunProviderHistory";
-import {
-  PendingQuestionsForm,
-  RunUsageRow,
-  T3GitMetadataRow,
-  WaitingSubagentBanner,
-} from "./T3ActiveRunDetails";
+import { PendingQuestionsForm, RunUsageRow, T3GitMetadataRow, WaitingSubagentBanner } from "./T3ActiveRunDetails";
 import type { WaitingChildDetails } from "./t3-section-helpers";
 import { T3FailoverAndStopBanners } from "./T3FailoverBanners";
 
@@ -86,7 +81,9 @@ function RunLogTrigger({ task }: { readonly task: Task }) {
     <>
       <button
         type="button"
-        onClick={() => { setRunLogOpen(true); }}
+        onClick={() => {
+          setRunLogOpen(true);
+        }}
         aria-haspopup="dialog"
         aria-expanded={runLogOpen}
         className="self-start rounded-md border border-rule bg-paper px-2.5 py-1 text-2xs font-medium text-ink-2 transition-colors hover:text-ink"
@@ -94,13 +91,24 @@ function RunLogTrigger({ task }: { readonly task: Task }) {
         Run log
       </button>
       {runLogOpen && (
-        <RunLogDrawer taskId={task.id} checklist={task.checklist} onClose={() => { setRunLogOpen(false); }} />
+        <RunLogDrawer
+          taskId={task.id}
+          checklist={task.checklist}
+          onClose={() => {
+            setRunLogOpen(false);
+          }}
+        />
       )}
     </>
   );
 }
 
-function NextLevelRetryRow({ nextLevelUp, isBusy, isDone, onRetry }: {
+function NextLevelRetryRow({
+  nextLevelUp,
+  isBusy,
+  isDone,
+  onRetry,
+}: {
   readonly nextLevelUp: RunLevel;
   readonly isBusy: boolean;
   readonly isDone: boolean;
@@ -110,7 +118,9 @@ function NextLevelRetryRow({ nextLevelUp, isBusy, isDone, onRetry }: {
     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
       <button
         type="button"
-        onClick={() => { onRetry(nextLevelUp.key); }}
+        onClick={() => {
+          onRetry(nextLevelUp.key);
+        }}
         disabled={isBusy || isDone}
         className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-paper px-2.5 py-1 text-2xs font-semibold text-accent-ink hover:bg-accent-soft disabled:opacity-50"
       >
@@ -127,7 +137,9 @@ function QueuedRunNotice() {
       data-testid="t3-thread-queued"
       className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/30 bg-accent-soft px-2.5 py-2 text-xs text-accent-ink"
     >
-      <span>Queued in D1 while the T3 host is offline or unreachable. It will dispatch once when the host reconnects.</span>
+      <span>
+        Queued in D1 while the T3 host is offline or unreachable. It will dispatch once when the host reconnects.
+      </span>
     </div>
   );
 }

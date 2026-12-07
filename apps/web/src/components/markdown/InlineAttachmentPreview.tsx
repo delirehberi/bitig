@@ -44,7 +44,9 @@ function LoadedAttachmentPreview({ content, label }: { readonly content: Attachm
         <span className="font-mono text-2xs text-ink-3">({formatByteSize(content.size)})</span>
         <button
           type="button"
-          onClick={() => { downloadAttachmentContent(content); }}
+          onClick={() => {
+            downloadAttachmentContent(content);
+          }}
           aria-label={`Download ${content.name}`}
           title={`Download ${content.name}`}
           className="ml-auto inline-flex items-center gap-1 text-ink-3 transition-colors hover:text-ink"

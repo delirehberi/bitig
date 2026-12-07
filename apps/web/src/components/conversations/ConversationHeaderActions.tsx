@@ -72,7 +72,9 @@ function DistillButtons({
     <>
       <button
         type="button"
-        onClick={() => { onDistill(false); }}
+        onClick={() => {
+          onDistill(false);
+        }}
         disabled={isUpdating}
         className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-1 text-2xs text-ink-2 hover:bg-paper-3 disabled:opacity-50"
       >
@@ -81,7 +83,9 @@ function DistillButtons({
       </button>
       <button
         type="button"
-        onClick={() => { onDistill(true); }}
+        onClick={() => {
+          onDistill(true);
+        }}
         disabled={isUpdating}
         className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-1 text-2xs text-ink-2 hover:bg-paper-3 disabled:opacity-50"
       >
@@ -107,12 +111,16 @@ function PinAndArchiveButtons({
       {!isArchived && (
         <button
           type="button"
-          onClick={() => { void management.update({ pinned: !isPinned }, "Could not update conversation pin."); }}
+          onClick={() => {
+            void management.update({ pinned: !isPinned }, "Could not update conversation pin.");
+          }}
           aria-pressed={isPinned}
           aria-label={isPinned ? "Unpin conversation" : "Pin conversation"}
           disabled={management.isUpdating}
           className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-2xs transition-colors disabled:opacity-50 ${
-            isPinned ? "border-accent bg-accent-soft text-accent-ink" : "border-rule bg-paper text-ink-2 hover:bg-paper-3"
+            isPinned
+              ? "border-accent bg-accent-soft text-accent-ink"
+              : "border-rule bg-paper text-ink-2 hover:bg-paper-3"
           }`}
         >
           <Pin size={ICON_SIZE} aria-hidden="true" />
@@ -121,12 +129,18 @@ function PinAndArchiveButtons({
       )}
       <button
         type="button"
-        onClick={() => { void management.update({ archived: !isArchived }, "Could not archive conversation."); }}
+        onClick={() => {
+          void management.update({ archived: !isArchived }, "Could not archive conversation.");
+        }}
         aria-label={isArchived ? "Unarchive conversation" : "Archive conversation"}
         disabled={management.isUpdating}
         className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-1 text-2xs text-ink-2 hover:bg-paper-3 disabled:opacity-50"
       >
-        {isArchived ? <ArchiveRestore size={ICON_SIZE} aria-hidden="true" /> : <Archive size={ICON_SIZE} aria-hidden="true" />}
+        {isArchived ? (
+          <ArchiveRestore size={ICON_SIZE} aria-hidden="true" />
+        ) : (
+          <Archive size={ICON_SIZE} aria-hidden="true" />
+        )}
         {isArchived ? "Unarchive" : "Archive"}
       </button>
     </>
@@ -160,7 +174,11 @@ function DetailsToggleButtons({
         aria-label={isRailOpen ? "Hide details panel" : "Show details panel"}
         className="hidden items-center gap-1 rounded-md border border-rule bg-paper px-2 py-1 text-2xs text-ink-2 hover:bg-paper-3 md:inline-flex"
       >
-        {isRailOpen ? <PanelRightClose size={ICON_SIZE} aria-hidden="true" /> : <PanelRightOpen size={ICON_SIZE} aria-hidden="true" />}
+        {isRailOpen ? (
+          <PanelRightClose size={ICON_SIZE} aria-hidden="true" />
+        ) : (
+          <PanelRightOpen size={ICON_SIZE} aria-hidden="true" />
+        )}
         {isRailOpen ? "Hide details" : "Details"}
       </button>
     </>

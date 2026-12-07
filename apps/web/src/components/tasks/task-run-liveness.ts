@@ -1,4 +1,12 @@
-import { DEFAULT_RUN_IDLE_MS, isRunIdle, runPauseLabel, type AgentRun, type AgentRunState, type T3ProjectActiveSession, type TaskStatus } from "@bitig/core";
+import {
+  DEFAULT_RUN_IDLE_MS,
+  isRunIdle,
+  runPauseLabel,
+  type AgentRun,
+  type AgentRunState,
+  type T3ProjectActiveSession,
+  type TaskStatus,
+} from "@bitig/core";
 import { cleanT3Link } from "../projects/activeSessions";
 import { describeRunFailover } from "./run-failover-labels";
 
@@ -11,11 +19,7 @@ import { describeRunFailover } from "./run-failover-labels";
 export const POSSIBLY_STUCK_AFTER_MS = DEFAULT_RUN_IDLE_MS;
 
 /** Run states whose agent is busy, so the task timeline shows the animated activity row. */
-const BUSY_RUN_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>([
-  "queued",
-  "working",
-  "waiting_subagent",
-]);
+const BUSY_RUN_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>(["queued", "working", "waiting_subagent"]);
 
 /**
  * Run states where the agent's turn ended while its task is still in progress, so a person has
@@ -24,11 +28,7 @@ const BUSY_RUN_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>([
  */
 export type EndedAgentRunState = "finished" | "failed" | "stopped";
 
-const ENDED_RUN_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>([
-  "finished",
-  "failed",
-  "stopped",
-]);
+const ENDED_RUN_STATES: ReadonlySet<AgentRunState> = new Set<AgentRunState>(["finished", "failed", "stopped"]);
 
 export type TaskRunBadgeKind =
   | "working"
@@ -163,11 +163,7 @@ export function runLastActivityAt({
  * counts: `waiting_subagent` waits on a child by design, and `queued` is waiting to be dispatched.
  * Without a usable activity time the run is not flagged, because its age is unknown.
  */
-export function isPossiblyStuck(
-  state: AgentRunState,
-  lastActivityAt: string | undefined,
-  now: Date,
-): boolean {
+export function isPossiblyStuck(state: AgentRunState, lastActivityAt: string | undefined, now: Date): boolean {
   return isRunIdle(state, lastActivityAt, now.getTime());
 }
 

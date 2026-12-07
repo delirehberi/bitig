@@ -1,5 +1,11 @@
 /** Attachment metadata and payload files; call every function under the lock. */
-import { StorageError, stripAttachmentData, throwIfAborted, type Attachment, type AttachmentContent } from "@bitig/core";
+import {
+  StorageError,
+  stripAttachmentData,
+  throwIfAborted,
+  type Attachment,
+  type AttachmentContent,
+} from "@bitig/core";
 import type { MarkdownContext, Signal } from "../context";
 import { decodeAttachmentMeta, encodeAttachmentMeta } from "../format/codec";
 import {

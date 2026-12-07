@@ -4,14 +4,23 @@ import { taskPageHref } from "../../routing/router";
 import { reviewStatusLabel } from "./conversation-tasks";
 
 /** The details rail's "Tasks from this conversation" list (#BIT-275). */
-export function ConversationTaskList({ tasks, projects }: { readonly tasks: readonly Task[]; readonly projects: readonly Project[] }) {
+export function ConversationTaskList({
+  tasks,
+  projects,
+}: {
+  readonly tasks: readonly Task[];
+  readonly projects: readonly Project[];
+}) {
   if (tasks.length === 0) {
     return <p className="m-0 text-xs text-ink-3">The agent has not drafted any tasks here yet.</p>;
   }
   return (
     <ul aria-label="Tasks from this conversation" className="m-0 flex list-none flex-col gap-2 p-0 text-xs">
       {tasks.map((task) => {
-        const code = taskCode(task, projects.find((project) => project.id === task.projectId));
+        const code = taskCode(
+          task,
+          projects.find((project) => project.id === task.projectId),
+        );
         return (
           <li key={task.id} className="flex min-w-0 flex-col gap-0.5">
             <Link

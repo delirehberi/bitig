@@ -1,4 +1,11 @@
-import { taskCode, type Project, type ProjectT3Thread, type T3ThreadMessage, type Task, type TaskStatus } from "@bitig/core";
+import {
+  taskCode,
+  type Project,
+  type ProjectT3Thread,
+  type T3ThreadMessage,
+  type Task,
+  type TaskStatus,
+} from "@bitig/core";
 import type { ReviewTask } from "../task-review/types";
 
 const APPROVED_STATUS_LABELS: Readonly<Record<TaskStatus, string>> = {
@@ -39,7 +46,10 @@ export function placeTasksByTurn(messages: readonly T3ThreadMessage[], tasks: re
   for (const task of tasks) {
     const created = Date.parse(task.createdAt);
     // Clock skew between Bitig and the T3 host can date a draft before the first prompt.
-    const turn = Math.max(0, turnStarts.findLastIndex((start) => start.time <= created));
+    const turn = Math.max(
+      0,
+      turnStarts.findLastIndex((start) => start.time <= created),
+    );
     const nextTurn = turnStarts[turn + 1];
     const anchor = turnStarts.length > 0 ? messages[(nextTurn?.index ?? messages.length) - 1] : undefined;
     if (!anchor) {

@@ -21,15 +21,10 @@ function SubtaskProgress({ subtasks }: { readonly subtasks: ChecklistProgress })
 function Labels({ labels }: { readonly labels: readonly string[] }) {
   return (
     <div>
-      <dt className="mb-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-        Labels
-      </dt>
+      <dt className="mb-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">Labels</dt>
       <dd className="m-0 flex flex-wrap gap-1">
         {labels.map((label) => (
-          <span
-            key={label}
-            className="rounded-pill bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-2"
-          >
+          <span key={label} className="rounded-pill bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-2">
             #{label}
           </span>
         ))}
@@ -50,25 +45,17 @@ export function RailFacts({
   return (
     <>
       <div>
-        <dt className="mb-0.5 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-          Project
-        </dt>
+        <dt className="mb-0.5 text-2xs font-semibold uppercase tracking-wider text-ink-3">Project</dt>
         <dd className="m-0 text-xs text-ink">{project?.name ?? "—"}</dd>
       </div>
 
       <div>
-        <dt className="mb-0.5 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-          Priority
-        </dt>
-        <dd className="m-0 text-xs text-ink">
-          {task.priority ? PRIORITY_LABELS[task.priority] : "—"}
-        </dd>
+        <dt className="mb-0.5 text-2xs font-semibold uppercase tracking-wider text-ink-3">Priority</dt>
+        <dd className="m-0 text-xs text-ink">{task.priority ? PRIORITY_LABELS[task.priority] : "—"}</dd>
       </div>
 
       <div>
-        <dt className="mb-0.5 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-          Subtasks
-        </dt>
+        <dt className="mb-0.5 text-2xs font-semibold uppercase tracking-wider text-ink-3">Subtasks</dt>
         <dd className="m-0 text-xs text-ink">
           <SubtaskProgress subtasks={subtasks} />
         </dd>
@@ -76,9 +63,7 @@ export function RailFacts({
 
       {task.dueDate && (
         <div>
-          <dt className="mb-0.5 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-            Due date
-          </dt>
+          <dt className="mb-0.5 text-2xs font-semibold uppercase tracking-wider text-ink-3">Due date</dt>
           <dd className="m-0 font-mono text-xs text-ink">{task.dueDate}</dd>
         </div>
       )}

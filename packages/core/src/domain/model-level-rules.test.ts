@@ -64,7 +64,10 @@ describe("SaveModelLevelGridInputSchema", () => {
   const entry = { providerInstanceId: "claudeAgent", model: "claude-opus", levelKey: "strong", status: "confirmed" };
 
   it("refuses a model mapped twice in one scope", () => {
-    const result = SaveModelLevelGridInputSchema.safeParse({ hostId: "h1", entries: [entry, { ...entry, levelKey: "cheap" }] });
+    const result = SaveModelLevelGridInputSchema.safeParse({
+      hostId: "h1",
+      entries: [entry, { ...entry, levelKey: "cheap" }],
+    });
 
     expect(result.success).toBe(false);
   });

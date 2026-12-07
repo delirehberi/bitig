@@ -14,8 +14,12 @@ export function useRunControlNotice(runId: string | undefined): string | undefin
   });
   useEffect(() => {
     if (!notice) return;
-    const timeout = window.setTimeout(() => { setNotice(null); }, NOTICE_DURATION_MS);
-    return () => { window.clearTimeout(timeout); };
+    const timeout = window.setTimeout(() => {
+      setNotice(null);
+    }, NOTICE_DURATION_MS);
+    return () => {
+      window.clearTimeout(timeout);
+    };
   }, [notice]);
   return notice?.runId === runId ? notice?.text : undefined;
 }

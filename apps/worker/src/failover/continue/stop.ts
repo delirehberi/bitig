@@ -64,7 +64,9 @@ export function isFailoverStop(
  * Whether the run is Bitig's (`limited`) or stopped on a provider it left for a usage limit or a
  * temporary error. Used where the stop text is not at hand, e.g. the run profile.
  */
-export function isFailoverRun(run: Pick<AgentRun, "state" | "providerInstanceId" | "model" | "providerHistory">): boolean {
+export function isFailoverRun(
+  run: Pick<AgentRun, "state" | "providerInstanceId" | "model" | "providerHistory">,
+): boolean {
   if (run.state === "limited") return true;
   const current = run.providerHistory?.findLast(
     (visit) => visit.providerInstanceId === run.providerInstanceId && visit.model === run.model,

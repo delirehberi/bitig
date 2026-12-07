@@ -204,7 +204,9 @@ describe("WorkQueuePanel loading and controls", () => {
 
   describe("item controls", () => {
     it("offers Skip only for waiting or ready items and calls the skip endpoint", async () => {
-      vi.mocked(skipWorkQueueItem).mockResolvedValue(entry("2", { state: "skipped", waitingReason: "Skipped by a person" }));
+      vi.mocked(skipWorkQueueItem).mockResolvedValue(
+        entry("2", { state: "skipped", waitingReason: "Skipped by a person" }),
+      );
       const user = userEvent.setup();
       await renderLoaded();
       expect(within(itemRow("BIT-1")).queryByRole("button", { name: "Skip" })).toBeNull();
@@ -215,7 +217,9 @@ describe("WorkQueuePanel loading and controls", () => {
     });
 
     it("retries a failed item on its current level", async () => {
-      vi.mocked(retryWorkQueueItem).mockResolvedValue(entry("5", { state: "waiting", resolvedSelection: CHEAP_SELECTION }));
+      vi.mocked(retryWorkQueueItem).mockResolvedValue(
+        entry("5", { state: "waiting", resolvedSelection: CHEAP_SELECTION }),
+      );
       const user = userEvent.setup();
       await renderLoaded([queue({ entries: [entry("5", { state: "failed", resolvedSelection: CHEAP_SELECTION })] })]);
       await user.click(screen.getByRole("button", { name: "Retry" }));
@@ -224,7 +228,9 @@ describe("WorkQueuePanel loading and controls", () => {
     });
 
     it("retries on the next level up, one step above the item's current level", async () => {
-      vi.mocked(retryWorkQueueItem).mockResolvedValue(entry("5", { state: "waiting", resolvedSelection: STRONG_SELECTION }));
+      vi.mocked(retryWorkQueueItem).mockResolvedValue(
+        entry("5", { state: "waiting", resolvedSelection: STRONG_SELECTION }),
+      );
       const user = userEvent.setup();
       await renderLoaded([queue({ entries: [entry("5", { state: "failed", resolvedSelection: CHEAP_SELECTION })] })]);
       await user.click(screen.getByRole("button", { name: "Retry on next level up" }));

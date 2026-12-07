@@ -30,7 +30,13 @@ export function attachmentGuards(storage: StorageProvider, guard: StorageGuardOp
 
 type WebhookGuards = Pick<
   StorageProvider,
-  "getWebhooks" | "getWebhook" | "getWebhookByToken" | "createWebhook" | "updateWebhook" | "deleteWebhook" | "recordWebhookTrigger"
+  | "getWebhooks"
+  | "getWebhook"
+  | "getWebhookByToken"
+  | "createWebhook"
+  | "updateWebhook"
+  | "deleteWebhook"
+  | "recordWebhookTrigger"
 >;
 
 export function webhookGuards(storage: StorageProvider, guard: StorageGuardOptions): WebhookGuards {

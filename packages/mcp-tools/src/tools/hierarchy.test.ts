@@ -105,7 +105,9 @@ describe("explicit task hierarchy MCP tools (#BIT-195)", () => {
         name: "update_task",
         arguments: { id: parent.code, description: `Mentions #${child.code} and #${mentionOnly.code}` },
       });
-      const gotParentAfterMention = parseResult(await client.callTool({ name: "get_task", arguments: { id: parent.code } })) as {
+      const gotParentAfterMention = parseResult(
+        await client.callTool({ name: "get_task", arguments: { id: parent.code } }),
+      ) as {
         children: { id: string }[];
         mentions: { id: string }[];
       };

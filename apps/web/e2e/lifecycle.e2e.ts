@@ -110,9 +110,7 @@ async function verifyPersistedStateAndOverview(
   editedTitle: string,
 ) {
   const project = await findProject(request, projectName);
-  expect(project?.resources).toEqual([
-    { type: "repository", label: "github.com", url: "https://github.com/acme/e2e" },
-  ]);
+  expect(project?.resources).toEqual([{ type: "repository", label: "github.com", url: "https://github.com/acme/e2e" }]);
   const tasksRes = await request.get(`/api/tasks?projectId=${encodeURIComponent(project?.id ?? "")}`, {
     headers: { Authorization: AUTH_HEADER },
   });
@@ -132,9 +130,7 @@ async function verifyPersistedStateAndOverview(
   await nav.getByRole("link", { name: "Overview" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Start work" }).first()).toHaveAttribute("href", "/queue?new=1");
-  await expect(
-    page.getByTestId("left-off-recent").getByRole("link", { name: new RegExp(editedTitle) }),
-  ).toBeVisible();
+  await expect(page.getByTestId("left-off-recent").getByRole("link", { name: new RegExp(editedTitle) })).toBeVisible();
 }
 
 test("signs in and runs a project and task lifecycle against the Worker", async ({ page, request }) => {

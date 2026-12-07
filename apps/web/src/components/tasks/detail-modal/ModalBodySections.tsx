@@ -58,22 +58,9 @@ interface ModalStorageAndRelationPanelsProps {
   readonly modal: TaskDetailModalProps;
 }
 
-export function ModalStorageAndRelationPanels({
-  task,
-  modal,
-}: ModalStorageAndRelationPanelsProps) {
-  const {
-    feedbackApi,
-    storage,
-    hierarchy,
-    tasks,
-    agentRuns,
-    activeSessions,
-    now,
-    onApprove,
-    dependencies,
-    links,
-  } = modal;
+export function ModalStorageAndRelationPanels({ task, modal }: ModalStorageAndRelationPanelsProps) {
+  const { feedbackApi, storage, hierarchy, tasks, agentRuns, activeSessions, now, onApprove, dependencies, links } =
+    modal;
 
   return (
     <>

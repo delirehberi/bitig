@@ -59,4 +59,3 @@ describe("RealtimeEventSchema", () => {
     expect(RealtimeEventSchema.safeParse({ type: "sync", extra: true }).success).toBe(false);
   });
 });
-

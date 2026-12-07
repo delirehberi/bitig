@@ -167,7 +167,11 @@ describe("ConversationsPage transcript, polling, and unread state (BIT-272)", ()
   });
 
   it("reopens a past conversation from the list", async () => {
-    const past = makeThread({ id: "01940000-0000-7000-8000-0000000000c1", threadId: "past", title: "Plan the milestone" });
+    const past = makeThread({
+      id: "01940000-0000-7000-8000-0000000000c1",
+      threadId: "past",
+      title: "Plan the milestone",
+    });
     const other = makeThread({
       id: "01940000-0000-7000-8000-0000000000c2",
       threadId: "other",

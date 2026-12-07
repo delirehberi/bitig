@@ -7,8 +7,15 @@ import { streamItems, stuckEvents } from "./stuck-events";
 
 const START = Date.parse("2026-12-03T12:00:00.000Z");
 const at = (offset: number) => new Date(START + offset).toISOString();
-const RUN: AgentRun = { id: "run", taskId: "task", t3ProjectId: "project", threadId: "thread",
-  state: "working", startedAt: at(0), updatedAt: at(0) };
+const RUN: AgentRun = {
+  id: "run",
+  taskId: "task",
+  t3ProjectId: "project",
+  threadId: "thread",
+  state: "working",
+  startedAt: at(0),
+  updatedAt: at(0),
+};
 const STEP: ChecklistItem = { text: "Implement", done: false, startedAt: at(0) };
 
 function event(index: number, type = "command_execution", text = "$ make test\nfailed", status = "failed") {
@@ -20,21 +27,39 @@ function fixture() {
   let readout: ActivityReadout = parseActivityReadout({ thread: { status: "running", updatedAt: at(0) } }, now);
   const alerts: RunStuck[] = [];
   const publish = vi.fn();
-  const alert = vi.fn((_run: AgentRun, found: RunStuck) => { alerts.push(found); return Promise.resolve(); });
+  const alert = vi.fn((_run: AgentRun, found: RunStuck) => {
+    alerts.push(found);
+    return Promise.resolve();
+  });
   const poller = new RunActivityPoller({ read: () => Promise.resolve(readout), now: () => now, publish, alert });
   poller.track(RUN);
-  async function poll(input: {
-    items?: unknown[]; elapsed?: number; checklist?: ChecklistItem[]; state?: string;
-    thresholds?: Partial<typeof DEFAULT_STUCK_THRESHOLDS>;
-    lastEventAt?: string;
-  } = {}) {
+  async function poll(
+    input: {
+      items?: unknown[];
+      elapsed?: number;
+      checklist?: ChecklistItem[];
+      state?: string;
+      thresholds?: Partial<typeof DEFAULT_STUCK_THRESHOLDS>;
+      lastEventAt?: string;
+    } = {},
+  ) {
     now = START + (input.elapsed ?? 30_000);
-    const payload = { thread: { status: input.state ?? "running", updatedAt: input.lastEventAt ?? at(input.elapsed ?? 0),
-      pendingRequestCount: input.state === "waiting" ? 1 : 0 }, items: input.items ?? [] };
-    readout = { ...parseActivityReadout(payload, now), detection: {
-      events: await stuckEvents(streamItems(payload.items)), checklist: input.checklist ?? [STEP],
-      thresholds: { ...DEFAULT_STUCK_THRESHOLDS, ...input.thresholds },
-    } };
+    const payload = {
+      thread: {
+        status: input.state ?? "running",
+        updatedAt: input.lastEventAt ?? at(input.elapsed ?? 0),
+        pendingRequestCount: input.state === "waiting" ? 1 : 0,
+      },
+      items: input.items ?? [],
+    };
+    readout = {
+      ...parseActivityReadout(payload, now),
+      detection: {
+        events: await stuckEvents(streamItems(payload.items)),
+        checklist: input.checklist ?? [STEP],
+        thresholds: { ...DEFAULT_STUCK_THRESHOLDS, ...input.thresholds },
+      },
+    };
     await poller.poll();
   }
   return { poll, poller, alerts, alert, publish };
@@ -64,7 +89,15 @@ describe("stream stuck alerts", () => {
 
   it("resets the failure streak on success or a different command", async () => {
     const test = fixture();
-    await test.poll({ items: [event(1), event(2), event(3, "command_execution", "$ make test\npassed", "completed"), event(4), event(5)] });
+    await test.poll({
+      items: [
+        event(1),
+        event(2),
+        event(3, "command_execution", "$ make test\npassed", "completed"),
+        event(4),
+        event(5),
+      ],
+    });
     await test.poll({ items: [event(6, "command_execution", "$ make build\nfailed"), event(7), event(8)] });
     expect(test.alerts).toEqual([]);
   });
@@ -77,15 +110,20 @@ describe("stream stuck alerts", () => {
 
   it("does not treat truncated command prefixes with titles as identical commands", async () => {
     const test = fixture();
-    const items = [1, 2, 3].map((index) => ({ ...event(index, "command_execution", "$ make"),
-      title: "Command", textTruncated: true }));
+    const items = [1, 2, 3].map((index) => ({
+      ...event(index, "command_execution", "$ make"),
+      title: "Command",
+      textTruncated: true,
+    }));
     await test.poll({ items });
     expect(test.alerts).toEqual([]);
   });
 
   it("posts one edit-loop alert only after more than K edits within a doing step", async () => {
     const test = fixture();
-    const items = Array.from({ length: 7 }, (_, index) => event(index + 1, "file_change", "src/task.ts\nchanged", "completed"));
+    const items = Array.from({ length: 7 }, (_, index) =>
+      event(index + 1, "file_change", "src/task.ts\nchanged", "completed"),
+    );
     await test.poll({ items: items.slice(0, 5) });
     expect(test.alerts).toEqual([]);
     await test.poll({ items });
@@ -104,8 +142,10 @@ describe("stream stuck alerts", () => {
 
   it("posts one slow-step alert against completed peers, but not for waits or a first step", async () => {
     const test = fixture();
-    const checklist = [{ text: "Read", done: true, startedAt: at(0), completedAt: at(60_000) },
-      { text: "Implement", done: false, startedAt: at(60_000) }];
+    const checklist = [
+      { text: "Read", done: true, startedAt: at(0), completedAt: at(60_000) },
+      { text: "Implement", done: false, startedAt: at(60_000) },
+    ];
     await test.poll({ elapsed: 350_000 });
     await test.poll({ elapsed: 700_000 });
     expect(test.alerts).toEqual([]);
@@ -134,10 +174,19 @@ describe("stream stuck alerts", () => {
   it("does not alert on a representative large run with normal edits, checks, and plan progress", async () => {
     const test = fixture();
     for (let step = 0; step < 8; step += 1) {
-      const items = Array.from({ length: 30 }, (_, index) => event(step * 30 + index,
-        index % 2 === 0 ? "file_change" : "command_execution", index % 2 === 0 ? `src/file-${String(index)}.ts` : "$ make test\npassed", "completed"));
-      await test.poll({ items, elapsed: (step + 1) * 30_000,
-        checklist: [{ text: `Step ${String(step)}`, done: false, startedAt: at(step * 30_000) }] });
+      const items = Array.from({ length: 30 }, (_, index) =>
+        event(
+          step * 30 + index,
+          index % 2 === 0 ? "file_change" : "command_execution",
+          index % 2 === 0 ? `src/file-${String(index)}.ts` : "$ make test\npassed",
+          "completed",
+        ),
+      );
+      await test.poll({
+        items,
+        elapsed: (step + 1) * 30_000,
+        checklist: [{ text: `Step ${String(step)}`, done: false, startedAt: at(step * 30_000) }],
+      });
     }
     expect(test.alerts).toEqual([]);
     expect(test.poller.snapshots()[0]?.activity?.stuck).toBeUndefined();

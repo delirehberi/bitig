@@ -1,10 +1,6 @@
 import { type AgentRun, type AgentRunChild, type AgentRunState, isActiveAgentRunState } from "@bitig/core";
 import { ensureParentChildRows } from "./child-batch";
-import {
-  handBackCompletedChildTask,
-  handBackEndedChildRun,
-  handBackNeedsHumanChildTask,
-} from "./child-handback";
+import { handBackCompletedChildTask, handBackEndedChildRun, handBackNeedsHumanChildTask } from "./child-handback";
 import {
   type AgentRunChildEndState,
   ENDED_CHILD_RUN_STATES,

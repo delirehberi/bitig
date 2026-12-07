@@ -209,7 +209,11 @@ describe("ConversationsPage URL launch params and Run log drawer (BIT-274, #BIT-
 
       const firstInput = fetchMock.mock.calls[0]?.[0];
       const requestedUrl =
-        firstInput instanceof Request ? firstInput.url : firstInput instanceof URL ? firstInput.href : (firstInput ?? "");
+        firstInput instanceof Request
+          ? firstInput.url
+          : firstInput instanceof URL
+            ? firstInput.href
+            : (firstInput ?? "");
       expect(requestedUrl).toBe(`/api/t3/projects/${PROJECT.id}/threads/${thread.threadId}/run-log?hostId=host-a`);
 
       await user.click(within(drawer).getByRole("button", { name: "Close run log" }));
@@ -264,7 +268,11 @@ describe("ConversationsPage URL launch params and Run log drawer (BIT-274, #BIT-
       expect(await within(drawer).findByText("This conversation has no run transcript yet.")).toBeInTheDocument();
       const firstInput = fetchMock.mock.calls[0]?.[0];
       const requestedUrl =
-        firstInput instanceof Request ? firstInput.url : firstInput instanceof URL ? firstInput.href : (firstInput ?? "");
+        firstInput instanceof Request
+          ? firstInput.url
+          : firstInput instanceof URL
+            ? firstInput.href
+            : (firstInput ?? "");
       expect(requestedUrl).toBe("/api/t3/threads/idea-thread-1/run-log?hostId=host-ideas");
 
       await user.keyboard("{Escape}");

@@ -28,7 +28,10 @@ function isEmptyDiff(diffStat: NonNullable<T3GitMetadata["diffStat"]>): boolean 
 }
 
 /** A report of an empty diff keeps a stored non-empty one. */
-function nextDiffStat(reported: T3GitMetadata["diffStat"], stored: T3GitMetadata["diffStat"]): T3GitMetadata["diffStat"] {
+function nextDiffStat(
+  reported: T3GitMetadata["diffStat"],
+  stored: T3GitMetadata["diffStat"],
+): T3GitMetadata["diffStat"] {
   if (reported === undefined) return stored;
   return reported && isEmptyDiff(reported) && stored ? stored : reported;
 }
@@ -49,11 +52,9 @@ function serializeGitEnvelope(reported: T3GitMetadata, stored: T3GitMetadata = {
     }),
   };
   return Object.keys(envelope).length > 0 ? JSON.stringify(envelope) : null;
-}/** Git metadata reported for a run. */
+} /** Git metadata reported for a run. */
 export class AgentRunGitStore {
-  constructor(
-    private readonly scope: T3StoreScope,
-  ) {}
+  constructor(private readonly scope: T3StoreScope) {}
 
   /** Compare run and thread identity in SQL so a stale report cannot update a replacement run. */
   async updateAgentRunGitMetadata(taskId: string, report: AgentRunGitReport): Promise<AgentRun | undefined> {
@@ -73,13 +74,17 @@ export class AgentRunGitStore {
       diffStat = serializeGitEnvelope(parsed, existing && toAgentRun(existing));
     }
 
-    const [row] = await this.scope.db.update(agentRuns).set({
-      branch,
-      headSha,
-      diffStat,
-      pullRequestUrls: pullRequestUrls && JSON.stringify(pullRequestUrls),
-      updatedAt: now,
-    }).where(whereClause).returning();
+    const [row] = await this.scope.db
+      .update(agentRuns)
+      .set({
+        branch,
+        headSha,
+        diffStat,
+        pullRequestUrls: pullRequestUrls && JSON.stringify(pullRequestUrls),
+        updatedAt: now,
+      })
+      .where(whereClause)
+      .returning();
     return row && toAgentRun(row);
   }
 }

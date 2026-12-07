@@ -35,7 +35,11 @@ function modelOf(selection: unknown): FakeModel {
 }
 
 function initialized(id: JsonRpcRequest["id"], headers: Record<string, string>): Response {
-  const result = { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "fake-t3", version: "1" } };
+  const result = {
+    protocolVersion: "2025-06-18",
+    capabilities: { tools: {} },
+    serverInfo: { name: "fake-t3", version: "1" },
+  };
   return Response.json({ jsonrpc: "2.0", id, result }, { headers });
 }
 
@@ -60,7 +64,13 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
     const status = stopText ? "failed" : "running";
     const items = stopText ? [{ position: 0, type: "error", title: "Turn failed", text: stopText }] : [];
     return {
-      thread: { id: THREAD_ID, status, activeRunId: stopText ? null : "run-1", pendingRequestCount: 0, itemCount: items.length },
+      thread: {
+        id: THREAD_ID,
+        status,
+        activeRunId: stopText ? null : "run-1",
+        pendingRequestCount: 0,
+        itemCount: items.length,
+      },
       recentRuns: [{ status }],
       items,
       hasMore: false,
@@ -101,7 +111,10 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
       const args = body.params?.arguments ?? {};
       calls.push({ name, arguments: args });
       if (failingTools.has(name)) {
-        return Response.json({ jsonrpc: "2.0", id: body.id, error: { code: -32000, message: `${name} failed` } }, { headers });
+        return Response.json(
+          { jsonrpc: "2.0", id: body.id, error: { code: -32000, message: `${name} failed` } },
+          { headers },
+        );
       }
       const payload = answerTo(name, args);
       return Response.json(

@@ -9,12 +9,7 @@ import {
   type T3ThreadSummary,
 } from "@bitig/core";
 import { parseRecentRuns, parseThreadSummary, readRunUsageReadout } from "./thread-summary";
-import {
-  fetchActivityTail,
-  isTurnWithoutWork,
-  parseThreadStopReason,
-  parseTurnEntityNotFound,
-} from "./stop-reason";
+import { fetchActivityTail, isTurnWithoutWork, parseThreadStopReason, parseTurnEntityNotFound } from "./stop-reason";
 import type { T3CallTool } from "./session";
 import { parseThreadGitMetadata, readWorktreeBranch } from "./git-metadata";
 import { firstTextField, parseItems } from "../records";

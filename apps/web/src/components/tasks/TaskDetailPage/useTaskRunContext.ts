@@ -11,13 +11,10 @@ type ReportedContext = TaskCommentsT3Context & { readonly taskId: string };
 function useActiveRun(taskId: string, agentRun: AgentRun | null | undefined) {
   const [t3Context, setT3Context] = useState<ReportedContext | null>(null);
 
-  const handleT3ContextChange = useCallback(
-    (context: { run: AgentRun | null; capabilities: T3ModelCapability[] }) => {
-      const run = context.run;
-      setT3Context(run ? { taskId: run.taskId, run, capabilities: context.capabilities } : null);
-    },
-    [],
-  );
+  const handleT3ContextChange = useCallback((context: { run: AgentRun | null; capabilities: T3ModelCapability[] }) => {
+    const run = context.run;
+    setT3Context(run ? { taskId: run.taskId, run, capabilities: context.capabilities } : null);
+  }, []);
 
   const reported = t3Context?.taskId === taskId ? t3Context : null;
   const cachedRun = agentRun?.taskId === taskId ? agentRun : null;

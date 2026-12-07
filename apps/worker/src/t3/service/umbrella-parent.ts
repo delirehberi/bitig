@@ -16,12 +16,7 @@ import {
 } from "@bitig/core";
 import { makeValidationIssue, publishRun, type T3ServiceDeps } from "./deps";
 import { resolveEffectiveHierarchyMode } from "./hierarchy";
-import {
-  claimChildEnd,
-  ENDED_CHILD_RUN_STATES,
-  endedChildState,
-  FINISHED_TASK_STATUSES,
-} from "./child-state";
+import { claimChildEnd, ENDED_CHILD_RUN_STATES, endedChildState, FINISHED_TASK_STATUSES } from "./child-state";
 
 export interface UmbrellaParent {
   readonly task: Task;
@@ -97,10 +92,7 @@ async function reconcileRunningChild(
     return undefined;
   }
   if (!run || !isActiveAgentRunState(run.state)) return undefined;
-  const [code, profile] = await Promise.all([
-    labelTask(deps.storage, task),
-    deps.store.getTaskRunProfile(task.id),
-  ]);
+  const [code, profile] = await Promise.all([labelTask(deps.storage, task), deps.store.getTaskRunProfile(task.id)]);
   return { id: task.id, code, touches: profile?.touches, parallelSafe: profile?.parallelSafe };
 }
 
@@ -212,7 +204,11 @@ function assertUmbrellaParentGitReady(run: AgentRun, label: string): void {
  * metadata (`branch`, `headSha`, `worktreePath`), or when the child already has an active session
  * of its own.
  */
-export async function requireUmbrellaParent(deps: T3ServiceDeps, child: Task, parentRef: string): Promise<UmbrellaParent> {
+export async function requireUmbrellaParent(
+  deps: T3ServiceDeps,
+  child: Task,
+  parentRef: string,
+): Promise<UmbrellaParent> {
   const parentId = await resolveTaskRef(deps.storage, parentRef);
   const parentTask = await deps.storage.getTask(parentId);
   if (!parentTask) {
@@ -233,10 +229,7 @@ export async function requireUmbrellaParent(deps: T3ServiceDeps, child: Task, pa
   const effectiveMode = resolveEffectiveHierarchyMode(deps, run);
   if (effectiveMode === "explicit") {
     if (parentTask.projectId !== child.projectId) {
-      makeValidationIssue(
-        "parentTaskId",
-        `Child task must belong to the same project as umbrella task ${label}.`,
-      );
+      makeValidationIssue("parentTaskId", `Child task must belong to the same project as umbrella task ${label}.`);
     }
     if (child.parentId !== parentTask.id) {
       makeValidationIssue(

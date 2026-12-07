@@ -1,10 +1,5 @@
 import type { DrizzleD1Database } from "drizzle-orm/d1";
-import type {
-  CreateFeedbackEntryInput,
-  FeedbackEntryOutcome,
-  OperationOptions,
-  RuntimeDeps,
-} from "@bitig/core";
+import type { CreateFeedbackEntryInput, FeedbackEntryOutcome, OperationOptions, RuntimeDeps } from "@bitig/core";
 import type * as schema from "../schema";
 
 /** Drizzle handle over the D1 schema used by the feedback store. */
@@ -38,14 +33,9 @@ export interface StringOrOptsArgs {
   readonly opts: OperationOptions | undefined;
 }
 
-export type FeedbackFormListFilter =
-  | string
-  | { projectId?: string | undefined; orgId?: string | undefined };
+export type FeedbackFormListFilter = string | { projectId?: string | undefined; orgId?: string | undefined };
 
-export type CreateFeedbackEntryStoreInput = Omit<
-  CreateFeedbackEntryInput,
-  "orgId" | "projectId"
-> & {
+export type CreateFeedbackEntryStoreInput = Omit<CreateFeedbackEntryInput, "orgId" | "projectId"> & {
   orgId?: string | undefined;
   projectId?: string | undefined;
 };

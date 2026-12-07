@@ -1,10 +1,4 @@
-import {
-  TASK_PRIORITIES,
-  WEBHOOK_PROVIDERS,
-  type Project,
-  type TaskPriority,
-  type WebhookProvider,
-} from "@bitig/core";
+import { TASK_PRIORITIES, WEBHOOK_PROVIDERS, type Project, type TaskPriority, type WebhookProvider } from "@bitig/core";
 import { WEBHOOK_PROVIDER_LABELS } from "./webhook-constants";
 
 const PRIORITY_LABELS: Record<TaskPriority, string> = {
@@ -43,22 +37,41 @@ function WebhookProjectAndProviderSelects(props: Omit<TargetFieldsProps, "name" 
           Project <span className="text-danger">*</span>
         </label>
         <select
-          id="webhook-project" required value={projectId} onChange={(e) => { onProjectChange(e.target.value); }}
+          id="webhook-project"
+          required
+          value={projectId}
+          onChange={(e) => {
+            onProjectChange(e.target.value);
+          }}
           className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink focus-visible:outline-focus"
           disabled={isSubmitting || isEditing}
         >
           {projects.length === 0 && <option value="">No projects available</option>}
-          {projects.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
         </select>
       </div>
       <div>
-        <label htmlFor="webhook-provider" className="block text-xs font-semibold text-ink-2">Provider</label>
+        <label htmlFor="webhook-provider" className="block text-xs font-semibold text-ink-2">
+          Provider
+        </label>
         <select
-          id="webhook-provider" value={provider} onChange={(e) => { onProviderChange(e.target.value as WebhookProvider); }}
+          id="webhook-provider"
+          value={provider}
+          onChange={(e) => {
+            onProviderChange(e.target.value as WebhookProvider);
+          }}
           className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink focus-visible:outline-focus"
           disabled={isSubmitting}
         >
-          {WEBHOOK_PROVIDERS.map((p) => (<option key={p} value={p}>{WEBHOOK_PROVIDER_LABELS[p]}</option>))}
+          {WEBHOOK_PROVIDERS.map((p) => (
+            <option key={p} value={p}>
+              {WEBHOOK_PROVIDER_LABELS[p]}
+            </option>
+          ))}
         </select>
       </div>
     </div>
@@ -76,7 +89,13 @@ export function WebhookTargetFields(props: TargetFieldsProps) {
           Webhook Name <span className="text-danger">*</span>
         </label>
         <input
-          id="webhook-name" type="text" required value={name} onChange={(e) => { onNameChange(e.target.value); }}
+          id="webhook-name"
+          type="text"
+          required
+          value={name}
+          onChange={(e) => {
+            onNameChange(e.target.value);
+          }}
           placeholder="e.g. Sentry Production Alerts"
           className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus-visible:outline-focus"
           disabled={isSubmitting}
@@ -99,14 +118,24 @@ export function WebhookDefaultsFields(props: DefaultsFieldsProps) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div>
-        <label htmlFor="webhook-default-priority" className="block text-xs font-semibold text-ink-2">Default Priority</label>
+        <label htmlFor="webhook-default-priority" className="block text-xs font-semibold text-ink-2">
+          Default Priority
+        </label>
         <select
-          id="webhook-default-priority" value={defaultPriority} onChange={(e) => { onPriorityChange(e.target.value as TaskPriority | ""); }}
+          id="webhook-default-priority"
+          value={defaultPriority}
+          onChange={(e) => {
+            onPriorityChange(e.target.value as TaskPriority | "");
+          }}
           className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink focus-visible:outline-focus"
           disabled={isSubmitting}
         >
           <option value="">From payload / None</option>
-          {TASK_PRIORITIES.map((pr) => (<option key={pr} value={pr}>{PRIORITY_LABELS[pr]}</option>))}
+          {TASK_PRIORITIES.map((pr) => (
+            <option key={pr} value={pr}>
+              {PRIORITY_LABELS[pr]}
+            </option>
+          ))}
         </select>
       </div>
       <div>
@@ -114,7 +143,12 @@ export function WebhookDefaultsFields(props: DefaultsFieldsProps) {
           Default Labels <span className="font-normal text-ink-3">(comma separated)</span>
         </label>
         <input
-          id="webhook-default-labels" type="text" value={defaultLabelsInput} onChange={(e) => { onLabelsChange(e.target.value); }}
+          id="webhook-default-labels"
+          type="text"
+          value={defaultLabelsInput}
+          onChange={(e) => {
+            onLabelsChange(e.target.value);
+          }}
           placeholder="e.g. bug, sentry"
           className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus-visible:outline-focus"
           disabled={isSubmitting}
@@ -136,9 +170,17 @@ interface MappingFieldInputProps {
 function MappingFieldInput({ id, label, value, placeholder, disabled, onChange }: MappingFieldInputProps) {
   return (
     <div>
-      <label htmlFor={id} className="block font-mono text-2xs font-semibold text-ink-2">{label}</label>
+      <label htmlFor={id} className="block font-mono text-2xs font-semibold text-ink-2">
+        {label}
+      </label>
       <input
-        id={id} type="text" value={value} onChange={(e) => { onChange(e.target.value); }} placeholder={placeholder}
+        id={id}
+        type="text"
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+        placeholder={placeholder}
         className="mt-1 w-full rounded-md border border-rule bg-paper px-2.5 py-1.5 font-mono text-xs text-ink placeholder:text-ink-3 focus-visible:outline-focus"
         disabled={disabled}
       />
@@ -165,14 +207,42 @@ export function WebhookMappingFieldset(props: MappingFieldsetProps) {
         Field Mapping Overrides <span className="font-normal text-ink-3">(optional JSON dot-paths)</span>
       </legend>
       <p className="m-0 mb-3 text-2xs text-ink-3">
-        Map incoming JSON fields to Bitig task fields (e.g. <code>issue.fields.summary</code> → <code>bitig.title</code>).
-        Overrides provider defaults when present.
+        Map incoming JSON fields to Bitig task fields (e.g. <code>issue.fields.summary</code> → <code>bitig.title</code>
+        ). Overrides provider defaults when present.
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <MappingFieldInput id="webhook-map-title" label="bitig.title" value={props.titlePath} placeholder="e.g. issue.fields.summary" disabled={props.isSubmitting} onChange={props.onTitleChange} />
-        <MappingFieldInput id="webhook-map-description" label="bitig.description" value={props.descriptionPath} placeholder="e.g. issue.fields.description" disabled={props.isSubmitting} onChange={props.onDescriptionChange} />
-        <MappingFieldInput id="webhook-map-priority" label="bitig.priority" value={props.priorityPath} placeholder="e.g. event.level" disabled={props.isSubmitting} onChange={props.onPriorityChange} />
-        <MappingFieldInput id="webhook-map-labels" label="bitig.labels" value={props.labelsPath} placeholder="e.g. issue.fields.labels" disabled={props.isSubmitting} onChange={props.onLabelsChange} />
+        <MappingFieldInput
+          id="webhook-map-title"
+          label="bitig.title"
+          value={props.titlePath}
+          placeholder="e.g. issue.fields.summary"
+          disabled={props.isSubmitting}
+          onChange={props.onTitleChange}
+        />
+        <MappingFieldInput
+          id="webhook-map-description"
+          label="bitig.description"
+          value={props.descriptionPath}
+          placeholder="e.g. issue.fields.description"
+          disabled={props.isSubmitting}
+          onChange={props.onDescriptionChange}
+        />
+        <MappingFieldInput
+          id="webhook-map-priority"
+          label="bitig.priority"
+          value={props.priorityPath}
+          placeholder="e.g. event.level"
+          disabled={props.isSubmitting}
+          onChange={props.onPriorityChange}
+        />
+        <MappingFieldInput
+          id="webhook-map-labels"
+          label="bitig.labels"
+          value={props.labelsPath}
+          placeholder="e.g. issue.fields.labels"
+          disabled={props.isSubmitting}
+          onChange={props.onLabelsChange}
+        />
       </div>
     </fieldset>
   );

@@ -49,7 +49,12 @@ export type PickInput = Omit<PickAvailableModelInput, "preferred" | "exclude">;
  * Loads the run's level, the host's chain and its active health rows, or `undefined` when the
  * run's level is unknown (so no equivalent model can be picked).
  */
-export async function loadPickInput(deps: FailoverDeps, run: PlacedRun, projectId: string, now: number): Promise<PickInput | undefined> {
+export async function loadPickInput(
+  deps: FailoverDeps,
+  run: PlacedRun,
+  projectId: string,
+  now: number,
+): Promise<PickInput | undefined> {
   const failover = deps.store.providerFailover;
   const [modelLevels, unavailable, levels, settings, catalog] = await Promise.all([
     failover.listModelLevels(run.hostId),
@@ -61,7 +66,15 @@ export async function loadPickInput(deps: FailoverDeps, run: PlacedRun, projectI
   const levelKey = run.levelKey ?? levelForSelection(run, modelLevels, settings?.defaultRunLevel);
   if (!levelKey) return undefined;
   const providerOrder = await failover.getHostProviderOrder(run.hostId, hostProviders(modelLevels, catalog));
-  return { levels, levelKey, providerOrder, modelLevels, unavailable, catalog, effort: readEffortOption(run.modelOptions) };
+  return {
+    levels,
+    levelKey,
+    providerOrder,
+    modelLevels,
+    unavailable,
+    catalog,
+    effort: readEffortOption(run.modelOptions),
+  };
 }
 
 /**

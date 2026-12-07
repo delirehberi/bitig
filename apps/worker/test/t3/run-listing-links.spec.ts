@@ -154,7 +154,9 @@ describe("T3 Code integration: live run listing and web links", () => {
     const expectedLink = `${T3_ORIGIN}/env-1/thread-link-1`;
     for (let poll = 0; poll < 2; poll += 1) {
       const body = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
-      expect(body.runs).toEqual([expect.objectContaining({ taskId: task.id, threadId: "thread-link-1", link: expectedLink })]);
+      expect(body.runs).toEqual([
+        expect.objectContaining({ taskId: task.id, threadId: "thread-link-1", link: expectedLink }),
+      ]);
     }
   });
 

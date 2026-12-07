@@ -108,7 +108,7 @@ describe("extractTaskMentions", () => {
     "<https://example.com/#BIT-1>",
     "www.example.com/#BIT-1",
     "[a link](/tasks/#BIT-1)",
-    "[a link](https://example.com/#BIT-1 \"title\")",
+    '[a link](https://example.com/#BIT-1 "title")',
     "![an image](img.png#BIT-1)",
   ])("skips mentions inside the URL %j", (text) => {
     expect(extractTaskMentions(text)).toEqual([]);

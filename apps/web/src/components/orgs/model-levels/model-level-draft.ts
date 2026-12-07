@@ -42,12 +42,19 @@ function familyRank(grid: ModelLevelGrid, providerInstanceId: string): number {
 
 /** Columns: the host's chain first, then every other provider; the default scope uses the family order. */
 function columnOrder(grid: ModelLevelGrid): { providers: string[]; chainLength: number } {
-  const all = [...new Set([...grid.providers.map((provider) => provider.providerInstanceId), ...grid.entries.map((e) => e.providerInstanceId)])];
+  const all = [
+    ...new Set([
+      ...grid.providers.map((provider) => provider.providerInstanceId),
+      ...grid.entries.map((e) => e.providerInstanceId),
+    ]),
+  ];
   const chain = grid.hostId ? grid.providerOrder.filter((provider) => all.includes(provider)) : [];
   const rest = all
     .filter((provider) => !chain.includes(provider))
     .map((provider, index) => ({ provider, index }))
-    .sort((left, right) => familyRank(grid, left.provider) - familyRank(grid, right.provider) || left.index - right.index)
+    .sort(
+      (left, right) => familyRank(grid, left.provider) - familyRank(grid, right.provider) || left.index - right.index,
+    )
     .map(({ provider }) => provider);
   return { providers: [...chain, ...rest], chainLength: chain.length };
 }
@@ -70,7 +77,9 @@ export function draftFromGrid(grid: ModelLevelGrid): ModelLevelDraft {
 }
 
 export function cellEntries(draft: ModelLevelDraft, levelKey: string, providerInstanceId: string): DraftEntry[] {
-  return draft.entries.filter((entry) => entry.levelKey === levelKey && entry.providerInstanceId === providerInstanceId);
+  return draft.entries.filter(
+    (entry) => entry.levelKey === levelKey && entry.providerInstanceId === providerInstanceId,
+  );
 }
 
 /** Catalog models with no mapping in the draft; a person can place them on a level. */
@@ -123,7 +132,9 @@ export function placeModel(
     target.levelKey,
     ref.providerInstanceId,
   );
-  const cell = rest.filter((entry) => entry.levelKey === target.levelKey && entry.providerInstanceId === ref.providerInstanceId);
+  const cell = rest.filter(
+    (entry) => entry.levelKey === target.levelKey && entry.providerInstanceId === ref.providerInstanceId,
+  );
   const before = cell[Math.max(0, target.index)];
   const position = before ? rest.indexOf(before) : rest.length;
   return { ...draft, entries: [...rest.slice(0, position), moved, ...rest.slice(position)] };

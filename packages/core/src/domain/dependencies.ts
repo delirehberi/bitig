@@ -28,11 +28,7 @@ export function hasNewDependencies(previous: DependencyNode | undefined, next: D
  * or on a task that (directly or through others) already depends on it. `tasks` is every stored
  * task; a stored copy of `task` itself is ignored in favour of `task`.
  */
-export function assertTaskDependencies(
-  task: DependencyNode,
-  tasks: Iterable<DependencyNode>,
-  context: string,
-): void {
+export function assertTaskDependencies(task: DependencyNode, tasks: Iterable<DependencyNode>, context: string): void {
   const dependsOn = task.dependsOn ?? [];
   if (dependsOn.includes(task.id)) {
     throw dependencyError(context, `Task ${task.id} cannot depend on itself`, task.id);
@@ -109,6 +105,9 @@ export function blockingTasks<T extends Pick<Task, "status">>(
 }
 
 /** Whether any task `task` waits on is unfinished (`blockingTasks`). */
-export function isTaskBlocked(task: Pick<Task, "dependsOn">, tasksById: ReadonlyMap<string, Pick<Task, "status">>): boolean {
+export function isTaskBlocked(
+  task: Pick<Task, "dependsOn">,
+  tasksById: ReadonlyMap<string, Pick<Task, "status">>,
+): boolean {
   return blockingTasks(task, tasksById).length > 0;
 }

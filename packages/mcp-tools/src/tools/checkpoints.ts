@@ -54,7 +54,9 @@ function registerResumeFromCheckpoint(context: ToolContext): void {
       annotations: { readOnlyHint: true },
       inputSchema: {
         taskId: TASK_REF,
-        stepIndex: SaveCheckpointInputSchema.shape.stepIndex.optional().describe("Resume from this step instead of the latest"),
+        stepIndex: SaveCheckpointInputSchema.shape.stepIndex
+          .optional()
+          .describe("Resume from this step instead of the latest"),
       },
     },
     (args, extra) =>

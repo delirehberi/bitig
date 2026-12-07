@@ -60,11 +60,7 @@ export async function getWebhookByToken(
 }
 
 /** The organisation that owns the webhook with this token, across all organisations. */
-export async function findOwningOrgId(
-  ctx: D1Context,
-  token: string,
-  opts?: OperationOptions,
-): Promise<string | null> {
+export async function findOwningOrgId(ctx: D1Context, token: string, opts?: OperationOptions): Promise<string | null> {
   throwIfAborted(opts?.signal);
   const validToken = parseOrThrow(WebhookTokenSchema, token, "findWebhookOrgId");
   const row = await ctx.db
@@ -84,8 +80,16 @@ export async function findWebhookOrgId(
   const parsed = WebhookTokenSchema.safeParse(token);
   if (!parsed.success) return null;
   const db = toDrizzle(dbInput);
-  const webhookRow = await db.select({ projectId: webhooks.projectId }).from(webhooks).where(eq(webhooks.token, parsed.data)).get();
+  const webhookRow = await db
+    .select({ projectId: webhooks.projectId })
+    .from(webhooks)
+    .where(eq(webhooks.token, parsed.data))
+    .get();
   if (!webhookRow) return null;
-  const projectRow = await db.select({ orgId: projects.orgId }).from(projects).where(eq(projects.id, webhookRow.projectId)).get();
+  const projectRow = await db
+    .select({ orgId: projects.orgId })
+    .from(projects)
+    .where(eq(projects.id, webhookRow.projectId))
+    .get();
   return projectRow?.orgId ?? null;
 }

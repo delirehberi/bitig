@@ -72,8 +72,7 @@ function renderChromeHeader(form: FeedbackForm, embed: boolean): string {
 }
 
 function renderBodyOpenTag(form: FeedbackForm, embed: boolean): string {
-  const accentAttr =
-    form.accentColor !== undefined ? ` data-accent-color="${escapeHtml(form.accentColor)}"` : "";
+  const accentAttr = form.accentColor !== undefined ? ` data-accent-color="${escapeHtml(form.accentColor)}"` : "";
   return `<body class="feedback-body${embed ? " is-embed" : ""}" data-embed="${embed ? "true" : "false"}"${accentAttr}>`;
 }
 

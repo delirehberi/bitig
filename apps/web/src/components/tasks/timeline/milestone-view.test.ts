@@ -7,13 +7,21 @@ const REQUEST_ID = "01940000-0000-7000-8000-000000000002";
 type Case = [RunMilestoneDetail, string, readonly string[]];
 
 const CASES: Readonly<Record<RunMilestoneKind, Case>> = {
-  stuck: [{ kind: "stuck", reason: "idle", summary: "No T3 events", lines: ["Last event: yesterday"] }, "Possibly stuck · No T3 events", ["Last event: yesterday"]],
+  stuck: [
+    { kind: "stuck", reason: "idle", summary: "No T3 events", lines: ["Last event: yesterday"] },
+    "Possibly stuck · No T3 events",
+    ["Last event: yesterday"],
+  ],
   steered: [
     { kind: "steered", requestId: REQUEST_ID, actor: "Emre", text: "Skip item 6\nkeep the hook" },
     "Steered by Emre · Skip item 6",
     ["Skip item 6\nkeep the hook"],
   ],
-  pause_requested: [{ kind: "pause_requested", requestId: REQUEST_ID, actor: "Emre" }, "Stop after current step requested by Emre", []],
+  pause_requested: [
+    { kind: "pause_requested", requestId: REQUEST_ID, actor: "Emre" },
+    "Stop after current step requested by Emre",
+    [],
+  ],
   resumed: [{ kind: "resumed", requestId: REQUEST_ID, actor: "Emre" }, "Resumed by Emre", []],
   stopped: [{ kind: "stopped", requestId: REQUEST_ID, actor: "Emre" }, "Stopped by Emre", []],
   plan_set: [{ kind: "plan_set", steps: ["Read", "Write"] }, "Plan set · 2 steps", ["1. Read", "2. Write"]],
@@ -28,10 +36,20 @@ const CASES: Readonly<Record<RunMilestoneKind, Case>> = {
     "make check · 640 passed",
     ["640 passed"],
   ],
-  blocked: [{ kind: "blocked", reason: "Need a token\nfor production" }, "Blocked · Need a token", ["Need a token\nfor production"]],
+  blocked: [
+    { kind: "blocked", reason: "Need a token\nfor production" },
+    "Blocked · Need a token",
+    ["Need a token\nfor production"],
+  ],
   question: [{ kind: "question", question: "Ship it?" }, "Question · Ship it?", ["Ship it?"]],
   checkpoint: [
-    { kind: "checkpoint", checkpointId: "01940000-0000-7000-8000-000000000001", stepIndex: 3, status: "IN_PROGRESS", summary: "Halfway" },
+    {
+      kind: "checkpoint",
+      checkpointId: "01940000-0000-7000-8000-000000000001",
+      stepIndex: 3,
+      status: "IN_PROGRESS",
+      summary: "Halfway",
+    },
     "Checkpoint · Halfway",
     ["Step index 3 · IN_PROGRESS", "Halfway"],
   ],
@@ -56,7 +74,12 @@ describe("milestone renderers (BIT-285)", () => {
   });
 
   it("shows an approval request, then who answered it and their note (BIT-288)", () => {
-    const approval = { id: REQUEST_ID, gate: "delete_files" as const, action: "Delete useStickToBottom.ts", reason: "Unused" };
+    const approval = {
+      id: REQUEST_ID,
+      gate: "delete_files" as const,
+      action: "Delete useStickToBottom.ts",
+      reason: "Unused",
+    };
     expect(milestoneView({ kind: "blocked", reason: "Approval needed", approval })).toMatchObject({
       line: "Approval needed · Delete useStickToBottom.ts",
       more: ["Why: Unused", "Gate: delete_files"],
@@ -69,9 +92,11 @@ describe("milestone renderers (BIT-285)", () => {
   });
 
   it("says a check failed even when the summary only holds counts", () => {
-    expect(milestoneView({ kind: "checks_result", command: "make test", status: "failed", summary: "2 of 640" }).line).toBe(
-      "make test failed · 2 of 640",
+    expect(
+      milestoneView({ kind: "checks_result", command: "make test", status: "failed", summary: "2 of 640" }).line,
+    ).toBe("make test failed · 2 of 640");
+    expect(milestoneView({ kind: "checks_result", command: "make test", status: "failed" }).line).toBe(
+      "make test failed",
     );
-    expect(milestoneView({ kind: "checks_result", command: "make test", status: "failed" }).line).toBe("make test failed");
   });
 });

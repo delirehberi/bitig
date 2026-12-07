@@ -1,11 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../../index";
 import { NotFoundError, ValidationError } from "@bitig/core";
-import {
-  resolveTaskRunProfileWithSelection,
-  suggestTaskRunProfile,
-  type T3ServiceDeps,
-} from "../../t3/service";
+import { resolveTaskRunProfileWithSelection, suggestTaskRunProfile, type T3ServiceDeps } from "../../t3/service";
 import { PutTaskRunProfileBodySchema } from "./body-schemas";
 import { buildServiceDeps, handleT3RouteError, jsonBody, readHostIdQuery } from "./shared";
 
@@ -39,36 +35,32 @@ export const taskRunProfileRouter = new Hono<AppEnv>()
       return handleT3RouteError(err, c);
     }
   })
-  .put(
-    "/:id/run-profile",
-    jsonBody(PutTaskRunProfileBodySchema),
-    async (c) => {
-      const id = c.req.param("id");
-      const task = await c.get("storage").getTask(id);
-      if (!task) {
-        throw new NotFoundError("task", id);
-      }
-      const body = c.req.valid("json");
-      const deps = buildServiceDeps(c);
-      if (body.level) await assertRunLevelExists(deps, body.level);
-      const saved = await deps.store.saveTaskRunProfile({
-        taskId: task.id,
-        ...body,
-        source: "manual",
-        updatedBy: c.get("user")?.id ?? c.req.header("X-Bitig-Actor") ?? "you",
-      });
-      await deps.publishRealtime?.({ type: "task_run_profile.updated", taskId: task.id });
-      const { resolved, nextLevelUp, routerEnabled } = await resolveTaskRunProfileWithSelection(deps, task.id, {
-        hostId: readHostIdQuery(c.req.query("hostId")),
-      });
-      return c.json({
-        profile: saved,
-        resolved,
-        ...(nextLevelUp ? { nextLevelUp } : {}),
-        routerEnabled,
-      });
-    },
-  )
+  .put("/:id/run-profile", jsonBody(PutTaskRunProfileBodySchema), async (c) => {
+    const id = c.req.param("id");
+    const task = await c.get("storage").getTask(id);
+    if (!task) {
+      throw new NotFoundError("task", id);
+    }
+    const body = c.req.valid("json");
+    const deps = buildServiceDeps(c);
+    if (body.level) await assertRunLevelExists(deps, body.level);
+    const saved = await deps.store.saveTaskRunProfile({
+      taskId: task.id,
+      ...body,
+      source: "manual",
+      updatedBy: c.get("user")?.id ?? c.req.header("X-Bitig-Actor") ?? "you",
+    });
+    await deps.publishRealtime?.({ type: "task_run_profile.updated", taskId: task.id });
+    const { resolved, nextLevelUp, routerEnabled } = await resolveTaskRunProfileWithSelection(deps, task.id, {
+      hostId: readHostIdQuery(c.req.query("hostId")),
+    });
+    return c.json({
+      profile: saved,
+      resolved,
+      ...(nextLevelUp ? { nextLevelUp } : {}),
+      routerEnabled,
+    });
+  })
   .delete("/:id/run-profile", async (c) => {
     const id = c.req.param("id");
     const task = await c.get("storage").getTask(id);

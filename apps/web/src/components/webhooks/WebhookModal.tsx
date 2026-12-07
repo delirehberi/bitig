@@ -1,11 +1,4 @@
-import type {
-  CreateWebhookInput,
-  Project,
-  TaskPriority,
-  Webhook,
-  WebhookMapping,
-  WebhookProvider,
-} from "@bitig/core";
+import type { CreateWebhookInput, Project, TaskPriority, Webhook, WebhookMapping, WebhookProvider } from "@bitig/core";
 import { Webhook as WebhookIcon, X } from "lucide-react";
 import { useRef, useState, type SyntheticEvent } from "react";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
@@ -94,7 +87,10 @@ function buildWebhookMapping(values: WebhookFormValues): WebhookMapping | undefi
 function buildWebhookPayload(values: WebhookFormValues): CreateWebhookInput | { readonly error: string } {
   if (!values.name.trim()) return { error: "Webhook name is required" };
   if (!values.projectId) return { error: "Please select a project" };
-  const defaultLabels = values.defaultLabelsInput.split(",").map((l) => l.trim()).filter(Boolean);
+  const defaultLabels = values.defaultLabelsInput
+    .split(",")
+    .map((l) => l.trim())
+    .filter(Boolean);
   const mapping = buildWebhookMapping(values);
   return {
     projectId: values.projectId,
@@ -110,7 +106,12 @@ function buildWebhookPayload(values: WebhookFormValues): CreateWebhookInput | { 
 function WebhookModalHeader({ isEditing, onClose }: { readonly isEditing: boolean; readonly onClose: () => void }) {
   return (
     <>
-      <button type="button" onClick={onClose} aria-label="Close dialog" className="absolute top-4 right-4 text-ink-3 transition-colors hover:text-ink">
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close dialog"
+        className="absolute top-4 right-4 text-ink-3 transition-colors hover:text-ink"
+      >
         <X size={ICON_SIZE} />
       </button>
       <div className="mb-5 flex items-center gap-3">
@@ -138,42 +139,93 @@ interface FormBodyProps {
   readonly onSubmit: (e: SyntheticEvent<HTMLFormElement>) => void;
 }
 
-function WebhookModalFormBody({ values, projects, isEditing, isSubmitting, onPatch, onClose, onSubmit }: FormBodyProps) {
+function WebhookModalFormBody({
+  values,
+  projects,
+  isEditing,
+  isSubmitting,
+  onPatch,
+  onClose,
+  onSubmit,
+}: FormBodyProps) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <WebhookTargetFields
-        projects={projects} projectId={values.projectId} provider={values.provider} name={values.name}
-        isEditing={isEditing} isSubmitting={isSubmitting}
-        onProjectChange={(projectId) => { onPatch({ projectId }); }}
-        onProviderChange={(provider) => { onPatch({ provider }); }}
-        onNameChange={(name) => { onPatch({ name }); }}
+        projects={projects}
+        projectId={values.projectId}
+        provider={values.provider}
+        name={values.name}
+        isEditing={isEditing}
+        isSubmitting={isSubmitting}
+        onProjectChange={(projectId) => {
+          onPatch({ projectId });
+        }}
+        onProviderChange={(provider) => {
+          onPatch({ provider });
+        }}
+        onNameChange={(name) => {
+          onPatch({ name });
+        }}
       />
       <WebhookDefaultsFields
-        defaultPriority={values.defaultPriority} defaultLabelsInput={values.defaultLabelsInput} isSubmitting={isSubmitting}
-        onPriorityChange={(defaultPriority) => { onPatch({ defaultPriority }); }}
-        onLabelsChange={(defaultLabelsInput) => { onPatch({ defaultLabelsInput }); }}
+        defaultPriority={values.defaultPriority}
+        defaultLabelsInput={values.defaultLabelsInput}
+        isSubmitting={isSubmitting}
+        onPriorityChange={(defaultPriority) => {
+          onPatch({ defaultPriority });
+        }}
+        onLabelsChange={(defaultLabelsInput) => {
+          onPatch({ defaultLabelsInput });
+        }}
       />
       <WebhookMappingFieldset
-        titlePath={values.titlePath} descriptionPath={values.descriptionPath}
-        priorityPath={values.priorityPath} labelsPath={values.labelsPath} isSubmitting={isSubmitting}
-        onTitleChange={(titlePath) => { onPatch({ titlePath }); }}
-        onDescriptionChange={(descriptionPath) => { onPatch({ descriptionPath }); }}
-        onPriorityChange={(priorityPath) => { onPatch({ priorityPath }); }}
-        onLabelsChange={(labelsPath) => { onPatch({ labelsPath }); }}
+        titlePath={values.titlePath}
+        descriptionPath={values.descriptionPath}
+        priorityPath={values.priorityPath}
+        labelsPath={values.labelsPath}
+        isSubmitting={isSubmitting}
+        onTitleChange={(titlePath) => {
+          onPatch({ titlePath });
+        }}
+        onDescriptionChange={(descriptionPath) => {
+          onPatch({ descriptionPath });
+        }}
+        onPriorityChange={(priorityPath) => {
+          onPatch({ priorityPath });
+        }}
+        onLabelsChange={(labelsPath) => {
+          onPatch({ labelsPath });
+        }}
       />
       <div className="flex items-center gap-2">
         <input
-          id="webhook-enabled" type="checkbox" checked={values.enabled}
-          onChange={(e) => { onPatch({ enabled: e.target.checked }); }}
-          className="rounded border-rule text-accent focus-visible:outline-focus" disabled={isSubmitting}
+          id="webhook-enabled"
+          type="checkbox"
+          checked={values.enabled}
+          onChange={(e) => {
+            onPatch({ enabled: e.target.checked });
+          }}
+          className="rounded border-rule text-accent focus-visible:outline-focus"
+          disabled={isSubmitting}
         />
         <label htmlFor="webhook-enabled" className="text-xs font-semibold text-ink-2">
           Enabled <span className="font-normal text-ink-3">(accept incoming webhook deliveries)</span>
         </label>
       </div>
       <div className="mt-2 flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} disabled={isSubmitting} className="rounded-md border border-rule px-3 py-2 text-xs font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink">Cancel</button>
-        <button type="submit" disabled={isSubmitting || projects.length === 0} className="rounded-md bg-accent px-4 py-2 text-xs font-semibold text-paper transition-opacity hover:opacity-90 disabled:opacity-50">
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={isSubmitting}
+          className="rounded-md border border-rule px-3 py-2 text-xs font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={isSubmitting || projects.length === 0}
+          className="rounded-md bg-accent px-4 py-2 text-xs font-semibold text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
           {isSubmitting ? "Saving…" : isEditing ? "Save Changes" : "Create Webhook"}
         </button>
       </div>
@@ -211,16 +263,36 @@ export function WebhookModal({ isOpen, onClose, onSubmit, webhook, projects, def
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="webhook-modal-title" className="fixed inset-0 z-modal flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs">
-      <div ref={panelRef} tabIndex={-1} className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-rule bg-paper p-6 shadow-lg outline-none">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="webhook-modal-title"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs"
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-rule bg-paper p-6 shadow-lg outline-none"
+      >
         <WebhookModalHeader isEditing={isEditing} onClose={onClose} />
         {error && (
-          <div role="alert" className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs font-medium text-danger">{error}</div>
+          <div
+            role="alert"
+            className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
+          >
+            {error}
+          </div>
         )}
         <WebhookModalFormBody
-          values={values} projects={projects} isEditing={isEditing} isSubmitting={isSubmitting}
-          onPatch={(patch) => { setValues((prev) => ({ ...prev, ...patch })); }}
-          onClose={onClose} onSubmit={(e) => void handleSubmit(e)}
+          values={values}
+          projects={projects}
+          isEditing={isEditing}
+          isSubmitting={isSubmitting}
+          onPatch={(patch) => {
+            setValues((prev) => ({ ...prev, ...patch }));
+          }}
+          onClose={onClose}
+          onSubmit={(e) => void handleSubmit(e)}
         />
       </div>
     </div>

@@ -32,13 +32,7 @@ function ControlledToggle({
 
 describe("RunNotificationLevelToggle (BIT-290)", () => {
   it("inherits the project default (falling back to blocked_only) and labels it explicitly", () => {
-    render(
-      <RunNotificationLevelToggle
-        placement="task-header"
-        value={undefined}
-        onChange={vi.fn()}
-      />,
-    );
+    render(<RunNotificationLevelToggle placement="task-header" value={undefined} onChange={vi.fn()} />);
 
     const wrapper = screen.getByTestId("notification-level-toggle-task-header");
     expect(wrapper).toHaveAttribute("data-level", "blocked_only");
@@ -90,14 +84,7 @@ describe("RunNotificationLevelToggle (BIT-290)", () => {
         }),
     );
 
-    render(
-      <RunNotificationLevelToggle
-        placement="run-header"
-        size="xs"
-        value="blocked_only"
-        onChange={onChange}
-      />,
-    );
+    render(<RunNotificationLevelToggle placement="run-header" size="xs" value="blocked_only" onChange={onChange} />);
 
     const wrapper = screen.getByTestId("notification-level-toggle-run-header");
     const select = screen.getByRole("combobox", { name: "Run notifications" });
@@ -119,12 +106,7 @@ describe("RunNotificationLevelToggle (BIT-290)", () => {
 
     render(
       <div onClick={parentClick}>
-        <RunNotificationLevelToggle
-          placement="run-header"
-          size="xs"
-          value={undefined}
-          onChange={vi.fn()}
-        />
+        <RunNotificationLevelToggle placement="run-header" size="xs" value={undefined} onChange={vi.fn()} />
       </div>,
     );
 

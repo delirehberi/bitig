@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { testAiRouterEndpoint } from "../src/t3/router";
-import { CF_BASE, CLEF_MODEL, TOKEN, LEVELS, TASK, EFFORTS_BY_LEVEL, clefAnswer, jsonResponse, makeRouter } from "./helpers/router-clef";
+import {
+  CF_BASE,
+  CLEF_MODEL,
+  TOKEN,
+  LEVELS,
+  TASK,
+  EFFORTS_BY_LEVEL,
+  clefAnswer,
+  jsonResponse,
+  makeRouter,
+} from "./helpers/router-clef";
 
 describe("Clef router style (#BIT-210)", () => {
   describe("HttpRunProfileRouter with cloudflare-clef", () => {
@@ -90,8 +100,7 @@ describe("Clef router style (#BIT-210)", () => {
         apiStyle: "cloudflare-clef",
         levels: LEVELS,
         effortValuesByLevel: EFFORTS_BY_LEVEL,
-        fetchFn: () =>
-          Promise.resolve(jsonResponse({ success: true, result: clefAnswer({ confidence: 0.2 }) })),
+        fetchFn: () => Promise.resolve(jsonResponse({ success: true, result: clefAnswer({ confidence: 0.2 }) })),
       });
       expect(result.ok).toBe(true);
       expect(result.suggestion?.level).toBe("standard");

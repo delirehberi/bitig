@@ -1,9 +1,4 @@
-import type {
-  CreateProjectInput,
-  Project,
-  T3HostConnectionStatus,
-  T3ProjectMapping,
-} from "@bitig/core";
+import type { CreateProjectInput, Project, T3HostConnectionStatus, T3ProjectMapping } from "@bitig/core";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -90,9 +85,8 @@ afterEach(() => {
 describe("Multi-host project creation, detach/reattach, and error states (BIT-152)", () => {
   it("picks a host, prefills <projects root>/<project-slug>, explains cloned repo requirement, and checks already-registered folders", async () => {
     const user = userEvent.setup();
-    const onSubmit = vi.fn<
-      (input: CreateProjectInput, extras?: { hostFolderPath?: string; hostId?: string }) => Promise<void>
-    >();
+    const onSubmit =
+      vi.fn<(input: CreateProjectInput, extras?: { hostFolderPath?: string; hostId?: string }) => Promise<void>>();
     onSubmit.mockResolvedValue(undefined);
     vi.mocked(checkT3HostFolder).mockResolvedValueOnce({
       workspaceRoot: "/var/www/website-redesign",
@@ -114,11 +108,7 @@ describe("Multi-host project creation, detach/reattach, and error states (BIT-15
     expect(folderInput).toHaveValue("/var/www/website-redesign");
 
     await user.click(screen.getByRole("button", { name: "Check folder" }));
-    expect(checkT3HostFolder).toHaveBeenCalledWith(
-      "/var/www/website-redesign",
-      undefined,
-      "host-server",
-    );
+    expect(checkT3HostFolder).toHaveBeenCalledWith("/var/www/website-redesign", undefined, "host-server");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /already registered in T3 and bound to another Bitig project/u,
     );

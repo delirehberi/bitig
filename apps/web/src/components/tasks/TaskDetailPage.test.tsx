@@ -91,23 +91,16 @@ describe("TaskDetailPage", () => {
     // Top bar
     expect(screen.getByRole("link", { name: "Back to Tasks" })).toHaveAttribute("href", "/tasks");
     expect(screen.getByText("BIT-168")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Bitig" })).toHaveAttribute(
-      "href",
-      `/tasks?project=${project.id}`,
-    );
+    expect(screen.getByRole("link", { name: "Bitig" })).toHaveAttribute("href", `/tasks?project=${project.id}`);
     expect(screen.queryByRole("link", { name: /Open in T3/i })).not.toBeInTheDocument();
 
     // Header chips
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Add a full-page task detail view" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Add a full-page task detail view" })).toBeInTheDocument();
     expect(screen.getByTestId("task-waiting-chip")).toHaveTextContent("Codex is waiting for you");
 
     // Description is the first message and contains subtasks
     const descArticle = screen.getByRole("article", { name: "Task description" });
-    expect(
-      within(descArticle).getByText("The task detail modal has outgrown a dialog."),
-    ).toBeInTheDocument();
+    expect(within(descArticle).getByText("The task detail modal has outgrown a dialog.")).toBeInTheDocument();
     expect(within(descArticle).getByText("Add the task page route")).toBeInTheDocument();
     expect(within(descArticle).getByText("Page shell and side rail")).toBeInTheDocument();
 
@@ -116,9 +109,7 @@ describe("TaskDetailPage", () => {
     expect(await screen.findByText(/Added \/tasks\/:code route/)).toBeInTheDocument();
     const highlightedQuestion = screen.getByTestId("highlighted-agent-question");
     expect(within(highlightedQuestion).getByText("Needs you")).toBeInTheDocument();
-    expect(
-      within(highlightedQuestion).getByText("Should Archive stay in the action row?"),
-    ).toBeInTheDocument();
+    expect(within(highlightedQuestion).getByText("Should Archive stay in the action row?")).toBeInTheDocument();
 
     // The chat is newest first: the description opens the thread, then the latest entries come first.
     const thread = screen.getByTestId("task-thread");
@@ -234,14 +225,8 @@ describe("TaskDetailPage", () => {
     it("changes status, completes, edits, archives, and opens the \u22ef menu for Move to backlog and Delete", async () => {
       const { task } = fixture;
       const user = userEvent.setup();
-      const {
-        onStatusChange,
-        onComplete,
-        onEdit,
-        onArchive,
-        onMoveToBacklog,
-        onDelete,
-      } = renderTaskDetailPage(fixture);
+      const { onStatusChange, onComplete, onEdit, onArchive, onMoveToBacklog, onDelete } =
+        renderTaskDetailPage(fixture);
 
       const actionRow = screen.getByTestId("task-action-row");
 

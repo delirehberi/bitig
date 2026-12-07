@@ -12,7 +12,12 @@ describe("TaskCheckpoint", () => {
       taskId: task.id,
       stepIndex,
       status: "IN_PROGRESS",
-      stateSnapshot: { summary, modifiedArtifacts: [], decisionsMade: [], nextStepInstructions: `Do step ${String(stepIndex + 1)}` },
+      stateSnapshot: {
+        summary,
+        modifiedArtifacts: [],
+        decisionsMade: [],
+        nextStepInstructions: `Do step ${String(stepIndex + 1)}`,
+      },
     };
   }
 

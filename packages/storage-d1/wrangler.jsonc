@@ -7,8 +7,7 @@
       "binding": "DB",
       "database_name": "bitig-d1-test",
       "database_id": "test-db",
-      "migrations_dir": "./migrations"
-    }
-  ]
+      "migrations_dir": "./migrations",
+    },
+  ],
 }
-

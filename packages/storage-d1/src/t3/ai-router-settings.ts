@@ -75,9 +75,7 @@ function nextTokenColumns(
 
 /** The organisation's AI router settings (#BIT-185, #BIT-187). */
 export class AiRouterSettingsStore {
-  constructor(
-    private readonly scope: T3StoreScope,
-  ) {}
+  constructor(private readonly scope: T3StoreScope) {}
 
   async getAiRouterSettingsRecord(): Promise<OrgAiRouterSettingsRecord | undefined> {
     const rows = await this.scope.db

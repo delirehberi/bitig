@@ -21,7 +21,11 @@ export function ConversationSummary({ thread }: ConversationSummaryProps) {
         {thread.distilledAt !== undefined && (
           <>
             <span className="font-normal text-ink-3">·</span>
-            <time dateTime={thread.distilledAt} title={formatFullTimestamp(thread.distilledAt)} className="font-normal text-ink-3">
+            <time
+              dateTime={thread.distilledAt}
+              title={formatFullTimestamp(thread.distilledAt)}
+              className="font-normal text-ink-3"
+            >
               distilled {formatTimeAgo(thread.distilledAt)}
             </time>
           </>

@@ -5,14 +5,7 @@ import { EMPTY_RUN_PROFILES, RunProfilesContext } from "../../domain/run-profile
 import { fetchT3Capabilities } from "../../services/t3";
 import { confirmWorkQueue, planWorkQueue, WorkQueueApiError } from "../../services/work-queue";
 import type * as WorkQueueService from "../../services/work-queue";
-import {
-  confirmResult,
-  row,
-  samplePlan,
-  WQ_CAPABILITIES,
-  WQ_LEVELS,
-  WQ_PROJECTS,
-} from "./work-queue-fixtures";
+import { confirmResult, row, samplePlan, WQ_CAPABILITIES, WQ_LEVELS, WQ_PROJECTS } from "./work-queue-fixtures";
 import { WORK_QUEUE_PLACEHOLDER, WorkQueuePrompt } from "./WorkQueuePrompt";
 
 vi.mock("../../services/work-queue", async (importActual) => ({
@@ -92,7 +85,9 @@ describe("WorkQueuePrompt", () => {
     expect(within(planRow("BIT-95")).getByText("Needs approval")).toBeInTheDocument();
     expect(within(planRow("BIT-97")).getByText("Part of BIT-183")).toBeInTheDocument();
     expect(screen.getByText("Wave 1: BIT-92, BIT-93 · Wave 2: BIT-94 after BIT-92")).toBeInTheDocument();
-    expect(within(screen.getByRole("list", { name: "Warnings" })).getByText(/AI parse fallback skipped/)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("list", { name: "Warnings" })).getByText(/AI parse fallback skipped/),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Queue 3 tasks" })).toBeEnabled();
   });
 
@@ -134,7 +129,9 @@ describe("WorkQueuePrompt", () => {
     renderPrompt();
     await planSample(user);
 
-    await user.click(within(screen.getByRole("list", { name: "Parsed codes" })).getByRole("button", { name: "Remove BIT-93" }));
+    await user.click(
+      within(screen.getByRole("list", { name: "Parsed codes" })).getByRole("button", { name: "Remove BIT-93" }),
+    );
 
     expect(planWorkQueue).toHaveBeenLastCalledWith(
       { prompt: "Start BIT-92 to BIT-97 and KOM-3", items: ["BIT-92", "BIT-94", "BIT-95", "BIT-96", "BIT-97"] },
@@ -151,7 +148,10 @@ describe("WorkQueuePrompt", () => {
     await user.click(screen.getByRole("button", { name: "Use KMZ (Komuz)" }));
 
     expect(textarea()).toHaveValue("Start BIT-92 to BIT-97 and KMZ-3");
-    expect(planWorkQueue).toHaveBeenLastCalledWith({ prompt: "Start BIT-92 to BIT-97 and KMZ-3" }, expect.any(AbortSignal));
+    expect(planWorkQueue).toHaveBeenLastCalledWith(
+      { prompt: "Start BIT-92 to BIT-97 and KMZ-3" },
+      expect.any(AbortSignal),
+    );
   });
 
   it("queues the unlisted parent instead of the child", async () => {
@@ -186,7 +186,9 @@ describe("WorkQueuePrompt", () => {
 
   it("confirms with approvals and level, effort and model overrides, then clears the prompt", async () => {
     const user = userEvent.setup();
-    vi.mocked(confirmWorkQueue).mockResolvedValue(confirmResult(samplePlan(), ["BIT-92", "BIT-93", "BIT-94", "BIT-95"]));
+    vi.mocked(confirmWorkQueue).mockResolvedValue(
+      confirmResult(samplePlan(), ["BIT-92", "BIT-93", "BIT-94", "BIT-95"]),
+    );
     renderPrompt();
     await planSample(user);
 
@@ -209,7 +211,11 @@ describe("WorkQueuePrompt", () => {
           { code: "BIT-93", effort: "high" },
           {
             code: "BIT-94",
-            selection: { providerInstanceId: "claudeAgent", model: "claude-opus-5-5", options: [{ id: "effort", value: "low" }] },
+            selection: {
+              providerInstanceId: "claudeAgent",
+              model: "claude-opus-5-5",
+              options: [{ id: "effort", value: "low" }],
+            },
           },
         ],
       },
@@ -252,7 +258,9 @@ describe("WorkQueuePrompt", () => {
   it("clears the handed-over basket once its queue is confirmed", async () => {
     const user = userEvent.setup();
     const onQueued = vi.fn();
-    vi.mocked(confirmWorkQueue).mockResolvedValue(confirmResult(samplePlan(), ["BIT-92", "BIT-93", "BIT-94", "BIT-95"]));
+    vi.mocked(confirmWorkQueue).mockResolvedValue(
+      confirmResult(samplePlan(), ["BIT-92", "BIT-93", "BIT-94", "BIT-95"]),
+    );
     renderPrompt(true, { initialCodes: ["BIT-92", "BIT-93"], focusOnArrival: true, onQueued });
     await screen.findByRole("list", { name: "Planned tasks" });
 

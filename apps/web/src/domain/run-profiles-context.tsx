@@ -34,7 +34,9 @@ function useRunProfilesState(enabled: boolean, scopeKey: string | undefined): Ru
         // Chips are an extra: a failure only hides them.
         if (!controller.signal.aborted) console.warn("Could not load task run profiles", err);
       });
-    return () => { controller.abort(); };
+    return () => {
+      controller.abort();
+    };
   }, [enabled, scopeKey, reloadCount]);
 
   const setProfile = useCallback((taskId: string, profile: StoredRunProfile | null) => {
@@ -45,8 +47,12 @@ function useRunProfilesState(enabled: boolean, scopeKey: string | undefined): Ru
       return next;
     });
   }, []);
-  const setLevels = useCallback((next: readonly RunLevel[]) => { setLevelsState(next); }, []);
-  const reload = useCallback(() => { setReloadCount((count) => count + 1); }, []);
+  const setLevels = useCallback((next: readonly RunLevel[]) => {
+    setLevelsState(next);
+  }, []);
+  const reload = useCallback(() => {
+    setReloadCount((count) => count + 1);
+  }, []);
 
   return useMemo<RunProfilesValue>(
     () => ({ levels, profileFor: (taskId) => profiles.get(taskId), setProfile, setLevels, reload }),

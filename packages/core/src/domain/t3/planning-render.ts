@@ -43,7 +43,10 @@ function moreLine(omitted: number): string[] {
   return omitted > 0 ? [`- ${ELLIPSIS} ${String(omitted)} more`] : [];
 }
 
-function renderIntro(project: BuildProjectT3PlanningContextInput["project"], limits: PlanningContextTierLimits): string {
+function renderIntro(
+  project: BuildProjectT3PlanningContextInput["project"],
+  limits: PlanningContextTierLimits,
+): string {
   const name = `## Project context: "${compactSingleLine(project.name)}"`;
   const header = project.key ? `${name} (key: ${compactSingleLine(project.key)})` : name;
   const description = sanitizePlanningContextText(project.description)

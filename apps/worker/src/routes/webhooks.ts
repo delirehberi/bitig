@@ -96,10 +96,7 @@ export const webhooksApiRouter = new Hono<AppEnv>()
       // Optional JSON body on /:id/trigger
     }
     if (taskId !== undefined) {
-      const [webhook, task] = await Promise.all([
-        storage.getWebhook(id),
-        storage.getTask(taskId),
-      ]);
+      const [webhook, task] = await Promise.all([storage.getWebhook(id), storage.getTask(taskId)]);
       if (!webhook) {
         return c.json({ error: "not_found" }, HTTP_NOT_FOUND);
       }
@@ -122,9 +119,8 @@ async function storageForToken(c: Context<AppEnv>, token: string) {
   const lookup = new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS });
   const orgId = await lookup.findWebhookOrgId(token);
   if (!orgId) return null;
-  return withRealtimeBroadcast(
-    new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }),
-    (event) => publishRealtimeEvent(c.env, event, orgId),
+  return withRealtimeBroadcast(new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }), (event) =>
+    publishRealtimeEvent(c.env, event, orgId),
   );
 }
 
@@ -160,20 +156,14 @@ export const webhookReceiverRouter = new Hono<AppEnv>().post("/:token", async (c
   if (!storage || !webhook) return unknownToken(c);
 
   if (!webhook.enabled) {
-    return c.json(
-      { error: "webhook_disabled", message: "Webhook is currently disabled" },
-      HTTP_FORBIDDEN,
-    );
+    return c.json({ error: "webhook_disabled", message: "Webhook is currently disabled" }, HTTP_FORBIDDEN);
   }
 
   let payload: unknown;
   try {
     payload = await c.req.json();
   } catch {
-    return c.json(
-      { error: "validation_error", message: "Request body must be valid JSON" },
-      HTTP_BAD_REQUEST,
-    );
+    return c.json({ error: "validation_error", message: "Request body must be valid JSON" }, HTTP_BAD_REQUEST);
   }
 
   return handlePayload(c, { storage, webhook, payload });

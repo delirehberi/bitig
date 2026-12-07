@@ -23,7 +23,10 @@ const CREATE_SQL = `CREATE TABLE mcp_tokens (
 function authApp(legacyEnabled = true): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.use("*", async (context, next) => {
-    context.set("config", parseConfig({ ...env, ...(!legacyEnabled ? { MCP_AUTH_TOKEN: "", MCP_URL_TOKEN: "" } : {}) }));
+    context.set(
+      "config",
+      parseConfig({ ...env, ...(!legacyEnabled ? { MCP_AUTH_TOKEN: "", MCP_URL_TOKEN: "" } : {}) }),
+    );
     return next();
   });
   app.use("*", bearerAuth());
@@ -34,8 +37,12 @@ function authApp(legacyEnabled = true): Hono<AppEnv> {
 async function managed(transport: McpTokenTransport, expiresAt: string | null = null) {
   const token = generateMcpToken();
   const metadata: McpTokenMetadata = {
-    id: crypto.randomUUID(), label: "Client", transport,
-    createdAt: new Date().toISOString(), expiresAt, revokedAt: null,
+    id: crypto.randomUUID(),
+    label: "Client",
+    transport,
+    createdAt: new Date().toISOString(),
+    expiresAt,
+    revokedAt: null,
   };
   await new McpTokenStore(env.DB).create(metadata, await digestMcpToken(token));
   return { token, metadata };
@@ -44,7 +51,8 @@ async function managed(transport: McpTokenTransport, expiresAt: string | null = 
 function authenticate(token: string, transport: McpTokenTransport, legacyEnabled = true, headers = {}) {
   return authApp(legacyEnabled).request(
     `${BASE_URL}/mcp${transport === "query" ? `?token=${token}` : ""}`,
-    { headers: { ...(transport === "bearer" ? { Authorization: `Bearer ${token}` } : {}), ...headers } }, env,
+    { headers: { ...(transport === "bearer" ? { Authorization: `Bearer ${token}` } : {}), ...headers } },
+    env,
   );
 }
 
@@ -54,11 +62,14 @@ describe("Managed MCP authentication", () => {
     await env.DB.prepare(CREATE_SQL).run();
   });
 
-  it.each(["bearer", "query"] as const)("accepts %s credentials without configured legacy secrets", async (transport) => {
-    const { token } = await managed(transport);
-    expect((await authenticate(token, transport, false)).status).toBe(200);
-    expect((await authenticate(token, transport === "bearer" ? "query" : "bearer")).status).toBe(401);
-  });
+  it.each(["bearer", "query"] as const)(
+    "accepts %s credentials without configured legacy secrets",
+    async (transport) => {
+      const { token } = await managed(transport);
+      expect((await authenticate(token, transport, false)).status).toBe(200);
+      expect((await authenticate(token, transport === "bearer" ? "query" : "bearer")).status).toBe(401);
+    },
+  );
 
   it("preserves header precedence, including empty/malformed headers", async () => {
     const { token } = await managed("query");
@@ -105,42 +116,61 @@ describe("Managed MCP authentication", () => {
   it("counts managed failures toward the shared failed-login budget", async () => {
     const ip = "203.0.113.190";
     for (let attempt = 0; attempt < AUTH_FAIL_POLICY.max; attempt += 1) {
-      const response = await exports.default.fetch(new Request(`${BASE_URL}/mcp`, {
-        method: "POST", headers: { Authorization: `Bearer ${generateMcpToken()}`, "cf-connecting-ip": ip },
-      }));
+      const response = await exports.default.fetch(
+        new Request(`${BASE_URL}/mcp`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${generateMcpToken()}`, "cf-connecting-ip": ip },
+        }),
+      );
       expect(response.status).toBe(401);
     }
-    const response = await exports.default.fetch(new Request(`${BASE_URL}/mcp`, {
-      method: "POST", headers: { Authorization: `Bearer ${TEST_MCP_TOKEN}`, "cf-connecting-ip": ip },
-    }));
+    const response = await exports.default.fetch(
+      new Request(`${BASE_URL}/mcp`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${TEST_MCP_TOKEN}`, "cf-connecting-ip": ip },
+      }),
+    );
     expect(response.status).toBe(429);
   });
 
-  it.each(["bearer", "query"] as const)("connects a real MCP client using a generated %s credential", async (transport) => {
-    const response = await exports.default.fetch(new Request(`${BASE_URL}/api/mcp-tokens`, {
-      method: "POST", headers: { Authorization: TEST_AUTH_HEADER, "Content-Type": "application/json" },
-      body: JSON.stringify({ label: "Integration client", transport, expiresAt: null }),
-    }));
-    const { token } = CreatedMcpTokenSchema.parse(await response.json());
-    const client = new Client({ name: "managed-client", version: "1.0.0" });
-    const clientTransport = new StreamableHTTPClientTransport(new URL(
-      `${BASE_URL}/mcp${transport === "query" ? `/client?token=${token}` : ""}`,
-    ), {
-      fetch: (input, init) => exports.default.fetch(new Request(input, init)),
-      ...(transport === "bearer" ? { requestInit: { headers: { Authorization: `Bearer ${token}` } } } : {}),
-    });
-    try {
-      await client.connect({
-        start: () => clientTransport.start(),
-        send: (message, options) => clientTransport.send(message, options),
-        close: () => clientTransport.close(),
-        set onclose(handler: NonNullable<Transport["onclose"]>) { clientTransport.onclose = handler; },
-        set onerror(handler: NonNullable<Transport["onerror"]>) { clientTransport.onerror = handler; },
-        set onmessage(handler: NonNullable<Transport["onmessage"]>) { clientTransport.onmessage = handler; },
-      });
-      expect((await client.listTools()).tools.length).toBeGreaterThan(0);
-    } finally {
-      await client.close();
-    }
-  });
+  it.each(["bearer", "query"] as const)(
+    "connects a real MCP client using a generated %s credential",
+    async (transport) => {
+      const response = await exports.default.fetch(
+        new Request(`${BASE_URL}/api/mcp-tokens`, {
+          method: "POST",
+          headers: { Authorization: TEST_AUTH_HEADER, "Content-Type": "application/json" },
+          body: JSON.stringify({ label: "Integration client", transport, expiresAt: null }),
+        }),
+      );
+      const { token } = CreatedMcpTokenSchema.parse(await response.json());
+      const client = new Client({ name: "managed-client", version: "1.0.0" });
+      const clientTransport = new StreamableHTTPClientTransport(
+        new URL(`${BASE_URL}/mcp${transport === "query" ? `/client?token=${token}` : ""}`),
+        {
+          fetch: (input, init) => exports.default.fetch(new Request(input, init)),
+          ...(transport === "bearer" ? { requestInit: { headers: { Authorization: `Bearer ${token}` } } } : {}),
+        },
+      );
+      try {
+        await client.connect({
+          start: () => clientTransport.start(),
+          send: (message, options) => clientTransport.send(message, options),
+          close: () => clientTransport.close(),
+          set onclose(handler: NonNullable<Transport["onclose"]>) {
+            clientTransport.onclose = handler;
+          },
+          set onerror(handler: NonNullable<Transport["onerror"]>) {
+            clientTransport.onerror = handler;
+          },
+          set onmessage(handler: NonNullable<Transport["onmessage"]>) {
+            clientTransport.onmessage = handler;
+          },
+        });
+        expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+      } finally {
+        await client.close();
+      }
+    },
+  );
 });

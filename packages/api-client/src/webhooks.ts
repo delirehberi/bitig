@@ -13,14 +13,7 @@ import {
   type Webhook,
   type WebhookFilter,
 } from "@bitig/core";
-import {
-  CREATED_STATUSES,
-  HTTP_NOT_FOUND,
-  assertResponse,
-  jsonBody,
-  parseJsonResponse,
-  type ApiClient,
-} from "./http";
+import { CREATED_STATUSES, HTTP_NOT_FOUND, assertResponse, jsonBody, parseJsonResponse, type ApiClient } from "./http";
 
 const webhookPath = (id: string): string => `/api/webhooks/${encodeURIComponent(id)}`;
 
@@ -106,11 +99,7 @@ export async function deleteWebhook(client: ApiClient, id: string, opts?: Operat
   await assertResponse(res, { failure: `Failed to delete webhook ${id}`, notFound: ["webhook", id] });
 }
 
-export async function recordWebhookTrigger(
-  client: ApiClient,
-  id: string,
-  opts?: OperationOptions,
-): Promise<Webhook> {
+export async function recordWebhookTrigger(client: ApiClient, id: string, opts?: OperationOptions): Promise<Webhook> {
   throwIfAborted(opts?.signal);
   const validId = parseOrThrow(IdSchema, id, "recordWebhookTrigger id");
   const res = await client.request(`${webhookPath(validId)}/trigger`, { method: "POST" }, opts);

@@ -31,10 +31,12 @@ Use the iframe when you want to place the form inline. Set the height to match t
 Feedback tab's snippet, which includes a small script that resizes the iframe from the form's `postMessage`.
 
 ```html
-<iframe src="https://bitig.example.com/f/<publicId>?embed=1"
+<iframe
+  src="https://bitig.example.com/f/<publicId>?embed=1"
   title="Send feedback"
   loading="lazy"
-  style="width: 100%; height: 600px; border: 0;"></iframe>
+  style="width: 100%; height: 600px; border: 0;"
+></iframe>
 ```
 
 The `embed=1` flag selects the chrome-free layout for embedded use.

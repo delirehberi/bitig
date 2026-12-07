@@ -94,50 +94,58 @@ function requestScope(c: Context<AppEnv>): WorkQueueRequestScope | Response {
 
 /** `POST /api/work-queue/plan` and `POST /api/work-queue`. */
 export const workQueueRouter = new Hono<AppEnv>()
-  .post("/plan", zValidator("json", PlanWorkQueueBodySchema, (result, c) => {
-    if (!result.success) {
-      return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
-    }
-    return undefined;
-  }), async (c) => {
-    const scope = requestScope(c);
-    if (scope instanceof Response) return scope;
-    const body = c.req.valid("json");
-    const plan = await planWorkQueuePrompt(scope.deps, {
-      prompt: body.prompt,
-      ...(body.items ? { items: body.items } : {}),
-      actor: scope.actor,
-      cache: caches.default,
-      signal: c.req.raw.signal,
-    });
-    return c.json(plan);
-  })
-  .post("/", zValidator("json", ConfirmWorkQueueBodySchema, (result, c) => {
-    if (!result.success) {
-      return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
-    }
-    return undefined;
-  }), async (c) => {
-    const scope = requestScope(c);
-    if (scope instanceof Response) return scope;
-    const body = c.req.valid("json");
-    try {
-      const result = await confirmWorkQueue(scope.deps, {
-        prompt: body.prompt,
-        items: body.items,
-        approvals: body.approvals,
-        overrides: body.overrides,
-        actor: scope.actor,
-        onTaskApproved: (taskId) => markTaskFeedbackApproved(c, taskId),
-      });
-      return c.json(result, HTTP_CREATED);
-    } catch (error: unknown) {
-      if (error instanceof WorkQueueNothingToQueueError) {
-        return c.json({ error: "nothing_to_queue", message: error.message, plan: error.plan }, HTTP_CONFLICT);
+  .post(
+    "/plan",
+    zValidator("json", PlanWorkQueueBodySchema, (result, c) => {
+      if (!result.success) {
+        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
       }
-      throw error;
-    }
-  });
+      return undefined;
+    }),
+    async (c) => {
+      const scope = requestScope(c);
+      if (scope instanceof Response) return scope;
+      const body = c.req.valid("json");
+      const plan = await planWorkQueuePrompt(scope.deps, {
+        prompt: body.prompt,
+        ...(body.items ? { items: body.items } : {}),
+        actor: scope.actor,
+        cache: caches.default,
+        signal: c.req.raw.signal,
+      });
+      return c.json(plan);
+    },
+  )
+  .post(
+    "/",
+    zValidator("json", ConfirmWorkQueueBodySchema, (result, c) => {
+      if (!result.success) {
+        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
+      }
+      return undefined;
+    }),
+    async (c) => {
+      const scope = requestScope(c);
+      if (scope instanceof Response) return scope;
+      const body = c.req.valid("json");
+      try {
+        const result = await confirmWorkQueue(scope.deps, {
+          prompt: body.prompt,
+          items: body.items,
+          approvals: body.approvals,
+          overrides: body.overrides,
+          actor: scope.actor,
+          onTaskApproved: (taskId) => markTaskFeedbackApproved(c, taskId),
+        });
+        return c.json(result, HTTP_CREATED);
+      } catch (error: unknown) {
+        if (error instanceof WorkQueueNothingToQueueError) {
+          return c.json({ error: "nothing_to_queue", message: error.message, plan: error.plan }, HTTP_CONFLICT);
+        }
+        throw error;
+      }
+    },
+  );
 
 function queueActionHandler(action: WorkQueueAction) {
   return async (c: Context<AppEnv>): Promise<Response> => {

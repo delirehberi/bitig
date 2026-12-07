@@ -4,17 +4,9 @@ import { Link } from "../../../routing/Link";
 import { taskHref } from "../../../routing/router";
 import { cleanT3Link } from "../../projects/activeSessions";
 import { T3GitBadges } from "../T3GitBadges";
-import {
-  describeChildState,
-  formatTierAndModel,
-  isChildFinished,
-  SKIP_REASON_LABELS,
-} from "./umbrella-children-model";
+import { describeChildState, formatTierAndModel, isChildFinished, SKIP_REASON_LABELS } from "./umbrella-children-model";
 
-function ChildMergeBadge({ merged, mergedSha }: {
-  readonly merged: boolean;
-  readonly mergedSha: string | undefined;
-}) {
+function ChildMergeBadge({ merged, mergedSha }: { readonly merged: boolean; readonly mergedSha: string | undefined }) {
   if (!merged) {
     return (
       <span className="inline-flex items-center gap-1 rounded-pill border border-rule bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-3">
@@ -145,9 +137,7 @@ export function UmbrellaChildRow({
             href={taskHref(childRef, locationHref)}
             className="inline-flex min-w-0 items-center gap-1.5 text-xs text-ink hover:text-accent-ink focus-visible:outline-focus"
           >
-            {child.code && (
-              <span className="shrink-0 font-mono text-2xs font-semibold text-ink-2">{child.code}</span>
-            )}
+            {child.code && <span className="shrink-0 font-mono text-2xs font-semibold text-ink-2">{child.code}</span>}
             <span className="truncate font-semibold">{child.title}</span>
           </Link>
           <span className={`rounded-pill border px-2 py-0.5 text-2xs font-semibold ${stateBadge.className}`}>

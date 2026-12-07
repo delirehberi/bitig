@@ -60,7 +60,14 @@ function handbackGitMetadata(row: AgentRunChild, run: Partial<AgentRun> = {}): T
   const { branch, headSha, worktreePath, dirty, uncommittedChanges, changedPaths, diffStat, pullRequestUrls } = run;
   const metadata = {
     ...omitUndefined({
-      branch, headSha, worktreePath, dirty, uncommittedChanges, changedPaths, diffStat, pullRequestUrls,
+      branch,
+      headSha,
+      worktreePath,
+      dirty,
+      uncommittedChanges,
+      changedPaths,
+      diffStat,
+      pullRequestUrls,
     }),
     ...omitUndefined({ branch: row.branch, headSha: row.headSha }),
   };
@@ -120,10 +127,7 @@ export async function ensureParentChildRows(
   now: number,
 ): Promise<AgentRunChild[]> {
   let children = await deps.store.listAgentRunChildren(parentRun.taskId);
-  if (
-    parentRun.waitingForTaskId &&
-    !children.some((c) => c.childTaskId === parentRun.waitingForTaskId)
-  ) {
+  if (parentRun.waitingForTaskId && !children.some((c) => c.childTaskId === parentRun.waitingForTaskId)) {
     await deps.store.addAgentRunChild({
       parentTaskId: parentRun.taskId,
       childTaskId: parentRun.waitingForTaskId,

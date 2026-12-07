@@ -3,11 +3,7 @@ import { expect } from "vitest";
 import type { Organisation, User } from "@bitig/core";
 import { createApp } from "../../../src/index";
 import { FakeMailer } from "../../../src/mailer";
-import {
-  setFeedbackAbuseCheckHook,
-  setTurnstileFetch,
-  signFeedbackTimestamp,
-} from "../../../src/routes/feedback";
+import { setFeedbackAbuseCheckHook, setTurnstileFetch, signFeedbackTimestamp } from "../../../src/routes/feedback";
 import { FEEDBACK_SCHEMA_STATEMENTS } from "./schema";
 
 export const BASE_URL = "https://bitig.test";

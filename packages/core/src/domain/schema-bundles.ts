@@ -23,13 +23,19 @@ export const ProjectBundleSchema = z
   .refine((bundle) => bundle.tasks.every((task) => task.projectId === bundle.project.id), {
     message: "All tasks in bundle must belong to the bundled project",
   })
-  .refine((bundle) => {
-    const taskIds = new Set(bundle.tasks.map((task) => task.id));
-    const checkpoints = bundle.checkpoints ?? [];
-    return checkpoints.every((checkpoint) => taskIds.has(checkpoint.taskId)) &&
-      new Set(checkpoints.map((checkpoint) => checkpoint.id)).size === checkpoints.length &&
-      new Set(checkpoints.map((checkpoint) => `${checkpoint.taskId}:${String(checkpoint.stepIndex)}`)).size === checkpoints.length;
-  }, { message: "Checkpoints must belong to bundled tasks and have unique IDs and task/step pairs" })
+  .refine(
+    (bundle) => {
+      const taskIds = new Set(bundle.tasks.map((task) => task.id));
+      const checkpoints = bundle.checkpoints ?? [];
+      return (
+        checkpoints.every((checkpoint) => taskIds.has(checkpoint.taskId)) &&
+        new Set(checkpoints.map((checkpoint) => checkpoint.id)).size === checkpoints.length &&
+        new Set(checkpoints.map((checkpoint) => `${checkpoint.taskId}:${String(checkpoint.stepIndex)}`)).size ===
+          checkpoints.length
+      );
+    },
+    { message: "Checkpoints must belong to bundled tasks and have unique IDs and task/step pairs" },
+  )
   .refine((bundle) => (bundle.webhooks ?? []).every((webhook) => webhook.projectId === bundle.project.id), {
     message: "All webhooks in bundle must belong to the bundled project",
   })

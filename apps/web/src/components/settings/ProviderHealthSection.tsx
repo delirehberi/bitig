@@ -65,11 +65,15 @@ function ProviderHealthEntryRow({ entry, label, canClear, isClearing, onClear, n
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-ink">{providerName}</span>
-          <code className="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink-2">{entry.providerInstanceId}</code>
+          <code className="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink-2">
+            {entry.providerInstanceId}
+          </code>
           {entry.pool !== "default" && (
             <span className="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink-3">{entry.pool}</span>
           )}
-          <span className={`inline-flex items-center rounded-pill border px-2 py-0.5 text-2xs font-semibold ${statusBadgeClass}`}>
+          <span
+            className={`inline-flex items-center rounded-pill border px-2 py-0.5 text-2xs font-semibold ${statusBadgeClass}`}
+          >
             {entry.status === "limited" ? "Limited" : "Degraded"} until{" "}
             <time dateTime={entry.until} title={formatFullTimestamp(entry.until)} className="ml-1 font-mono">
               {formatLocalResetTime(entry.until, now)}
@@ -110,7 +114,10 @@ interface HostGroupProps {
 function ProviderHealthHostGroup(props: HostGroupProps) {
   const { hostId, label, hostEntries, canClear, clearingKey, onClear, now } = props;
   return (
-    <div data-testid={`provider-health-host-${hostId}`} className="flex flex-col gap-2 rounded-md border border-rule bg-paper-2 p-3.5">
+    <div
+      data-testid={`provider-health-host-${hostId}`}
+      className="flex flex-col gap-2 rounded-md border border-rule bg-paper-2 p-3.5"
+    >
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-ink">{label}</span>
         <span className="font-mono text-2xs text-ink-3">{hostId}</span>
@@ -151,7 +158,10 @@ export function ProviderHealthSection(props: ProviderHealthSectionProps) {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id="t3-provider-health-heading" className="m-0 flex items-center gap-2 font-display text-lg font-bold text-ink">
+          <h2
+            id="t3-provider-health-heading"
+            className="m-0 flex items-center gap-2 font-display text-lg font-bold text-ink"
+          >
             <Activity size={18} aria-hidden="true" className="text-accent-ink" />
             Provider Health
           </h2>
@@ -163,7 +173,9 @@ export function ProviderHealthSection(props: ProviderHealthSectionProps) {
       </div>
 
       {isLoading ? (
-        <p role="status" className="m-0 text-sm text-ink-3">Loading provider health…</p>
+        <p role="status" className="m-0 text-sm text-ink-3">
+          Loading provider health…
+        </p>
       ) : grouped.size === 0 ? (
         <p data-testid="t3-provider-health-empty" className="m-0 text-sm text-ink-3">
           All providers are healthy — no active usage limits or cooldowns.

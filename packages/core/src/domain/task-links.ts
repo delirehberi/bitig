@@ -110,9 +110,7 @@ export function hierarchyLinks(task: Task, tasks: readonly Task[], projects: rea
   const byId = new Map(coded.map((t) => [t.id, t]));
   const rawParent = task.parentId ? byId.get(task.parentId) : undefined;
   const parent =
-    rawParent && rawParent.id !== task.id && rawParent.projectId === task.projectId
-      ? summarize(rawParent)
-      : null;
+    rawParent && rawParent.id !== task.id && rawParent.projectId === task.projectId ? summarize(rawParent) : null;
   const children = coded
     .filter((t) => t.id !== task.id && t.parentId === task.id && t.projectId === task.projectId)
     .sort(compareTasks)

@@ -91,7 +91,11 @@ describe("T3 Code integration: project-level threads", () => {
       projectId: "t3-proj-bitig",
       title: "Check the node version",
       clientRequestId: thread.id,
-      modelSelection: { instanceId: "prov-claude", model: "claude-opus-4-7", options: [{ id: "effort", value: "high" }] },
+      modelSelection: {
+        instanceId: "prov-claude",
+        model: "claude-opus-4-7",
+        options: [{ id: "effort", value: "high" }],
+      },
     });
     expect(launchArgs.workspaceStrategy).toBeUndefined();
     expect(String(launchArgs.message)).toContain("There is no Bitig task");
@@ -105,7 +109,13 @@ describe("T3 Code integration: project-level threads", () => {
 
     // Listing reconciles state with t3_thread_list, newest first
     mockState.threadList = [
-      { threadId: "thread-proj-1", projectId: "t3-proj-bitig", status: "waiting", pendingRequestCount: 1, settled: false },
+      {
+        threadId: "thread-proj-1",
+        projectId: "t3-proj-bitig",
+        status: "waiting",
+        pendingRequestCount: 1,
+        settled: false,
+      },
       { threadId: "thread-proj-2", projectId: "t3-proj-bitig", status: "completed", settled: true },
     ];
     const listRes = await request(`/api/t3/projects/${project.id}/threads`);
@@ -115,7 +125,9 @@ describe("T3 Code integration: project-level threads", () => {
       ["thread-proj-2", "finished"],
       ["thread-proj-1", "waiting_for_approval"],
     ]);
-    expect((await (await request(`/api/t3/projects/${other.id}/threads`)).json<ProjectT3ThreadsResponse>()).threads).toEqual([]);
+    expect(
+      (await (await request(`/api/t3/projects/${other.id}/threads`)).json<ProjectT3ThreadsResponse>()).threads,
+    ).toEqual([]);
 
     // Project threads show up as active sessions with their stored title
     const runs = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
@@ -157,7 +169,10 @@ describe("T3 Code integration: project-level threads", () => {
     mockState.threadList = mockState.threadList.map((t) =>
       t.threadId === "thread-proj-1" ? { ...t, status: "completed", activeRunId: null } : t,
     );
-    const switchRes = await sendMessage(project.id, "thread-proj-1", { body: "switch", modelSelection: codexSelection });
+    const switchRes = await sendMessage(project.id, "thread-proj-1", {
+      body: "switch",
+      modelSelection: codexSelection,
+    });
     expect(switchRes.status).toBe(201);
     expect(await switchRes.json<ProjectT3Thread>()).toMatchObject({
       model: "gpt-6-sol",

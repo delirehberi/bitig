@@ -42,7 +42,10 @@ function statementsOf(sqlText: string): string[] {
     .filter((statement) => statement.length > 0);
 }
 
-async function expectRejection(promise: Promise<unknown>, type: abstract new (...args: never[]) => Error): Promise<void> {
+async function expectRejection(
+  promise: Promise<unknown>,
+  type: abstract new (...args: never[]) => Error,
+): Promise<void> {
   await expect(promise).rejects.toBeInstanceOf(type);
 }
 
@@ -177,7 +180,14 @@ describe("D1WorkQueueStore (BIT-200)", () => {
 
     it("rejects a duplicate position inside one queue", async () => {
       const queueId = await createActiveQueue();
-      await store.addEntry({ id: defaultIdGenerator(), queueId, taskId: TASK_A, position: 0, lane: PROJECT_ID, now: NOW });
+      await store.addEntry({
+        id: defaultIdGenerator(),
+        queueId,
+        taskId: TASK_A,
+        position: 0,
+        lane: PROJECT_ID,
+        now: NOW,
+      });
       await expect(
         store.addEntry({ id: defaultIdGenerator(), queueId, taskId: TASK_B, position: 0, lane: PROJECT_ID, now: NOW }),
       ).rejects.toThrow();
@@ -187,11 +197,25 @@ describe("D1WorkQueueStore (BIT-200)", () => {
       const queueId = await createActiveQueue();
       await store.transitionQueue(queueId, "cancelled", LATER);
       await expectRejection(
-        store.addEntry({ id: defaultIdGenerator(), queueId, taskId: TASK_A, position: 0, lane: PROJECT_ID, now: LATER }),
+        store.addEntry({
+          id: defaultIdGenerator(),
+          queueId,
+          taskId: TASK_A,
+          position: 0,
+          lane: PROJECT_ID,
+          now: LATER,
+        }),
         ValidationError,
       );
       await expectRejection(
-        store.addEntry({ id: defaultIdGenerator(), queueId: defaultIdGenerator(), taskId: TASK_A, position: 0, lane: PROJECT_ID, now: NOW }),
+        store.addEntry({
+          id: defaultIdGenerator(),
+          queueId: defaultIdGenerator(),
+          taskId: TASK_A,
+          position: 0,
+          lane: PROJECT_ID,
+          now: NOW,
+        }),
         NotFoundError,
       );
     });
@@ -200,7 +224,14 @@ describe("D1WorkQueueStore (BIT-200)", () => {
       const queueId = await createActiveQueue();
       const unknownTask = defaultIdGenerator();
       await expectRejection(
-        store.addEntry({ id: defaultIdGenerator(), queueId, taskId: unknownTask, position: 0, lane: PROJECT_ID, now: NOW }),
+        store.addEntry({
+          id: defaultIdGenerator(),
+          queueId,
+          taskId: unknownTask,
+          position: 0,
+          lane: PROJECT_ID,
+          now: NOW,
+        }),
         NotFoundError,
       );
     });
@@ -208,10 +239,24 @@ describe("D1WorkQueueStore (BIT-200)", () => {
     it("enforces one active entry per task across queues", async () => {
       const first = await createActiveQueue("first");
       const second = await createActiveQueue("second");
-      await store.addEntry({ id: defaultIdGenerator(), queueId: first, taskId: TASK_A, position: 0, lane: PROJECT_ID, now: NOW });
+      await store.addEntry({
+        id: defaultIdGenerator(),
+        queueId: first,
+        taskId: TASK_A,
+        position: 0,
+        lane: PROJECT_ID,
+        now: NOW,
+      });
 
       await expectRejection(
-        store.addEntry({ id: defaultIdGenerator(), queueId: second, taskId: TASK_A, position: 0, lane: PROJECT_ID, now: NOW }),
+        store.addEntry({
+          id: defaultIdGenerator(),
+          queueId: second,
+          taskId: TASK_A,
+          position: 0,
+          lane: PROJECT_ID,
+          now: NOW,
+        }),
         ValidationError,
       );
       expect((await store.findActiveEntryForTask(TASK_A))?.queueId).toBe(first);
@@ -219,7 +264,14 @@ describe("D1WorkQueueStore (BIT-200)", () => {
 
     it("enforces the one-active rule in the database even when the store check is bypassed", async () => {
       const queueId = await createActiveQueue();
-      await store.addEntry({ id: defaultIdGenerator(), queueId, taskId: TASK_A, position: 0, lane: PROJECT_ID, now: NOW });
+      await store.addEntry({
+        id: defaultIdGenerator(),
+        queueId,
+        taskId: TASK_A,
+        position: 0,
+        lane: PROJECT_ID,
+        now: NOW,
+      });
 
       await expect(
         env.DB.prepare(
@@ -237,7 +289,14 @@ describe("D1WorkQueueStore (BIT-200)", () => {
       await store.transitionEntry(firstId, { to: "skipped", now: LATER });
 
       expect(await store.findActiveEntryForTask(TASK_A)).toBeUndefined();
-      const retry = await store.addEntry({ id: defaultIdGenerator(), queueId, taskId: TASK_A, position: 1, lane: PROJECT_ID, now: LATER });
+      const retry = await store.addEntry({
+        id: defaultIdGenerator(),
+        queueId,
+        taskId: TASK_A,
+        position: 1,
+        lane: PROJECT_ID,
+        now: LATER,
+      });
       expect(retry.state).toBe("waiting");
     });
 
@@ -248,7 +307,11 @@ describe("D1WorkQueueStore (BIT-200)", () => {
 
       await expectRejection(store.transitionEntry(id, { to: "running", now: LATER }), ValidationError);
       await expectRejection(
-        store.transitionEntry(id, { to: "ready", waitingReason: "x".repeat(WORK_QUEUE_WAITING_REASON_MAX + 1), now: LATER }),
+        store.transitionEntry(id, {
+          to: "ready",
+          waitingReason: "x".repeat(WORK_QUEUE_WAITING_REASON_MAX + 1),
+          now: LATER,
+        }),
         ValidationError,
       );
       expect((await store.listEntries(queueId))[0]?.state).toBe("waiting");

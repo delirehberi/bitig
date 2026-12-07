@@ -68,7 +68,14 @@ export async function resolveLaunchSelection(
   const { id: taskId, projectId } = target.task;
   const { providerInstanceId, model, options: modelOptions, level } = options;
   const resolved = await resolveTaskLaunchRunSelection(deps, {
-    taskId, projectId, hostId, providerInstanceId, model, options: modelOptions, level, now,
+    taskId,
+    projectId,
+    hostId,
+    providerInstanceId,
+    model,
+    options: modelOptions,
+    level,
+    now,
   });
   return toLaunchSelection(
     await applyProviderAvailability(deps.store, {
@@ -145,7 +152,5 @@ export function launchRunColumns(plan: LaunchPlan) {
 
 export async function moveTaskToInProgress(deps: T3ServiceDeps, { target, actor }: LaunchPlan): Promise<Task> {
   const { task } = target;
-  return task.status === "in_progress"
-    ? task
-    : deps.storage.updateTask(task.id, { status: "in_progress" }, { actor });
+  return task.status === "in_progress" ? task : deps.storage.updateTask(task.id, { status: "in_progress" }, { actor });
 }

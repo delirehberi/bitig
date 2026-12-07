@@ -125,8 +125,14 @@ interface ReplacementGroupProps {
 export function TaskLevelReplacementGroup(props: ReplacementGroupProps) {
   const { replacement, keptChoices, isSaving, onChange, onConfirm, onCancel } = props;
   return (
-    <div role="group" aria-label="Choose replacement levels" className="mt-4 flex flex-col gap-2 rounded-md border border-accent/30 bg-accent-soft p-3 text-xs text-accent-ink">
-      <p className="m-0 font-semibold">Some removed levels are still used by tasks or projects. Which level replaces each?</p>
+    <div
+      role="group"
+      aria-label="Choose replacement levels"
+      className="mt-4 flex flex-col gap-2 rounded-md border border-accent/30 bg-accent-soft p-3 text-xs text-accent-ink"
+    >
+      <p className="m-0 font-semibold">
+        Some removed levels are still used by tasks or projects. Which level replaces each?
+      </p>
       {replacement.removed.map((key) => (
         <label key={key} className="flex flex-wrap items-center gap-2">
           <span className="font-mono">{key}</span>
@@ -134,18 +140,36 @@ export function TaskLevelReplacementGroup(props: ReplacementGroupProps) {
           <select
             aria-label={`Replacement for ${key}`}
             value={replacement.choices[key] ?? ""}
-            onChange={(e) => { onChange({ ...replacement, choices: { ...replacement.choices, [key]: e.target.value } }); }}
+            onChange={(e) => {
+              onChange({ ...replacement, choices: { ...replacement.choices, [key]: e.target.value } });
+            }}
             className="rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink"
           >
-            {keptChoices.map((choice) => (<option key={choice.key} value={choice.key}>{choice.label}</option>))}
+            {keptChoices.map((choice) => (
+              <option key={choice.key} value={choice.key}>
+                {choice.label}
+              </option>
+            ))}
           </select>
         </label>
       ))}
       <div className="flex gap-2">
-        <button type="button" disabled={isSaving} onClick={() => { onConfirm(replacement.choices); }} className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper disabled:opacity-50">
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={() => {
+            onConfirm(replacement.choices);
+          }}
+          className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper disabled:opacity-50"
+        >
           Replace and save
         </button>
-        <button type="button" disabled={isSaving} onClick={onCancel} className="rounded-md border border-rule bg-paper px-3 py-1.5 text-xs text-ink-2">
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={onCancel}
+          className="rounded-md border border-rule bg-paper px-3 py-1.5 text-xs text-ink-2"
+        >
           Cancel
         </button>
       </div>

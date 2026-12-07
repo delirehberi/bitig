@@ -66,15 +66,26 @@ export function TaskRunActivityRow(props: TaskRunActivityRowProps) {
   const label = resolvePauseOrNotice(run, notice);
   if (label) {
     return (
-      <div role="status" aria-live="polite" data-testid="task-run-activity"
-        className="ml-9 max-w-full truncate px-3 py-1.5 text-2xs text-ink-2">{label}</div>
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="task-run-activity"
+        className="ml-9 max-w-full truncate px-3 py-1.5 text-2xs text-ink-2"
+      >
+        {label}
+      </div>
     );
   }
   if (!run || !isBusyRunState(run.state) || live.ended) return null;
   if (!live.activity) return <FallbackTaskRunActivityRow {...props} />;
   return (
-    <div role="status" aria-live="polite" data-testid="task-run-activity" data-state={run.state}
-      className="ml-9 inline-flex max-w-full self-start px-3 py-1.5 text-2xs text-ink-2">
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="task-run-activity"
+      data-state={run.state}
+      className="ml-9 inline-flex max-w-full self-start px-3 py-1.5 text-2xs text-ink-2"
+    >
       <RunActivityLine activity={live.activity} now={props.now ?? live.now} />
     </div>
   );

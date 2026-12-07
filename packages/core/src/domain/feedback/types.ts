@@ -5,16 +5,9 @@
  */
 import type { z } from "zod";
 import type { CreateTaskInput } from "../types";
-import type {
-  FEEDBACK_EMAIL_MODES,
-  FEEDBACK_ENTRY_OUTCOMES,
-} from "./constants";
+import type { FEEDBACK_EMAIL_MODES, FEEDBACK_ENTRY_OUTCOMES } from "./constants";
 import type { FeedbackFieldsSchema } from "./field-schemas";
-import type {
-  CreateFeedbackFormInputSchema,
-  FeedbackFormSchema,
-  UpdateFeedbackFormInputSchema,
-} from "./form-schemas";
+import type { CreateFeedbackFormInputSchema, FeedbackFormSchema, UpdateFeedbackFormInputSchema } from "./form-schemas";
 import type {
   CreateFeedbackEntryInputSchema,
   FeedbackEntrySchema,
@@ -77,10 +70,7 @@ export interface SpamScoreBreakdown {
 // Task creation & IP blocking
 // ---------------------------------------------------------------------------
 
-export type FeedbackFormTaskConfig = Pick<
-  FeedbackForm,
-  "projectId" | "name"
-> & {
+export type FeedbackFormTaskConfig = Pick<FeedbackForm, "projectId" | "name"> & {
   readonly defaultLabels?: readonly string[] | undefined;
   readonly defaultPriority?: CreateTaskInput["priority"] | undefined;
   readonly fields?: FeedbackForm["fields"] | undefined;

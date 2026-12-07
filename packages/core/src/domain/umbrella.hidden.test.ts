@@ -40,7 +40,7 @@ function makeTask(number: number, overrides: Partial<Task> = {}): Task {
 }
 
 describe("umbrella domain helpers (#BIT-191, #BIT-195)", () => {
-describe("isHiddenUnderUmbrella (#BIT-256)", () => {
+  describe("isHiddenUnderUmbrella (#BIT-256)", () => {
     it("hides explicit same-project children of open parents, including nested umbrellas", () => {
       const top = makeTask(1, { status: "in_progress" });
       const nested = makeTask(2, { status: "todo", parentId: top.id });
@@ -81,9 +81,10 @@ describe("isHiddenUnderUmbrella (#BIT-256)", () => {
       const selfParent = makeTask(25, {});
       const selfParented: Task = { ...selfParent, parentId: selfParent.id };
       const byId = new Map(
-        [openParent, foreignParent, validChild, crossProjectChild, missingParentChild, selfParented].map(
-          (t) => [t.id, t],
-        ),
+        [openParent, foreignParent, validChild, crossProjectChild, missingParentChild, selfParented].map((t) => [
+          t.id,
+          t,
+        ]),
       );
 
       expect(isHiddenUnderUmbrella(crossProjectChild, byId)).toBe(false);

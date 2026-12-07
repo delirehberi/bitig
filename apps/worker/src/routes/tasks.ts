@@ -12,11 +12,7 @@ import {
 } from "@bitig/core";
 import { ForbiddenRoleError } from "../auth";
 import type { AppEnv } from "../index";
-import {
-  assertHierarchyMutationAllowed,
-  getLegacyHierarchyInventory,
-  importExplicitHierarchy,
-} from "../t3/service";
+import { assertHierarchyMutationAllowed, getLegacyHierarchyInventory, importExplicitHierarchy } from "../t3/service";
 import { buildServiceDeps } from "./t3";
 import { uploadAttachment } from "./tasks/attachment-upload";
 import { forwardCommentInBackground } from "./tasks/background";
@@ -38,41 +34,33 @@ export const tasksRouter = new Hono<AppEnv>()
     const tasks = await storage.getTasks(filter);
     return c.json(tasks);
   })
-  .post(
-    "/",
-    zValidator("json", CreateTaskInputSchema, rejectInvalid),
-    async (c) => {
-      const storage = c.get("storage");
-      const input = c.req.valid("json");
-      const actor = headerActor(c);
-      await checkNewTaskStatus(storage, input, "saveTask");
-      const task = await storage.saveTask(input, actor ? { actor } : undefined);
-      return c.json(task, HTTP_CREATED);
-    },
-  )
+  .post("/", zValidator("json", CreateTaskInputSchema, rejectInvalid), async (c) => {
+    const storage = c.get("storage");
+    const input = c.req.valid("json");
+    const actor = headerActor(c);
+    await checkNewTaskStatus(storage, input, "saveTask");
+    const task = await storage.saveTask(input, actor ? { actor } : undefined);
+    return c.json(task, HTTP_CREATED);
+  })
   .get("/hierarchy/inventory", async (c) => {
     const rawProjectId = c.req.query("projectId")?.trim();
     const projectId = rawProjectId && rawProjectId.length > 0 ? rawProjectId : undefined;
     const inventory = await getLegacyHierarchyInventory(buildServiceDeps(c), { projectId });
     return c.json(inventory);
   })
-  .post(
-    "/hierarchy/import",
-    zValidator("json", ImportHierarchyInputSchema, rejectInvalid),
-    async (c) => {
-      const role = c.get("orgRole");
-      if (role && !hasMinimumOrgRole(role, "editor")) {
-        throw new ForbiddenRoleError("Forbidden: editor role required to import explicit task hierarchy");
-      }
-      const actor = headerActor(c) ?? c.get("user")?.id;
-      const result = await importExplicitHierarchy(
-        buildServiceDeps(c),
-        c.req.valid("json"),
-        actor ? { actor } : undefined,
-      );
-      return c.json(result);
-    },
-  )
+  .post("/hierarchy/import", zValidator("json", ImportHierarchyInputSchema, rejectInvalid), async (c) => {
+    const role = c.get("orgRole");
+    if (role && !hasMinimumOrgRole(role, "editor")) {
+      throw new ForbiddenRoleError("Forbidden: editor role required to import explicit task hierarchy");
+    }
+    const actor = headerActor(c) ?? c.get("user")?.id;
+    const result = await importExplicitHierarchy(
+      buildServiceDeps(c),
+      c.req.valid("json"),
+      actor ? { actor } : undefined,
+    );
+    return c.json(result);
+  })
   .get("/:id", async (c) => {
     const storage = c.get("storage");
     const id = c.req.param("id");
@@ -82,10 +70,8 @@ export const tasksRouter = new Hono<AppEnv>()
     }
     return c.json(task);
   })
-  .patch(
-    "/:id",
-    zValidator("json", UpdateTaskInputSchema, rejectInvalid),
-    async (c) => c.json(await updateTaskWithFollowUps(c, c.req.param("id"), c.req.valid("json"))),
+  .patch("/:id", zValidator("json", UpdateTaskInputSchema, rejectInvalid), async (c) =>
+    c.json(await updateTaskWithFollowUps(c, c.req.param("id"), c.req.valid("json"))),
   )
   .delete("/:id", async (c) => {
     const storage = c.get("storage");
@@ -142,16 +128,15 @@ export const tasksRouter = new Hono<AppEnv>()
   // approval or needs-human gates, which keep their own routes and checks.
   .put(
     "/:id/checkpoints/:step",
-    zValidator(
-      "json",
-      SaveCheckpointInputSchema.omit({ taskId: true, stepIndex: true }),
-      rejectInvalid,
-    ),
+    zValidator("json", SaveCheckpointInputSchema.omit({ taskId: true, stepIndex: true }), rejectInvalid),
     async (c) => {
       const step = c.req.param("step");
       const stepIndex = STEP_INDEX_PATTERN.test(step) ? Number(step) : Number.NaN;
       if (!SaveCheckpointInputSchema.shape.stepIndex.safeParse(stepIndex).success) {
-        return c.json({ error: "validation_error", details: [{ path: ["stepIndex"], message: "Invalid step index" }] }, HTTP_BAD_REQUEST);
+        return c.json(
+          { error: "validation_error", details: [{ path: ["stepIndex"], message: "Invalid step index" }] },
+          HTTP_BAD_REQUEST,
+        );
       }
       const storage = c.get("storage");
       const actor = headerActor(c);

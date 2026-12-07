@@ -16,28 +16,31 @@ interface ApplyTaskPatchOptions {
   readonly actor?: string | undefined;
   readonly overrideBlockedBy?: readonly string[] | undefined;
   readonly user?: ActorUserContext | undefined;
-  }
+}
 /**
  * Applies a patch. A task moved to another project keeps its old number here; adapters then give
  * it `nextTaskNumber` of the target project with `renumberTask`.
  */
-export function applyTaskPatch(
-  { task, patch, now, actor, overrideBlockedBy, user }: ApplyTaskPatchOptions,
-
-): Task {
+export function applyTaskPatch({ task, patch, now, actor, overrideBlockedBy, user }: ApplyTaskPatchOptions): Task {
   const parsed = parseOrThrow(UpdateTaskInputSchema, patch, "updateTask");
-  const validActor =
-    actor === undefined ? undefined : parseOrThrow(TaskActorSchema, actor, "updateTask actor");
+  const validActor = actor === undefined ? undefined : parseOrThrow(TaskActorSchema, actor, "updateTask actor");
   // Reordering a board only arranges tasks; it is not work on them, so it leaves the
   // last touch (`updatedAt`, `updatedBy`, `activity`) as it was.
   const orderOnly = isOrderOnlyPatch(parsed);
   const updatedAt = orderOnly ? task.updatedAt : nextUpdatedAt(task.updatedAt, now);
-  const nextStatus = parsed.pendingApproval === true ? DEFAULT_TASK_STATUS : parsed.status ?? task.status;
+  const nextStatus = parsed.pendingApproval === true ? DEFAULT_TASK_STATUS : (parsed.status ?? task.status);
   const { startedAt, completedAt } = resolveTaskLifecycleTimestamps(task, nextStatus, updatedAt);
   const { startedBy, completedBy } = resolveTaskLifecycleActors(task, nextStatus, validActor);
   const activity = orderOnly
     ? task.activity
-    : appendActivity({ task: task, nextStatus: nextStatus, actor: validActor, timestamp: updatedAt, overrideBlockedBy: overrideBlockedBy, user: user });
+    : appendActivity({
+        task: task,
+        nextStatus: nextStatus,
+        actor: validActor,
+        timestamp: updatedAt,
+        overrideBlockedBy: overrideBlockedBy,
+        user: user,
+      });
   const next = assembleTask(
     {
       ...patchedTaskBase(task, parsed, updatedAt),
@@ -73,7 +76,6 @@ export function applyTaskPatch(
 /** Whether a patch changes only `order`, as a board reorder does. */
 function isOrderOnlyPatch(patch: ParsedUpdateTaskInput): boolean {
   return (
-    patch.order !== undefined &&
-    Object.entries(patch).every(([key, value]) => key === "order" || value === undefined)
+    patch.order !== undefined && Object.entries(patch).every(([key, value]) => key === "order" || value === undefined)
   );
 }

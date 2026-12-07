@@ -1,13 +1,4 @@
-import {
-  Ban,
-  CornerDownRight,
-  Hand,
-  Kanban,
-  List,
-  MessageSquareText,
-  Plus,
-  ShieldQuestionMark,
-} from "lucide-react";
+import { Ban, CornerDownRight, Hand, Kanban, List, MessageSquareText, Plus, ShieldQuestionMark } from "lucide-react";
 import type { HierarchyMode, Project, TaskPriority } from "@bitig/core";
 import type { TaskFilterCounts } from "./subtasks-storage";
 

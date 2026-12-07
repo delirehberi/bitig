@@ -1,6 +1,6 @@
 # Bitig
 
-Bitig (Old Turkic for *record* or *document*) is a flexible, edge-ready task and project manager designed for humans and AI agents. It uses local-first Markdown storage for the CLI and Cloudflare D1 for the deployed dashboard.
+Bitig (Old Turkic for _record_ or _document_) is a flexible, edge-ready task and project manager designed for humans and AI agents. It uses local-first Markdown storage for the CLI and Cloudflare D1 for the deployed dashboard.
 
 ## Features
 
@@ -36,11 +36,11 @@ bitig/
 
 Bitig follows the **XDG Base Directory Specification**:
 
-| Target | Path | Override Priority |
-| :--- | :--- | :--- |
-| **Data Directory** | `~/.local/share/bitig/` (`$XDG_DATA_HOME/bitig`) | `--data-dir` > `$BITIG_DATA_DIR` > `config.yaml` > XDG default |
-| **Config File** | `~/.config/bitig/config.yaml` (`$XDG_CONFIG_HOME/bitig/config.yaml`) | `--config` > `$BITIG_CONFIG` > XDG default |
-| **Runtime Lock** | `/run/user/<uid>/bitig/` (`$XDG_RUNTIME_DIR/bitig/`) | Falls back to `<dataDir>/.bitig.lock` |
+| Target             | Path                                                                 | Override Priority                                              |
+| :----------------- | :------------------------------------------------------------------- | :------------------------------------------------------------- |
+| **Data Directory** | `~/.local/share/bitig/` (`$XDG_DATA_HOME/bitig`)                     | `--data-dir` > `$BITIG_DATA_DIR` > `config.yaml` > XDG default |
+| **Config File**    | `~/.config/bitig/config.yaml` (`$XDG_CONFIG_HOME/bitig/config.yaml`) | `--config` > `$BITIG_CONFIG` > XDG default                     |
+| **Runtime Lock**   | `/run/user/<uid>/bitig/` (`$XDG_RUNTIME_DIR/bitig/`)                 | Falls back to `<dataDir>/.bitig.lock`                          |
 
 ### Storage Structure
 
@@ -337,6 +337,7 @@ ln -s "$(pwd)/skills/bitig-planning" ~/.agents/skills/bitig-planning
 ### Workspace Auto-Linking for Agents
 
 When working inside a codebase with an AI assistant:
+
 1. The assistant checks for a `.bitig` file at the repository root.
 2. If absent, the assistant prompts to create one or links to an existing project ID (`bitig init`).
 3. Once linked, tasks default to the workspace project without needing to pass `projectId` repeatedly.

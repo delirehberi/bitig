@@ -58,10 +58,7 @@ function toContext(options: D1StorageOptions): D1Context {
 export class D1Storage implements StorageProvider {
   readonly #context: D1Context;
 
-  constructor(
-    dbOrOptions: D1Database | DrizzleD1Database<typeof schema> | D1StorageOptions,
-    maybeDeps?: RuntimeDeps,
-  ) {
+  constructor(dbOrOptions: D1Database | DrizzleD1Database<typeof schema> | D1StorageOptions, maybeDeps?: RuntimeDeps) {
     if ("db" in dbOrOptions) {
       this.#context = toContext(dbOrOptions);
     } else {

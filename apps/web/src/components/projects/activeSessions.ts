@@ -134,7 +134,11 @@ function resolveWaitingDetails(
   };
 }
 
-function buildActiveRunEntry(ctx: SessionLookupContext, run: AgentRun, task: Task): ResolvedProjectActiveSession | null {
+function buildActiveRunEntry(
+  ctx: SessionLookupContext,
+  run: AgentRun,
+  task: Task,
+): ResolvedProjectActiveSession | null {
   if (!isActiveAgentRunState(run.state)) return null;
   const code = taskCode(task, ctx.project);
   const link = cleanT3Link(run.link);
@@ -241,7 +245,5 @@ export function resolveWorkspaceActiveSessions(
   activeSessions: readonly T3ProjectActiveSession[] = [],
 ): ResolvedProjectActiveSession[] {
   const projectsById = new Map(projects.map((p) => [p.id, p]));
-  return projects.flatMap((project) =>
-    resolveProjectSessions({ project, tasks, runs, activeSessions, projectsById }),
-  );
+  return projects.flatMap((project) => resolveProjectSessions({ project, tasks, runs, activeSessions, projectsById }));
 }

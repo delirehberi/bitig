@@ -123,11 +123,13 @@ describe("App", () => {
   it("uses the D1 storage mode the worker reports, with no switcher", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn<typeof fetch>((input) => Promise.resolve(
-        urlOf(input).includes("/api/auth/session")
-          ? Response.json({ error: "unauthorized" }, { status: 401 })
-          : Response.json({ status: "ok", version: "0.4.1", storageMode: "cloudflare" }),
-      )),
+      vi.fn<typeof fetch>((input) =>
+        Promise.resolve(
+          urlOf(input).includes("/api/auth/session")
+            ? Response.json({ error: "unauthorized" }, { status: 401 })
+            : Response.json({ status: "ok", version: "0.4.1", storageMode: "cloudflare" }),
+        ),
+      ),
     );
 
     render(<App />);
@@ -155,5 +157,4 @@ describe("App", () => {
     expect(window.location.pathname).toBe("/login");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
-
 });

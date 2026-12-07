@@ -117,8 +117,12 @@ interface McpRunProfileSuggestion {
 }
 
 /** Why the router gave no suggestion (#BIT-208). Mirrors the worker's `RunProfileSuggestionFailure`. */
-type McpRunProfileSuggestionFailure =
-  | { readonly reason: string; readonly status?: number; readonly field?: string; readonly confidence?: number };
+type McpRunProfileSuggestionFailure = {
+  readonly reason: string;
+  readonly status?: number;
+  readonly field?: string;
+  readonly confidence?: number;
+};
 
 interface SuggestMcpTaskRunProfileResult {
   readonly profile: TaskRunProfile | null;
@@ -157,11 +161,13 @@ export interface RegisterBitigToolsOptions {
   readonly reportChecks?: ReportChecks | undefined;
   /** Optional callback behind `request_approval` (#BIT-288). */
   readonly requestApproval?: RequestApproval | undefined;
-  readonly reportT3GitMetadata?: ((input: ReportT3GitMetadataInput, signal: AbortSignal) => Promise<AgentRun>) | undefined;
+  readonly reportT3GitMetadata?:
+    ((input: ReportT3GitMetadataInput, signal: AbortSignal) => Promise<AgentRun>) | undefined;
   /**
    * Optional callback to record that an umbrella session merged a finished child task's branch (#BIT-190).
    */
-  readonly reportChildMerge?: ((input: ReportChildMergeInput, signal: AbortSignal) => Promise<AgentRunChild>) | undefined;
+  readonly reportChildMerge?:
+    ((input: ReportChildMergeInput, signal: AbortSignal) => Promise<AgentRunChild>) | undefined;
   /**
    * Optional fallback actor name (or getter) when the MCP transport is stateless
    * and `server.server.getClientVersion()` is not populated on the per-request server instance.
@@ -174,20 +180,19 @@ export interface RegisterBitigToolsOptions {
   /**
    * Optional callback to pick and launch the next batch of parallel-safe child tasks for an umbrella task (#BIT-189).
    */
-  readonly startReadyChildren?: ((input: StartReadyChildrenToolInput) => Promise<StartReadyChildrenToolResult>) | undefined;
+  readonly startReadyChildren?:
+    ((input: StartReadyChildrenToolInput) => Promise<StartReadyChildrenToolResult>) | undefined;
   /**
    * Optional callback to register an existing folder on a connected T3 Code host and save the
    * host-bound project mapping (#BIT-151).
    */
   readonly registerProjectHostFolder?:
-    | ((input: RegisterProjectHostFolderToolInput) => Promise<RegisterProjectHostFolderToolResult>)
-    | undefined;
+    ((input: RegisterProjectHostFolderToolInput) => Promise<RegisterProjectHostFolderToolResult>) | undefined;
   /**
    * Optional callback to detach a project from its connected T3 Code host without touching host files (#BIT-151).
    */
   readonly unregisterProjectHostFolder?:
-    | ((input: UnregisterProjectHostFolderToolInput) => Promise<UnregisterProjectHostFolderToolResult>)
-    | undefined;
+    ((input: UnregisterProjectHostFolderToolInput) => Promise<UnregisterProjectHostFolderToolResult>) | undefined;
   /**
    * Optional callback run after `complete_task`, or `update_task` with status `done` or `archived`,
    * e.g. to resume an umbrella task's T3 session waiting on this task (#BIT-141, #BIT-189). It must report its
@@ -223,14 +228,12 @@ export interface RegisterBitigToolsOptions {
    * Optional guard rejecting reparent/delete mutations that would disrupt an active delegation run (#BIT-195).
    */
   readonly assertHierarchyMutationAllowed?:
-    | ((input: { readonly action: "reparent" | "delete"; readonly taskId: string }) => Promise<void>)
-    | undefined;
+    ((input: { readonly action: "reparent" | "delete"; readonly taskId: string }) => Promise<void>) | undefined;
   /**
    * Optional callback returning the read-only legacy hierarchy inventory (including D1 run ancestry, #BIT-195).
    */
   readonly listLegacyHierarchyInventory?:
-    | ((input: { readonly projectId?: string | undefined }) => Promise<LegacyHierarchyInventoryResponse>)
-    | undefined;
+    ((input: { readonly projectId?: string | undefined }) => Promise<LegacyHierarchyInventoryResponse>) | undefined;
   /**
    * Optional callback returning the organisation's ordered list of run levels (#BIT-186).
    */
@@ -255,9 +258,7 @@ export interface RegisterBitigToolsOptions {
   /**
    * Optional callback persisting a task's run profile (#BIT-186).
    */
-  readonly saveTaskRunProfile?:
-    | ((input: SaveMcpTaskRunProfileInput) => Promise<TaskRunProfile | null>)
-    | undefined;
+  readonly saveTaskRunProfile?: ((input: SaveMcpTaskRunProfileInput) => Promise<TaskRunProfile | null>) | undefined;
   /**
    * Optional callback invoking the organisation's AI router to suggest a run profile for `taskId` (#BIT-187).
    */

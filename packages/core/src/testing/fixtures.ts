@@ -45,4 +45,3 @@ export function createTestRuntime(): TestRuntime {
   const testClock = createTestClock();
   return { clock: testClock.clock, generateId: createSequentialIdGenerator(), testClock };
 }
-

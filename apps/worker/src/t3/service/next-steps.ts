@@ -62,10 +62,7 @@ async function resolveContinueOptionsForTask(
   const task = await deps.storage.getTask(taskId);
   if (!task) return undefined;
   const now = currentTime(deps);
-  const options = await ignoreMissingT3Table(
-    listRunContinueOptions(deps.store, run, task.projectId, now),
-    [],
-  );
+  const options = await ignoreMissingT3Table(listRunContinueOptions(deps.store, run, task.projectId, now), []);
   return options.length > 0 ? options : undefined;
 }
 

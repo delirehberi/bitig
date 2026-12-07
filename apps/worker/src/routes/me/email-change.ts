@@ -15,7 +15,10 @@ export const RequestEmailChangeSchema = z.object({
 
 export const VerifyEmailChangeSchema = z.object({
   email: EmailSchema,
-  code: z.string().trim().regex(/^\d{6}$/),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/),
 });
 
 export async function requestEmailChange(c: Context<AppEnv>, user: User, rawEmail: string) {
@@ -52,10 +55,7 @@ export async function verifyEmailChange(
     purpose: "email_change",
   });
   if (!verified.ok || verified.record.payload?.userId !== user.id) {
-    return c.json(
-      { error: "invalid_code", message: "Invalid or expired verification code" },
-      HTTP_UNAUTHORIZED,
-    );
+    return c.json({ error: "invalid_code", message: "Invalid or expired verification code" }, HTTP_UNAUTHORIZED);
   }
 
   const userStore = new D1UserStore(c.env.DB);

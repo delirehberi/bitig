@@ -8,12 +8,14 @@ import { withUserAndRoleGuard } from "./storage-guard";
 export function configureScopedStorage(c: Context<AppEnv>, guard: StorageGuardOptions, orgId: string): void {
   const baseStorage = c.get("customStorageFactory")
     ? c.get("storage")
-    : withRealtimeBroadcast(
-        new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }),
-        (event) => publishRealtimeEvent(c.env, event, orgId),
+    : withRealtimeBroadcast(new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }), (event) =>
+        publishRealtimeEvent(c.env, event, orgId),
       );
-  c.set("storage", withUserAndRoleGuard(baseStorage, {
-    ...guard,
-    beforeDeleteProject: (projectId) => new T3D1Store(c.env.DB, orgId).assertProjectIdle(projectId),
-  }));
+  c.set(
+    "storage",
+    withUserAndRoleGuard(baseStorage, {
+      ...guard,
+      beforeDeleteProject: (projectId) => new T3D1Store(c.env.DB, orgId).assertProjectIdle(projectId),
+    }),
+  );
 }

@@ -125,8 +125,6 @@ export async function planWorkQueuePrompt(
     ? parseExplicitCodes(input.items, context.projectRefs)
     : await parsePrompt(deps, context, input.prompt, input.signal);
   return await assemblePlan(deps, context, parse, {
-    ...(input.route !== false
-      ? { route: { actor: input.actor, cache: input.cache, signal: input.signal } }
-      : {}),
+    ...(input.route !== false ? { route: { actor: input.actor, cache: input.cache, signal: input.signal } } : {}),
   });
 }

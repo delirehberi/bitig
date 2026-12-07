@@ -116,9 +116,7 @@ describe("D1FeedbackStore (BIT-175)", () => {
     expect(updated.bannedWords).toBeUndefined();
     expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(form1.updatedAt));
 
-    await expect(
-      org2Feedback.updateForm(form1.id, { name: "Hijack" }),
-    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(org2Feedback.updateForm(form1.id, { name: "Hijack" })).rejects.toBeInstanceOf(NotFoundError);
 
     // Record submission counter
     runtime.testClock.advance(2_000);
@@ -156,8 +154,6 @@ describe("D1FeedbackStore (BIT-175)", () => {
     expect(await store.getFormByPublicId(rotated.publicId)).toEqual(rotated);
 
     // Rotating to an existing publicId throws ValidationError
-    await expect(
-      store.rotatePublicId(formA.id, formB.publicId),
-    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(store.rotatePublicId(formA.id, formB.publicId)).rejects.toBeInstanceOf(ValidationError);
   });
 });

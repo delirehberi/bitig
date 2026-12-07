@@ -287,4 +287,3 @@ export function ProjectDetailModal(props: ProjectDetailModalProps) {
     </div>
   );
 }
-

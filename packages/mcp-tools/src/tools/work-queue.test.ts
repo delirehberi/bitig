@@ -34,7 +34,13 @@ describe("work queue MCP tools (#BIT-204)", () => {
   it("plans a work queue from a prompt (with optional items) and returns the callback's plan", async () => {
     const planWorkQueue = vi.fn(() =>
       Promise.resolve({
-        parse: { items: [{ code: "BIT-1", raw: "BIT-1" }], unknownKeys: [], unparsed: [], warnings: [], fallback: "not_needed" },
+        parse: {
+          items: [{ code: "BIT-1", raw: "BIT-1" }],
+          unknownKeys: [],
+          unparsed: [],
+          warnings: [],
+          fallback: "not_needed",
+        },
         rows: [{ code: "BIT-1", raw: "BIT-1", classification: "ready", queueable: true }],
         lanes: [],
         routing: { enabled: false, attempted: 0, failed: 0 },
@@ -69,10 +75,16 @@ describe("work queue MCP tools (#BIT-204)", () => {
     try {
       const blankPrompt = await client.callTool({ name: "plan_work_queue", arguments: { prompt: "   " } });
       expect(blankPrompt.isError).toBeTruthy();
-      const emptyItems = await client.callTool({ name: "plan_work_queue", arguments: { prompt: QUEUE_PROMPT, items: [] } });
+      const emptyItems = await client.callTool({
+        name: "plan_work_queue",
+        arguments: { prompt: QUEUE_PROMPT, items: [] },
+      });
       expect(emptyItems.isError).toBeTruthy();
       const tooMany = Array.from({ length: 51 }, (_, index) => `BIT-${String(index + 1)}`);
-      const overflow = await client.callTool({ name: "plan_work_queue", arguments: { prompt: QUEUE_PROMPT, items: tooMany } });
+      const overflow = await client.callTool({
+        name: "plan_work_queue",
+        arguments: { prompt: QUEUE_PROMPT, items: tooMany },
+      });
       expect(overflow.isError).toBeTruthy();
       expect(planWorkQueue).not.toHaveBeenCalled();
     } finally {
@@ -81,7 +93,9 @@ describe("work queue MCP tools (#BIT-204)", () => {
   });
 
   it("queues the listed codes with the prompt and returns the callback's result", async () => {
-    const queueWorkTasks = vi.fn(() => Promise.resolve({ queued: true, queue: { id: "q1", entries: [] }, approved: [] }));
+    const queueWorkTasks = vi.fn(() =>
+      Promise.resolve({ queued: true, queue: { id: "q1", entries: [] }, approved: [] }),
+    );
     const { client, close } = await connect({ queueWorkTasks });
     try {
       const result = await client.callTool({
@@ -104,7 +118,12 @@ describe("work queue MCP tools (#BIT-204)", () => {
     try {
       await client.callTool({
         name: "queue_tasks",
-        arguments: { prompt: QUEUE_PROMPT, items: QUEUE_ITEMS, approvals: ["BIT-1"], overrides: [{ code: "BIT-1", level: "strong" }] },
+        arguments: {
+          prompt: QUEUE_PROMPT,
+          items: QUEUE_ITEMS,
+          approvals: ["BIT-1"],
+          overrides: [{ code: "BIT-1", level: "strong" }],
+        },
       });
       const received = queueWorkTasks.mock.calls[0]?.[0] as unknown as Record<string, unknown>;
       expect(Object.keys(received).sort()).toEqual(["items", "prompt"]);
@@ -119,10 +138,16 @@ describe("work queue MCP tools (#BIT-204)", () => {
     try {
       const empty = await client.callTool({ name: "queue_tasks", arguments: { prompt: QUEUE_PROMPT, items: [] } });
       expect(empty.isError).toBeTruthy();
-      const blankPrompt = await client.callTool({ name: "queue_tasks", arguments: { prompt: "   ", items: QUEUE_ITEMS } });
+      const blankPrompt = await client.callTool({
+        name: "queue_tasks",
+        arguments: { prompt: "   ", items: QUEUE_ITEMS },
+      });
       expect(blankPrompt.isError).toBeTruthy();
       const tooMany = Array.from({ length: 51 }, (_, index) => `BIT-${String(index + 1)}`);
-      const overflow = await client.callTool({ name: "queue_tasks", arguments: { prompt: QUEUE_PROMPT, items: tooMany } });
+      const overflow = await client.callTool({
+        name: "queue_tasks",
+        arguments: { prompt: QUEUE_PROMPT, items: tooMany },
+      });
       expect(overflow.isError).toBeTruthy();
       expect(queueWorkTasks).not.toHaveBeenCalled();
     } finally {
@@ -136,7 +161,10 @@ describe("work queue MCP tools (#BIT-204)", () => {
       const planned = await client.callTool({ name: "plan_work_queue", arguments: { prompt: QUEUE_PROMPT } });
       expect(planned.isError).toBeTruthy();
       expect(textOf(planned)).toContain("Work queues are not configured on this server");
-      const queued = await client.callTool({ name: "queue_tasks", arguments: { prompt: QUEUE_PROMPT, items: QUEUE_ITEMS } });
+      const queued = await client.callTool({
+        name: "queue_tasks",
+        arguments: { prompt: QUEUE_PROMPT, items: QUEUE_ITEMS },
+      });
       expect(queued.isError).toBeTruthy();
       expect(textOf(queued)).toContain("Work queues are not configured on this server");
       const listed = await client.callTool({ name: "list_work_queues", arguments: {} });
@@ -166,7 +194,10 @@ describe("work queue MCP tools (#BIT-204)", () => {
     const queueWorkTasks = vi.fn(() => Promise.reject(new Error("worker unavailable")));
     const { client, close } = await connect({ queueWorkTasks });
     try {
-      const result = await client.callTool({ name: "queue_tasks", arguments: { prompt: QUEUE_PROMPT, items: QUEUE_ITEMS } });
+      const result = await client.callTool({
+        name: "queue_tasks",
+        arguments: { prompt: QUEUE_PROMPT, items: QUEUE_ITEMS },
+      });
       expect(result.isError).toBeTruthy();
       expect(textOf(result)).toContain("worker unavailable");
     } finally {

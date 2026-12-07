@@ -82,9 +82,7 @@ async function passesTurnstile(
     return true;
   }
   const rawToken =
-    asOptionalString(ctx.rawBody["cf-turnstile-response"]) ??
-    asOptionalString(ctx.rawBody.turnstileToken) ??
-    "";
+    asOptionalString(ctx.rawBody["cf-turnstile-response"]) ?? asOptionalString(ctx.rawBody.turnstileToken) ?? "";
   return verifyTurnstileToken({
     secretKey: turnstileSecretKey,
     token: rawToken,
@@ -97,9 +95,7 @@ async function passesTurnstile(
  * Runs post-validation abuse checks (pending cap, duplicate guard, Turnstile,
  * and core spam score) on `POST /f/:publicId` (#BIT-178).
  */
-export async function runFeedbackAbuseChecks(
-  ctx: FeedbackAbuseCheckContext,
-): Promise<FeedbackAbuseCheckResult> {
+export async function runFeedbackAbuseChecks(ctx: FeedbackAbuseCheckContext): Promise<FeedbackAbuseCheckResult> {
   if (activeFeedbackAbuseCheckHook) {
     return activeFeedbackAbuseCheckHook(ctx);
   }
@@ -108,8 +104,7 @@ export async function runFeedbackAbuseChecks(
   const signal = ctx.c.req.raw.signal;
   const clientIp = getClientIp(ctx.c);
   const ipHash = ctx.ipHash ?? (await computeFeedbackIpHash(clientIp, config));
-  const bodyHash =
-    ctx.bodyHash ?? (await computeFeedbackBodyHash(ctx.submission.title, ctx.submission.body));
+  const bodyHash = ctx.bodyHash ?? (await computeFeedbackBodyHash(ctx.submission.title, ctx.submission.body));
 
   // Pending cap: refuse when the form already has 500 pending entries
   const pendingCount = await ctx.feedbackStore.getPendingCount(ctx.form.id, { signal });
@@ -118,10 +113,7 @@ export async function runFeedbackAbuseChecks(
   }
 
   // Duplicate guard: same ip_hash and body_hash within 24 h is silently dropped
-  const isDuplicate = await ctx.feedbackStore.hasDuplicateEntry(
-    { formId: ctx.form.id, ipHash, bodyHash },
-    { signal },
-  );
+  const isDuplicate = await ctx.feedbackStore.hasDuplicateEntry({ formId: ctx.form.id, ipHash, bodyHash }, { signal });
   if (isDuplicate) {
     return { status: "drop" };
   }

@@ -87,10 +87,7 @@ function formatCheckpointLines(checkpoint: Checkpoint | undefined): string[] {
 }
 
 /** The child task's completion context: status, git state, out-of-bounds warning, checklist, latest checkpoint, and final agent comment. */
-export function buildT3SubagentContext(
-  input: T3SubagentHandbackInput,
-  extraLines: readonly string[] = [],
-): string {
+export function buildT3SubagentContext(input: T3SubagentHandbackInput, extraLines: readonly string[] = []): string {
   const { child } = input;
   const lines: string[] = [
     `- Task: #${input.childLabel} "${child.title}"`,

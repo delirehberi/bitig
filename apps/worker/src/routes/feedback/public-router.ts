@@ -11,10 +11,7 @@ import { respondPublicNotFound } from "./public-responses";
 import { loadPublicForm } from "./public-submission-checks";
 import { handlePublicSubmission } from "./public-submission";
 
-async function handlePublicPrivacyPage(
-  c: Context<AppEnv>,
-  rawPublicId: string,
-): Promise<Response> {
+async function handlePublicPrivacyPage(c: Context<AppEnv>, rawPublicId: string): Promise<Response> {
   const loaded = await loadPublicForm(c, rawPublicId);
   if (!loaded) {
     return respondPublicNotFound(c);

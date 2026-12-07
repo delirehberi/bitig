@@ -90,4 +90,3 @@ describe("frontmatter documents", () => {
     expect(() => parseFrontmatter("---\ntitle: T\n")).toThrow(/closing/);
   });
 });
-

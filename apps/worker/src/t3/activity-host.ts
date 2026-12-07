@@ -24,19 +24,29 @@ export async function readRunActivity(input: {
   if (!task) throw new Error("T3 activity task is not accessible in this organisation");
   const store = new T3D1Store(env.DB, orgId);
   const client = await createActiveT3McpClient({
-    store, encryptionKey: config.T3_ENCRYPTION_KEY,
-    hostId: run.hostId, fetchFn: activityFetch(config),
+    store,
+    encryptionKey: config.T3_ENCRYPTION_KEY,
+    hostId: run.hostId,
+    fetchFn: activityFetch(config),
   });
   const readout = await readThreadActivity(client, run.threadId, signal);
   const previous = (await store.milestones.listStuck(run.taskId, run.id)).at(-1)?.detail;
   const millisecondsPerMinute = 60_000;
-  return { ...readout,
-    activity: previous?.kind === "stuck" && readout.state === "working"
-      ? { ...readout.activity, stuck: { reason: previous.reason, summary: previous.summary, lines: previous.lines } } : readout.activity,
+  return {
+    ...readout,
+    activity:
+      previous?.kind === "stuck" && readout.state === "working"
+        ? { ...readout.activity, stuck: { reason: previous.reason, summary: previous.summary, lines: previous.lines } }
+        : readout.activity,
     detection: {
-      events: readout.detection?.events ?? [], checklist: task.checklist ?? [],
-      thresholds: { idleMs: config.T3_STUCK_IDLE_MINUTES * millisecondsPerMinute,
-        editLimit: config.T3_STUCK_EDIT_LIMIT, stepMinMs: config.T3_STUCK_STEP_MINUTES * millisecondsPerMinute,
-        stepMultiplier: config.T3_STUCK_STEP_MULTIPLIER },
-    } };
+      events: readout.detection?.events ?? [],
+      checklist: task.checklist ?? [],
+      thresholds: {
+        idleMs: config.T3_STUCK_IDLE_MINUTES * millisecondsPerMinute,
+        editLimit: config.T3_STUCK_EDIT_LIMIT,
+        stepMinMs: config.T3_STUCK_STEP_MINUTES * millisecondsPerMinute,
+        stepMultiplier: config.T3_STUCK_STEP_MULTIPLIER,
+      },
+    },
+  };
 }

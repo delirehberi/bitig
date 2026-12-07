@@ -69,9 +69,7 @@ export function ConversationComposer(props: ConversationComposerProps) {
     props;
 
   return (
-    <section
-      className="flex shrink-0 flex-col gap-2 border-t border-rule bg-paper px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6"
-    >
+    <section className="flex shrink-0 flex-col gap-2 border-t border-rule bg-paper px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
       {leading}
       <label htmlFor={id} className="sr-only">
         {label}

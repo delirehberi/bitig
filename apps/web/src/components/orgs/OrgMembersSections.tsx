@@ -73,17 +73,13 @@ export function InviteMemberSection({ latestInviteUrl, ...formProps }: InviteMem
         <MailPlus size={15} aria-hidden="true" className="text-accent-ink" />
         Invite member by email
       </h2>
-      <p className="m-0 mb-3 text-xs text-ink-3">
-        Sends an invitation email with a join link (valid for 7 days).
-      </p>
+      <p className="m-0 mb-3 text-xs text-ink-3">Sends an invitation email with a join link (valid for 7 days).</p>
       <InviteFormControls {...formProps} />
       {latestInviteUrl && (
         <div className="mt-3 rounded border border-accent/30 bg-accent-soft p-2.5 text-2xs text-accent-ink">
           <div className="font-semibold">Invite link ready:</div>
           <div className="mt-1 flex items-center gap-1.5">
-            <code className="flex-1 truncate rounded bg-paper px-2 py-1 font-mono text-ink">
-              {latestInviteUrl}
-            </code>
+            <code className="flex-1 truncate rounded bg-paper px-2 py-1 font-mono text-ink">{latestInviteUrl}</code>
             <button
               type="button"
               onClick={() => {
@@ -156,9 +152,7 @@ function MemberRow(props: MemberRowProps) {
           <span className="font-mono text-2xs text-ink-3">@{member.username}</span>
           <span className="text-2xs text-ink-3">{member.email}</span>
           {isSelf && (
-            <span className="rounded-pill bg-accent-soft px-2 py-0.5 text-2xs font-semibold text-accent-ink">
-              You
-            </span>
+            <span className="rounded-pill bg-accent-soft px-2 py-0.5 text-2xs font-semibold text-accent-ink">You</span>
           )}
         </div>
         <div className="mt-0.5 text-2xs text-ink-3">
@@ -184,7 +178,10 @@ interface MembersListSectionProps {
 
 export function MembersListSection(props: MembersListSectionProps) {
   return (
-    <section aria-labelledby="org-members-list-heading" className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs">
+    <section
+      aria-labelledby="org-members-list-heading"
+      className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs"
+    >
       <h2
         id="org-members-list-heading"
         className="m-0 mb-4 flex items-center gap-2 font-display text-base font-bold text-ink"

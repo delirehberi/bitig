@@ -22,10 +22,7 @@ function RunCard({
       className="mb-2 flex flex-col gap-1 rounded-md border border-rule bg-paper-2 p-2.5 text-2xs text-ink-2"
     >
       <strong className="flex items-center gap-1.5 font-semibold text-ink">
-        <span
-          className={`size-1.5 rounded-full ${runDotClass(run, needsHuman)}`}
-          aria-hidden="true"
-        />
+        <span className={`size-1.5 rounded-full ${runDotClass(run, needsHuman)}`} aria-hidden="true" />
         {runStateLabel(run, needsHuman)}
       </strong>
       <span>
@@ -53,14 +50,10 @@ export function RailRunSection({
 }) {
   const { task, projects, storage, agentRun, dependencies, onTaskUpdated } = page;
   const { activeRun } = run;
-  const hasUnfinishedDependencies = Boolean(
-    dependencies?.dependsOn.some((dep) => !isClosedStatus(dep.status)),
-  );
+  const hasUnfinishedDependencies = Boolean(dependencies?.dependsOn.some((dep) => !isClosedStatus(dep.status)));
   return (
     <div>
-      <dt className="mb-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-        Agent run
-      </dt>
+      <dt className="mb-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">Agent run</dt>
       <dd className="m-0">
         {activeRun && <RunCard run={activeRun} needsHuman={task.needsHuman} t3={run.t3} />}
         {storage ? (

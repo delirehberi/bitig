@@ -79,12 +79,8 @@ describe("InMemoryUserStore", () => {
     });
     expect(carol.nip05).toBe("carol@example.com");
 
-    await expect(store.update(carol.id, { nip05: "not-an-identifier" })).rejects.toBeInstanceOf(
-      ValidationError,
-    );
-    await expect(store.update(carol.id, { nip05: "evil@<script>.com" })).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    await expect(store.update(carol.id, { nip05: "not-an-identifier" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(store.update(carol.id, { nip05: "evil@<script>.com" })).rejects.toBeInstanceOf(ValidationError);
 
     const underscore = await store.update(carol.id, { nip05: "_@carol.dev" });
     expect(underscore.nip05).toBe("_@carol.dev");

@@ -16,7 +16,7 @@ export interface SaveDecisionNoteInput {
   readonly sourceThreadId: string;
   readonly body: string;
   readonly createdAt: number;
-}/** The ideas workspace and the decision notes used by planning conversations. */
+} /** The ideas workspace and the decision notes used by planning conversations. */
 export class T3PlanningStore {
   constructor(
     private readonly scope: T3StoreScope,
@@ -24,7 +24,11 @@ export class T3PlanningStore {
   ) {}
 
   async getIdeasWorkspace(): Promise<T3IdeasWorkspace | undefined> {
-    const rows = await this.scope.db.select().from(t3IdeaWorkspaces).where(eq(t3IdeaWorkspaces.orgId, this.scope.orgId)).limit(1);
+    const rows = await this.scope.db
+      .select()
+      .from(t3IdeaWorkspaces)
+      .where(eq(t3IdeaWorkspaces.orgId, this.scope.orgId))
+      .limit(1);
     const row = rows[0];
     if (!row) return undefined;
     return T3IdeasWorkspaceSchema.parse({

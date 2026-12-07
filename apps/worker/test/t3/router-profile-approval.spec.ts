@@ -21,8 +21,7 @@ describe("router profile on approval (#BIT-151)", () => {
   });
 
   it("stores a router profile when approving an unprofiled task and ensures a manual profile wins over the router on approval and re-suggestion (#BIT-192)", async () => {
-    const ROUTER_BASE =
-      "https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run";
+    const ROUTER_BASE = "https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run";
     let routerHitCount = 0;
 
     hostAState.remoteProjects = [{ id: "t3-proj-rtr", title: "RouterSpec", workspaceRoot: "~/www/rtr" }];

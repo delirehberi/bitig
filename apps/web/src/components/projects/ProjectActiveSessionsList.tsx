@@ -185,7 +185,12 @@ function ProjectActiveSessionRow(props: ProjectActiveSessionRowProps) {
           {session.model ? ` · ${session.model}` : ""}
         </span>
         {session.state === "queued" && sessionTaskId && (
-          <QueuedSessionButtons taskId={sessionTaskId} isBusy={isTaskBusy} onDispatch={onDispatch} onCancel={onCancel} />
+          <QueuedSessionButtons
+            taskId={sessionTaskId}
+            isBusy={isTaskBusy}
+            onDispatch={onDispatch}
+            onCancel={onCancel}
+          />
         )}
         {session.link && (
           <a

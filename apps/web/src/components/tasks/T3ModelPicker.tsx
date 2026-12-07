@@ -122,13 +122,7 @@ export function T3ModelPicker({
 
       {value &&
         selectedCap?.options?.map((opt) => (
-          <T3ModelOptionSelect
-            key={opt.id}
-            opt={opt}
-            selection={value}
-            disabled={disabled}
-            onChange={onChange}
-          />
+          <T3ModelOptionSelect key={opt.id} opt={opt} selection={value} disabled={disabled} onChange={onChange} />
         ))}
     </div>
   );

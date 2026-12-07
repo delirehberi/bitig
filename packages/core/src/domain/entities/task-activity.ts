@@ -7,7 +7,7 @@ interface BuildUpdateActivityEntryOptions {
   readonly actor: string;
   readonly timestamp: string;
   readonly user?: ActorUserContext | undefined;
-  }
+}
 
 interface AppendActivityOptions {
   readonly task: Task;
@@ -16,7 +16,7 @@ interface AppendActivityOptions {
   readonly timestamp: string;
   readonly overrideBlockedBy: readonly string[] | undefined;
   readonly user?: ActorUserContext | undefined;
-  }
+}
 export interface ActorUserContext {
   readonly userId?: string | undefined;
   readonly userAvatarUrl?: string | undefined;
@@ -29,10 +29,13 @@ export function withUserFields(entry: TaskActivityEntry, user?: ActorUserContext
   return next;
 }
 
-function buildUpdateActivityEntry(
-  { previousStatus, nextStatus, actor, timestamp, user }: BuildUpdateActivityEntryOptions,
-
-): TaskActivityEntry {
+function buildUpdateActivityEntry({
+  previousStatus,
+  nextStatus,
+  actor,
+  timestamp,
+  user,
+}: BuildUpdateActivityEntryOptions): TaskActivityEntry {
   if (nextStatus !== previousStatus) {
     return withUserFields(
       {
@@ -60,10 +63,14 @@ function buildUpdateActivityEntry(
  * dependencies (`overrideBlockedBy`) records a `dependency_override` entry first, even without an
  * actor, so the override always shows; the change itself is recorded only with an actor.
  */
-export function appendActivity(
-  { task, nextStatus, actor, timestamp, overrideBlockedBy, user }: AppendActivityOptions,
-
-): TaskActivityEntry[] | undefined {
+export function appendActivity({
+  task,
+  nextStatus,
+  actor,
+  timestamp,
+  overrideBlockedBy,
+  user,
+}: AppendActivityOptions): TaskActivityEntry[] | undefined {
   const entries: TaskActivityEntry[] = [];
   if (overrideBlockedBy !== undefined && overrideBlockedBy.length > 0 && nextStatus !== task.status) {
     entries.push(
@@ -81,7 +88,15 @@ export function appendActivity(
     );
   }
   if (actor !== undefined) {
-    entries.push(buildUpdateActivityEntry({ previousStatus: task.status, nextStatus: nextStatus, actor: actor, timestamp: timestamp, user: user }));
+    entries.push(
+      buildUpdateActivityEntry({
+        previousStatus: task.status,
+        nextStatus: nextStatus,
+        actor: actor,
+        timestamp: timestamp,
+        user: user,
+      }),
+    );
   }
   return entries.length === 0 ? task.activity : [...(task.activity ?? []), ...entries];
 }

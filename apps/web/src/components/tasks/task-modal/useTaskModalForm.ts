@@ -17,13 +17,7 @@ interface SubmitTaskArgs {
   readonly setIsSubmitting: (next: boolean) => void;
 }
 
-async function runTaskSubmit({
-  values,
-  stagedAttachments,
-  modal,
-  setError,
-  setIsSubmitting,
-}: SubmitTaskArgs) {
+async function runTaskSubmit({ values, stagedAttachments, modal, setError, setIsSubmitting }: SubmitTaskArgs) {
   const validationError = validateTaskForm(values);
   if (validationError) {
     setError(validationError);
@@ -35,14 +29,14 @@ async function runTaskSubmit({
 
   const isPublic = modal.task ? modal.task.isPublic : false;
   const payload = buildCreateTaskPayload(values, isPublic, Boolean(modal.task));
-  const attachments: AddAttachmentFileInput[] = stagedAttachments.map(
-    ({ name, mimeType, data }) => ({ name, mimeType, data }),
-  );
+  const attachments: AddAttachmentFileInput[] = stagedAttachments.map(({ name, mimeType, data }) => ({
+    name,
+    mimeType,
+    data,
+  }));
 
   try {
-    await (attachments.length > 0
-      ? modal.onSubmit(payload, attachments)
-      : modal.onSubmit(payload));
+    await (attachments.length > 0 ? modal.onSubmit(payload, attachments) : modal.onSubmit(payload));
     modal.onClose();
   } catch (err: unknown) {
     setError(err instanceof Error ? err.message : "Failed to save task");
@@ -59,10 +53,7 @@ export function useTaskModalForm(modal: TaskModalProps) {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function updateField<K extends keyof TaskModalFormValues>(
-    field: K,
-    value: TaskModalFormValues[K],
-  ) {
+  function updateField<K extends keyof TaskModalFormValues>(field: K, value: TaskModalFormValues[K]) {
     setValues((prev) => ({ ...prev, [field]: value }));
   }
 
@@ -70,9 +61,7 @@ export function useTaskModalForm(modal: TaskModalProps) {
     setValues((prev) => ({
       ...prev,
       projectId: nextProjectId,
-      parentId: shouldResetParentForProject(prev.parentId, nextProjectId, modal.tasks)
-        ? ""
-        : prev.parentId,
+      parentId: shouldResetParentForProject(prev.parentId, nextProjectId, modal.tasks) ? "" : prev.parentId,
     }));
   }
 

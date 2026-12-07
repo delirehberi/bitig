@@ -35,10 +35,7 @@ export function DescriptionMessage({
   onChecklistToggle,
 }: DescriptionBodyProps & { readonly creatorName: string }) {
   return (
-    <article
-      aria-label="Task description"
-      className="grid grid-cols-[28px_minmax(0,1fr)] gap-2.5"
-    >
+    <article aria-label="Task description" className="grid grid-cols-[28px_minmax(0,1fr)] gap-2.5">
       <div
         aria-hidden="true"
         className="grid size-7 place-items-center rounded-md border border-rule bg-paper-2 text-2xs font-bold text-ink-2"
@@ -48,9 +45,7 @@ export function DescriptionMessage({
       <div className="min-w-0">
         <div className="mb-1 flex flex-wrap items-baseline gap-2 text-2xs text-ink-3">
           <strong className="text-xs font-semibold text-ink">{creatorName}</strong>
-          <span className="rounded bg-paper-2 px-1.5 py-0.5 text-2xs font-medium text-ink-3">
-            Description
-          </span>
+          <span className="rounded bg-paper-2 px-1.5 py-0.5 text-2xs font-medium text-ink-3">Description</span>
           <time dateTime={task.createdAt} title={formatFullTimestamp(task.createdAt)}>
             {formatTimeAgo(task.createdAt)}
           </time>

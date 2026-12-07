@@ -20,7 +20,11 @@ describe("readRunUsageReadout (#BIT-163)", () => {
 
   it("omits elapsed time when the start timestamp is missing, unparseable, or after completion", () => {
     expect(readRunUsageReadout({ status: "completed", completedAt: COMPLETED_AT })).toBeUndefined();
-    expect(readRunUsageReadout({ status: "completed", startedAt: COMPLETED_AT, completedAt: STARTED_AT })).toBeUndefined();
-    expect(readRunUsageReadout({ status: "completed", startedAt: "not-a-date", completedAt: COMPLETED_AT })).toBeUndefined();
+    expect(
+      readRunUsageReadout({ status: "completed", startedAt: COMPLETED_AT, completedAt: STARTED_AT }),
+    ).toBeUndefined();
+    expect(
+      readRunUsageReadout({ status: "completed", startedAt: "not-a-date", completedAt: COMPLETED_AT }),
+    ).toBeUndefined();
   });
 });

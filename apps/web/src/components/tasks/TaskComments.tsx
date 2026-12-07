@@ -6,12 +6,7 @@ import type { TaskCommentsT3Context } from "./t3-run-state";
 import { CommentDraftAndFileFields, StagedCommentAttachmentList } from "./StagedCommentAttachmentList";
 import { TaskComposer } from "./TaskComposer";
 import { useCommentComposerState } from "./comment-composer-state";
-import {
-  COMMENT_ICON_SIZE,
-  CommentFormFooter,
-  CommentT3OptionsPanel,
-  CommentsListView,
-} from "./TaskCommentsParts";
+import { COMMENT_ICON_SIZE, CommentFormFooter, CommentT3OptionsPanel, CommentsListView } from "./TaskCommentsParts";
 
 export { TaskComposer };
 export type { TaskCommentsT3Context };
@@ -35,7 +30,13 @@ function handleCommentDrop(
 
 type CommentComposerState = ReturnType<typeof useCommentComposerState>;
 
-function CommentComposerFields({ taskId, t3, saveError, composer, onSubmit }: {
+function CommentComposerFields({
+  taskId,
+  t3,
+  saveError,
+  composer,
+  onSubmit,
+}: {
   readonly taskId: string;
   readonly t3: TaskCommentsT3Context | undefined;
   readonly saveError: string | null;
@@ -86,7 +87,13 @@ function CommentComposerFields({ taskId, t3, saveError, composer, onSubmit }: {
   );
 }
 
-function TaskCommentsFormView({ taskId, t3, saveError, composer, hasResolve }: {
+function TaskCommentsFormView({
+  taskId,
+  t3,
+  saveError,
+  composer,
+  hasResolve,
+}: {
   readonly taskId: string;
   readonly t3: TaskCommentsT3Context | undefined;
   readonly saveError: string | null;
@@ -94,7 +101,9 @@ function TaskCommentsFormView({ taskId, t3, saveError, composer, hasResolve }: {
   readonly hasResolve: boolean;
 }) {
   const { staging, isSaving, isBusy, canSubmit, submit } = composer;
-  const dragClass = staging.isDragging ? "rounded-md border border-dashed border-accent bg-accent-soft/20 p-1.5 transition-colors" : "";
+  const dragClass = staging.isDragging
+    ? "rounded-md border border-dashed border-accent bg-accent-soft/20 p-1.5 transition-colors"
+    : "";
   const onSubmit = () => {
     void submit();
   };
@@ -137,7 +146,15 @@ function TaskCommentsFormView({ taskId, t3, saveError, composer, hasResolve }: {
   );
 }
 
-function TaskCommentsComposer({ storage, taskId, onResolve, t3, addComment, saveError, setSaveError }: {
+function TaskCommentsComposer({
+  storage,
+  taskId,
+  onResolve,
+  t3,
+  addComment,
+  saveError,
+  setSaveError,
+}: {
   readonly storage: StorageProvider;
   readonly taskId: string;
   readonly onResolve: (() => void) | undefined;

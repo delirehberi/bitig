@@ -26,7 +26,9 @@ async function recentMessages(client: T3RuntimeClient, sessionId: string): Promi
   let messages: RunContinuationContext["messages"] = [];
   for (let page = 0; page < CONTEXT_MAX_PAGES; page += 1) {
     const history = await client.readThreadMessages(sessionId, {
-      afterPosition, limit: CONTEXT_PAGE_SIZE, maxCharsPerItem: CONTEXT_MESSAGE_MAX_CHARS,
+      afterPosition,
+      limit: CONTEXT_PAGE_SIZE,
+      maxCharsPerItem: CONTEXT_MESSAGE_MAX_CHARS,
     });
     messages = [...messages, ...history.messages].slice(-CONTEXT_MESSAGE_LIMIT);
     if (!history.hasMore) return messages;
@@ -97,7 +99,12 @@ export async function configureIdleT3Thread(
 
 export type T3RuntimeClient = Pick<
   T3McpClient,
-  "listModelCapabilities" | "launchThread" | "readThreadLiveStatus" | "readThreadMessages" | "configureThreadModel" | "sendThreadMessage"
+  | "listModelCapabilities"
+  | "launchThread"
+  | "readThreadLiveStatus"
+  | "readThreadMessages"
+  | "configureThreadModel"
+  | "sendThreadMessage"
 >;
 
 /** `AgentRuntime` over T3 hosts. T3 only exposes a failure as text, so there is no `structuredFailure`. */

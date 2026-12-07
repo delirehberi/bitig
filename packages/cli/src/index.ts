@@ -7,17 +7,11 @@ import { runStatusCommand } from "./commands/status";
 
 export type { CliRuntimeDeps } from "./commands/deps";
 
-export async function runCli(
-  argv: string[] = process.argv,
-  deps: CliRuntimeDeps = {},
-): Promise<number> {
+export async function runCli(argv: string[] = process.argv, deps: CliRuntimeDeps = {}): Promise<number> {
   const program = new Command();
   let exitCode = 0;
 
-  program
-    .name("bitig")
-    .description("Bitig MCP & Agent Skill Provisioner (@bitig/cli)")
-    .version("0.1.0");
+  program.name("bitig").description("Bitig MCP & Agent Skill Provisioner (@bitig/cli)").version("0.1.0");
 
   program
     .command("connect")
@@ -56,11 +50,7 @@ export async function runCli(
   }
 }
 
-if (
-  import.meta.url.startsWith("file:") &&
-  process.argv[1] &&
-  import.meta.url.endsWith(process.argv[1])
-) {
+if (import.meta.url.startsWith("file:") && process.argv[1] && import.meta.url.endsWith(process.argv[1])) {
   runCli()
     .then((code) => {
       if (code !== 0) {

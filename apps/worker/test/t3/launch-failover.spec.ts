@@ -26,35 +26,60 @@ describe("T3 Code integration: provider failover at launch", () => {
       const failover = new D1ProviderFailoverStore(env.DB, connection.orgId);
       const now = Date.now();
       const limitUntil = now + 60 * 60 * 1000;
-      for (const [providerInstanceId, model] of [["prov-claude", "claude-opus-4-7"], ["prov-codex", "gpt-codex-max"]] as const) {
+      for (const [providerInstanceId, model] of [
+        ["prov-claude", "claude-opus-4-7"],
+        ["prov-codex", "gpt-codex-max"],
+      ] as const) {
         await failover.setModelLevel({
-          hostId: connection.id, providerInstanceId, model, levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now,
+          hostId: connection.id,
+          providerInstanceId,
+          model,
+          levelKey: "strong",
+          rank: 0,
+          status: "confirmed",
+          source: "manual",
+          now,
         });
       }
       await failover.recordProviderHealth({
-        hostId: connection.id, providerInstanceId: "prov-claude", status: "limited", untilSource: "parsed", until: limitUntil, now,
+        hostId: connection.id,
+        providerInstanceId: "prov-claude",
+        status: "limited",
+        untilSource: "parsed",
+        until: limitUntil,
+        now,
       });
 
-      const project = await (await request("/api/projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Bitig", key: "BIT" }),
-      })).json<Project>();
+      const project = await (
+        await request("/api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "Bitig", key: "BIT" }),
+        })
+      ).json<Project>();
       await request(`/api/t3/mappings/${project.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ t3ProjectId: "t3-proj-bitig", t3ProjectTitle: "Bitig Workspace" }),
       });
-      const createTask = async (title: string): Promise<Task> => (await request("/api/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId: project.id, title }),
-      })).json<Task>();
-      const launchOnClaude = (taskId: string): Promise<Response> => request(`/api/tasks/${taskId}/t3-run`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceStrategy: "worktree", providerInstanceId: "prov-claude", model: "claude-opus-4-7" }),
-      });
+      const createTask = async (title: string): Promise<Task> =>
+        (
+          await request("/api/tasks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ projectId: project.id, title }),
+          })
+        ).json<Task>();
+      const launchOnClaude = (taskId: string): Promise<Response> =>
+        request(`/api/tasks/${taskId}/t3-run`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            workspaceStrategy: "worktree",
+            providerInstanceId: "prov-claude",
+            model: "claude-opus-4-7",
+          }),
+        });
 
       const substituted = await createTask("Runs on the next provider");
       const launchRes = await launchOnClaude(substituted.id);
@@ -67,7 +92,12 @@ describe("T3 Code integration: provider failover at launch", () => {
       });
 
       await failover.recordProviderHealth({
-        hostId: connection.id, providerInstanceId: "prov-codex", status: "degraded", untilSource: "default", until: limitUntil, now,
+        hostId: connection.id,
+        providerInstanceId: "prov-codex",
+        status: "degraded",
+        untilSource: "default",
+        until: limitUntil,
+        now,
       });
       const refused = await createTask("Waits for a reset");
       const launchCount = mockState.toolCalls.filter((call) => call.name === "t3_thread_launch").length;
@@ -89,31 +119,49 @@ describe("T3 Code integration: provider failover at launch", () => {
       const [connection] = await new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID).listConnections();
       if (!connection) throw new Error("T3 host was not connected");
       const failover = new D1ProviderFailoverStore(env.DB, connection.orgId);
-      for (const [providerInstanceId, model] of [["prov-claude", "claude-opus-4-7"], ["prov-codex", "gpt-codex-max"]] as const) {
+      for (const [providerInstanceId, model] of [
+        ["prov-claude", "claude-opus-4-7"],
+        ["prov-codex", "gpt-codex-max"],
+      ] as const) {
         await failover.setModelLevel({
-          hostId: connection.id, providerInstanceId, model, levelKey: "strong", rank: 0, status: "confirmed", source: "manual", now: Date.now(),
+          hostId: connection.id,
+          providerInstanceId,
+          model,
+          levelKey: "strong",
+          rank: 0,
+          status: "confirmed",
+          source: "manual",
+          now: Date.now(),
         });
       }
-      const project = await (await request("/api/projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Bitig", key: "BIT" }),
-      })).json<Project>();
+      const project = await (
+        await request("/api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "Bitig", key: "BIT" }),
+        })
+      ).json<Project>();
       await request(`/api/t3/mappings/${project.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ t3ProjectId: "t3-proj-bitig", t3ProjectTitle: "Bitig Workspace" }),
       });
-      const task = await (await request("/api/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId: project.id, title: "Keeps going on another provider" }),
-      })).json<Task>();
+      const task = await (
+        await request("/api/tasks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectId: project.id, title: "Keeps going on another provider" }),
+        })
+      ).json<Task>();
       mockState.launchThreadId = "thread-usage-limit";
       const launchRes = await request(`/api/tasks/${task.id}/t3-run`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceStrategy: "worktree", providerInstanceId: "prov-claude", model: "claude-opus-4-7" }),
+        body: JSON.stringify({
+          workspaceStrategy: "worktree",
+          providerInstanceId: "prov-claude",
+          model: "claude-opus-4-7",
+        }),
       });
       expect(launchRes.status).toBe(201);
 
@@ -139,14 +187,15 @@ describe("T3 Code integration: provider failover at launch", () => {
         expect.objectContaining({ providerInstanceId: "prov-claude", status: "limited", untilSource: "parsed" }),
       ]);
       const switches = (): number =>
-        mockState.toolCalls.filter((call) => call.name === "t3_thread_configure" && call.arguments.modelSelection).length;
+        mockState.toolCalls.filter((call) => call.name === "t3_thread_configure" && call.arguments.modelSelection)
+          .length;
       expect(mockState.toolCalls.findLast((call) => call.name === "t3_thread_configure")?.arguments).toMatchObject({
         threadId: "thread-usage-limit",
         modelSelection: { instanceId: "prov-codex", model: "gpt-codex-max" },
       });
-      expect(String(mockState.toolCalls.findLast((call) => call.name === "t3_thread_send")?.arguments.message)).toContain(
-        "Run `git status` first",
-      );
+      expect(
+        String(mockState.toolCalls.findLast((call) => call.name === "t3_thread_send")?.arguments.message),
+      ).toContain("Run `git status` first");
       const comments = await (await request(`/api/tasks/${task.id}/comments`)).json<{ body: string }[]>();
       expect(comments.map((comment) => comment.body)).toContain(
         "claude-opus-4-7 (prov-claude) hit its usage limit. Continued in place on gpt-codex-max (prov-codex) at level strong.",

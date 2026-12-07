@@ -138,9 +138,7 @@ function readChatAnswers(json: unknown, apiStyle: AiRouterApiStyle): RouterAnswe
     return undefined;
   }
   if (!isPlainRecord(payload) || !Array.isArray(payload.assignments)) return undefined;
-  return payload.assignments
-    .filter(isPlainRecord)
-    .map(({ ref, level, confidence }) => ({ ref, level, confidence }));
+  return payload.assignments.filter(isPlainRecord).map(({ ref, level, confidence }) => ({ ref, level, confidence }));
 }
 
 function prepareChatRequest(
@@ -151,7 +149,9 @@ function prepareChatRequest(
 ): PreparedModelLevelRequestResult {
   const levelKeys = levels.map((level) => level.key);
   const schema = chatAnswerSchema([...refs.keys()], levelKeys);
-  const rubric = levels.map((level, index) => `${String(index + 1)}. "${level.key}" — ${level.label}: ${level.description}`);
+  const rubric = levels.map(
+    (level, index) => `${String(index + 1)}. "${level.key}" — ${level.label}: ${level.description}`,
+  );
   const messages = [
     { role: "system", content: [SYSTEM_PROMPT, "", "Organisation Run Levels (in order):", ...rubric].join("\n") },
     { role: "user", content: JSON.stringify(routerState(refs)) },

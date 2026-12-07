@@ -20,4 +20,3 @@ runStorageContractSuite("MarkdownStorage", async (runtime: TestRuntime) => {
     },
   };
 });
-

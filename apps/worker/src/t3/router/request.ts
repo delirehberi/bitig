@@ -60,8 +60,7 @@ function buildSystemPrompt(
 ): string {
   const rubricLines = levels.map((level, index) => {
     const efforts = [...(effortsByLevel.get(level.key) ?? [])];
-    const effortNote =
-      efforts.length > 0 ? ` (supported effort values: ${efforts.join(", ")})` : "";
+    const effortNote = efforts.length > 0 ? ` (supported effort values: ${efforts.join(", ")})` : "";
     return `${String(index + 1)}. "${level.key}" — ${level.label}: ${level.description}${effortNote}`;
   });
 
@@ -81,10 +80,7 @@ function buildSystemPrompt(
   ].join("\n");
 }
 
-function buildSuggestionProperties(
-  levelKeys: readonly string[],
-  efforts: readonly string[],
-): Record<string, unknown> {
+function buildSuggestionProperties(levelKeys: readonly string[], efforts: readonly string[]): Record<string, unknown> {
   return {
     level: {
       type: "string",

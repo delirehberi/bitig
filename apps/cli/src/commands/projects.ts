@@ -119,24 +119,22 @@ function registerProjectCreateCommand(projects: Command, getStorage: () => Promi
     .option("-k, --kind <kind>", `Project kind (${PROJECT_KINDS.join(", ")})`)
     .option("--key <key>", "Key for ticket codes, e.g. BIT for BIT-12 (derived from the name if omitted)")
     .option("--json", "Output JSON")
-    .action(
-      async (name: string, options: { description?: string; kind?: string; key?: string; json?: boolean }) => {
-        const storage = await getStorage();
-        const project = await storage.createProject({
-          name,
-          description: options.description,
-          kind: options.kind as ProjectKind | undefined,
-          key: options.key,
-        });
-        const output = formatOutput(
-          project,
-          () => `${project.id}\t${project.name}`,
-          () => `Created project ${project.name} (${project.id}), key ${project.key ?? "-"}`,
-          options,
-        );
-        console.log(output);
-      },
-    );
+    .action(async (name: string, options: { description?: string; kind?: string; key?: string; json?: boolean }) => {
+      const storage = await getStorage();
+      const project = await storage.createProject({
+        name,
+        description: options.description,
+        kind: options.kind as ProjectKind | undefined,
+        key: options.key,
+      });
+      const output = formatOutput(
+        project,
+        () => `${project.id}\t${project.name}`,
+        () => `Created project ${project.name} (${project.id}), key ${project.key ?? "-"}`,
+        options,
+      );
+      console.log(output);
+    });
 }
 
 function registerProjectUpdateCommand(projects: Command, getStorage: () => Promise<StorageProvider>): void {

@@ -1,8 +1,19 @@
 import {
-  DEFAULT_RUN_NOTIFICATION_LEVEL, FEEDBACK_LABEL, describeRunMilestone, runMilestoneKey,
-  shouldNotifyBatchFinished, shouldNotifyRunMilestone, shouldNotifyRunState, shouldNotifyTaskEvent,
-  type AgentRun, type AgentRunChild, type AgentRunState, type RealtimeEvent, type RunMilestone,
-  type RunNotificationLevel, type Task,
+  DEFAULT_RUN_NOTIFICATION_LEVEL,
+  FEEDBACK_LABEL,
+  describeRunMilestone,
+  runMilestoneKey,
+  shouldNotifyBatchFinished,
+  shouldNotifyRunMilestone,
+  shouldNotifyRunState,
+  shouldNotifyTaskEvent,
+  type AgentRun,
+  type AgentRunChild,
+  type AgentRunState,
+  type RealtimeEvent,
+  type RunMilestone,
+  type RunNotificationLevel,
+  type Task,
 } from "@bitig/core";
 import type { NotificationIntent, NotificationTrigger } from "./notifications";
 
@@ -58,7 +69,11 @@ function taskSignals(task: Task): Signal[] {
   }
   if (task.needsHuman !== undefined && task.needsHuman.trim() !== "") {
     // Keyed without the text: rewording an open request is not a new event.
-    signals.push({ tag: `${prefix}:needs-human`, trigger: "needsHuman", reason: `${NEEDS_HUMAN_REASON}: ${task.needsHuman}` });
+    signals.push({
+      tag: `${prefix}:needs-human`,
+      trigger: "needsHuman",
+      reason: `${NEEDS_HUMAN_REASON}: ${task.needsHuman}`,
+    });
   }
   if (task.pendingApproval === true) {
     signals.push({ tag: `${prefix}:approval`, trigger: "awaitingApproval", reason: AWAITING_APPROVAL_REASON });

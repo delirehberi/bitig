@@ -41,7 +41,8 @@ const T3_WORKTREE_LIST_LIMIT = 200;
 export function parseWorktreeCurrentBranch(raw: unknown): string | undefined {
   if (!isRecord(raw)) return undefined;
   const currentBranches = parseItems(raw.refs, (ref) => {
-    if (!isRecord(ref) || ref.current !== true || ref.isRemote === true || typeof ref.name !== "string") return undefined;
+    if (!isRecord(ref) || ref.current !== true || ref.isRemote === true || typeof ref.name !== "string")
+      return undefined;
     return T3GitMetadataSchema.safeParse({ branch: ref.name }).data?.branch ?? undefined;
   });
   return currentBranches[0];

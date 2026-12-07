@@ -1,11 +1,4 @@
-import {
-  InMemoryStorage,
-  dependencyLinks,
-  hierarchyLinks,
-  type Project,
-  type Task,
-  type TaskLinks,
-} from "@bitig/core";
+import { InMemoryStorage, dependencyLinks, hierarchyLinks, type Project, type Task, type TaskLinks } from "@bitig/core";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -154,14 +147,7 @@ describe("Task hierarchy UI separation from mentions and dependencies (#BIT-195)
       parentId: umbrella.id,
       pendingApproval: true,
     });
-    const allTasks = [
-      umbrella,
-      blocker,
-      doneChild,
-      runningNeedsYouChild,
-      blockedPendingChild,
-      pendingChild,
-    ];
+    const allTasks = [umbrella, blocker, doneChild, runningNeedsYouChild, blockedPendingChild, pendingChild];
     const agentRuns = [
       {
         id: "run-23",
@@ -247,7 +233,9 @@ describe("Task hierarchy UI separation from mentions and dependencies (#BIT-195)
     const rail = screen.getByLabelText("Task details");
     expect(within(rail).getByText("Children (1/4)")).toBeInTheDocument();
     expect(within(rail).getByTestId(`child-task-row-${doneChild.id}`)).toHaveTextContent("Done");
-    expect(within(rail).getByTestId(`child-task-row-${runningNeedsYouChild.id}`)).toHaveTextContent("Needs you: Confirm schema");
+    expect(within(rail).getByTestId(`child-task-row-${runningNeedsYouChild.id}`)).toHaveTextContent(
+      "Needs you: Confirm schema",
+    );
     expect(within(rail).getByTestId(`child-task-row-${blockedPendingChild.id}`)).toHaveTextContent("Blocked");
     expect(within(rail).getByTestId(`child-task-row-${blockedPendingChild.id}`)).toHaveTextContent("Awaiting approval");
 

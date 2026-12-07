@@ -23,10 +23,10 @@ export let mailer: FakeMailer;
 let app: ReturnType<typeof createApp>;
 
 export const setUp = async () => {
-    mailer = new FakeMailer();
-    app = createApp({ mailer });
-    await resetD1Schema(env.DB);
-  };
+  mailer = new FakeMailer();
+  app = createApp({ mailer });
+  await resetD1Schema(env.DB);
+};
 
 export function req(
   path: string,

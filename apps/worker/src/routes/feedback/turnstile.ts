@@ -18,10 +18,7 @@ export function setTurnstileFetch(fn?: TurnstileFetchFn): void {
 
 function isSiteverifySuccess(data: unknown): boolean {
   return (
-    typeof data === "object" &&
-    data !== null &&
-    "success" in data &&
-    (data as { success?: unknown }).success === true
+    typeof data === "object" && data !== null && "success" in data && (data as { success?: unknown }).success === true
   );
 }
 

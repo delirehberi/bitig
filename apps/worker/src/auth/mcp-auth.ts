@@ -60,11 +60,7 @@ async function authenticateAccessToken(c: Context<AppEnv>, next: Next, token: st
   c.set("user", verified.user);
   c.set("orgId", verified.orgId);
   c.set("orgRole", verified.orgRole);
-  configureScopedStorage(
-    c,
-    { user: verified.user, orgRole: verified.orgRole, isMcp: true },
-    verified.orgId,
-  );
+  configureScopedStorage(c, { user: verified.user, orgRole: verified.orgRole, isMcp: true }, verified.orgId);
   return next();
 }
 

@@ -1,10 +1,7 @@
 import type { CreateTaskInput, Project, Task } from "@bitig/core";
 import type { TaskModalFormValues } from "./types";
 
-function resolveDefaultProjectId(
-  defaultProjectId: string | undefined,
-  projects: readonly Project[],
-): string {
+function resolveDefaultProjectId(defaultProjectId: string | undefined, projects: readonly Project[]): string {
   if (defaultProjectId !== undefined) return defaultProjectId;
   const firstProject = projects[0];
   return firstProject ? firstProject.id : "";

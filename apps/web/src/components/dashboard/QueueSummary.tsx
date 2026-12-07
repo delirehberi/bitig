@@ -24,8 +24,7 @@ function pickActiveQueue(queues: readonly WorkQueueView[]): WorkQueueView | unde
   const open = queues
     .filter((queue) => isOpenWorkQueueState(queue.state))
     .sort(
-      (a, b) =>
-        Number(b.state === "active") - Number(a.state === "active") || b.updatedAt.localeCompare(a.updatedAt),
+      (a, b) => Number(b.state === "active") - Number(a.state === "active") || b.updatedAt.localeCompare(a.updatedAt),
     );
   return open[0];
 }
@@ -34,9 +33,7 @@ function pickActiveQueue(queues: readonly WorkQueueView[]): WorkQueueView | unde
 function queueProgress(entries: readonly WorkQueueEntryView[]): QueueProgress {
   const counted = entries.filter(
     (entry) =>
-      entry.state !== "skipped" &&
-      entry.state !== "cancelled" &&
-      isRepresentativeWorkQueueEntry(entry, entries),
+      entry.state !== "skipped" && entry.state !== "cancelled" && isRepresentativeWorkQueueEntry(entry, entries),
   );
   return {
     done: counted.filter((entry) => entry.state === "done").length,

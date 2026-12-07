@@ -27,19 +27,13 @@ export function generateFeedbackPublicId(deps: RuntimeDeps = defaultRuntimeDeps)
 /**
  * Returns true if the given `ipHash` is in the form's blocked IP hashes list.
  */
-export function isFeedbackIpHashBlocked(
-  form: FeedbackBlockedIpConfig,
-  ipHash: string | undefined,
-): boolean {
+export function isFeedbackIpHashBlocked(form: FeedbackBlockedIpConfig, ipHash: string | undefined): boolean {
   if (!ipHash) return false;
   const trimmed = ipHash.trim().toLowerCase();
   if (trimmed.length === 0) return false;
   const topLevel = form.blockedIpHashes ?? [];
   const fieldLevel = form.fields?.blockedIpHashes ?? [];
-  return (
-    topLevel.some((h) => h.toLowerCase() === trimmed) ||
-    fieldLevel.some((h) => h.toLowerCase() === trimmed)
-  );
+  return topLevel.some((h) => h.toLowerCase() === trimmed) || fieldLevel.some((h) => h.toLowerCase() === trimmed);
 }
 
 export function cloneFeedbackForm(form: FeedbackForm): FeedbackForm {
@@ -49,12 +43,8 @@ export function cloneFeedbackForm(form: FeedbackForm): FeedbackForm {
       email: form.fields.email,
       name: form.fields.name,
       categories: [...form.fields.categories],
-      ...(form.fields.bannedWords !== undefined
-        ? { bannedWords: [...form.fields.bannedWords] }
-        : {}),
-      ...(form.fields.blockedIpHashes !== undefined
-        ? { blockedIpHashes: [...form.fields.blockedIpHashes] }
-        : {}),
+      ...(form.fields.bannedWords !== undefined ? { bannedWords: [...form.fields.bannedWords] } : {}),
+      ...(form.fields.blockedIpHashes !== undefined ? { blockedIpHashes: [...form.fields.blockedIpHashes] } : {}),
     },
     allowedOrigins: [...form.allowedOrigins],
   };

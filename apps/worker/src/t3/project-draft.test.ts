@@ -38,7 +38,9 @@ describe("project draft (BIT-277)", () => {
   });
 
   it("ignores a draft for an older request", () => {
-    expect(extractProjectDraft([reply({ ...DRAFT, requestedAt: "2026-12-05T10:00:00.000Z" })], REQUESTED_AT)).toBeUndefined();
+    expect(
+      extractProjectDraft([reply({ ...DRAFT, requestedAt: "2026-12-05T10:00:00.000Z" })], REQUESTED_AT),
+    ).toBeUndefined();
   });
 
   it("keeps the draft when the agent's key is invalid, leaving the key for the person to type", () => {

@@ -55,7 +55,11 @@ const ORCHESTRATOR_CAPABILITIES_PAYLOAD: Record<string, unknown> = {
   ],
 };
 
-function handleProjectList(state: MockT3ServerState, _origin: string, toolArgs: Record<string, unknown>): ToolPayloadResult {
+function handleProjectList(
+  state: MockT3ServerState,
+  _origin: string,
+  toolArgs: Record<string, unknown>,
+): ToolPayloadResult {
   const remoteProjects = state.remoteProjects;
   if (!remoteProjects) return { payload: { projects: [DEFAULT_PROJECT] } };
   const limit = typeof toolArgs.limit === "number" ? toolArgs.limit : 50;
@@ -69,7 +73,11 @@ function handleProjectList(state: MockT3ServerState, _origin: string, toolArgs: 
   };
 }
 
-function handleProjectCreate(state: MockT3ServerState, _origin: string, toolArgs: Record<string, unknown>): ToolPayloadResult {
+function handleProjectCreate(
+  state: MockT3ServerState,
+  _origin: string,
+  toolArgs: Record<string, unknown>,
+): ToolPayloadResult {
   const remoteProjects = state.remoteProjects;
   if (!remoteProjects) return { payload: {} };
   const created = {
@@ -81,7 +89,11 @@ function handleProjectCreate(state: MockT3ServerState, _origin: string, toolArgs
   return { payload: { project: created } };
 }
 
-function handleProjectDelete(state: MockT3ServerState, _origin: string, toolArgs: Record<string, unknown>): ToolPayloadResult {
+function handleProjectDelete(
+  state: MockT3ServerState,
+  _origin: string,
+  toolArgs: Record<string, unknown>,
+): ToolPayloadResult {
   const remoteProjects = state.remoteProjects;
   if (!remoteProjects) return { payload: {} };
   const index = remoteProjects.findIndex((project) => project.id === toolArgs.projectId);
@@ -97,7 +109,11 @@ function handleThreadLaunch(state: MockT3ServerState, origin: string): ToolPaylo
   return { payload: { threadId: launchedId, link } };
 }
 
-function handleThreadList(state: MockT3ServerState, _origin: string, toolArgs: Record<string, unknown>): ToolPayloadResult {
+function handleThreadList(
+  state: MockT3ServerState,
+  _origin: string,
+  toolArgs: Record<string, unknown>,
+): ToolPayloadResult {
   const statuses = Array.isArray(toolArgs.statuses) ? (toolArgs.statuses as unknown[]) : undefined;
   const limit = typeof toolArgs.limit === "number" ? toolArgs.limit : undefined;
   if (limit !== undefined && (limit < 1 || limit > T3_THREAD_LIST_MAX_LIMIT)) {
@@ -151,7 +167,11 @@ function buildThreadReadHeader(state: MockT3ServerState, threadId: unknown, rawC
   };
 }
 
-function handleThreadRead(state: MockT3ServerState, _origin: string, toolArgs: Record<string, unknown>): ToolPayloadResult {
+function handleThreadRead(
+  state: MockT3ServerState,
+  _origin: string,
+  toolArgs: Record<string, unknown>,
+): ToolPayloadResult {
   const rawItems = state.threadItems ?? [];
   const filteredItems = filterThreadItems(rawItems, toolArgs);
   return {
@@ -168,7 +188,11 @@ function handleThreadRead(state: MockT3ServerState, _origin: string, toolArgs: R
   };
 }
 
-function handlePendingRequest(state: MockT3ServerState, _origin: string, toolArgs: Record<string, unknown>): ToolPayloadResult {
+function handlePendingRequest(
+  state: MockT3ServerState,
+  _origin: string,
+  toolArgs: Record<string, unknown>,
+): ToolPayloadResult {
   if (toolArgs.action === "list") {
     const listed =
       typeof toolArgs.threadId === "string"
@@ -184,7 +208,11 @@ function handlePendingRequest(state: MockT3ServerState, _origin: string, toolArg
   return { payload: {} };
 }
 
-function handleThreadConfigure(state: MockT3ServerState, _origin: string, toolArgs: Record<string, unknown>): ToolPayloadResult {
+function handleThreadConfigure(
+  state: MockT3ServerState,
+  _origin: string,
+  toolArgs: Record<string, unknown>,
+): ToolPayloadResult {
   if (toolArgs.modelSelection && typeof toolArgs.modelSelection === "object") {
     state.threadModelSelection = toolArgs.modelSelection as Record<string, unknown>;
   }

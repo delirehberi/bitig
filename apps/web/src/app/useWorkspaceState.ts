@@ -231,8 +231,16 @@ function useWorkspaceModals(
   };
 
   return {
-    editModalState, openEditTask, closeEditModal, deleteTarget, setDeleteTarget,
-    blockedChange, setBlockedChange, confirmIfBlocked, handleEditModalSubmit, handleDeleteTask,
+    editModalState,
+    openEditTask,
+    closeEditModal,
+    deleteTarget,
+    setDeleteTarget,
+    blockedChange,
+    setBlockedChange,
+    confirmIfBlocked,
+    handleEditModalSubmit,
+    handleDeleteTask,
   };
 }
 

@@ -6,7 +6,11 @@ const FOLLOW_PROJECT = "project";
 const ASK = "ask";
 const DONT_ASK = "skip";
 
-function withGate(settings: ApprovalGateSettings, gate: ApprovalGate, value: boolean | undefined): ApprovalGateSettings {
+function withGate(
+  settings: ApprovalGateSettings,
+  gate: ApprovalGate,
+  value: boolean | undefined,
+): ApprovalGateSettings {
   const next: ApprovalGateSettings = {};
   for (const key of APPROVAL_GATES) {
     const kept = key === gate ? value : settings[key];
@@ -78,14 +82,24 @@ function TaskGateRow({ inputId, gate, own, projectEnabled, onChange }: TaskGateR
  * Approval gates (#BIT-288): which risky actions an agent run asks a person about first. A project
  * turns each gate on or off; a task follows its project or overrides a gate.
  */
-export function ApprovalGatesSettings({ scope, className }: { readonly scope: ApprovalGatesScope; readonly className?: string }) {
+export function ApprovalGatesSettings({
+  scope,
+  className,
+}: {
+  readonly scope: ApprovalGatesScope;
+  readonly className?: string;
+}) {
   const { gates, saving, error, update } = useApprovalGates(scope);
   if (!gates) return null;
   const fieldId = `approval-gates-${scope.kind}-${scope.id}`;
 
   return (
     <div className={className}>
-      <fieldset data-testid="approval-gates" disabled={saving} className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0 text-xs text-ink-2">
+      <fieldset
+        data-testid="approval-gates"
+        disabled={saving}
+        className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0 text-xs text-ink-2"
+      >
         <legend className="mb-1 flex items-center gap-1.5 p-0 text-2xs font-semibold uppercase tracking-wider text-ink-3">
           <ShieldCheck size={12} aria-hidden="true" />
           Approval gates
@@ -94,17 +108,32 @@ export function ApprovalGatesSettings({ scope, className }: { readonly scope: Ap
           const inputId = `${fieldId}-${gate}`;
           return scope.kind === "project" ? (
             <ProjectGateRow
-              key={gate} inputId={inputId} gate={gate} checked={gates.project[gate] === true}
-              onChange={(checked) => { void update(withGate(gates.project, gate, checked)); }}
+              key={gate}
+              inputId={inputId}
+              gate={gate}
+              checked={gates.project[gate] === true}
+              onChange={(checked) => {
+                void update(withGate(gates.project, gate, checked));
+              }}
             />
           ) : (
             <TaskGateRow
-              key={gate} inputId={inputId} gate={gate} own={gates.task[gate]} projectEnabled={gates.project[gate] === true}
-              onChange={(val) => { void update(withGate(gates.task, gate, val)); }}
+              key={gate}
+              inputId={inputId}
+              gate={gate}
+              own={gates.task[gate]}
+              projectEnabled={gates.project[gate] === true}
+              onChange={(val) => {
+                void update(withGate(gates.task, gate, val));
+              }}
             />
           );
         })}
-        {error && <p role="alert" className="m-0 text-danger">{error}</p>}
+        {error && (
+          <p role="alert" className="m-0 text-danger">
+            {error}
+          </p>
+        )}
       </fieldset>
     </div>
   );

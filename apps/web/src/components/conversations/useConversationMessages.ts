@@ -96,7 +96,9 @@ function usePollingEffect(isWorking: boolean, onTick: (signal: AbortSignal) => v
   useEffect(() => {
     if (!isWorking) return;
     const controller = new AbortController();
-    const timer = setInterval(() => { onTick(controller.signal); }, CONVERSATION_POLL_INTERVAL_MS);
+    const timer = setInterval(() => {
+      onTick(controller.signal);
+    }, CONVERSATION_POLL_INTERVAL_MS);
     return () => {
       clearInterval(timer);
       controller.abort();
@@ -128,7 +130,9 @@ export function useConversationMessages(
   const lastPositionRef = useRef<number | undefined>(undefined);
   const hasLoadedInitialRef = useRef(false);
   const onUpdatedRef = useRef(onThreadUpdated);
-  useEffect(() => { onUpdatedRef.current = onThreadUpdated; }, [onThreadUpdated]);
+  useEffect(() => {
+    onUpdatedRef.current = onThreadUpdated;
+  }, [onThreadUpdated]);
 
   const { projectId, threadId, hostId } = thread;
 
@@ -145,7 +149,9 @@ export function useConversationMessages(
             initial: options.initial,
             lastPositionRef,
             hasLoadedInitialRef,
-            onUpdated: (updated) => { onUpdatedRef.current(updated); },
+            onUpdated: (updated) => {
+              onUpdatedRef.current(updated);
+            },
             setMessages,
           });
         }
@@ -161,13 +167,22 @@ export function useConversationMessages(
   useEffect(() => {
     const controller = new AbortController();
     void load({ initial: !hasLoadedInitialRef.current, signal: controller.signal });
-    return () => { controller.abort(); };
+    return () => {
+      controller.abort();
+    };
   }, [load]);
 
-  const poll = useCallback((signal: AbortSignal) => { void load({ initial: false, signal }); }, [load]);
+  const poll = useCallback(
+    (signal: AbortSignal) => {
+      void load({ initial: false, signal });
+    },
+    [load],
+  );
   usePollingEffect(thread.state === "working", poll);
 
-  const reload = useCallback(() => { void load({ initial: false }); }, [load]);
+  const reload = useCallback(() => {
+    void load({ initial: false });
+  }, [load]);
 
   return { messages, isLoading, error, reload };
 }

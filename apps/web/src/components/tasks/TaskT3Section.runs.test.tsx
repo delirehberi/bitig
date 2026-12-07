@@ -205,9 +205,7 @@ describe("TaskT3Section", () => {
         model: "gemini-3.1-pro",
       });
 
-      expect(await screen.findByTestId("t3-failover-banner")).toHaveTextContent(
-        "On Gemini (Claude at limit)",
-      );
+      expect(await screen.findByTestId("t3-failover-banner")).toHaveTextContent("On Gemini (Claude at limit)");
       expect(screen.getByTestId("t3-provider-history")).toHaveTextContent("gemini-3.1-pro");
     });
 
@@ -257,9 +255,7 @@ describe("TaskT3Section", () => {
 
       await user.click(await screen.findByRole("button", { name: "Resume now" }));
       expect(resumeTaskT3Run).toHaveBeenCalledWith(task.id);
-      expect(await screen.findByTestId("t3-failover-banner")).toHaveTextContent(
-        "On GPT Codex (Claude at limit)",
-      );
+      expect(await screen.findByTestId("t3-failover-banner")).toHaveTextContent("On GPT Codex (Claude at limit)");
     });
   });
 });

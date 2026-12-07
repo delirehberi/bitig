@@ -45,7 +45,10 @@ export function sameHostId(a: string | null | undefined, b: string | null | unde
 
 export function requireRecordedHostId(hostId: string | undefined): string {
   if (!hostId) {
-    makeValidationIssue("hostId", "This record has no originating T3 host. Ask the organisation owner to repair its host binding; Bitig will not select another host.");
+    makeValidationIssue(
+      "hostId",
+      "This record has no originating T3 host. Ask the organisation owner to repair its host binding; Bitig will not select another host.",
+    );
   }
   return hostId;
 }

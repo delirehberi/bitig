@@ -17,10 +17,7 @@ export interface UmbrellaChildrenPanelProps {
   readonly className?: string | undefined;
 }
 
-function computeUmbrellaLoadFlags(
-  isUmbrella: boolean | undefined,
-  hasCandidateChildren: boolean | undefined,
-) {
+function computeUmbrellaLoadFlags(isUmbrella: boolean | undefined, hasCandidateChildren: boolean | undefined) {
   const unknownBoth = isUmbrella === undefined && hasCandidateChildren === undefined;
   return {
     shouldLoad: isUmbrella === true || hasCandidateChildren === true || unknownBoth,
@@ -152,7 +149,10 @@ function UmbrellaStatusNotices({
   return (
     <>
       {error && (
-        <div role="alert" className="mb-3 rounded border border-danger/30 bg-danger-soft px-2.5 py-2 text-xs font-medium text-danger">
+        <div
+          role="alert"
+          className="mb-3 rounded border border-danger/30 bg-danger-soft px-2.5 py-2 text-xs font-medium text-danger"
+        >
           {error}
         </div>
       )}
@@ -240,8 +240,11 @@ export function UmbrellaChildrenPanel({
 }: UmbrellaChildrenPanelProps) {
   const locationHref = useLocationHref();
   const { shouldLoad, strictErrors } = computeUmbrellaLoadFlags(isUmbrella, hasCandidateChildren);
-  const { status, error, setError, confirmingBatch, setConfirmingBatch, load } =
-    useUmbrellaStatusLoader(task.id, shouldLoad, strictErrors);
+  const { status, error, setError, confirmingBatch, setConfirmingBatch, load } = useUmbrellaStatusLoader(
+    task.id,
+    shouldLoad,
+    strictErrors,
+  );
   const actions = useUmbrellaActions(task.id, load, setError, setConfirmingBatch);
 
   if (!shouldLoad) return null;

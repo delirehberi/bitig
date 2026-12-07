@@ -54,7 +54,9 @@ function AiRouterModelAndStyleFields({ form, isBusy, onPatch }: EndpointFieldsPr
           value={form.model}
           maxLength={AI_ROUTER_MODEL_MAX}
           disabled={isBusy}
-          onChange={(e) => { onPatch({ model: e.target.value }); }}
+          onChange={(e) => {
+            onPatch({ model: e.target.value });
+          }}
           className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 font-mono text-xs text-ink"
         />
       </div>
@@ -97,7 +99,9 @@ function AiRouterEndpointFields({ form, isBusy, onPatch }: EndpointFieldsProps) 
           maxLength={AI_ROUTER_BASE_URL_MAX}
           placeholder="https://api.cloudflare.com/client/v4/accounts/…/ai/run"
           disabled={isBusy}
-          onChange={(e) => { onPatch({ baseUrl: e.target.value }); }}
+          onChange={(e) => {
+            onPatch({ baseUrl: e.target.value });
+          }}
           className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 font-mono text-xs text-ink"
         />
       </div>

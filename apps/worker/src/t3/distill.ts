@@ -1,8 +1,5 @@
 import { z } from "zod";
-import {
-  PROJECT_T3_DISTILL_SUMMARY_MAX,
-  type T3ThreadMessage,
-} from "@bitig/core";
+import { PROJECT_T3_DISTILL_SUMMARY_MAX, type T3ThreadMessage } from "@bitig/core";
 
 /** Fenced code block language the agent must use for its distillation reply (#BIT-276). */
 const DISTILL_RESULT_FENCE_LANGUAGE = "json";

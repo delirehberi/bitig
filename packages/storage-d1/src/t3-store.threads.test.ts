@@ -2,7 +2,14 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { defaultIdGenerator } from "@bitig/core";
 import { T3D1Store } from "./t3-store";
-import { LATER, OTHER_PROJECT_ID, PROJECT_ID, STARTED_AT, setupProjectThreads, threadInput } from "./test-helpers/t3-store-fixtures";
+import {
+  LATER,
+  OTHER_PROJECT_ID,
+  PROJECT_ID,
+  STARTED_AT,
+  setupProjectThreads,
+  threadInput,
+} from "./test-helpers/t3-store-fixtures";
 
 describe("T3D1Store project threads (BIT-127)", () => {
   beforeEach(setupProjectThreads);
@@ -55,16 +62,37 @@ describe("T3D1Store project threads (BIT-127)", () => {
       distillRequestedAt: null,
       distillArchiveRequested: false,
     });
-    expect(distilled).toMatchObject({ distillSummary: "Use D1 for the first release.", distilledAt: "2026-11-03T11:00:00.000Z" });
+    expect(distilled).toMatchObject({
+      distillSummary: "Use D1 for the first release.",
+      distilledAt: "2026-11-03T11:00:00.000Z",
+    });
     expect(distilled).not.toHaveProperty("distillRequestedAt");
     expect(distilled).not.toHaveProperty("distillArchiveRequested");
   });
 
   it("lists decision notes newest first, scoped to the project, and honours the limit (BIT-276)", async () => {
     const store = new T3D1Store(env.DB);
-    await store.saveDecisionNote({ id: "note-old", projectId: PROJECT_ID, sourceThreadId: "t-1", body: "- old", createdAt: STARTED_AT });
-    await store.saveDecisionNote({ id: "note-new", projectId: PROJECT_ID, sourceThreadId: "t-2", body: "- new", createdAt: LATER });
-    await store.saveDecisionNote({ id: "note-other", projectId: OTHER_PROJECT_ID, sourceThreadId: "t-3", body: "- other", createdAt: LATER });
+    await store.saveDecisionNote({
+      id: "note-old",
+      projectId: PROJECT_ID,
+      sourceThreadId: "t-1",
+      body: "- old",
+      createdAt: STARTED_AT,
+    });
+    await store.saveDecisionNote({
+      id: "note-new",
+      projectId: PROJECT_ID,
+      sourceThreadId: "t-2",
+      body: "- new",
+      createdAt: LATER,
+    });
+    await store.saveDecisionNote({
+      id: "note-other",
+      projectId: OTHER_PROJECT_ID,
+      sourceThreadId: "t-3",
+      body: "- other",
+      createdAt: LATER,
+    });
 
     expect((await store.listDecisionNotes(PROJECT_ID, 5)).map((note) => note.id)).toEqual(["note-new", "note-old"]);
     expect((await store.listDecisionNotes(PROJECT_ID, 1)).map((note) => note.id)).toEqual(["note-new"]);
@@ -103,7 +131,12 @@ describe("T3D1Store project threads (BIT-127)", () => {
     expect(await foreign.getProjectThread(PROJECT_ID, "thread-1", "host-1")).toBeUndefined();
     expect(await foreign.listProjectThreads(PROJECT_ID)).toEqual([]);
     expect(await foreign.deleteProjectThread(PROJECT_ID, "thread-1", "host-1")).toBe(false);
-    expect(await foreign.updateProjectThreadModel(PROJECT_ID, "thread-1", { hostId: "host-1", selection: { providerInstanceId: "other", model: "other" } })).toBeUndefined();
+    expect(
+      await foreign.updateProjectThreadModel(PROJECT_ID, "thread-1", {
+        hostId: "host-1",
+        selection: { providerInstanceId: "other", model: "other" },
+      }),
+    ).toBeUndefined();
     expect(await store.getProjectThread(PROJECT_ID, "thread-1", "host-1")).toBeDefined();
   });
 
@@ -177,9 +210,7 @@ describe("T3D1Store project threads (BIT-127)", () => {
     const updated = await store.updateProjectThreadState(PROJECT_ID, "thread-1", { state: "finished", now: LATER });
     expect(updated).toMatchObject({ state: "finished", link: "https://t3.example/a" });
     expect(await store.getProjectThread(PROJECT_ID, "thread-1")).toEqual(updated);
-    expect(
-      await store.updateProjectThreadState(OTHER_PROJECT_ID, "thread-1", { state: "failed" }),
-    ).toBeUndefined();
+    expect(await store.updateProjectThreadState(OTHER_PROJECT_ID, "thread-1", { state: "failed" })).toBeUndefined();
   });
 
   it("records a model switch and clears options when the new model has none", async () => {
@@ -216,7 +247,12 @@ describe("T3D1Store project threads (BIT-127)", () => {
       threadInput({ threadId: "newer", title: "Newer thread", startedAt: LATER, updatedAt: LATER }),
     );
     await store.saveProjectThread(
-      threadInput({ threadId: "archived-one", title: "Archived thread", startedAt: LATER + 1_000, updatedAt: LATER + 1_000 }),
+      threadInput({
+        threadId: "archived-one",
+        title: "Archived thread",
+        startedAt: LATER + 1_000,
+        updatedAt: LATER + 1_000,
+      }),
     );
 
     const pinned = await store.updateProjectThread(PROJECT_ID, "older-pinned", {

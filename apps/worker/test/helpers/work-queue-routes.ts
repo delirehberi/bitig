@@ -94,7 +94,12 @@ export interface PlanBody {
     fallback: string;
   };
   rows: PlanRow[];
-  lanes: { projectKey: string; needsQueueUmbrella: boolean; codes: string[]; waves: { number: number; codes: string[] }[] }[];
+  lanes: {
+    projectKey: string;
+    needsQueueUmbrella: boolean;
+    codes: string[];
+    waves: { number: number; codes: string[] }[];
+  }[];
   routing: { enabled: boolean; attempted: number; failed: number };
 }
 
@@ -129,16 +134,16 @@ export let router: RouterMock;
 export let store: T3D1Store;
 
 export const setUp = async () => {
-    await resetD1Schema(env.DB);
-    router = {
-      profile: () => profileAnswer(),
-      parse: () => jsonResponse({ success: true, result: { response: JSON.stringify({ codes: [], ranges: [] }) } }),
-      profileCalls: 0,
-      parseCalls: 0,
-    };
-    app = createApp({ t3Fetch: createRouterFetch(router) });
-    store = new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID);
+  await resetD1Schema(env.DB);
+  router = {
+    profile: () => profileAnswer(),
+    parse: () => jsonResponse({ success: true, result: { response: JSON.stringify({ codes: [], ranges: [] }) } }),
+    profileCalls: 0,
+    parseCalls: 0,
   };
+  app = createApp({ t3Fetch: createRouterFetch(router) });
+  store = new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID);
+};
 
 export function request(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
@@ -154,7 +159,11 @@ export function post(path: string, body?: unknown): Promise<Response> {
   });
 }
 
-export async function createProject(name: string, key: string, options: { connected?: boolean } = {}): Promise<Project> {
+export async function createProject(
+  name: string,
+  key: string,
+  options: { connected?: boolean } = {},
+): Promise<Project> {
   const response = await post("/api/projects", { name, key });
   expect(response.status).toBe(201);
   const project = await response.json<Project>();

@@ -27,11 +27,7 @@ function buildChildrenByParent(tasks: readonly Task[]): Map<string, string[]> {
   return childrenByParent;
 }
 
-function enqueueChildren(
-  children: readonly string[] | undefined,
-  descendants: Set<string>,
-  queue: string[],
-): void {
+function enqueueChildren(children: readonly string[] | undefined, descendants: Set<string>, queue: string[]): void {
   if (!children) return;
   for (const childId of children) {
     if (!descendants.has(childId)) queue.push(childId);
@@ -93,12 +89,8 @@ function ChosenParentChip({ selected, disabled, onClear }: ChosenParentChipProps
       aria-label="Chosen parent task"
       className="inline-flex max-w-full items-center gap-1.5 self-start rounded-pill border border-rule bg-paper-2 py-0.5 pr-1 pl-2 text-xs text-ink"
     >
-      <span className={`font-mono font-semibold ${isCompleted ? "text-ink-3 line-through" : ""}`}>
-        {displayCode}
-      </span>
-      {selected?.code !== undefined && (
-        <span className="max-w-48 truncate text-ink-2">{selected.title}</span>
-      )}
+      <span className={`font-mono font-semibold ${isCompleted ? "text-ink-3 line-through" : ""}`}>{displayCode}</span>
+      {selected?.code !== undefined && <span className="max-w-48 truncate text-ink-2">{selected.title}</span>}
       <button
         type="button"
         onClick={onClear}
@@ -146,13 +138,7 @@ interface ParentSearchInputProps {
   readonly onPick: (id: string) => void;
 }
 
-function ParentSearchInput({
-  query,
-  disabled,
-  firstSuggestionId,
-  onQueryChange,
-  onPick,
-}: ParentSearchInputProps) {
+function ParentSearchInput({ query, disabled, firstSuggestionId, onQueryChange, onPick }: ParentSearchInputProps) {
   const inputId = useId();
   return (
     <>
@@ -214,7 +200,9 @@ export function ParentTaskPicker({
         <ChosenParentChip
           selected={selected}
           disabled={disabled}
-          onClear={() => { onChange(""); }}
+          onClear={() => {
+            onChange("");
+          }}
         />
       )}
       <ParentSearchInput
@@ -225,9 +213,7 @@ export function ParentTaskPicker({
         onPick={pick}
       />
       {suggestions.length > 0 && <ParentSuggestionsList suggestions={suggestions} onPick={pick} />}
-      {q !== "" && suggestions.length === 0 && (
-        <p className="m-0 text-xs text-ink-3">No matching same-project tasks</p>
-      )}
+      {q !== "" && suggestions.length === 0 && <p className="m-0 text-xs text-ink-3">No matching same-project tasks</p>}
     </div>
   );
 }

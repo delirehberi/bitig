@@ -241,11 +241,7 @@ function ReattachHostForm({
       {hosts && hosts.length > 0 && (
         <ReattachTargetHostSelect hostSelectId={`project-host-select-${project.id}`} hosts={hosts} ctrl={ctrl} />
       )}
-      <ReattachFolderInputRow
-        inputId={`project-host-folder-${project.id}`}
-        placeholder={placeholder}
-        ctrl={ctrl}
-      />
+      <ReattachFolderInputRow inputId={`project-host-folder-${project.id}`} placeholder={placeholder} ctrl={ctrl} />
       <p className="m-0 text-2xs text-ink-3">
         The repository must already be cloned at this folder on the target host (Git cloning UI is deferred).
       </p>

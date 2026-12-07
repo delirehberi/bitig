@@ -10,9 +10,7 @@ function escapeMarkdownLinkLabel(label: string): string {
  * Formats an uploaded task attachment as an inline Markdown image (`![name](/api/attachments/<id>)`)
  * for raster images or a Markdown link (`[name](/api/attachments/<id>)`) for other files (#BIT-170).
  */
-export function formatCommentAttachmentMarkdown(
-  attachment: Pick<Attachment, "id" | "name" | "mimeType">,
-): string {
+export function formatCommentAttachmentMarkdown(attachment: Pick<Attachment, "id" | "name" | "mimeType">): string {
   const label = escapeMarkdownLinkLabel(attachment.name);
   const url = `/api/attachments/${attachment.id}`;
   return isImageAttachmentMimeType(attachment.mimeType) ? `![${label}](${url})` : `[${label}](${url})`;
@@ -68,10 +66,7 @@ export function extractCommentAttachmentReferences(body: string): CommentAttachm
  * Formats a single attachment reference bullet with a `get_attachment` inspection hint.
  * Shared across comment attachment context and launch prompt attachment sections (#BIT-170, #BIT-304).
  */
-export function formatAttachmentReferenceLine(
-  att: PromptAttachmentInfo,
-  note?: string,
-): string {
+export function formatAttachmentReferenceLine(att: PromptAttachmentInfo, note?: string): string {
   const label = att.name ? `\`${att.name}\`` : `attachment \`${att.id}\``;
   const details = [
     `id: \`${att.id}\``,
@@ -119,8 +114,5 @@ export function formatCommentAttachmentContext(
 
   const lines = resolved.map((att) => formatAttachmentReferenceLine(att));
 
-  return [
-    "Attachments included with this comment (call `get_attachment` to inspect):",
-    ...lines,
-  ].join("\n");
+  return ["Attachments included with this comment (call `get_attachment` to inspect):", ...lines].join("\n");
 }

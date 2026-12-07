@@ -49,7 +49,11 @@ describe("approval milestone (BIT-288)", () => {
 
   it("answers the approval the run waits on from the milestone", async () => {
     const user = userEvent.setup();
-    render(<ul><MilestoneRow milestone={milestone(false)} run={RUN} /></ul>);
+    render(
+      <ul>
+        <MilestoneRow milestone={milestone(false)} run={RUN} />
+      </ul>,
+    );
     await user.click(screen.getByRole("button", { name: "Reject" }));
     expect(sendRunControl).toHaveBeenCalledWith(
       TASK_ID,
@@ -59,11 +63,22 @@ describe("approval milestone (BIT-288)", () => {
   });
 
   it("offers no answer once the approval is answered or the run waits on another", () => {
-    const { rerender } = render(<ul><MilestoneRow milestone={milestone(true)} run={RUN} /></ul>);
+    const { rerender } = render(
+      <ul>
+        <MilestoneRow milestone={milestone(true)} run={RUN} />
+      </ul>,
+    );
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     expect(screen.getByText(/Approved by Emre/u)).toBeInTheDocument();
-    const waitingOnAnother: AgentRun = { ...RUN, awaitingApproval: { ...APPROVAL, id: "01940000-0000-7000-8000-0000000000a5" } };
-    rerender(<ul><MilestoneRow milestone={milestone(false)} run={waitingOnAnother} /></ul>);
+    const waitingOnAnother: AgentRun = {
+      ...RUN,
+      awaitingApproval: { ...APPROVAL, id: "01940000-0000-7000-8000-0000000000a5" },
+    };
+    rerender(
+      <ul>
+        <MilestoneRow milestone={milestone(false)} run={waitingOnAnother} />
+      </ul>,
+    );
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });
 });

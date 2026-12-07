@@ -112,9 +112,7 @@ const updateProjectInput = {
   resources: ProjectResourcesSchema.nullable()
     .optional()
     .describe(`${RESOURCES_DESCRIPTION} Replaces the whole list; null or [] removes it.`),
-  key: ProjectKeySchema.optional().describe(
-    `${KEY_DESCRIPTION} Changing it changes every task's code in the project.`,
-  ),
+  key: ProjectKeySchema.optional().describe(`${KEY_DESCRIPTION} Changing it changes every task's code in the project.`),
   archived: z
     .boolean()
     .nullable()
@@ -155,11 +153,7 @@ async function patchOrGetProject(
   return project;
 }
 
-async function updateProject(
-  context: ToolContext,
-  args: ToolArgs<typeof updateProjectInput>,
-  extra: ToolExtra,
-) {
+async function updateProject(context: ToolContext, args: ToolArgs<typeof updateProjectInput>, extra: ToolExtra) {
   const { storage, options } = context;
   const { id, ...rawPatch } = args;
   const parsed = UpdateHostBoundProjectInputSchema.parse(rawPatch);

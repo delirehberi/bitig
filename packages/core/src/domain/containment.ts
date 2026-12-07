@@ -28,19 +28,10 @@ function containmentError(
  *
  * A stored copy of `task` in `tasks` is overridden by `task` itself.
  */
-export function assertTaskContainment(
-  task: ContainmentNode,
-  tasks: Iterable<ContainmentNode>,
-  context: string,
-): void {
+export function assertTaskContainment(task: ContainmentNode, tasks: Iterable<ContainmentNode>, context: string): void {
   if (task.parentId === undefined) return;
   if (task.parentId === task.id) {
-    throw containmentError(
-      context,
-      ["parentId"],
-      `Task ${task.id} cannot be its own parent`,
-      task.parentId,
-    );
+    throw containmentError(context, ["parentId"], `Task ${task.id} cannot be its own parent`, task.parentId);
   }
 
   const byId = new Map<string, ContainmentNode>();
@@ -51,12 +42,7 @@ export function assertTaskContainment(
 
   const parent = byId.get(task.parentId);
   if (parent === undefined) {
-    throw containmentError(
-      context,
-      ["parentId"],
-      `Unknown parent task ${task.parentId}`,
-      task.parentId,
-    );
+    throw containmentError(context, ["parentId"], `Unknown parent task ${task.parentId}`, task.parentId);
   }
 
   if (parent.projectId !== task.projectId) {
@@ -82,12 +68,7 @@ function assertAcyclicParentChain(
   while (current !== undefined) {
     path.push(current);
     if (visited.has(current)) {
-      throw containmentError(
-        context,
-        ["parentId"],
-        `Task hierarchy cycle: ${path.join(" \u2192 ")}`,
-        path,
-      );
+      throw containmentError(context, ["parentId"], `Task hierarchy cycle: ${path.join(" \u2192 ")}`, path);
     }
     visited.add(current);
     const node = byId.get(current);

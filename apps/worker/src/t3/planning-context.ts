@@ -77,36 +77,29 @@ const RECENT_COMMENTS_PER_TASK = 3;
 
 /** The decisions of the task's latest checkpoint and its newest comments, without blank ones. */
 async function loadTaskNotes(storage: StorageProvider, task: TaskWithCode): Promise<ProjectPlanningRecentNote[]> {
-  const [comments, checkpoints] = await Promise.all([
-    storage.getComments(task.id),
-    storage.getCheckpoints(task.id),
-  ]);
+  const [comments, checkpoints] = await Promise.all([storage.getComments(task.id), storage.getCheckpoints(task.id)]);
   const source = { taskCode: task.code ?? task.id, taskTitle: task.title };
   const decisions = checkpoints
     .toSorted(compareCheckpoints)
     .slice(-1)
     .flatMap(({ stateSnapshot, createdAt }) =>
-      stateSnapshot.decisionsMade.map(
-        (decision): ProjectPlanningRecentNote => ({
-          ...source,
-          kind: "decision",
-          text: decision.trim(),
-          timestamp: createdAt,
-        }),
-      ),
+      stateSnapshot.decisionsMade.map((decision): ProjectPlanningRecentNote => ({
+        ...source,
+        kind: "decision",
+        text: decision.trim(),
+        timestamp: createdAt,
+      })),
     );
   const recentComments = comments
     .toSorted((left, right) => compareComments(right, left))
     .slice(0, RECENT_COMMENTS_PER_TASK)
-    .map(
-      (comment): ProjectPlanningRecentNote => ({
-        ...source,
-        kind: "comment",
-        author: comment.author ?? comment.authorType,
-        text: comment.body.trim(),
-        timestamp: comment.createdAt,
-      }),
-    );
+    .map((comment): ProjectPlanningRecentNote => ({
+      ...source,
+      kind: "comment",
+      author: comment.author ?? comment.authorType,
+      text: comment.body.trim(),
+      timestamp: comment.createdAt,
+    }));
   return [...decisions, ...recentComments].filter((note) => note.text.length > 0);
 }
 
@@ -139,12 +132,7 @@ export async function loadProjectPlanningContext(
   const codedAllTasks = withTaskCodes(allTasks, projectsWithCurrent);
 
   const recentProjectTasks = codedAllTasks
-    .filter(
-      (task) =>
-        task.projectId === project.id &&
-        task.status !== "archived" &&
-        !isPendingFeedbackTask(task),
-    )
+    .filter((task) => task.projectId === project.id && task.status !== "archived" && !isPendingFeedbackTask(task))
     .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt) || compareTasks(left, right))
     .slice(0, PLANNING_RECENT_TASKS_SCAN_LIMIT);
 

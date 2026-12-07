@@ -52,10 +52,7 @@ function useBoardIndexes(props: TaskBoardProps) {
   const allTasksById = useMemo(() => new Map(sourceTasks.map((t) => [t.id, t])), [sourceTasks]);
   const projectsById = useMemo(() => new Map(props.projects.map((p) => [p.id, p])), [props.projects]);
   const visibleTaskIds = useMemo(() => new Set(props.tasks.map((t) => t.id)), [props.tasks]);
-  const runsByTaskId = useMemo(
-    () => new Map((props.agentRuns ?? []).map((r) => [r.taskId, r])),
-    [props.agentRuns],
-  );
+  const runsByTaskId = useMemo(() => new Map((props.agentRuns ?? []).map((r) => [r.taskId, r])), [props.agentRuns]);
   const resolvedUmbrellaIndex = useMemo(
     () =>
       props.umbrellaIndex ??
@@ -66,14 +63,7 @@ function useBoardIndexes(props: TaskBoardProps) {
         runChildren: props.umbrellaChildren,
         ...(props.hierarchyMode ? { mode: props.hierarchyMode } : {}),
       }),
-    [
-      props.umbrellaIndex,
-      sourceTasks,
-      props.projects,
-      props.agentRuns,
-      props.umbrellaChildren,
-      props.hierarchyMode,
-    ],
+    [props.umbrellaIndex, sourceTasks, props.projects, props.agentRuns, props.umbrellaChildren, props.hierarchyMode],
   );
 
   return { sourceTasks, allTasksById, projectsById, visibleTaskIds, runsByTaskId, resolvedUmbrellaIndex };

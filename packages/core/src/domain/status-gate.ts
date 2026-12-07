@@ -100,9 +100,7 @@ function assertApproved(task: Task, context: string, opts?: StatusChangeOptions)
   throw new ValidationError(context, [{ code: "custom", path: ["status"], message: AWAITING_APPROVAL_MESSAGE }]);
 }
 
-export async function checkStatusChange(
-  { storage, id, status, context, opts }: StatusChangeInput,
-): Promise<string[]> {
+export async function checkStatusChange({ storage, id, status, context, opts }: StatusChangeInput): Promise<string[]> {
   if (!GATED_STATUSES.has(status)) return [];
   const readOpts = opts?.signal === undefined ? undefined : { signal: opts.signal };
   const task = await storage.getTask(id, readOpts);

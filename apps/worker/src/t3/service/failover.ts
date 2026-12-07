@@ -89,10 +89,7 @@ export async function reconcileLimitedRun(deps: T3ServiceDeps, run: AgentRun): P
  * Implements "Resume now" on a paused or retry-waiting run (#BIT-301). Calls `pickAvailableModel`
  * immediately without waiting for `resumeAt`.
  */
-export async function resumeTaskT3RunNow(
-  deps: T3ServiceDeps,
-  taskRef: string,
-): Promise<T3ResumeRunResponse> {
+export async function resumeTaskT3RunNow(deps: T3ServiceDeps, taskRef: string): Promise<T3ResumeRunResponse> {
   const task = await deps.storage.getTask(taskRef);
   if (!task) {
     throw new NotFoundError("task", taskRef);
@@ -153,12 +150,7 @@ export async function continueTaskT3RunOnModel(
   const finalRun = await afterRunStateChange(deps, existingRun, continued, {
     forceWorkQueueDispatch: true,
   });
-  return enrichTaskRunLiveResponse(
-    deps,
-    task.id,
-    { run: finalRun, pendingQuestions: [] },
-    finalRun.hostId,
-  );
+  return enrichTaskRunLiveResponse(deps, task.id, { run: finalRun, pendingQuestions: [] }, finalRun.hostId);
 }
 
 /**

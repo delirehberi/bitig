@@ -1,8 +1,4 @@
-import {
-  FEEDBACK_SUBMISSION_BODY_MAX,
-  FEEDBACK_SUBMISSION_TITLE_MAX,
-  type FeedbackForm,
-} from "@bitig/core";
+import { FEEDBACK_SUBMISSION_BODY_MAX, FEEDBACK_SUBMISSION_TITLE_MAX, type FeedbackForm } from "@bitig/core";
 import { buildFeedbackPublicPath } from "./format";
 import {
   renderCategoryField,
@@ -28,9 +24,7 @@ const PRIVACY_NOTE_FOOTER_HTML = `
       <p class="feedback-privacy-note">Your submission is reviewed by the project maintainers. Contact details are only visible to organisation members, your raw IP is never stored, and rejected or spam entries are purged after 30 days.</p>`;
 
 function renderIntro(form: FeedbackForm): string {
-  return form.intro.trim().length > 0
-    ? `<p class="feedback-intro">${escapeHtml(form.intro)}</p>`
-    : "";
+  return form.intro.trim().length > 0 ? `<p class="feedback-intro">${escapeHtml(form.intro)}</p>` : "";
 }
 
 function renderErrorAlert(errorMessage: string | undefined): string {
@@ -102,10 +96,7 @@ function renderFormMain(
     </main>`;
 }
 
-export function renderPublicFeedbackPage(
-  form: FeedbackForm,
-  options?: RenderPublicFeedbackPageOptions,
-): string {
+export function renderPublicFeedbackPage(form: FeedbackForm, options?: RenderPublicFeedbackPageOptions): string {
   const embed = Boolean(options?.embed);
   return renderFormDocument(form, {
     embed,

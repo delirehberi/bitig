@@ -1,10 +1,4 @@
-import {
-  isActiveAgentRunState,
-  taskCode,
-  type AgentRun,
-  type Project,
-  type Task,
-} from "@bitig/core";
+import { isActiveAgentRunState, taskCode, type AgentRun, type Project, type Task } from "@bitig/core";
 import { cleanT3Link, type ResolvedProjectActiveSession } from "../projects/activeSessions";
 import { POSSIBLY_STUCK_AFTER_MS, endedRunOnOpenTask, isPossiblyStuck } from "../tasks/task-run-liveness";
 
@@ -262,8 +256,7 @@ export function countNeedsYou(items: readonly AttentionItem[], stalled: readonly
 export function workingSessions(sessions: readonly ResolvedProjectActiveSession[]): ResolvedProjectActiveSession[] {
   return sessions
     .filter(
-      (session) =>
-        session.state === "queued" || session.state === "working" || session.state === "waiting_subagent",
+      (session) => session.state === "queued" || session.state === "working" || session.state === "waiting_subagent",
     )
     .sort((a, b) => {
       const aSince = a.startedAt ?? a.updatedAt ?? "";
@@ -301,9 +294,7 @@ function isStalledCandidate(task: Task, run: AgentRun | undefined, cutoff: numbe
 export function findStalledTasks({ projects, tasks, runs, sessions }: DashboardInput, now: Date): StalledTask[] {
   const projectsById = new Map(projects.map((project) => [project.id, project]));
   const runsByTask = new Map(runs.map((run) => [run.taskId, run]));
-  const activeTaskIds = new Set(
-    sessions.flatMap((session) => (session.taskId === undefined ? [] : [session.taskId])),
-  );
+  const activeTaskIds = new Set(sessions.flatMap((session) => (session.taskId === undefined ? [] : [session.taskId])));
   const cutoff = now.getTime() - STALLED_AFTER_MS;
   const stalled: StalledTask[] = [];
 

@@ -1,10 +1,5 @@
 import { createContext } from "react";
-import type {
-  Organisation,
-  OrganisationRole,
-  User,
-  UserOrganisationMembership,
-} from "@bitig/core";
+import type { Organisation, OrganisationRole, User, UserOrganisationMembership } from "@bitig/core";
 import type { CodeSendResult, LoginResult } from "../services/session";
 
 /**

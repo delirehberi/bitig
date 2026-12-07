@@ -176,26 +176,27 @@ describe("AI router settings (#BIT-151)", () => {
         enabled: true,
       }),
     });
-    setResponder(() =>
-      new Response(
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  level: "balanced",
-                  effort: "high",
-                  touches: ["apps/worker/src/**"],
-                  parallelSafe: false,
-                  reason: "Touches worker routes and middleware.",
-                  confidence: 0.87,
-                }),
+    setResponder(
+      () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    level: "balanced",
+                    effort: "high",
+                    touches: ["apps/worker/src/**"],
+                    parallelSafe: false,
+                    reason: "Touches worker routes and middleware.",
+                    confidence: 0.87,
+                  }),
+                },
               },
-            },
-          ],
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
     );
 
     routerCalls.length = 0;

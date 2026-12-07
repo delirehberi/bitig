@@ -101,7 +101,9 @@ function RunLogDrawerShell({ state, checklist, emptyMessage, onClose }: RunLogDr
       className="fixed inset-0 z-modal flex flex-col bg-paper sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[min(36rem,100vw)] sm:border-l sm:border-rule sm:shadow-lg"
     >
       <header className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3">
-        <h2 id="run-log-title" className="text-sm font-semibold text-ink">Run log</h2>
+        <h2 id="run-log-title" className="text-sm font-semibold text-ink">
+          Run log
+        </h2>
         <button
           type="button"
           onClick={onClose}
@@ -146,10 +148,18 @@ function RunLogBody({
   onToggleBlock,
 }: RunLogBodyProps) {
   if (error !== null && entries.length === 0) {
-    return <p role="alert" className="text-xs text-danger">{error}</p>;
+    return (
+      <p role="alert" className="text-xs text-danger">
+        {error}
+      </p>
+    );
   }
   if (loading && entries.length === 0) {
-    return <p role="status" className="text-xs text-ink-3">Loading the run log…</p>;
+    return (
+      <p role="status" className="text-xs text-ink-3">
+        Loading the run log…
+      </p>
+    );
   }
   if (entries.length === 0) {
     return <p className="text-xs text-ink-3">{emptyMessage}</p>;
@@ -164,7 +174,9 @@ function RunLogBody({
               key={block.key}
               block={block}
               expanded={expandedBlocks.has(`${section.key}:${block.key}`)}
-              onToggle={() => { onToggleBlock(`${section.key}:${block.key}`); }}
+              onToggle={() => {
+                onToggleBlock(`${section.key}:${block.key}`);
+              }}
             />
           ))}
         </section>
@@ -202,7 +214,9 @@ function RunLogBlockView({ block, expanded, onToggle }: RunLogBlockViewProps) {
         className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
       >
         <span>{block.title}</span>
-        <span aria-hidden="true" className="text-ink-3">{expanded ? "Hide" : "Show"}</span>
+        <span aria-hidden="true" className="text-ink-3">
+          {expanded ? "Hide" : "Show"}
+        </span>
       </button>
       {expanded && (
         <ul id={detailsId} className="flex flex-col gap-2 border-t border-rule px-3 py-2">

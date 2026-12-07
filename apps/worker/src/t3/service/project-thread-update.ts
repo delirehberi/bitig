@@ -34,8 +34,7 @@ async function settleProjectThreadOnHost(
     }
   }
   await mcpClient.settleThread(existing.threadId);
-  const state: AgentRunState =
-    interrupted || isActiveAgentRunState(liveState) ? "stopped" : liveState;
+  const state: AgentRunState = interrupted || isActiveAgentRunState(liveState) ? "stopped" : liveState;
   return { targetHostId, state };
 }
 
@@ -57,7 +56,11 @@ export async function settleProjectT3Thread(
 type DatePatch = number | null | undefined;
 
 /** Archiving also unpins, unless the same update sets the pin. */
-function pinnedAtPatch({ pinned, archived }: UpdateProjectT3ThreadInput, thread: ProjectT3Thread, now: number): DatePatch {
+function pinnedAtPatch(
+  { pinned, archived }: UpdateProjectT3ThreadInput,
+  thread: ProjectT3Thread,
+  now: number,
+): DatePatch {
   if (pinned !== undefined) return pinned ? now : null;
   return archived === true && thread.pinnedAt !== undefined ? null : undefined;
 }

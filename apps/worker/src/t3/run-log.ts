@@ -89,7 +89,7 @@ export async function readRunLogPage(
       const nextPosition =
         typeof payload.nextPosition === "number" && Number.isInteger(payload.nextPosition) && payload.nextPosition >= 0
           ? payload.nextPosition
-          : entries.at(-1)?.position ?? null;
+          : (entries.at(-1)?.position ?? null);
       return { runId: target.id, entries, nextPosition, hasMore: payload.hasMore === true };
     },
     { signal: options.signal, timeoutMs: RUN_LOG_TIMEOUT_MS },

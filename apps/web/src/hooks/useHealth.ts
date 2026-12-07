@@ -42,4 +42,3 @@ export function useHealth(): HealthState {
 
   return state;
 }
-

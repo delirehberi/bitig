@@ -14,10 +14,7 @@ export function T3SettingsPanel({ mode, projects, role }: SettingsViewProps) {
 
   if (mode !== "cloudflare") {
     return (
-      <div
-        role="note"
-        className="rounded-lg border border-rule bg-paper-2 p-5 text-sm text-ink-2"
-      >
+      <div role="note" className="rounded-lg border border-rule bg-paper-2 p-5 text-sm text-ink-2">
         T3 Code OAuth integration requires the Cloudflare Worker storage mode.
       </div>
     );

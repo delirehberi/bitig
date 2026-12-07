@@ -5,8 +5,7 @@ describe("conversation titles and management schema (#BIT-273)", () => {
     const { deriveProjectT3ShortTitle, PROJECT_T3_SHORT_TITLE_MAX_WORDS } = await import("./t3");
 
     const fromLongPrompt = deriveProjectT3ShortTitle({
-      promptOrTitle:
-        "Can you please help me investigate why D1 foreign keys fail during local migrations?",
+      promptOrTitle: "Can you please help me investigate why D1 foreign keys fail during local migrations?",
       assistantReply: "I checked schema.ts and found the table drop order issue.",
     });
     expect(fromLongPrompt).toBe("Investigate why D1 foreign keys fail");

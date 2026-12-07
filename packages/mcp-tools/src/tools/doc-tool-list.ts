@@ -35,7 +35,11 @@ const CATEGORY_RULES: readonly { readonly label: (typeof CATEGORY_ORDER)[number]
 ];
 
 function summarizeToolDescription(description = ""): string {
-  const firstSentence = description.trim().split(/(?<!\be\.g|\bi\.e)\.\s+/)[0]?.trim() ?? "";
+  const firstSentence =
+    description
+      .trim()
+      .split(/(?<!\be\.g|\bi\.e)\.\s+/)[0]
+      ?.trim() ?? "";
   if (firstSentence.length === 0) return "";
   return firstSentence.endsWith(".") ? firstSentence : `${firstSentence}.`;
 }

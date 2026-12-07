@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
-import { MCP_TOKEN_LIST_LIMIT, type CreatedMcpToken, type CreateMcpTokenInput, type McpTokenMetadata } from "@bitig/core";
+import {
+  MCP_TOKEN_LIST_LIMIT,
+  type CreatedMcpToken,
+  type CreateMcpTokenInput,
+  type McpTokenMetadata,
+} from "@bitig/core";
 import { trackEvent } from "../services/analytics";
 import { createMcpToken, listMcpTokens, revokeMcpToken } from "../services/mcp-tokens";
 
@@ -15,7 +20,9 @@ function useMcpTokenLifecycle(mutation: RefObject<AbortController | null>) {
 
   useEffect(() => {
     mounted.current = true;
-    const timer = window.setInterval(() => { setNow(Date.now()); }, STATUS_REFRESH_MS);
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, STATUS_REFRESH_MS);
     return () => {
       window.clearInterval(timer);
       mounted.current = false;
@@ -26,7 +33,10 @@ function useMcpTokenLifecycle(mutation: RefObject<AbortController | null>) {
   return { now, mounted };
 }
 
-function useMcpTokenList(setError: Dispatch<SetStateAction<string | null>>, mutation: RefObject<AbortController | null>) {
+function useMcpTokenList(
+  setError: Dispatch<SetStateAction<string | null>>,
+  mutation: RefObject<AbortController | null>,
+) {
   const [tokens, setTokens] = useState<McpTokenMetadata[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [revision, setRevision] = useState(0);
@@ -44,7 +54,9 @@ function useMcpTokenList(setError: Dispatch<SetStateAction<string | null>>, muta
         setError(reason instanceof Error ? reason.message : "Could not load MCP tokens.");
         setIsLoading(false);
       });
-    return () => { controller.abort(); };
+    return () => {
+      controller.abort();
+    };
   }, [revision, setError]);
 
   const refresh = useCallback(() => {
@@ -96,35 +108,41 @@ export function useMcpTokens() {
   const { now, mounted } = useMcpTokenLifecycle(mutation);
   const { tokens, setTokens, isLoading, refresh } = useMcpTokenList(setError, mutation);
 
-  const create = useCallback(async (input: CreateMcpTokenInput) => {
-    if (mutation.current !== null) return;
-    setCreated(null);
-    await runTokenMutation(
-      { mutation, setIsPending, setError, setNotice },
-      "Could not create token. Reload the list before retrying.",
-      async (signal) => {
-        const result = await createMcpToken(input, signal);
-        if (signal.aborted) return;
-        trackEvent("mcp_token_created");
-        setCreated(result);
-        setTokens((current) => [result.credential, ...current].slice(0, MCP_TOKEN_LIST_LIMIT));
-      },
-    );
-  }, [setTokens]);
+  const create = useCallback(
+    async (input: CreateMcpTokenInput) => {
+      if (mutation.current !== null) return;
+      setCreated(null);
+      await runTokenMutation(
+        { mutation, setIsPending, setError, setNotice },
+        "Could not create token. Reload the list before retrying.",
+        async (signal) => {
+          const result = await createMcpToken(input, signal);
+          if (signal.aborted) return;
+          trackEvent("mcp_token_created");
+          setCreated(result);
+          setTokens((current) => [result.credential, ...current].slice(0, MCP_TOKEN_LIST_LIMIT));
+        },
+      );
+    },
+    [setTokens],
+  );
 
-  const revoke = useCallback(async (id: string) => {
-    await runTokenMutation(
-      { mutation, setIsPending, setError, setNotice },
-      "Could not revoke token. Reload the list to verify its status.",
-      async (signal) => {
-        const result = await revokeMcpToken(id, signal);
-        if (signal.aborted) return;
-        setTokens((current) => current.map((token) => (token.id === id ? result : token)));
-        setCreated((current) => (current?.credential.id === id ? null : current));
-        setNotice(`Revoked token for ${result.label}. Other clients are unchanged.`);
-      },
-    );
-  }, [setTokens]);
+  const revoke = useCallback(
+    async (id: string) => {
+      await runTokenMutation(
+        { mutation, setIsPending, setError, setNotice },
+        "Could not revoke token. Reload the list to verify its status.",
+        async (signal) => {
+          const result = await revokeMcpToken(id, signal);
+          if (signal.aborted) return;
+          setTokens((current) => current.map((token) => (token.id === id ? result : token)));
+          setCreated((current) => (current?.credential.id === id ? null : current));
+          setNotice(`Revoked token for ${result.label}. Other clients are unchanged.`);
+        },
+      );
+    },
+    [setTokens],
+  );
 
   const copy = useCallback(async () => {
     if (created === null) return;
@@ -136,6 +154,9 @@ export function useMcpTokens() {
     }
   }, [created, mounted]);
 
-  const dismiss = useCallback(() => { setCreated(null); setNotice(null); }, []);
+  const dismiss = useCallback(() => {
+    setCreated(null);
+    setNotice(null);
+  }, []);
   return { tokens, created, isLoading, isPending, error, notice, now, refresh, create, revoke, copy, dismiss };
 }

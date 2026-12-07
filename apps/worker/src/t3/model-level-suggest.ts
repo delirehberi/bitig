@@ -15,7 +15,9 @@ import type { RunProfileRouter, RunProfileSuggestionFailure } from "./router";
 
 export interface ModelLevelSuggestDeps extends ModelLevelGridDeps {
   /** The org's AI router, or why there is none. */
-  readonly router: { readonly ok: true; readonly router: RunProfileRouter } | { readonly ok: false; readonly failure: RunProfileSuggestionFailure };
+  readonly router:
+    | { readonly ok: true; readonly router: RunProfileRouter }
+    | { readonly ok: false; readonly failure: RunProfileSuggestionFailure };
   readonly signal?: AbortSignal | undefined;
 }
 
@@ -77,7 +79,10 @@ async function askRouter(
 }
 
 /** New suggestions go after the models already at their level, so a person's ranking stays on top. */
-function appendSuggestions(entries: readonly ModelLevelGridEntry[], suggestions: readonly NewSuggestion[]): ReplaceModelLevelEntry[] {
+function appendSuggestions(
+  entries: readonly ModelLevelGridEntry[],
+  suggestions: readonly NewSuggestion[],
+): ReplaceModelLevelEntry[] {
   const nextRank = new Map<string, number>();
   for (const entry of entries) {
     nextRank.set(entry.levelKey, Math.max(nextRank.get(entry.levelKey) ?? 0, entry.rank + 1));
@@ -115,7 +120,10 @@ function appendSuggestions(entries: readonly ModelLevelGridEntry[], suggestions:
  * stay `suggested` until a person confirms them, so they never drive a launch or a failover. Rejected
  * models are not suggested again. Catalog errors propagate, since there is nothing to suggest from.
  */
-export async function suggestModelLevels(deps: ModelLevelSuggestDeps, hostId: string | null): Promise<ModelLevelSuggestResult> {
+export async function suggestModelLevels(
+  deps: ModelLevelSuggestDeps,
+  hostId: string | null,
+): Promise<ModelLevelSuggestResult> {
   const catalog = await deps.loadCatalog(hostId);
   const grid = await loadModelLevelGrid(deps, hostId, { catalog });
   const unmapped = unmappedModels(catalog, grid.entries);

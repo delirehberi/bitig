@@ -85,7 +85,10 @@ export interface ConversationsPageModel {
   readonly handleSelectExisting: () => void;
   readonly goToList: () => void;
   readonly handleCreated: (thread: ProjectT3Thread, prompt: string) => void;
-  readonly handleProjectCreated: (created: { readonly project: Project; readonly thread: ProjectT3Thread }) => Promise<void>;
+  readonly handleProjectCreated: (created: {
+    readonly project: Project;
+    readonly thread: ProjectT3Thread;
+  }) => Promise<void>;
   readonly handleUpdateThread: (row: ConversationRow, patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>;
   readonly handleDistillThread: (row: ConversationRow, archive: boolean) => Promise<ProjectT3Thread>;
 }
@@ -135,9 +138,15 @@ function createUiCallbacks(options: {
 }) {
   const { ui, selection } = options;
   return {
-    toggleRail: () => { ui.setIsRailOpen((open) => !open); },
-    openSheet: () => { ui.setIsSheetOpen(true); },
-    closeSheet: () => { ui.setIsSheetOpen(false); },
+    toggleRail: () => {
+      ui.setIsRailOpen((open) => !open);
+    },
+    openSheet: () => {
+      ui.setIsSheetOpen(true);
+    },
+    closeSheet: () => {
+      ui.setIsSheetOpen(false);
+    },
     setComposingProject: (project: Project | undefined) => {
       ui.setComposingProjectState({ panelKey: options.panelKey, project });
     },
@@ -154,7 +163,9 @@ function createUiCallbacks(options: {
         navigate(nextHref);
       }
     },
-    handleSelectExisting: () => { ui.setIsComposing(false); },
+    handleSelectExisting: () => {
+      ui.setIsComposing(false);
+    },
   };
 }
 
@@ -168,7 +179,9 @@ function deriveConversationsContext(options: {
 }) {
   const { input, locationHref, launch, resolveMention, threads, ui } = options;
   const scopedProject =
-    input.route.name === "project_conversations" ? findProjectByRouteKey(input.projects, input.route.projectKey) : undefined;
+    input.route.name === "project_conversations"
+      ? findProjectByRouteKey(input.projects, input.route.projectKey)
+      : undefined;
   const projectsById = new Map(input.projects.map((project) => [project.id, project]));
   const effectiveFilters = resolveEffectiveFilters({
     route: input.route,
@@ -275,7 +288,13 @@ function assemblePageModel(options: AssemblePageModelOptions): ConversationsPage
     emptyMessage: resolveEmptyListMessage(input.route, ctx.scopedProject, threads),
     isRailOpen: ui.isRailOpen,
     isSheetOpen: ui.isSheetOpen,
-    ...createUiCallbacks({ route: input.route, discussRef: launch.discussRef, selection: ctx.selection, panelKey: ctx.composingView.panelKey, ui }),
+    ...createUiCallbacks({
+      route: input.route,
+      discussRef: launch.discussRef,
+      selection: ctx.selection,
+      panelKey: ctx.composingView.panelKey,
+      ui,
+    }),
     ...buildPageActions(options),
   };
 }
@@ -287,9 +306,15 @@ export function useConversationsPageModel(input: ConversationsPageModelInput): C
   const threads = useConversationThreads(input.projects);
   const ui = useConversationsUiState();
   const ctx = deriveConversationsContext({ input, locationHref, launch, resolveMention, threads, ui });
-  const capabilities = useT3Capabilities(resolveCapabilitiesTarget(ctx.threadView.activeThread, threads.readyProjectIds));
+  const capabilities = useT3Capabilities(
+    resolveCapabilitiesTarget(ctx.threadView.activeThread, threads.readyProjectIds),
+  );
 
-  useConversationTaskSync(ctx.threadView.activeThread, ctx.threadView.currentMessages?.length ?? 0, input.taskSource.resyncTasks);
+  useConversationTaskSync(
+    ctx.threadView.activeThread,
+    ctx.threadView.currentMessages?.length ?? 0,
+    input.taskSource.resyncTasks,
+  );
   useEffect(() => {
     if (ctx.threadView.activeThread) markConversationSeen(ctx.threadView.activeThread);
   }, [ctx.threadView.activeThread]);

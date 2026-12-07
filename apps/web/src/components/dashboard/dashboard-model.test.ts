@@ -64,7 +64,11 @@ describe("buildAttentionItems", () => {
   it("lists each reason, most urgent first and oldest first within a reason", () => {
     const waiting = task({ title: "Waiting thread" });
     const question = task({ title: "Question", needsHuman: "Which plan?", updatedAt: "2026-03-05T00:00:00.000Z" });
-    const olderQuestion = task({ title: "Older question", needsHuman: "Pick a name", updatedAt: "2026-03-02T00:00:00.000Z" });
+    const olderQuestion = task({
+      title: "Older question",
+      needsHuman: "Pick a name",
+      updatedAt: "2026-03-02T00:00:00.000Z",
+    });
     const stopped = task({ title: "Stopped agent" });
     const done = task({ title: "Done", status: "done", completedAt: "2026-03-08T00:00:00.000Z" });
 
@@ -82,7 +86,10 @@ describe("buildAttentionItems", () => {
       ["agent_stopped", "Stopped agent"],
       ["review_done", "Done"],
     ]);
-    expect(items[0]).toMatchObject({ code: `ALP-${String(waiting.number)}`, threadLink: `https://t3.example.test/${waiting.id}` });
+    expect(items[0]).toMatchObject({
+      code: `ALP-${String(waiting.number)}`,
+      threadLink: `https://t3.example.test/${waiting.id}`,
+    });
     expect(items[1]?.detail).toBe("Pick a name");
     expect(items[3]?.detail).toBe("failed");
   });
@@ -198,7 +205,12 @@ describe("buildAttentionItems", () => {
       ),
     });
     expect(items).toEqual([
-      expect.objectContaining({ key: "thread-project", reason: "thread_waiting", title: "Project chat", since: RECENT }),
+      expect.objectContaining({
+        key: "thread-project",
+        reason: "thread_waiting",
+        title: "Project chat",
+        since: RECENT,
+      }),
     ]);
     expect(items[0]?.task).toBeUndefined();
   });
@@ -220,11 +232,7 @@ describe("workingSessions", () => {
         run(waiting, "waiting_for_approval"),
       ],
     );
-    expect(workingSessions(sessions).map((session) => session.taskId)).toEqual([
-      umbrella.id,
-      first.id,
-      second.id,
-    ]);
+    expect(workingSessions(sessions).map((session) => session.taskId)).toEqual([umbrella.id, first.id, second.id]);
   });
 });
 
@@ -234,11 +242,7 @@ describe("isPossiblyStuckSession", () => {
 
   function sessionFor(state: AgentRun["state"], updatedAt: string) {
     const forTask = task();
-    const [session] = resolveWorkspaceActiveSessions(
-      [ALPHA],
-      [forTask],
-      [{ ...run(forTask, state), updatedAt }],
-    );
+    const [session] = resolveWorkspaceActiveSessions([ALPHA], [forTask], [{ ...run(forTask, state), updatedAt }]);
     if (session === undefined) throw new Error("expected an active session");
     return session;
   }

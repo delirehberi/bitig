@@ -134,7 +134,9 @@ function ConversationReplyDock(props: ConversationReplyDockProps) {
       placeholder="Send the agent a follow-up\u2026"
       value={state.draft}
       onChange={state.setDraft}
-      onSubmit={() => { void state.send(); }}
+      onSubmit={() => {
+        void state.send();
+      }}
       submitLabel="Send"
       isSubmitting={state.isSending}
       submitDisabled={state.draft.trim() === "" || state.isOffline || state.isAgentBusy}
@@ -198,15 +200,28 @@ export function ConversationView(props: ConversationViewProps) {
         onToggleRail={props.onToggleRail}
         onOpenDetails={props.onOpenDetails}
         isRunLogOpen={isRunLogOpen}
-        onOpenRunLog={() => { setIsRunLogOpen(true); }}
+        onOpenRunLog={() => {
+          setIsRunLogOpen(true);
+        }}
         onUpdateThread={props.onUpdateThread}
         onDistill={props.onDistill}
         onBack={props.onBack}
       />
-      {isRunLogOpen && <ConversationRunLogDrawer thread={thread} onClose={() => { setIsRunLogOpen(false); }} />}
+      {isRunLogOpen && (
+        <ConversationRunLogDrawer
+          thread={thread}
+          onClose={() => {
+            setIsRunLogOpen(false);
+          }}
+        />
+      )}
       <ConversationSummary thread={thread} />
       {thread.projectId === undefined && (
-        <ProjectDraftPanel thread={thread} onThreadUpdated={onThreadUpdated} onProjectCreated={props.onProjectCreated} />
+        <ProjectDraftPanel
+          thread={thread}
+          onThreadUpdated={onThreadUpdated}
+          onProjectCreated={props.onProjectCreated}
+        />
       )}
       {hasThreadStopReason(thread) && <StopReasonBanner reason={thread.stopReason} />}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
@@ -220,7 +235,12 @@ export function ConversationView(props: ConversationViewProps) {
           renderTaskGroup={props.renderTaskGroup}
         />
       </div>
-      <ConversationReplyDock thread={thread} capabilities={props.capabilities} onThreadUpdated={onThreadUpdated} onSent={reload} />
+      <ConversationReplyDock
+        thread={thread}
+        capabilities={props.capabilities}
+        onThreadUpdated={onThreadUpdated}
+        onSent={reload}
+      />
     </div>
   );
 }

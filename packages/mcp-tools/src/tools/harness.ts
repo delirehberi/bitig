@@ -29,7 +29,10 @@ export interface Harness {
   readonly close: () => Promise<void>;
 }
 
-export async function openHarness(options?: RegisterBitigToolsOptions, storage = new InMemoryStorage()): Promise<Harness> {
+export async function openHarness(
+  options?: RegisterBitigToolsOptions,
+  storage = new InMemoryStorage(),
+): Promise<Harness> {
   const server = new McpServer({ name: "bitig-test", version: "1.0.0" });
   registerBitigTools(server, storage, options);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

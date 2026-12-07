@@ -21,7 +21,10 @@ type AiRouterRecord = Awaited<ReturnType<T3D1Store["getAiRouterSettingsRecord"]>
 type SettingsPatch = z.output<typeof putAiRouterBodySchema>;
 
 /** The endpoint named by the request, else the stored one. */
-function endpointOf(input: { baseUrl?: string | undefined; model?: string | undefined } | undefined, existing: AiRouterRecord) {
+function endpointOf(
+  input: { baseUrl?: string | undefined; model?: string | undefined } | undefined,
+  existing: AiRouterRecord,
+) {
   return {
     baseUrl: validateAiRouterBaseUrl(input?.baseUrl ?? existing?.baseUrl ?? ""),
     model: validateAiRouterModel(input?.model ?? existing?.model ?? ""),
@@ -51,11 +54,7 @@ async function saveSettings(
   return c.json(formatOrgAiRouterSettingsResponse(saved, orgId));
 }
 
-async function testSettings(
-  c: Context<AppEnv>,
-  orgId: string,
-  input: z.output<typeof testAiRouterBodySchema>,
-) {
+async function testSettings(c: Context<AppEnv>, orgId: string, input: z.output<typeof testAiRouterBodySchema>) {
   const store = new T3D1Store(c.env.DB, orgId);
   const existing = await store.getAiRouterSettingsRecord();
 

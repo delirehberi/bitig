@@ -40,7 +40,7 @@ function makeTask(number: number, overrides: Partial<Task> = {}): Task {
 }
 
 describe("umbrella domain helpers (#BIT-191, #BIT-195)", () => {
-describe("buildLegacyHierarchyInventory", () => {
+  describe("buildLegacyHierarchyInventory", () => {
     it("surfaces inferred edges with provenance and conflict flags without mutating tasks", () => {
       const parentA = makeTask(1, {
         title: "Umbrella A",

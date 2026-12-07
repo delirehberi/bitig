@@ -21,8 +21,7 @@ async function runClaudeCli(ctx: AgentContext, args: string[]): Promise<boolean>
   if (!canUseClaudeCli(ctx)) return false;
   const execFn =
     ctx.execCommand ??
-    ((cmd: string, commandArgs: string[]) =>
-      execFileAsync(cmd, commandArgs, { env: { ...process.env, ...ctx.env } }));
+    ((cmd: string, commandArgs: string[]) => execFileAsync(cmd, commandArgs, { env: { ...process.env, ...ctx.env } }));
   try {
     await execFn("claude", args);
     return true;

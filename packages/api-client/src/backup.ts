@@ -30,7 +30,11 @@ export async function importProject(
   throwIfAborted(opts?.signal);
   const validated = parseOrThrow(ProjectBundleSchema, bundle, "importProject");
   const res = await client.request("/api/projects/import", jsonBody("POST", validated), opts);
-  await assertResponse(res, { failure: "Failed to import project", invalid: "importProject", status: CREATED_STATUSES });
+  await assertResponse(res, {
+    failure: "Failed to import project",
+    invalid: "importProject",
+    status: CREATED_STATUSES,
+  });
   const data = await parseJsonResponse<unknown>(res);
   return parseOrThrow(ProjectSchema, data, "importProject response");
 }

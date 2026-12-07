@@ -15,16 +15,10 @@ import type {
 
 /** Copies a list, or returns `undefined` when it is missing or empty. */
 function nonEmptyCopy<T>(values: readonly T[] | null | undefined): T[] | undefined {
-  return values !== null && values !== undefined && values.length > 0
-    ? [...values]
-    : undefined;
+  return values !== null && values !== undefined && values.length > 0 ? [...values] : undefined;
 }
 
-function assignFormListFields(
-  form: FeedbackForm,
-  row: FeedbackFormRecord,
-  fields: FeedbackFields,
-): void {
+function assignFormListFields(form: FeedbackForm, row: FeedbackFormRecord, fields: FeedbackFields): void {
   const defaultLabels = nonEmptyCopy(row.defaultLabels);
   if (defaultLabels !== undefined) form.defaultLabels = defaultLabels;
   const bannedWords = nonEmptyCopy(row.bannedWords);
@@ -103,8 +97,7 @@ export function feedbackFormToRecord(form: FeedbackForm): InsertFeedbackFormReco
     accentColor: form.accentColor ?? null,
     bannedWords: nonEmptyCopy(form.bannedWords) ?? null,
     submissionCount: form.submissionCount,
-    lastSubmittedAt:
-      form.lastSubmittedAt !== undefined ? Date.parse(form.lastSubmittedAt) : null,
+    lastSubmittedAt: form.lastSubmittedAt !== undefined ? Date.parse(form.lastSubmittedAt) : null,
     createdBy: form.createdBy ?? null,
     createdAt: Date.parse(form.createdAt),
     updatedAt: Date.parse(form.updatedAt),

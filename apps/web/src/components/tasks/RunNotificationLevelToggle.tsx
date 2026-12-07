@@ -46,8 +46,7 @@ function useOptimisticOverride(
   const latestSeq = useRef(0);
 
   function selectLevel(nextRaw: string) {
-    const nextPatch: RunNotificationLevel | null =
-      nextRaw === "" ? null : (nextRaw as RunNotificationLevel);
+    const nextPatch: RunNotificationLevel | null = nextRaw === "" ? null : (nextRaw as RunNotificationLevel);
     const seq = ++latestSeq.current;
     setPending({ seq, value: nextPatch ?? undefined });
     void Promise.resolve()

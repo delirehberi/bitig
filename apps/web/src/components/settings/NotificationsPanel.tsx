@@ -27,7 +27,8 @@ const PERMISSION_COPY: Readonly<Record<NotificationSupport, string>> = {
 
 const SAVE_FAILED = "Could not save your notification settings: browser storage is unavailable.";
 const TEST_FAILED = "The test notification could not be shown.";
-const DENIED_HELP = "Notifications are blocked for this site. Allow them in your browser's site settings, then return to this tab.";
+const DENIED_HELP =
+  "Notifications are blocked for this site. Allow them in your browser's site settings, then return to this tab.";
 const UNSUPPORTED_HELP = "This browser does not support desktop notifications.";
 
 function PermissionBadge({ permission }: { readonly permission: NotificationSupport }) {
@@ -55,7 +56,14 @@ interface NotificationActionButtonsProps {
   readonly onTest: () => void;
 }
 
-function NotificationActionButtons({ isOn, isRequesting, permission, onDisable, onEnable, onTest }: NotificationActionButtonsProps) {
+function NotificationActionButtons({
+  isOn,
+  isRequesting,
+  permission,
+  onDisable,
+  onEnable,
+  onTest,
+}: NotificationActionButtonsProps) {
   const canNotify = permission === "granted";
   return (
     <div className="flex flex-wrap gap-2">
@@ -141,7 +149,8 @@ function NotificationsHeader({ permission }: { readonly permission: Notification
 
 /** Browser notification permission and per-event toggles (#BIT-169). */
 export function NotificationsPanel() {
-  const { permission, preferences, setPreferences, requestPermission, sendTestNotification } = useNotificationSettings();
+  const { permission, preferences, setPreferences, requestPermission, sendTestNotification } =
+    useNotificationSettings();
   const [error, setError] = useState<string | null>(null);
   const [isRequesting, setIsRequesting] = useState(false);
 
@@ -162,26 +171,50 @@ export function NotificationsPanel() {
   const isOn = preferences.enabled && permission === "granted";
 
   return (
-    <section aria-labelledby="notifications-heading" className="flex flex-col gap-5 rounded-lg border border-rule bg-paper p-6 shadow-xs">
+    <section
+      aria-labelledby="notifications-heading"
+      className="flex flex-col gap-5 rounded-lg border border-rule bg-paper p-6 shadow-xs"
+    >
       <NotificationsHeader permission={permission} />
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
+        >
           <AlertTriangle size={16} aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
-      {permission === "unsupported" && <p role="note" className="m-0 text-sm text-ink-2">{UNSUPPORTED_HELP}</p>}
-      {permission === "denied" && <p role="note" className="m-0 text-sm text-ink-2">{DENIED_HELP}</p>}
+      {permission === "unsupported" && (
+        <p role="note" className="m-0 text-sm text-ink-2">
+          {UNSUPPORTED_HELP}
+        </p>
+      )}
+      {permission === "denied" && (
+        <p role="note" className="m-0 text-sm text-ink-2">
+          {DENIED_HELP}
+        </p>
+      )}
       <NotificationActionButtons
-        isOn={isOn} isRequesting={isRequesting} permission={permission}
-        onDisable={() => { save({ ...preferences, enabled: false }); }}
-        onEnable={() => { void handleEnable(); }}
-        onTest={() => { setError(sendTestNotification() ? null : TEST_FAILED); }}
+        isOn={isOn}
+        isRequesting={isRequesting}
+        permission={permission}
+        onDisable={() => {
+          save({ ...preferences, enabled: false });
+        }}
+        onEnable={() => {
+          void handleEnable();
+        }}
+        onTest={() => {
+          setError(sendTestNotification() ? null : TEST_FAILED);
+        }}
       />
       <NotificationTriggersFieldset
         disabled={!isOn}
         preferences={preferences}
-        onToggle={(trigger, checked) => { save({ ...preferences, triggers: { ...preferences.triggers, [trigger]: checked } }); }}
+        onToggle={(trigger, checked) => {
+          save({ ...preferences, triggers: { ...preferences.triggers, [trigger]: checked } });
+        }}
       />
     </section>
   );

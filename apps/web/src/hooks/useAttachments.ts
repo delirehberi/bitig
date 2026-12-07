@@ -12,9 +12,7 @@ import { dispatchRealtimeEvent, useRealtimeEvent } from "./useRealtime";
 
 function upsertAttachment(attachments: readonly Attachment[], incoming: Attachment): Attachment[] {
   const exists = attachments.some((a) => a.id === incoming.id);
-  const next = exists
-    ? attachments.map((a) => (a.id === incoming.id ? incoming : a))
-    : [...attachments, incoming];
+  const next = exists ? attachments.map((a) => (a.id === incoming.id ? incoming : a)) : [...attachments, incoming];
   return next.sort(compareAttachments);
 }
 
@@ -44,7 +42,9 @@ function useAttachmentsLoad(storage: StorageProvider, taskId: string) {
         setError(err instanceof Error ? err.message : "Failed to load attachments");
         setIsLoading(false);
       });
-    return () => { controller.abort(); };
+    return () => {
+      controller.abort();
+    };
   }, [storage, taskId]);
 
   return { attachments, setAttachments, isLoading, unsupported, error };
@@ -70,8 +70,12 @@ function useAttachmentsRealtime(
       case "sync":
         void storage
           .getAttachments(taskId)
-          .then((result) => { setAttachments(result); })
-          .catch((err: unknown) => { console.warn("failed to resync attachments", err); });
+          .then((result) => {
+            setAttachments(result);
+          })
+          .catch((err: unknown) => {
+            console.warn("failed to resync attachments", err);
+          });
         break;
       default:
         break;

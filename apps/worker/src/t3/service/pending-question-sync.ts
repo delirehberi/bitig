@@ -1,9 +1,4 @@
-import {
-  type AgentRunState,
-  formatT3PendingQuestionsNeedsHuman,
-  type T3PendingQuestion,
-  type Task,
-} from "@bitig/core";
+import { type AgentRunState, formatT3PendingQuestionsNeedsHuman, type T3PendingQuestion, type Task } from "@bitig/core";
 import { recordRunMilestones } from "../run-milestones";
 import { handBackNeedsHumanChildTask } from "./child-handback";
 import { reconcileUmbrellaAfterChildNeedsHumanResolved } from "./child-needs-human";
@@ -44,11 +39,7 @@ async function askPerson(deps: T3ServiceDeps, task: Task, question: string): Pro
 }
 
 async function clearAnsweredQuestion(deps: T3ServiceDeps, task: Task, now: number): Promise<Task> {
-  const updatedTask = await deps.storage.updateTask(
-    task.id,
-    { needsHuman: null },
-    { actor: T3_BITIG_COMMENT_AUTHOR },
-  );
+  const updatedTask = await deps.storage.updateTask(task.id, { needsHuman: null }, { actor: T3_BITIG_COMMENT_AUTHOR });
   try {
     await reconcileUmbrellaAfterChildNeedsHumanResolved(deps, updatedTask.id, {
       actor: T3_BITIG_COMMENT_AUTHOR,

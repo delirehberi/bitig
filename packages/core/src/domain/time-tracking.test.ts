@@ -260,4 +260,3 @@ describe("time-tracking domain helpers", () => {
     );
   });
 });
-

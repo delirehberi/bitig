@@ -1,7 +1,40 @@
 import { z } from "zod";
-import { DEFAULT_COMMENT_AUTHOR_TYPE, DEFAULT_DESCRIPTION, DEFAULT_IS_PUBLIC, DEFAULT_PROJECT_KIND, DEFAULT_TASK_STATUS, DEFAULT_WEBHOOK_ENABLED, DEFAULT_WEBHOOK_PROVIDER, RESOURCE_URL_MAX } from "./constants";
+import {
+  DEFAULT_COMMENT_AUTHOR_TYPE,
+  DEFAULT_DESCRIPTION,
+  DEFAULT_IS_PUBLIC,
+  DEFAULT_PROJECT_KIND,
+  DEFAULT_TASK_STATUS,
+  DEFAULT_WEBHOOK_ENABLED,
+  DEFAULT_WEBHOOK_PROVIDER,
+  RESOURCE_URL_MAX,
+} from "./constants";
 import { IdSchema } from "./checkpoint-schemas";
-import { DueDateSchema, TaskStatusSchema, TaskPrioritySchema, ProjectKindSchema, ProjectNameSchema, ProjectKeySchema, RunNotificationLevelSchema, SourceThreadIdSchema, TaskTitleSchema, DescriptionSchema, LabelsSchema, TaskOrderSchema, DependsOnSchema, ChecklistSchema, NeedsHumanSchema, ProjectResourcesSchema, CommentAuthorTypeSchema, CommentBodySchema, CommentAuthorSchema, AttachmentNameSchema, WebhookProviderSchema, WebhookNameSchema, WebhookMappingSchema } from "./schema-base";
+import {
+  DueDateSchema,
+  TaskStatusSchema,
+  TaskPrioritySchema,
+  ProjectKindSchema,
+  ProjectNameSchema,
+  ProjectKeySchema,
+  RunNotificationLevelSchema,
+  SourceThreadIdSchema,
+  TaskTitleSchema,
+  DescriptionSchema,
+  LabelsSchema,
+  TaskOrderSchema,
+  DependsOnSchema,
+  ChecklistSchema,
+  NeedsHumanSchema,
+  ProjectResourcesSchema,
+  CommentAuthorTypeSchema,
+  CommentBodySchema,
+  CommentAuthorSchema,
+  AttachmentNameSchema,
+  WebhookProviderSchema,
+  WebhookNameSchema,
+  WebhookMappingSchema,
+} from "./schema-base";
 
 // ---------------------------------------------------------------------------
 // Inputs
@@ -92,7 +125,9 @@ export const UpdateTaskInputSchema = z
     runNotificationLevel: RunNotificationLevelSchema.nullable().optional(),
   })
   .refine(hasAnyDefinedField, { message: EMPTY_PATCH_MESSAGE })
-  .transform((patch): typeof patch => patch.pendingApproval === true ? { ...patch, status: DEFAULT_TASK_STATUS } : patch);
+  .transform((patch): typeof patch =>
+    patch.pendingApproval === true ? { ...patch, status: DEFAULT_TASK_STATUS } : patch,
+  );
 
 export const CreateCommentInputSchema = z.strictObject({
   taskId: IdSchema,
@@ -100,7 +135,10 @@ export const CreateCommentInputSchema = z.strictObject({
   authorType: CommentAuthorTypeSchema.default(DEFAULT_COMMENT_AUTHOR_TYPE),
   author: CommentAuthorSchema.optional(),
   authorId: IdSchema.optional(),
-  authorAvatarUrl: z.url({ protocol: /^https?$/ }).max(RESOURCE_URL_MAX).optional(),
+  authorAvatarUrl: z
+    .url({ protocol: /^https?$/ })
+    .max(RESOURCE_URL_MAX)
+    .optional(),
 });
 
 export const CreateAttachmentInputSchema = z.strictObject({
@@ -153,4 +191,3 @@ export const UpdateWebhookInputSchema = z
 export const WebhookFilterSchema = z.strictObject({
   projectId: IdSchema.optional(),
 });
-

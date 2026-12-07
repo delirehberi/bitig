@@ -24,4 +24,3 @@ export const defaultRuntimeDeps: RuntimeDeps = {
 export function toTimestamp(date: Date): string {
   return date.toISOString();
 }
-

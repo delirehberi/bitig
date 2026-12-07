@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { ProjectT3Thread, RunLogEntry, RunLogPage } from "@bitig/core";
-import {
-  fetchConversationRunLogPage,
-  fetchRunLogPage,
-  type RunLogPageRequest,
-} from "../services/run-log";
+import { fetchConversationRunLogPage, fetchRunLogPage, type RunLogPageRequest } from "../services/run-log";
 import { useRealtimeEvent } from "./useRealtime";
 
 const LOAD_FAILED_MESSAGE = "Could not load the run log";
@@ -69,7 +65,9 @@ async function readToEnd(fetchPage: RunLogPageFetcher, session: LogSession, sink
   }
 }
 
-function useRunLogStream(fetchPage: RunLogPageFetcher): RunLogState & { readonly refreshRef: RefObject<(() => void) | null> } {
+function useRunLogStream(
+  fetchPage: RunLogPageFetcher,
+): RunLogState & { readonly refreshRef: RefObject<(() => void) | null> } {
   const [entries, setEntries] = useState<readonly RunLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -83,8 +81,12 @@ function useRunLogStream(fetchPage: RunLogPageFetcher): RunLogState & { readonly
       queue: Promise.resolve(),
     };
     const sink: LogSink = {
-      reset: () => { setEntries([]); },
-      append: (incoming) => { setEntries((previous) => mergeEntries(previous, incoming)); },
+      reset: () => {
+        setEntries([]);
+      },
+      append: (incoming) => {
+        setEntries((previous) => mergeEntries(previous, incoming));
+      },
     };
     const refresh = (): void => {
       session.queue = session.queue
@@ -121,10 +123,7 @@ function useRunLogStream(fetchPage: RunLogPageFetcher): RunLogState & { readonly
  * fetches what is new since the last page. Mount it only while the drawer is open, keyed by task ID.
  */
 export function useRunLog(taskId: string): RunLogState {
-  const fetchPage = useCallback<RunLogPageFetcher>(
-    (options) => fetchRunLogPage(taskId, options),
-    [taskId],
-  );
+  const fetchPage = useCallback<RunLogPageFetcher>((options) => fetchRunLogPage(taskId, options), [taskId]);
   const { entries, loading, error, refreshRef } = useRunLogStream(fetchPage);
 
   useRealtimeEvent((event) => {

@@ -29,7 +29,13 @@ export async function resolveSentryTasks(
     const lines = task.description.split("\n");
     if (!references.some((reference) => lines.includes(reference))) continue;
     try {
-      await checkStatusChange({ storage: storage, id: task.id, status: "done", context: "Sentry resolution", opts: { signal: opts?.signal } });
+      await checkStatusChange({
+        storage: storage,
+        id: task.id,
+        status: "done",
+        context: "Sentry resolution",
+        opts: { signal: opts?.signal },
+      });
     } catch (error: unknown) {
       if (blockedByFromError(error) === undefined) throw error;
       result.blockedTaskIds.push(task.id);
@@ -38,7 +44,10 @@ export async function resolveSentryTasks(
     // Write the explanation first. A retry after a failed status write reuses it.
     const comments = await storage.getComments(task.id, options);
     if (!comments.some((comment) => comment.author === SENTRY_ACTOR && comment.body === RESOLUTION_MESSAGE)) {
-      await storage.addComment({ taskId: task.id, author: SENTRY_ACTOR, authorType: "agent", body: RESOLUTION_MESSAGE }, options);
+      await storage.addComment(
+        { taskId: task.id, author: SENTRY_ACTOR, authorType: "agent", body: RESOLUTION_MESSAGE },
+        options,
+      );
     }
     // An external resolution needs no triage approval; dependency gates above still apply.
     await storage.updateTask(task.id, { status: "done", pendingApproval: null }, options);

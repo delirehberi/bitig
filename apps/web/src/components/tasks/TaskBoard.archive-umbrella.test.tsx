@@ -4,16 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, type Mock } from "vitest";
 import { FeatureFlagsProvider } from "../../domain/feature-context";
 import { TaskBoard, type TaskMove } from "./TaskBoard";
-import {
-  FIRST,
-  PROJECT,
-  SECOND,
-  STARTED,
-  THIRD,
-  TIMESTAMP,
-  renderBoard,
-  task,
-} from "./task-board/test-fixtures";
+import { FIRST, PROJECT, SECOND, STARTED, THIRD, TIMESTAMP, renderBoard, task } from "./task-board/test-fixtures";
 
 function renderBoardWithStatusHandler(tasks: Task[], onStatusChange: Mock<(task: Task, status: TaskStatus) => void>) {
   return (

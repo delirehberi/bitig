@@ -1,10 +1,5 @@
 import type { WorkQueueItem } from "../work-queue-parse";
-import type {
-  WorkQueueClassification,
-  WorkQueuePlanInput,
-  WorkQueuePlanItem,
-  WorkQueuePlanTask,
-} from "./model";
+import type { WorkQueueClassification, WorkQueuePlanInput, WorkQueuePlanItem, WorkQueuePlanTask } from "./model";
 
 export interface TaskLookup {
   readonly resolve: (reference: string) => WorkQueuePlanTask | undefined;
@@ -55,10 +50,7 @@ function classifyChild(lookup: TaskLookup, parentId: string): Classification {
 }
 
 /** Why a task that is already under way or finished cannot be queued again. */
-function startedClassification(
-  context: ClassifyContext,
-  task: WorkQueuePlanTask,
-): WorkQueueClassification | undefined {
+function startedClassification(context: ClassifyContext, task: WorkQueuePlanTask): WorkQueueClassification | undefined {
   if (isFinishedPlanTask(task)) return "done";
   if (task.status === "in_progress" || context.active.has(task.id)) return "already_running";
   return context.queued.has(task.id) ? "already_queued" : undefined;
@@ -78,8 +70,7 @@ function classifyItem(context: ClassifyContext, item: WorkQueueItem): WorkQueueP
   const task = context.tasksByCode.get(code);
   if (!task) return { item, code, classification: "not_found" };
   const { classification, related } = classifyTask(context, task);
-  const isUmbrella =
-    task.hasChildren === true || context.parents.has(task.id) || context.parents.has(task.code);
+  const isUmbrella = task.hasChildren === true || context.parents.has(task.id) || context.parents.has(task.code);
   return { item, code, task, classification, isUmbrella, ...(related ? { related } : {}) };
 }
 

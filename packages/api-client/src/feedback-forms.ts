@@ -21,8 +21,7 @@ import {
 import type { CreateFeedbackFormBody, FeedbackFormSummary } from "./types";
 
 const formPath = (id: string): string => `/api/feedback-forms/${encodeURIComponent(id)}`;
-const projectFormsPath = (projectId: string): string =>
-  `/api/projects/${encodeURIComponent(projectId)}/feedback-forms`;
+const projectFormsPath = (projectId: string): string => `/api/projects/${encodeURIComponent(projectId)}/feedback-forms`;
 
 function expectation(action: string, id: string, status: number): ResponseExpectation {
   return { failure: `Failed to ${action} ${id}`, notFound: ["feedback_form", id], invalid: action, status };

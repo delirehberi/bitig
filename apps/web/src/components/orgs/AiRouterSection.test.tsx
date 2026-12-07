@@ -22,7 +22,15 @@ const CONFIGURED = {
   configured: true,
 };
 
-const EMPTY = { ...CONFIGURED, baseUrl: "", model: "", hasToken: false, tokenLast4: undefined, enabled: false, configured: false };
+const EMPTY = {
+  ...CONFIGURED,
+  baseUrl: "",
+  model: "",
+  hasToken: false,
+  tokenLast4: undefined,
+  enabled: false,
+  configured: false,
+};
 
 describe("AiRouterSection (#BIT-188)", () => {
   beforeEach(() => {

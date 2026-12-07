@@ -9,16 +9,10 @@ import { normalizeAttachmentMimeType } from "./mime";
 import { toTimestamp } from "../../runtime/ids";
 
 /** Validates input, normalizes MIME type and bytes, and constructs a full `AttachmentContent`. */
-export function buildAttachment(
-  input: CreateAttachmentInput,
-  deps: RuntimeDeps,
-  actor?: string,
-): AttachmentContent {
+export function buildAttachment(input: CreateAttachmentInput, deps: RuntimeDeps, actor?: string): AttachmentContent {
   const parsed = parseOrThrow(CreateAttachmentInputSchema, input, "addAttachment");
-  const validActor =
-    actor === undefined ? undefined : parseOrThrow(TaskActorSchema, actor, "addAttachment actor");
-  const bytes =
-    typeof parsed.data === "string" ? encodeUtf8(parsed.data) : new Uint8Array(parsed.data);
+  const validActor = actor === undefined ? undefined : parseOrThrow(TaskActorSchema, actor, "addAttachment actor");
+  const bytes = typeof parsed.data === "string" ? encodeUtf8(parsed.data) : new Uint8Array(parsed.data);
   if (bytes.byteLength === 0) {
     throw customValidationError("addAttachment", ["data"], "Attachment must not be empty");
   }

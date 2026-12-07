@@ -165,7 +165,17 @@ interface TaskCardHeaderProps {
 }
 
 export function TaskCardHeader(props: TaskCardHeaderProps) {
-  const { task, project, showProject, reviewControls, parentTask, onViewParent, umbrellaProgress, runBadge, effectiveNow } = props;
+  const {
+    task,
+    project,
+    showProject,
+    reviewControls,
+    parentTask,
+    onViewParent,
+    umbrellaProgress,
+    runBadge,
+    effectiveNow,
+  } = props;
   const runProfiles = useRunProfiles();
 
   return (
@@ -189,7 +199,9 @@ export function TaskCardHeader(props: TaskCardHeaderProps) {
           <span className="rounded-md bg-paper-2 px-2 py-0.5 text-2xs font-semibold text-ink-2">{project.name}</span>
         )}
         {task.priority && (
-          <span className={`rounded-pill border px-2 py-0.5 text-2xs uppercase tracking-wider ${PRIORITY_BADGES[task.priority]}`}>
+          <span
+            className={`rounded-pill border px-2 py-0.5 text-2xs uppercase tracking-wider ${PRIORITY_BADGES[task.priority]}`}
+          >
             {task.priority}
           </span>
         )}
@@ -216,11 +228,24 @@ function getLastActor(task: Task): string | undefined {
   return task.activity?.at(-1)?.actor;
 }
 
-function CountIconBadge({ count, singular, plural, icon }: { readonly count: number; readonly singular: string; readonly plural: string; readonly icon: "comment" | "attachment" }) {
+function CountIconBadge({
+  count,
+  singular,
+  plural,
+  icon,
+}: {
+  readonly count: number;
+  readonly singular: string;
+  readonly plural: string;
+  readonly icon: "comment" | "attachment";
+}) {
   if (count <= 0) return null;
   const Icon = icon === "comment" ? MessageSquare : Paperclip;
   return (
-    <div className="flex items-center gap-1 font-mono text-2xs" title={`${String(count)} ${count === 1 ? singular : plural}`}>
+    <div
+      className="flex items-center gap-1 font-mono text-2xs"
+      title={`${String(count)} ${count === 1 ? singular : plural}`}
+    >
       <Icon size={12} aria-hidden="true" />
       <span>{count}</span>
     </div>
@@ -247,7 +272,10 @@ function TaskCardMeta({ task }: { readonly task: Task }) {
         </div>
       )}
       {actor !== undefined && (
-        <div className="flex items-center gap-1 rounded-pill bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink-2" title={`Last touched by ${actor}`}>
+        <div
+          className="flex items-center gap-1 rounded-pill bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink-2"
+          title={`Last touched by ${actor}`}
+        >
           <Bot size={11} aria-hidden="true" />
           <span>{actor}</span>
         </div>
@@ -273,7 +301,9 @@ export function TaskCardFooter({
   readonly onStatusChange: (task: Task, status: TaskStatus) => void;
 }) {
   return (
-    <div className={`mt-4 items-center justify-between border-t border-rule pt-2.5 text-xs text-ink-3 ${isArchived ? "hidden group-hover:flex" : "flex"}`}>
+    <div
+      className={`mt-4 items-center justify-between border-t border-rule pt-2.5 text-xs text-ink-3 ${isArchived ? "hidden group-hover:flex" : "flex"}`}
+    >
       <TaskCardMeta task={task} />
       {task.pendingApproval !== true && onMoveToBacklog && (
         <button

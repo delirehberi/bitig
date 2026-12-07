@@ -22,9 +22,7 @@ export const tasks = sqliteTable(
     title: text("title").notNull(),
     description: text("description").notNull().default(DEFAULT_DESCRIPTION),
     status: text("status").$type<TaskStatus>().notNull().default(DEFAULT_TASK_STATUS),
-    isPublic: integer("is_public", { mode: "boolean" })
-      .notNull()
-      .default(DEFAULT_IS_PUBLIC),
+    isPublic: integer("is_public", { mode: "boolean" }).notNull().default(DEFAULT_IS_PUBLIC),
     dueDate: text("due_date"),
     priority: text("priority").$type<TaskPriority>(),
     labels: text("labels", { mode: "json" }).$type<string[]>(),

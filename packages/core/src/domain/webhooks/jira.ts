@@ -1,5 +1,14 @@
 import type { ExtractedFields } from "./values";
-import { recordValue, asNonEmptyString, extractTextOrAdf, normalizeExternalLabels, normalizeExternalPriority, firstText, prefixTitle, metadataLines } from "./values";
+import {
+  recordValue,
+  asNonEmptyString,
+  extractTextOrAdf,
+  normalizeExternalLabels,
+  normalizeExternalPriority,
+  firstText,
+  prefixTitle,
+  metadataLines,
+} from "./values";
 
 export function extractJiraFields(payload: Readonly<Record<string, unknown>>): ExtractedFields {
   const issue = recordValue(payload.issue) ?? {};
@@ -12,13 +21,15 @@ function jiraDescription(
   metadata: readonly (readonly [string, string | undefined])[],
 ): string | undefined {
   const meta = metadataLines(metadata);
-  const parts = [bodyText, meta.length > 0 ? meta.join("\n") : undefined].filter(
-    (part) => part !== undefined,
-  );
+  const parts = [bodyText, meta.length > 0 ? meta.join("\n") : undefined].filter((part) => part !== undefined);
   return parts.length > 0 ? parts.join("\n\n") : undefined;
 }
 
-function jiraFields(payload: Readonly<Record<string, unknown>>, issue: Readonly<Record<string, unknown>>, fields: Readonly<Record<string, unknown>>): ExtractedFields {
+function jiraFields(
+  payload: Readonly<Record<string, unknown>>,
+  issue: Readonly<Record<string, unknown>>,
+  fields: Readonly<Record<string, unknown>>,
+): ExtractedFields {
   const issueKey = asNonEmptyString(issue.key ?? payload.key);
   const summary = firstText([fields.summary, payload.summary, payload.title]);
   const issueType = asNonEmptyString(recordValue(fields.issuetype)?.name);

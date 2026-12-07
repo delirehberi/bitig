@@ -9,10 +9,12 @@ import { resolveXdgPaths } from "./xdg";
 type PathSource = "flag" | "env" | "config" | "default";
 
 export interface ResolvePathsInput {
-  readonly flags?: {
-    readonly dataDir?: string | undefined;
-    readonly config?: string | undefined;
-  } | undefined;
+  readonly flags?:
+    | {
+        readonly dataDir?: string | undefined;
+        readonly config?: string | undefined;
+      }
+    | undefined;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly homedir: string;
   readonly readFileSync: (filePath: string) => string | null;

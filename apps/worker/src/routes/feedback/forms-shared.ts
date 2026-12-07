@@ -20,9 +20,7 @@ export async function formatFormList(
     forms.map((form) => form.id),
     { signal: c.req.raw.signal },
   );
-  return forms.map((form) =>
-    formatFeedbackFormResponse(c, form, pendingCounts.get(form.id) ?? 0),
-  );
+  return forms.map((form) => formatFeedbackFormResponse(c, form, pendingCounts.get(form.id) ?? 0));
 }
 
 /** Formats a single form with its current pending entry count. */
@@ -38,11 +36,7 @@ export async function formatFormWithPendingCount(
 }
 
 /** Creates a form under `projectId` and answers `201` with the formatted form. */
-export async function createFormForProject(
-  c: Context<AppEnv>,
-  projectId: string,
-  input: CreateFormBody,
-) {
+export async function createFormForProject(c: Context<AppEnv>, projectId: string, input: CreateFormBody) {
   const actor = resolveFeedbackActor(c);
   const store = createScopedFeedbackStore(c);
   const created = await store.createForm(

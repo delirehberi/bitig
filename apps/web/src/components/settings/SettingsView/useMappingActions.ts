@@ -73,8 +73,7 @@ export function useMappingActions(options: {
   }
 
   function changeMapping(projectId: string, encodedSelection: string) {
-    const action = () =>
-      encodedSelection ? saveMapping(projectId, encodedSelection) : removeMapping(projectId);
+    const action = () => (encodedSelection ? saveMapping(projectId, encodedSelection) : removeMapping(projectId));
     return save(projectId, action, "Could not update project mapping.");
   }
 

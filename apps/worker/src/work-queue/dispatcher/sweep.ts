@@ -12,7 +12,9 @@ const ACTIVE_ENTRY_STATES_SQL = "('waiting','ready','running','merged')";
  * before the cancel. Finished history is never scanned again.
  */
 async function listQueueIdsNeedingDispatch(deps: WorkQueueContext): Promise<Set<string>> {
-  const rows = await deps.db.prepare(`SELECT q.id AS id FROM work_queues q WHERE q.org_id = ? AND (
+  const rows = await deps.db
+    .prepare(
+      `SELECT q.id AS id FROM work_queues q WHERE q.org_id = ? AND (
       (q.state IN ('active', 'paused', 'cancelled') AND EXISTS (SELECT 1 FROM work_queue_items i
         WHERE i.queue_id = q.id AND i.state IN ${ACTIVE_ENTRY_STATES_SQL}))
       OR (q.state = 'active' AND NOT EXISTS (SELECT 1 FROM work_queue_items i
@@ -20,8 +22,10 @@ async function listQueueIdsNeedingDispatch(deps: WorkQueueContext): Promise<Set<
       OR (q.state = 'cancelled' AND EXISTS (SELECT 1 FROM work_queue_items i JOIN agent_runs r
         ON r.task_id = i.task_id OR r.task_id = i.umbrella_task_id
         WHERE i.queue_id = q.id AND r.state IN ${HOST_ACTIVE_STATES_SQL}
-          AND r.started_at >= q.created_at AND r.started_at <= q.updated_at)))`)
-    .bind(deps.orgId).all<{ id: string }>();
+          AND r.started_at >= q.created_at AND r.started_at <= q.updated_at)))`,
+    )
+    .bind(deps.orgId)
+    .all<{ id: string }>();
   return new Set(rows.results.map((row) => row.id));
 }
 

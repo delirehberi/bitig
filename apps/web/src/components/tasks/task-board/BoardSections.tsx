@@ -11,10 +11,7 @@ import {
 
 export function DropIndicator() {
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 -top-2 h-0.5 rounded-pill bg-accent"
-    />
+    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-2 h-0.5 rounded-pill bg-accent" />
   );
 }
 
@@ -140,10 +137,7 @@ interface ArchivedSectionProps {
 
 export function ArchivedSection({ archivedTasks, onClose, renderCard }: ArchivedSectionProps) {
   return (
-    <div
-      data-testid="column-archived"
-      className="flex flex-col rounded-lg border border-rule bg-paper-2/60 p-4"
-    >
+    <div data-testid="column-archived" className="flex flex-col rounded-lg border border-rule bg-paper-2/60 p-4">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Archive size={ARCHIVE_ICON_SIZE} className="text-ink-3" aria-hidden="true" />

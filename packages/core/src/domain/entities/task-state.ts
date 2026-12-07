@@ -14,11 +14,10 @@ interface CompleteTaskEntityOptions {
   readonly actor?: string | undefined;
   readonly overrideBlockedBy?: readonly string[] | undefined;
   readonly user?: ActorUserContext | undefined;
-  }
+}
 /** Records work that touched a task without changing one of its editable fields. */
 export function touchTaskEntity(task: Task, now: Date, actor?: string, user?: ActorUserContext): Task {
-  const validActor =
-    actor === undefined ? undefined : parseOrThrow(TaskActorSchema, actor, "touchTask actor");
+  const validActor = actor === undefined ? undefined : parseOrThrow(TaskActorSchema, actor, "touchTask actor");
   const updatedAt = nextUpdatedAt(task.updatedAt, now);
   return parseOrThrow(
     TaskSchema,
@@ -41,7 +40,14 @@ export function touchTaskEntity(task: Task, now: Date, actor?: string, user?: Ac
         startedBy: task.startedBy,
         completedBy: task.completedBy,
         updatedBy: validActor,
-        activity: appendActivity({ task: task, nextStatus: task.status, actor: validActor, timestamp: updatedAt, overrideBlockedBy: undefined, user: user }),
+        activity: appendActivity({
+          task: task,
+          nextStatus: task.status,
+          actor: validActor,
+          timestamp: updatedAt,
+          overrideBlockedBy: undefined,
+          user: user,
+        }),
         dueDate: task.dueDate,
         priority: task.priority,
         labels: task.labels,
@@ -70,15 +76,18 @@ export function renumberTask(task: Task, number: number): Task {
  * Marks a task done. Idempotent: an already-done task is returned unchanged
  * (same `updatedAt`), so repeated MCP calls don't churn timestamps.
  */
-export function completeTaskEntity(
-  { task, now, actor, overrideBlockedBy, user }: CompleteTaskEntityOptions,
-
-): Task {
-  const validActor =
-    actor === undefined ? undefined : parseOrThrow(TaskActorSchema, actor, "completeTask actor");
+export function completeTaskEntity({ task, now, actor, overrideBlockedBy, user }: CompleteTaskEntityOptions): Task {
+  const validActor = actor === undefined ? undefined : parseOrThrow(TaskActorSchema, actor, "completeTask actor");
   if (task.status === COMPLETED_TASK_STATUS) return task;
   const updatedAt = nextUpdatedAt(task.updatedAt, now);
-  const activity = appendActivity({ task: task, nextStatus: COMPLETED_TASK_STATUS, actor: validActor, timestamp: updatedAt, overrideBlockedBy: overrideBlockedBy, user: user });
+  const activity = appendActivity({
+    task: task,
+    nextStatus: COMPLETED_TASK_STATUS,
+    actor: validActor,
+    timestamp: updatedAt,
+    overrideBlockedBy: overrideBlockedBy,
+    user: user,
+  });
   const next = assembleTask(
     {
       id: task.id,

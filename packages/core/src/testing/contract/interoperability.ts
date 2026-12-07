@@ -29,7 +29,12 @@ export function registerInteroperabilityContract(ctx: ContractContext): void {
         dependsOn: [t1.id],
       });
       const c1 = await ctx.storage.addComment({ taskId: t2.id, body: "On the public task" });
-      const c2 = await ctx.storage.addComment({ taskId: t1.id, body: "Context", authorType: "agent", author: "claude" });
+      const c2 = await ctx.storage.addComment({
+        taskId: t1.id,
+        body: "Context",
+        authorType: "agent",
+        author: "claude",
+      });
       const touchedT1 = await ctx.storage.getTask(t1.id);
       const touchedT2 = await ctx.storage.getTask(t2.id);
       if (touchedT1 === null || touchedT2 === null) throw new Error("commented task was not found");

@@ -7,10 +7,7 @@ export interface T3CloudflareAccessCredentials {
  * Wraps `fetch` to attach Cloudflare Access Service Token headers (`CF-Access-Client-Id`
  * and `CF-Access-Client-Secret`) when both credentials are configured on the Worker.
  */
-export function createT3Fetch(
-  baseFetch: typeof fetch = fetch,
-  cfAccess?: T3CloudflareAccessCredentials,
-): typeof fetch {
+export function createT3Fetch(baseFetch: typeof fetch = fetch, cfAccess?: T3CloudflareAccessCredentials): typeof fetch {
   const clientId = cfAccess?.clientId?.trim() ?? "";
   const clientSecret = cfAccess?.clientSecret?.trim() ?? "";
   if (!clientId || !clientSecret) {

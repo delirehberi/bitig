@@ -14,7 +14,6 @@ export const MODE_COPY: Record<StorageMode, ModeCopy> = {
   },
   local: {
     label: "Local",
-    summary:
-      "Markdown files in a folder you choose. Needs a Chromium browser for the File System Access API.",
+    summary: "Markdown files in a folder you choose. Needs a Chromium browser for the File System Access API.",
   },
 };

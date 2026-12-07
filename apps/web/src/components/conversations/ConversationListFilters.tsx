@@ -25,7 +25,9 @@ function ArchivedFilterToggle({
       aria-pressed={showArchived}
       onClick={onToggle}
       className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-2xs font-medium transition-colors ${
-        showArchived ? "border-accent bg-accent-soft text-accent-ink" : "border-rule bg-paper text-ink-2 hover:bg-paper-3"
+        showArchived
+          ? "border-accent bg-accent-soft text-accent-ink"
+          : "border-rule bg-paper text-ink-2 hover:bg-paper-3"
       }`}
     >
       <Archive size={11} aria-hidden="true" />
@@ -40,7 +42,9 @@ function FilterDropdownsRow({ filters, hasActiveFilters, onFiltersChange }: Conv
       <select
         aria-label="Filter by mode"
         value={filters.mode}
-        onChange={(event) => { onFiltersChange({ ...filters, mode: event.target.value as ConversationModeFilter }); }}
+        onChange={(event) => {
+          onFiltersChange({ ...filters, mode: event.target.value as ConversationModeFilter });
+        }}
         className="rounded-md border border-rule bg-paper px-1.5 py-1 text-2xs text-ink-2"
       >
         <option value="all">All modes</option>
@@ -51,7 +55,9 @@ function FilterDropdownsRow({ filters, hasActiveFilters, onFiltersChange }: Conv
       <select
         aria-label="Filter by state"
         value={filters.state}
-        onChange={(event) => { onFiltersChange({ ...filters, state: event.target.value as ConversationStateFilter }); }}
+        onChange={(event) => {
+          onFiltersChange({ ...filters, state: event.target.value as ConversationStateFilter });
+        }}
         className="rounded-md border border-rule bg-paper px-1.5 py-1 text-2xs text-ink-2"
       >
         <option value="all">All states</option>
@@ -62,13 +68,17 @@ function FilterDropdownsRow({ filters, hasActiveFilters, onFiltersChange }: Conv
 
       <ArchivedFilterToggle
         showArchived={filters.showArchived}
-        onToggle={() => { onFiltersChange({ ...filters, showArchived: !filters.showArchived }); }}
+        onToggle={() => {
+          onFiltersChange({ ...filters, showArchived: !filters.showArchived });
+        }}
       />
 
       {hasActiveFilters && (
         <button
           type="button"
-          onClick={() => { onFiltersChange(DEFAULT_CONVERSATION_FILTERS); }}
+          onClick={() => {
+            onFiltersChange(DEFAULT_CONVERSATION_FILTERS);
+          }}
           className="rounded-md px-1.5 py-1 text-2xs text-ink-3 hover:text-ink"
         >
           Reset
@@ -89,7 +99,9 @@ export function ConversationListFilters(props: ConversationListFiltersProps) {
           aria-label="Search conversations"
           placeholder="Search titles\u2026"
           value={filters.query}
-          onChange={(event) => { onFiltersChange({ ...filters, query: event.target.value }); }}
+          onChange={(event) => {
+            onFiltersChange({ ...filters, query: event.target.value });
+          }}
           className="w-full rounded-md border border-rule bg-paper py-1 pl-6 pr-2 text-xs text-ink placeholder:text-ink-3"
         />
       </div>

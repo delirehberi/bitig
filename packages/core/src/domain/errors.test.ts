@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import {
-  BitigError,
-  NotFoundError,
-  StorageError,
-  ValidationError,
-  isBitigError,
-  parseOrThrow,
-} from "./errors";
+import { BitigError, NotFoundError, StorageError, ValidationError, isBitigError, parseOrThrow } from "./errors";
 
 describe("parseOrThrow", () => {
   const schema = z.strictObject({ name: z.string().min(1) });
@@ -74,4 +67,3 @@ describe("isBitigError", () => {
     expect(isBitigError("x")).toBe(false);
   });
 });
-

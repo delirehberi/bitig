@@ -8,9 +8,7 @@ export const projectRunSettings = sqliteTable("project_run_settings", {
     .references(() => projects.id, { onDelete: "cascade" }),
   defaultRunLevel: text("default_run_level"),
   serialPaths: text("serial_paths", { mode: "json" }).$type<string[]>(),
-  maxParallelChildren: integer("max_parallel_children")
-    .notNull()
-    .default(DEFAULT_MAX_PARALLEL_CHILDREN),
+  maxParallelChildren: integer("max_parallel_children").notNull().default(DEFAULT_MAX_PARALLEL_CHILDREN),
   updatedAt: integer("updated_at").notNull(),
 });
 

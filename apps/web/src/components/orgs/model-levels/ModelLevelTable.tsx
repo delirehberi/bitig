@@ -1,7 +1,14 @@
 import { useState, type DragEvent } from "react";
 import { modelLevelEntryKey, type ModelLevelStatus, type RunLevel, type RuntimeModel } from "@bitig/core";
 import { ModelChip } from "./ModelChip";
-import { cellEntries, placeModel, setModelStatus, unassignedModels, type ModelLevelDraft, type ModelRef } from "./model-level-draft";
+import {
+  cellEntries,
+  placeModel,
+  setModelStatus,
+  unassignedModels,
+  type ModelLevelDraft,
+  type ModelRef,
+} from "./model-level-draft";
 
 interface ModelLevelTableProps {
   readonly draft: ModelLevelDraft;
@@ -103,9 +110,15 @@ function ModelLevelCell({ draft, levelKey, provider, levels, disabled, ctrl }: C
             canMoveUp={index > 0}
             canMoveDown={index < cell.length - 1}
             disabled={disabled}
-            onPlace={(nextLevel) => { ctrl.place(entry, nextLevel, Number.MAX_SAFE_INTEGER); }}
-            onShift={(direction) => { ctrl.place(entry, entry.levelKey, index + direction); }}
-            onStatus={(status) => { ctrl.setStatus(entry, status); }}
+            onPlace={(nextLevel) => {
+              ctrl.place(entry, nextLevel, Number.MAX_SAFE_INTEGER);
+            }}
+            onShift={(direction) => {
+              ctrl.place(entry, entry.levelKey, index + direction);
+            }}
+            onStatus={(status) => {
+              ctrl.setStatus(entry, status);
+            }}
             onDropBefore={ctrl.dropAt(levelKey, provider, index)}
             {...ctrl.dragProps(entry)}
           />
@@ -126,7 +139,10 @@ function UnassignedModelsList({ unassigned, levels, disabled, ctrl }: Unassigned
   return (
     <div className="mt-3">
       <h3 className="m-0 mb-1 text-2xs font-semibold text-ink-2">Not on a level yet</h3>
-      <ol aria-label="Models not on a level" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-1 p-0">
+      <ol
+        aria-label="Models not on a level"
+        className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-1 p-0"
+      >
         {unassigned.map((model) => (
           <ModelChip
             key={modelLevelEntryKey(model)}
@@ -134,7 +150,9 @@ function UnassignedModelsList({ unassigned, levels, disabled, ctrl }: Unassigned
             label={ctrl.labelOf(model)}
             levels={levels}
             disabled={disabled}
-            onPlace={(levelKey) => { ctrl.place(model, levelKey, Number.MAX_SAFE_INTEGER); }}
+            onPlace={(levelKey) => {
+              ctrl.place(model, levelKey, Number.MAX_SAFE_INTEGER);
+            }}
             {...ctrl.dragProps(model)}
           />
         ))}
@@ -162,7 +180,9 @@ export function ModelLevelTable({ draft, levels, catalog, disabled, onEdit }: Mo
             {draft.providers.map((provider, index) => (
               <th key={provider} scope="col" className="border-b border-rule p-2 font-mono font-semibold text-ink-2">
                 {provider}
-                {draft.hostId && index >= draft.chainLength && <span className="ml-1 font-sans font-normal text-ink-3">(not in failover)</span>}
+                {draft.hostId && index >= draft.chainLength && (
+                  <span className="ml-1 font-sans font-normal text-ink-3">(not in failover)</span>
+                )}
               </th>
             ))}
           </tr>
@@ -170,7 +190,11 @@ export function ModelLevelTable({ draft, levels, catalog, disabled, onEdit }: Mo
         <tbody>
           {levels.map((level) => (
             <tr key={level.key} data-testid="model-level-row">
-              <th scope="row" className="border-b border-rule p-2 align-top font-semibold text-ink" title={level.description}>
+              <th
+                scope="row"
+                className="border-b border-rule p-2 align-top font-semibold text-ink"
+                title={level.description}
+              >
                 {level.label}
               </th>
               {draft.providers.map((provider) => (
@@ -188,7 +212,9 @@ export function ModelLevelTable({ draft, levels, catalog, disabled, onEdit }: Mo
           ))}
         </tbody>
       </table>
-      {unassigned.length > 0 && <UnassignedModelsList unassigned={unassigned} levels={levels} disabled={disabled} ctrl={ctrl} />}
+      {unassigned.length > 0 && (
+        <UnassignedModelsList unassigned={unassigned} levels={levels} disabled={disabled} ctrl={ctrl} />
+      )}
     </div>
   );
 }

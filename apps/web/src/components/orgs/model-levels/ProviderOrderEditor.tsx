@@ -19,23 +19,44 @@ export function ProviderOrderEditor({ draft, disabled, onEdit }: ProviderOrderEd
       {chain.length === 0 && <span className="text-ink-3">No provider</span>}
       <ol className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
         {chain.map((provider, index) => (
-          <li key={provider} className="flex items-center gap-0.5 rounded-md border border-rule bg-paper-2 px-1.5 py-0.5">
+          <li
+            key={provider}
+            className="flex items-center gap-0.5 rounded-md border border-rule bg-paper-2 px-1.5 py-0.5"
+          >
             <span className="font-mono text-ink">
               {String(index + 1)}. {provider}
             </span>
-            <button type="button" aria-label={`Move ${provider} earlier`} disabled={disabled || index === 0} onClick={() => {
-              onEdit((current) => moveProvider(current, provider, -1));
-            }} className={ICON_BUTTON}>
+            <button
+              type="button"
+              aria-label={`Move ${provider} earlier`}
+              disabled={disabled || index === 0}
+              onClick={() => {
+                onEdit((current) => moveProvider(current, provider, -1));
+              }}
+              className={ICON_BUTTON}
+            >
               <ArrowLeft size={12} />
             </button>
-            <button type="button" aria-label={`Move ${provider} later`} disabled={disabled || index === chain.length - 1} onClick={() => {
-              onEdit((current) => moveProvider(current, provider, 1));
-            }} className={ICON_BUTTON}>
+            <button
+              type="button"
+              aria-label={`Move ${provider} later`}
+              disabled={disabled || index === chain.length - 1}
+              onClick={() => {
+                onEdit((current) => moveProvider(current, provider, 1));
+              }}
+              className={ICON_BUTTON}
+            >
               <ArrowRight size={12} />
             </button>
-            <button type="button" aria-label={`Remove ${provider} from failover`} disabled={disabled} onClick={() => {
-              onEdit((current) => toggleProviderInChain(current, provider));
-            }} className={ICON_BUTTON}>
+            <button
+              type="button"
+              aria-label={`Remove ${provider} from failover`}
+              disabled={disabled}
+              onClick={() => {
+                onEdit((current) => toggleProviderInChain(current, provider));
+              }}
+              className={ICON_BUTTON}
+            >
               <Minus size={12} />
             </button>
           </li>

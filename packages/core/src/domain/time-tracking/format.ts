@@ -1,4 +1,13 @@
-import { MS_PER_MINUTE, MINUTES_PER_HOUR, MS_PER_HOUR, HOURS_PER_DAY, ISO_SUNDAY_DAY, ISO_THURSDAY_OFFSET, MS_PER_DAY, DAYS_PER_WEEK } from "./model";
+import {
+  MS_PER_MINUTE,
+  MINUTES_PER_HOUR,
+  MS_PER_HOUR,
+  HOURS_PER_DAY,
+  ISO_SUNDAY_DAY,
+  ISO_THURSDAY_OFFSET,
+  MS_PER_DAY,
+  DAYS_PER_WEEK,
+} from "./model";
 
 /**
  * Formats a duration in milliseconds into a compact human-readable string (e.g. `20m`, `3h 20m`, `2d 4h`).
@@ -15,9 +24,7 @@ export function formatDuration(ms: number): string {
   const totalHours = Math.floor(ms / MS_PER_HOUR);
   const remainingMinutes = totalMinutes % MINUTES_PER_HOUR;
   if (totalHours < HOURS_PER_DAY) {
-    return remainingMinutes > 0
-      ? `${String(totalHours)}h ${String(remainingMinutes)}m`
-      : `${String(totalHours)}h`;
+    return remainingMinutes > 0 ? `${String(totalHours)}h ${String(remainingMinutes)}m` : `${String(totalHours)}h`;
   }
 
   const days = Math.floor(totalHours / HOURS_PER_DAY);

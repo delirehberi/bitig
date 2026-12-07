@@ -24,10 +24,5 @@ export const PutProjectRunSettingsBodySchema = z.strictObject({
   defaultRunLevel: RunLevelKeySchema.nullable().exactOptional(),
   defaultLevel: RunLevelKeySchema.nullable().exactOptional(),
   serialPaths: RunProfileTouchesSchema.exactOptional(),
-  maxParallelChildren: z
-    .number()
-    .int()
-    .min(MAX_PARALLEL_CHILDREN_MIN)
-    .max(MAX_PARALLEL_CHILDREN_MAX)
-    .exactOptional(),
+  maxParallelChildren: z.number().int().min(MAX_PARALLEL_CHILDREN_MIN).max(MAX_PARALLEL_CHILDREN_MAX).exactOptional(),
 });

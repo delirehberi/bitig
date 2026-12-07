@@ -52,11 +52,21 @@ function NewOrgForm({
   return (
     <form onSubmit={(e) => void form.handleSubmit(e)} className="flex flex-col gap-3">
       <div>
-        <label htmlFor="modal-org-name" className="block text-xs font-semibold text-ink-2">Name</label>
+        <label htmlFor="modal-org-name" className="block text-xs font-semibold text-ink-2">
+          Name
+        </label>
         <input
-          id="modal-org-name" type="text" required autoFocus placeholder="Acme Studio" value={form.name}
-          onChange={(e) => { form.setName(e.target.value); }}
-          className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink" disabled={form.creating}
+          id="modal-org-name"
+          type="text"
+          required
+          autoFocus
+          placeholder="Acme Studio"
+          value={form.name}
+          onChange={(e) => {
+            form.setName(e.target.value);
+          }}
+          className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink"
+          disabled={form.creating}
         />
       </div>
       <div>
@@ -64,16 +74,30 @@ function NewOrgForm({
           Slug <span className="font-normal text-ink-3">(optional)</span>
         </label>
         <input
-          id="modal-org-slug" type="text" placeholder="acme-studio" value={form.slug}
-          onChange={(e) => { form.setSlug(e.target.value); }}
-          className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 font-mono text-sm text-ink" disabled={form.creating}
+          id="modal-org-slug"
+          type="text"
+          placeholder="acme-studio"
+          value={form.slug}
+          onChange={(e) => {
+            form.setSlug(e.target.value);
+          }}
+          className="mt-1 w-full rounded-md border border-rule bg-paper-2 px-3 py-2 font-mono text-sm text-ink"
+          disabled={form.creating}
         />
       </div>
       <div className="mt-2 flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="rounded-md border border-rule px-3 py-1.5 text-xs font-medium text-ink-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-md border border-rule px-3 py-1.5 text-xs font-medium text-ink-2"
+        >
           Cancel
         </button>
-        <button type="submit" disabled={form.creating} className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper">
+        <button
+          type="submit"
+          disabled={form.creating}
+          className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper"
+        >
           {form.creating ? "Creating\u2026" : "Create"}
         </button>
       </div>
@@ -91,10 +115,20 @@ export function NewOrganisationModal(props: NewOrganisationModalProps) {
       className="fixed inset-0 z-modal flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs"
       onClick={props.onClose}
     >
-      <div className="w-full max-w-sm rounded-lg border border-rule bg-paper p-6 shadow-lg" onClick={(e) => { e.stopPropagation(); }}>
-        <h2 id="new-org-modal-title" className="m-0 mb-3 font-display text-lg font-bold text-ink">New Organisation</h2>
+      <div
+        className="w-full max-w-sm rounded-lg border border-rule bg-paper p-6 shadow-lg"
+        onClick={(e) => {
+          e.stopPropagation();
+        }}
+      >
+        <h2 id="new-org-modal-title" className="m-0 mb-3 font-display text-lg font-bold text-ink">
+          New Organisation
+        </h2>
         {form.error && (
-          <div role="alert" className="mb-3 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+          <div
+            role="alert"
+            className="mb-3 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
+          >
             {form.error}
           </div>
         )}

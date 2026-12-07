@@ -21,8 +21,7 @@ function base64Char(value: number): string {
 function encodeTriplet(bytes: Uint8Array, offset: number): string {
   const hasSecond = offset + 1 < bytes.length;
   const hasThird = offset + 2 < bytes.length;
-  const triplet =
-    ((bytes[offset] ?? 0) << 16) | ((bytes[offset + 1] ?? 0) << 8) | (bytes[offset + 2] ?? 0);
+  const triplet = ((bytes[offset] ?? 0) << 16) | ((bytes[offset + 1] ?? 0) << 8) | (bytes[offset + 2] ?? 0);
   return [
     base64Char(triplet >> 18),
     base64Char(triplet >> 12),

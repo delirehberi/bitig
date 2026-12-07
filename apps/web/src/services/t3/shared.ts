@@ -119,11 +119,7 @@ function extractBodyErrorMessage(body: {
   error?: unknown;
   details?: { message?: unknown }[];
 }): string | undefined {
-  return (
-    optionalString(body.message) ??
-    optionalString(body.details?.[0]?.message) ??
-    optionalString(body.error)
-  );
+  return optionalString(body.message) ?? optionalString(body.details?.[0]?.message) ?? optionalString(body.error);
 }
 
 export async function parseErrorMessage(response: Response, fallback: string): Promise<string> {

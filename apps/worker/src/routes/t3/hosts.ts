@@ -71,10 +71,18 @@ async function disconnectHost(c: Context<AppEnv>, hostId?: string): Promise<Resp
   }
   const [runs, threads] = await Promise.all([store.listAgentRuns(), store.listProjectThreads()]);
   const activeCount = [...runs, ...threads].filter(
-    (session) => (!session.hostId || session.hostId === existing.id) && (isActiveAgentRunState(session.state) || session.state === "offline"),
+    (session) =>
+      (!session.hostId || session.hostId === existing.id) &&
+      (isActiveAgentRunState(session.state) || session.state === "offline"),
   ).length;
   if (activeCount > 0) {
-    return c.json({ error: "host_busy", message: `T3 host "${existing.id}" has ${String(activeCount)} active session(s). Stop them before disconnecting it.` }, HTTP_CONFLICT);
+    return c.json(
+      {
+        error: "host_busy",
+        message: `T3 host "${existing.id}" has ${String(activeCount)} active session(s). Stop them before disconnecting it.`,
+      },
+      HTTP_CONFLICT,
+    );
   }
   await store.deleteConnection(existing.id);
   return c.body(null, HTTP_NO_CONTENT);
@@ -95,21 +103,17 @@ export const hostsRouter = new Hono<AppEnv>()
     }
     return c.json(computeT3HostConnectionStatus(connection));
   })
-  .patch(
-    "/hosts/:hostId",
-    jsonBody(UpdateT3HostInputSchema),
-    async (c) => {
-      const hostId = c.req.param("hostId");
-      requireOrgOwner(c);
-      const patch = c.req.valid("json");
-      const store = t3Store(c);
-      const updated = await store.updateConnection(hostId, patch);
-      if (!updated) {
-        throw new NotFoundError("t3_host", hostId);
-      }
-      return c.json(computeT3HostConnectionStatus(updated));
-    },
-  )
+  .patch("/hosts/:hostId", jsonBody(UpdateT3HostInputSchema), async (c) => {
+    const hostId = c.req.param("hostId");
+    requireOrgOwner(c);
+    const patch = c.req.valid("json");
+    const store = t3Store(c);
+    const updated = await store.updateConnection(hostId, patch);
+    if (!updated) {
+      throw new NotFoundError("t3_host", hostId);
+    }
+    return c.json(computeT3HostConnectionStatus(updated));
+  })
   .delete("/hosts/:hostId", async (c) => {
     return disconnectHost(c, c.req.param("hostId"));
   })

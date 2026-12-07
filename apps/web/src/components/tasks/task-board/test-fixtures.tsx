@@ -59,7 +59,11 @@ export function summary(onMove: ReturnType<typeof vi.fn>) {
   return moves.map((m) => [m.task.title, m.patch]);
 }
 
-export const dataTransfer: { setData: Mock<(format: string, data: string) => void>; dropEffect: string; effectAllowed: string } = {
+export const dataTransfer: {
+  setData: Mock<(format: string, data: string) => void>;
+  dropEffect: string;
+  effectAllowed: string;
+} = {
   setData: vi.fn<(format: string, data: string) => void>(),
   dropEffect: "",
   effectAllowed: "",

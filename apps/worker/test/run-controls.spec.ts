@@ -42,11 +42,22 @@ async function setup() {
     now,
   });
   const project = await storage.createProject({ name: `Controls ${defaultIdGenerator()}` });
-  await store.upsertProjectMapping({ projectId: project.id, hostId, t3ProjectId: "t3-project", t3ProjectTitle: "Bitig" });
+  await store.upsertProjectMapping({
+    projectId: project.id,
+    hostId,
+    t3ProjectId: "t3-project",
+    t3ProjectTitle: "Bitig",
+  });
   const task = await storage.saveTask({ projectId: project.id, title: "Control a live run" });
 
-  const request = (path: string, init: RequestInit = {}, headers: Record<string, string> = { Authorization: TEST_AUTH_HEADER }) =>
-    Promise.resolve(app.request(`${BASE_URL}${path}`, { ...init, headers: { ...headers, "Content-Type": "application/json" } }, env));
+  const request = (
+    path: string,
+    init: RequestInit = {},
+    headers: Record<string, string> = { Authorization: TEST_AUTH_HEADER },
+  ) =>
+    Promise.resolve(
+      app.request(`${BASE_URL}${path}`, { ...init, headers: { ...headers, "Content-Type": "application/json" } }, env),
+    );
 
   const launched = await request(`/api/tasks/${task.id}/t3-run`, {
     method: "POST",
@@ -130,7 +141,10 @@ describe("run controls (BIT-287)", () => {
   it("stops a live run, interrupts its thread, saves a final checkpoint and records who stopped it", async () => {
     const fixture = await setup();
     // The signed-in person is named, even when a caller also sends an actor header.
-    const stopped = await fixture.control({ action: "stop" }, { Authorization: TEST_AUTH_HEADER, "X-Bitig-Actor": "Someone else" });
+    const stopped = await fixture.control(
+      { action: "stop" },
+      { Authorization: TEST_AUTH_HEADER, "X-Bitig-Actor": "Someone else" },
+    );
     expect(stopped.status).toBe(200);
     expect(ControlResponseSchema.parse(await stopped.json()).run.state).toBe("stopped");
     expect(fixture.host.interruptedThreads()).toEqual([fixture.run.threadId]);

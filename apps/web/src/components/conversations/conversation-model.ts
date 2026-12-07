@@ -148,9 +148,7 @@ export const DEFAULT_CONVERSATION_FILTERS: ConversationFilters = {
 };
 
 /** Maps a thread's detailed live state to the three filter buckets (#BIT-273). */
-function conversationStateBucket(
-  state: ProjectT3Thread["state"],
-): Exclude<ConversationStateFilter, "all"> {
+function conversationStateBucket(state: ProjectT3Thread["state"]): Exclude<ConversationStateFilter, "all"> {
   switch (state) {
     case "queued":
     case "working":
@@ -186,11 +184,7 @@ function matchesArchiveAndProject(row: ConversationRow, filters: ConversationFil
   return filters.projectId === "all" || rowProjectId === filters.projectId;
 }
 
-function matchesModeStateAndQuery(
-  thread: ProjectT3Thread,
-  filters: ConversationFilters,
-  needle: string,
-): boolean {
+function matchesModeStateAndQuery(thread: ProjectT3Thread, filters: ConversationFilters, needle: string): boolean {
   const mode = thread.mode ?? "work";
   if (filters.mode !== "all" && mode !== filters.mode) {
     return false;

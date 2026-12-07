@@ -35,9 +35,7 @@ export const sessionRouter = new Hono<AppEnv>()
   .post("/register", zValidator("json", RegisterSchema, rejectInvalid), (c) =>
     registerWithEmail(c, c.req.valid("json")),
   )
-  .post("/verify", zValidator("json", VerifyCodeSchema, rejectInvalid), (c) =>
-    verifyEmailCode(c, c.req.valid("json")),
-  )
+  .post("/verify", zValidator("json", VerifyCodeSchema, rejectInvalid), (c) => verifyEmailCode(c, c.req.valid("json")))
   .post("/challenge", issueLoginChallenge)
   .post("/nostr", zValidator("json", SignedLoginSchema, rejectInvalid), (c) =>
     signInWithNostr(c, c.req.valid("json") as Event),

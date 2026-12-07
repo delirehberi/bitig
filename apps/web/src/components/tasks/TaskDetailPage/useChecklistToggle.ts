@@ -3,10 +3,7 @@ import type { ChecklistItem, Task } from "@bitig/core";
 import type { TaskDetailPageProps } from "./types";
 
 /** Shows a toggled checklist immediately, until the latest save settles. */
-export function useChecklistToggle(
-  task: Task,
-  onChecklistChange: TaskDetailPageProps["onChecklistChange"],
-) {
+export function useChecklistToggle(task: Task, onChecklistChange: TaskDetailPageProps["onChecklistChange"]) {
   const [pendingChecklist, setPendingChecklist] = useState<{
     readonly taskId: string;
     readonly items: ChecklistItem[];

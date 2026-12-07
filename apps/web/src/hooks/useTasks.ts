@@ -190,7 +190,9 @@ function useTasksLoad(storage: StorageProvider, projectId?: string) {
         setError(err instanceof Error ? err.message : "Failed to load tasks");
         setIsLoading(false);
       });
-    return () => { controller.abort(); };
+    return () => {
+      controller.abort();
+    };
   }, [storage, projectId]);
 
   /** Re-reads the list without a loading state; a failure keeps what is shown. */
@@ -227,7 +229,13 @@ function useTaskStatusMutations(
   const updateTask = useCallback(
     async (id: string, patch: UpdateTaskInput, choice?: StatusChangeChoice): Promise<Task> => {
       const opts = await statusChangeOptions({
-        storage, id, status: patch.status, context: "updateTask", choice, actor: actorName, dependsOn: patch.dependsOn,
+        storage,
+        id,
+        status: patch.status,
+        context: "updateTask",
+        choice,
+        actor: actorName,
+        dependsOn: patch.dependsOn,
       });
       const updated = await storage.updateTask(id, patch, opts);
       setTasks((prev) => upsertTask(prev, updated, projectId));
@@ -239,7 +247,12 @@ function useTaskStatusMutations(
   const completeTask = useCallback(
     async (id: string, choice?: StatusChangeChoice): Promise<Task> => {
       const opts = await statusChangeOptions({
-        storage, id, status: "done", context: "completeTask", choice, actor: actorName,
+        storage,
+        id,
+        status: "done",
+        context: "completeTask",
+        choice,
+        actor: actorName,
       });
       const completed = await storage.completeTask(id, { ...opts, actor: actorName });
       setTasks((prev) => upsertTask(prev, completed, projectId));

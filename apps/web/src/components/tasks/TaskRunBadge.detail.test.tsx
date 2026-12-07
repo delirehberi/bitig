@@ -33,10 +33,7 @@ describe('TaskRunBadge "turn ended" state, detail header (BIT-252)', () => {
       vi.spyOn(t3Service, "fetchT3Capabilities").mockResolvedValue([]);
     });
 
-    function renderDetail(
-      taskOverride: Partial<Task> = {},
-      agentRun?: AgentRun | null,
-    ) {
+    function renderDetail(taskOverride: Partial<Task> = {}, agentRun?: AgentRun | null) {
       const task: Task = { ...baseTask, ...taskOverride };
       return render(
         <FeatureFlagsProvider mode="cloudflare">
@@ -80,10 +77,7 @@ describe('TaskRunBadge "turn ended" state, detail header (BIT-252)', () => {
     });
 
     it("hides the turn ended badge in the detail header when needsHuman is set", () => {
-      renderDetail(
-        { status: "in_progress", needsHuman: "Confirm rollout window" },
-        makeRun(baseTask.id, "finished"),
-      );
+      renderDetail({ status: "in_progress", needsHuman: "Confirm rollout window" }, makeRun(baseTask.id, "finished"));
 
       expect(screen.queryByTestId("task-run-badge")).not.toBeInTheDocument();
       expect(screen.getByTestId("task-waiting-chip")).toBeInTheDocument();
@@ -96,10 +90,7 @@ describe('TaskRunBadge "turn ended" state, detail header (BIT-252)', () => {
     });
 
     it("shows the active run badge instead of turn ended when the run is still active", () => {
-      renderDetail(
-        { status: "in_progress" },
-        makeRun(baseTask.id, "working", { updatedAt: FIVE_MIN_AGO }),
-      );
+      renderDetail({ status: "in_progress" }, makeRun(baseTask.id, "working", { updatedAt: FIVE_MIN_AGO }));
 
       const badge = screen.getByTestId("task-run-badge");
       expect(badge).toHaveAttribute("data-kind", "working");

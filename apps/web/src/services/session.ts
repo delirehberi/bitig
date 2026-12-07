@@ -53,8 +53,7 @@ export type LoginResult =
   | { readonly ok: false; readonly error: string; readonly field?: string | undefined };
 
 export type CodeSendResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly error: string; readonly field?: string | undefined };
+  { readonly ok: true } | { readonly ok: false; readonly error: string; readonly field?: string | undefined };
 
 export async function fetchAuthMe(signal?: AbortSignal): Promise<{
   readonly profile: User;

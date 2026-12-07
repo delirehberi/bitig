@@ -47,8 +47,21 @@ export function OrgGeneralSection(props: OrgGeneralSectionProps) {
     <section className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs">
       <h2 className="m-0 mb-4 font-display text-base font-bold text-ink">General</h2>
       <form onSubmit={props.onSubmit} className="flex flex-col gap-4">
-        <OrgTextField id="org-settings-name" label="Organisation name" value={props.name} disabled={disabled} onChange={props.onNameChange} />
-        <OrgTextField id="org-settings-slug" label="URL slug" value={props.newSlug} disabled={disabled} mono onChange={props.onSlugChange} />
+        <OrgTextField
+          id="org-settings-name"
+          label="Organisation name"
+          value={props.name}
+          disabled={disabled}
+          onChange={props.onNameChange}
+        />
+        <OrgTextField
+          id="org-settings-slug"
+          label="URL slug"
+          value={props.newSlug}
+          disabled={disabled}
+          mono
+          onChange={props.onSlugChange}
+        />
         {props.canManage ? (
           <div className="flex justify-end">
             <button

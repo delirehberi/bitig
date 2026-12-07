@@ -15,7 +15,10 @@ export const RegisterSchema = z.object({
 
 export const VerifyCodeSchema = z.object({
   email: EmailSchema,
-  code: z.string().trim().regex(/^\d{6}$/),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/),
   inviteToken: z.string().trim().min(1).optional(),
   organisationName: OrganisationNameSchema.optional(),
 });

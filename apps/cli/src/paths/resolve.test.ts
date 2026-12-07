@@ -80,4 +80,3 @@ describe("resolveBitigPaths", () => {
     ).toThrow(/config file/i);
   });
 });
-

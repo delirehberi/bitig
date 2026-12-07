@@ -61,7 +61,9 @@ function handleAuthFetch(url: string, state: MultiUserStubState): Response | nul
     return Response.json({ status: "ok", version: "0.4.1", storageMode: "cloudflare" });
   }
   if (url.includes("/api/auth/session")) {
-    return state.signedIn ? Response.json(sessionPayload(state)) : Response.json({ error: "unauthorized" }, { status: 401 });
+    return state.signedIn
+      ? Response.json(sessionPayload(state))
+      : Response.json({ error: "unauthorized" }, { status: 401 });
   }
   if (url.includes("/api/auth/me")) {
     if (!state.signedIn) return Response.json({ error: "unauthorized" }, { status: 401 });

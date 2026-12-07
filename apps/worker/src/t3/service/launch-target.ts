@@ -74,16 +74,18 @@ async function requireLaunchableTask(deps: T3ServiceDeps, taskRef: string): Prom
  * In legacy mode, a dependency on the umbrella task does not block its child; in explicit mode (#BIT-195),
  * containment and dependsOn are orthogonal so dependsOn always gates launches.
  */
-async function assertLaunchGates(
-  deps: T3ServiceDeps,
-  task: Task,
-  parent: UmbrellaParent | undefined,
-): Promise<void> {
+async function assertLaunchGates(deps: T3ServiceDeps, task: Task, parent: UmbrellaParent | undefined): Promise<void> {
   const ignoredParentId = parent?.effectiveMode === "legacy" ? parent.task.id : undefined;
-  await checkStatusChange({ storage: deps.storage, id: task.id, status: "in_progress", context: "startT3Thread", opts: {
-    requireApproval: true,
-    ...(ignoredParentId ? { dependsOn: (task.dependsOn ?? []).filter((id) => id !== ignoredParentId) } : {}),
-  } });
+  await checkStatusChange({
+    storage: deps.storage,
+    id: task.id,
+    status: "in_progress",
+    context: "startT3Thread",
+    opts: {
+      requireApproval: true,
+      ...(ignoredParentId ? { dependsOn: (task.dependsOn ?? []).filter((id) => id !== ignoredParentId) } : {}),
+    },
+  });
 }
 
 async function requireLaunchHost(
@@ -103,17 +105,14 @@ async function requireLaunchHost(
 }
 
 /** Checks every gate of a launch and resolves where it runs. Nothing is changed yet. */
-export async function resolveLaunchTarget(
-  deps: T3ServiceDeps,
-  options: LaunchTaskInT3Options,
-): Promise<LaunchTarget> {
+export async function resolveLaunchTarget(deps: T3ServiceDeps, options: LaunchTaskInT3Options): Promise<LaunchTarget> {
   const now = currentTime(deps);
   const { task, project } = await requireLaunchableTask(deps, options.taskRef);
   const parent = options.parentTaskRef ? await requireUmbrellaParent(deps, task, options.parentTaskRef) : undefined;
   if (parent && options.workspaceStrategy === "root") {
     makeValidationIssue(
       "workspaceStrategy",
-      "Child tasks started from an umbrella session must run in an isolated git worktree (workspaceStrategy: \"worktree\"), never the root checkout.",
+      'Child tasks started from an umbrella session must run in an isolated git worktree (workspaceStrategy: "worktree"), never the root checkout.',
     );
   }
   await assertLaunchGates(deps, task, parent);

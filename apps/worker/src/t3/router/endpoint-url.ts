@@ -49,18 +49,10 @@ export function validateAiRouterBaseUrl(rawUrl: string): string {
     makeRouterValidationError("baseUrl", "AI router baseUrl must use https://.", rawUrl);
   }
   if (parsed.username || parsed.password) {
-    makeRouterValidationError(
-      "baseUrl",
-      "AI router baseUrl must not contain embedded credentials.",
-      rawUrl,
-    );
+    makeRouterValidationError("baseUrl", "AI router baseUrl must not contain embedded credentials.", rawUrl);
   }
   if (parsed.search || parsed.hash) {
-    makeRouterValidationError(
-      "baseUrl",
-      "AI router baseUrl must not contain query parameters or fragments.",
-      rawUrl,
-    );
+    makeRouterValidationError("baseUrl", "AI router baseUrl must not contain query parameters or fragments.", rawUrl);
   }
   if (isPrivateOrLoopbackHost(parsed.hostname)) {
     makeRouterValidationError(
@@ -98,11 +90,7 @@ export function validateAiRouterModel(rawModel: string): string {
   }
   const segments = trimmed.split("/");
   if (segments.some((seg) => seg.length === 0 || seg === "." || seg === "..")) {
-    makeRouterValidationError(
-      "model",
-      "AI router model must not contain empty or '..' path segments.",
-      rawModel,
-    );
+    makeRouterValidationError("model", "AI router model must not contain empty or '..' path segments.", rawModel);
   }
   return trimmed;
 }

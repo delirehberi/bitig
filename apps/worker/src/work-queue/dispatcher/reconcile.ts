@@ -31,7 +31,9 @@ const WAITING_FOR_INPUT_REASON = `${WAITING_ON_YOU_PREFIX} waiting for approval 
  * marked failed). A retried task keeps its failed attempt as history.
  */
 async function recoverFailedEntry(
-  deps: WorkQueueDispatchDeps, entry: WorkQueueEntry, entries: readonly WorkQueueEntry[],
+  deps: WorkQueueDispatchDeps,
+  entry: WorkQueueEntry,
+  entries: readonly WorkQueueEntry[],
 ): Promise<WorkQueueEntry> {
   if (!isRepresentativeWorkQueueEntry(entry, entries)) return entry;
   if (await queueStore(deps).findActiveEntryForTask(entry.taskId)) return entry;
@@ -39,7 +41,8 @@ async function recoverFailedEntry(
   if (!task) return entry;
   if (FINISHED_TASKS.has(task.status)) return finishedTaskEntry(deps, entry);
   const run = await deps.t3.store.getAgentRunByTaskId(entry.taskId);
-  if (ownsRun(entry, run) && isActiveAgentRunState(run.state) && run.state !== "queued") return updateEntry(deps, entry, "running");
+  if (ownsRun(entry, run) && isActiveAgentRunState(run.state) && run.state !== "queued")
+    return updateEntry(deps, entry, "running");
   return entry;
 }
 

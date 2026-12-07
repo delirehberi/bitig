@@ -17,14 +17,36 @@ function AdminUsersFilterBar(props: AdminUsersFilterBarProps) {
     <div className="flex flex-wrap items-center gap-2">
       <label className="relative flex items-center">
         <Search size={13} aria-hidden="true" className="pointer-events-none absolute left-2.5 text-ink-3" />
-        <input type="search" placeholder="Filter users…" value={props.search} onChange={(e) => { props.onSearchChange(e.target.value); }} className="rounded-md border border-rule bg-paper-2 py-1 pr-3 pl-7 text-xs text-ink" />
+        <input
+          type="search"
+          placeholder="Filter users…"
+          value={props.search}
+          onChange={(e) => {
+            props.onSearchChange(e.target.value);
+          }}
+          className="rounded-md border border-rule bg-paper-2 py-1 pr-3 pl-7 text-xs text-ink"
+        />
       </label>
-      <select aria-label="Filter by platform role" value={props.roleFilter} onChange={(e) => { props.onRoleFilterChange(e.target.value as "" | PlatformRole); }} className="rounded-md border border-rule bg-paper-2 px-2.5 py-1 text-xs text-ink">
+      <select
+        aria-label="Filter by platform role"
+        value={props.roleFilter}
+        onChange={(e) => {
+          props.onRoleFilterChange(e.target.value as "" | PlatformRole);
+        }}
+        className="rounded-md border border-rule bg-paper-2 px-2.5 py-1 text-xs text-ink"
+      >
         <option value="">All roles</option>
         <option value="admin">admin</option>
         <option value="user">user</option>
       </select>
-      <select aria-label="Filter by account status" value={props.statusFilter} onChange={(e) => { props.onStatusFilterChange(e.target.value as "" | UserStatus); }} className="rounded-md border border-rule bg-paper-2 px-2.5 py-1 text-xs text-ink">
+      <select
+        aria-label="Filter by account status"
+        value={props.statusFilter}
+        onChange={(e) => {
+          props.onStatusFilterChange(e.target.value as "" | UserStatus);
+        }}
+        className="rounded-md border border-rule bg-paper-2 px-2.5 py-1 text-xs text-ink"
+      >
         <option value="">All statuses</option>
         <option value="active">active</option>
         <option value="disabled">disabled</option>
@@ -50,21 +72,54 @@ function AdminUserRow({ user, isSelf, onUpdate, onDelete }: AdminUserRowProps) {
           <span className="text-2xs text-ink-3">{user.email}</span>
         </div>
         <div className="mt-0.5 text-2xs text-ink-3">
-          Created <time dateTime={user.createdAt} title={formatFullTimestamp(user.createdAt)}>{formatTimeAgo(user.createdAt)}</time>
-          {user.lastLoginAt && (<>{" \u00b7 Last login "}<time dateTime={user.lastLoginAt} title={formatFullTimestamp(user.lastLoginAt)}>{formatTimeAgo(user.lastLoginAt)}</time></>)}
+          Created{" "}
+          <time dateTime={user.createdAt} title={formatFullTimestamp(user.createdAt)}>
+            {formatTimeAgo(user.createdAt)}
+          </time>
+          {user.lastLoginAt && (
+            <>
+              {" \u00b7 Last login "}
+              <time dateTime={user.lastLoginAt} title={formatFullTimestamp(user.lastLoginAt)}>
+                {formatTimeAgo(user.lastLoginAt)}
+              </time>
+            </>
+          )}
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <select aria-label={`Platform role for ${user.username}`} value={user.platformRole} disabled={isSelf} onChange={(e) => { onUpdate(user.id, { platformRole: e.target.value as PlatformRole }); }} className="rounded border border-rule bg-paper px-2 py-1 text-xs text-ink disabled:opacity-50">
+        <select
+          aria-label={`Platform role for ${user.username}`}
+          value={user.platformRole}
+          disabled={isSelf}
+          onChange={(e) => {
+            onUpdate(user.id, { platformRole: e.target.value as PlatformRole });
+          }}
+          className="rounded border border-rule bg-paper px-2 py-1 text-xs text-ink disabled:opacity-50"
+        >
           <option value="user">user</option>
           <option value="admin">admin</option>
         </select>
-        <select aria-label={`Status for ${user.username}`} value={user.status} disabled={isSelf} onChange={(e) => { onUpdate(user.id, { status: e.target.value as UserStatus }); }} className="rounded border border-rule bg-paper px-2 py-1 text-xs text-ink disabled:opacity-50">
+        <select
+          aria-label={`Status for ${user.username}`}
+          value={user.status}
+          disabled={isSelf}
+          onChange={(e) => {
+            onUpdate(user.id, { status: e.target.value as UserStatus });
+          }}
+          className="rounded border border-rule bg-paper px-2 py-1 text-xs text-ink disabled:opacity-50"
+        >
           <option value="active">active</option>
           <option value="disabled">disabled</option>
         </select>
         {!isSelf && (
-          <button type="button" onClick={() => { onDelete(user.id); }} aria-label={`Delete user ${user.username}`} className="inline-flex items-center gap-1 rounded border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger-soft">
+          <button
+            type="button"
+            onClick={() => {
+              onDelete(user.id);
+            }}
+            aria-label={`Delete user ${user.username}`}
+            className="inline-flex items-center gap-1 rounded border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger-soft"
+          >
             <Trash2 size={12} aria-hidden="true" />
             Delete
           </button>
@@ -84,12 +139,21 @@ interface AdminUsersListSectionProps extends AdminUsersFilterBarProps {
 
 export function AdminUsersListSection(props: AdminUsersListSectionProps) {
   return (
-    <section aria-labelledby="admin-users-heading" className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs">
+    <section
+      aria-labelledby="admin-users-heading"
+      className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs"
+    >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="admin-users-heading" className="m-0 font-display text-base font-bold text-ink">Users ({String(props.users.length)})</h2>
+        <h2 id="admin-users-heading" className="m-0 font-display text-base font-bold text-ink">
+          Users ({String(props.users.length)})
+        </h2>
         <AdminUsersFilterBar
-          search={props.search} roleFilter={props.roleFilter} statusFilter={props.statusFilter}
-          onSearchChange={props.onSearchChange} onRoleFilterChange={props.onRoleFilterChange} onStatusFilterChange={props.onStatusFilterChange}
+          search={props.search}
+          roleFilter={props.roleFilter}
+          statusFilter={props.statusFilter}
+          onSearchChange={props.onSearchChange}
+          onRoleFilterChange={props.onRoleFilterChange}
+          onStatusFilterChange={props.onStatusFilterChange}
         />
       </div>
       {props.loading ? (
@@ -98,7 +162,15 @@ export function AdminUsersListSection(props: AdminUsersListSectionProps) {
         <p className="m-0 text-xs text-ink-3">No matching users found.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {props.users.map((u) => (<AdminUserRow key={u.id} user={u} isSelf={u.id === props.currentUserId} onUpdate={props.onUpdateUser} onDelete={props.onDeleteUser} />))}
+          {props.users.map((u) => (
+            <AdminUserRow
+              key={u.id}
+              user={u}
+              isSelf={u.id === props.currentUserId}
+              onUpdate={props.onUpdateUser}
+              onDelete={props.onDeleteUser}
+            />
+          ))}
         </ul>
       )}
     </section>

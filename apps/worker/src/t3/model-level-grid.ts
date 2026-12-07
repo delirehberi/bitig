@@ -70,7 +70,10 @@ function mergeScopes(
   );
 }
 
-function gridProviders(catalog: readonly RuntimeModel[], entries: readonly ModelLevelGridEntry[]): ModelLevelGridProvider[] {
+function gridProviders(
+  catalog: readonly RuntimeModel[],
+  entries: readonly ModelLevelGridEntry[],
+): ModelLevelGridProvider[] {
   const providers = new Map<string, ModelLevelGridProvider>();
   for (const model of catalog) {
     if (providers.has(model.providerInstanceId)) continue;
@@ -96,12 +99,18 @@ function knownFamilies(providers: readonly ModelLevelGridProvider[]): HostProvid
 }
 
 /** Loads a scope's catalog without failing the grid: an offline host still shows its saved mappings. */
-async function loadScopeCatalog(deps: Pick<ModelLevelGridDeps, "loadCatalog">, hostId: string | null): Promise<CatalogResult> {
+async function loadScopeCatalog(
+  deps: Pick<ModelLevelGridDeps, "loadCatalog">,
+  hostId: string | null,
+): Promise<CatalogResult> {
   try {
     return { catalog: await deps.loadCatalog(hostId) };
   } catch (error) {
     console.warn("loading the model catalog for the model level grid failed", error);
-    return { catalog: [], catalogError: error instanceof Error ? error.message : "The model catalog could not be loaded." };
+    return {
+      catalog: [],
+      catalogError: error instanceof Error ? error.message : "The model catalog could not be loaded.",
+    };
   }
 }
 
@@ -144,7 +153,8 @@ export function topConfirmedModels(
   entries: readonly ModelLevelGridEntry[],
   providerOrder: readonly string[],
 ): Map<string, T3ModelSelection> {
-  const order = providerOrder.length > 0 ? providerOrder : buildDefaultProviderOrder(knownFamilies(gridProviders([], entries)));
+  const order =
+    providerOrder.length > 0 ? providerOrder : buildDefaultProviderOrder(knownFamilies(gridProviders([], entries)));
   const result = new Map<string, T3ModelSelection>();
   for (const level of levels) {
     const confirmed = entries
@@ -209,7 +219,10 @@ function toScopeRows(
  * Saves one scope of the grid (BIT-296): replaces its mappings, saves the host's provider order, and
  * re-derives the scope's level models. Owners only; the route checks the role.
  */
-export async function saveModelLevelGrid(deps: ModelLevelGridDeps, input: SaveModelLevelGridInput): Promise<ModelLevelGrid> {
+export async function saveModelLevelGrid(
+  deps: ModelLevelGridDeps,
+  input: SaveModelLevelGridInput,
+): Promise<ModelLevelGrid> {
   const { hostId } = input;
   if (hostId && !(await deps.store.getConnection(hostId))) {
     throw new NotFoundError("t3_host", hostId);
@@ -219,7 +232,12 @@ export async function saveModelLevelGrid(deps: ModelLevelGridDeps, input: SaveMo
   const unknown = input.entries.find((entry) => !levelKeys.has(entry.levelKey));
   if (unknown) {
     throw new ValidationError("modelLevels", [
-      { code: "custom", path: ["entries"], message: `Run level "${unknown.levelKey}" does not exist.`, input: unknown.levelKey },
+      {
+        code: "custom",
+        path: ["entries"],
+        message: `Run level "${unknown.levelKey}" does not exist.`,
+        input: unknown.levelKey,
+      },
     ]);
   }
 

@@ -63,10 +63,7 @@ export async function listT3ModelCapabilities(
   return capabilities;
 }
 
-export async function readCachedCapabilitiesForOrg(
-  store: T3D1Store,
-  cache?: Cache,
-): Promise<T3ModelCapability[]> {
+export async function readCachedCapabilitiesForOrg(store: T3D1Store, cache?: Cache): Promise<T3ModelCapability[]> {
   if (!cache) return [];
   try {
     const connections = await store.listConnections();

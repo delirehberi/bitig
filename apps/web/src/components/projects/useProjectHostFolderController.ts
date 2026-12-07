@@ -107,10 +107,26 @@ function useHostFolderUiState(hosts: readonly T3HostConnectionStatus[] | undefin
   }
 
   return {
-    selectedHostId, setSelectedHostId, path, setPath, pathEdited, setPathEdited,
-    isBusy, setIsBusy, error, setError, notice, setNotice,
-    confirmingUnregister, setConfirmingUnregister, isReattaching, setIsReattaching,
-    force, setForce, resetPathDraft, clearFeedback,
+    selectedHostId,
+    setSelectedHostId,
+    path,
+    setPath,
+    pathEdited,
+    setPathEdited,
+    isBusy,
+    setIsBusy,
+    error,
+    setError,
+    notice,
+    setNotice,
+    confirmingUnregister,
+    setConfirmingUnregister,
+    isReattaching,
+    setIsReattaching,
+    force,
+    setForce,
+    resetPathDraft,
+    clearFeedback,
   };
 }
 
@@ -200,14 +216,31 @@ export function useProjectHostFolderController(input: HostFolderControllerInput)
   }
 
   return {
-    effectiveHostId, selectedHost, displayedPath, boundHost,
-    isBusy: ui.isBusy, error: ui.error, notice: ui.notice,
-    confirmingUnregister: ui.confirmingUnregister, isReattaching: ui.isReattaching, force: ui.force,
-    setForce: ui.setForce, setConfirmingUnregister: ui.setConfirmingUnregister,
-    setIsReattaching: ui.setIsReattaching, setError: ui.setError, setNotice: ui.setNotice,
-    selectHost: (hostId: string) => { ui.setSelectedHostId(hostId); ui.setError(null); },
-    editPath: (nextPath: string) => { ui.setPathEdited(true); ui.setPath(nextPath); },
-    register: () => performRegister({ projectId: project.id, displayedPath, selectedHost, beginRequest, ui, onMappingChange }),
+    effectiveHostId,
+    selectedHost,
+    displayedPath,
+    boundHost,
+    isBusy: ui.isBusy,
+    error: ui.error,
+    notice: ui.notice,
+    confirmingUnregister: ui.confirmingUnregister,
+    isReattaching: ui.isReattaching,
+    force: ui.force,
+    setForce: ui.setForce,
+    setConfirmingUnregister: ui.setConfirmingUnregister,
+    setIsReattaching: ui.setIsReattaching,
+    setError: ui.setError,
+    setNotice: ui.setNotice,
+    selectHost: (hostId: string) => {
+      ui.setSelectedHostId(hostId);
+      ui.setError(null);
+    },
+    editPath: (nextPath: string) => {
+      ui.setPathEdited(true);
+      ui.setPath(nextPath);
+    },
+    register: () =>
+      performRegister({ projectId: project.id, displayedPath, selectedHost, beginRequest, ui, onMappingChange }),
     unregister: () => performUnregister({ projectId: project.id, beginRequest, ui, onMappingChange }),
     startReattach,
   };

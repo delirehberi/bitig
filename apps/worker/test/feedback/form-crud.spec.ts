@@ -156,9 +156,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     expect(deleteRes.status).toBe(204);
 
     // Subsequent GET / PATCH / DELETE / rotate return 404
-    expect(
-      (await req(`/api/feedback-forms/${created.id}`, { authHeader: TEST_AUTH_HEADER })).status,
-    ).toBe(404);
+    expect((await req(`/api/feedback-forms/${created.id}`, { authHeader: TEST_AUTH_HEADER })).status).toBe(404);
     expect(
       (
         await req(`/api/feedback-forms/${created.id}`, {

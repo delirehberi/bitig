@@ -48,7 +48,9 @@ function useLoadedSecurityData() {
         setLoading(false);
       },
     );
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   return { sessions, setSessions, tokens, setTokens, loading, error, setError, loadData };
@@ -100,20 +102,35 @@ export function SecurityView() {
             Manage active browser sessions and personal access tokens for MCP and REST API clients.
           </p>
         </div>
-        <Link href={hrefFor({ name: "profile" })} className="rounded-md border border-rule bg-paper-2 px-3 py-1.5 text-xs font-semibold text-ink-2 hover:text-ink">
+        <Link
+          href={hrefFor({ name: "profile" })}
+          className="rounded-md border border-rule bg-paper-2 px-3 py-1.5 text-xs font-semibold text-ink-2 hover:text-ink"
+        >
           Back to profile
         </Link>
       </div>
       {data.error && (
-        <div role="alert" className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">{data.error}</div>
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
+        >
+          {data.error}
+        </div>
       )}
       <PersonalAccessTokensSection
-        memberships={memberships} defaultOrgId={defaultOrgId} tokens={data.tokens} loading={data.loading}
-        onTokenCreated={(credential) => { data.setTokens((prev) => [credential, ...prev]); }}
-        onRevokeToken={(id) => void actions.revokeToken(id)} onError={data.setError}
+        memberships={memberships}
+        defaultOrgId={defaultOrgId}
+        tokens={data.tokens}
+        loading={data.loading}
+        onTokenCreated={(credential) => {
+          data.setTokens((prev) => [credential, ...prev]);
+        }}
+        onRevokeToken={(id) => void actions.revokeToken(id)}
+        onError={data.setError}
       />
       <ActiveSessionsSection
-        sessions={data.sessions} loading={data.loading}
+        sessions={data.sessions}
+        loading={data.loading}
         onRevokeSession={(id) => void actions.revokeSession(id)}
         onRevokeOtherSessions={() => void actions.signOutOthers()}
       />

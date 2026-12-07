@@ -140,9 +140,7 @@ describe("task run profile (#BIT-188)", () => {
   });
 
   it("shows the level chip with its source and the reason on hover", () => {
-    render(
-      <RunLevelChip profile={{ level: "strong", source: "agent", reason: "Large refactor" }} levels={LEVELS} />,
-    );
+    render(<RunLevelChip profile={{ level: "strong", source: "agent", reason: "Large refactor" }} levels={LEVELS} />);
     const chip = screen.getByTestId("run-level-chip");
     expect(chip).toHaveTextContent("Strong");
     expect(chip).toHaveTextContent("agent");
@@ -280,7 +278,9 @@ describe("task run profile (#BIT-188)", () => {
     const user = userEvent.setup();
     vi.mocked(fetchTaskT3Run).mockResolvedValue({ run: makeRun(task.id, "failed"), pendingQuestions: [] });
     vi.mocked(fetchTaskRunProfile).mockResolvedValue(
-      profileResponse(task.id, { nextLevelUp: { key: "strong", label: "Strong", description: "Hard problems", order: 1 } }),
+      profileResponse(task.id, {
+        nextLevelUp: { key: "strong", label: "Strong", description: "Hard problems", order: 1 },
+      }),
     );
     vi.mocked(startTaskT3Run).mockResolvedValue({ run: makeRun(task.id, "working"), task });
     renderSection(task, project);

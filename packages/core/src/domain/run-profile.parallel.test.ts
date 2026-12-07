@@ -145,9 +145,8 @@ describe("pickParallelBatch", () => {
       serialPaths: SERIAL_PATHS,
     });
     expect(withSoloRunning.picked).toEqual([]);
-    expect(withSoloRunning.skipped.every((s) => s.reason === "running_solo_sibling" && s.blockingTask === "BIT-SOLO")).toBe(
-      true,
-    );
+    expect(
+      withSoloRunning.skipped.every((s) => s.reason === "running_solo_sibling" && s.blockingTask === "BIT-SOLO"),
+    ).toBe(true);
   });
 });
-

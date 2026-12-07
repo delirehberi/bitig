@@ -59,7 +59,12 @@ function blockedView(detail: Detail<"blocked">): MilestoneView {
   const more = [`Why: ${approval.reason}`, ...(approval.gate ? [`Gate: ${approval.gate}`] : [])];
   const { decision } = approval;
   if (!decision) {
-    return { icon: ShieldQuestionMark, iconClass: "text-accent-ink", line: `Approval needed · ${firstLine(approval.action)}`, more };
+    return {
+      icon: ShieldQuestionMark,
+      iconClass: "text-accent-ink",
+      line: `Approval needed · ${firstLine(approval.action)}`,
+      more,
+    };
   }
   const approved = decision.outcome === "approved";
   return {
@@ -102,9 +107,19 @@ function summaryView(detail: Detail<"run_summary">): MilestoneView {
 }
 
 const RENDERERS: Renderers = {
-  stuck: (detail) => ({ icon: TriangleAlert, iconClass: "text-amber-800 dark:text-amber-300", line: `Possibly stuck · ${detail.summary}`, more: detail.lines }),
+  stuck: (detail) => ({
+    icon: TriangleAlert,
+    iconClass: "text-amber-800 dark:text-amber-300",
+    line: `Possibly stuck · ${detail.summary}`,
+    more: detail.lines,
+  }),
   steered: (detail) => waitingView(`Steered by ${detail.actor}`, SkipForward, detail.text),
-  pause_requested: (detail) => ({ icon: Hand, iconClass: "text-ink-2", line: `Stop after current step requested by ${detail.actor}`, more: [] }),
+  pause_requested: (detail) => ({
+    icon: Hand,
+    iconClass: "text-ink-2",
+    line: `Stop after current step requested by ${detail.actor}`,
+    more: [],
+  }),
   resumed: (detail) => ({ icon: SkipForward, iconClass: "text-ink-2", line: `Resumed by ${detail.actor}`, more: [] }),
   stopped: (detail) => ({ icon: CircleX, iconClass: "text-ink-2", line: `Stopped by ${detail.actor}`, more: [] }),
   plan_set: (detail) => planView("Plan set", ListChecks, detail.steps),

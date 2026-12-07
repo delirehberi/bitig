@@ -26,4 +26,3 @@ export function registerPathsCommand(program: Command, getPaths: () => ResolvedB
       console.log(output);
     });
 }
-

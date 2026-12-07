@@ -1,8 +1,4 @@
-import type {
-  ImportHierarchyInput,
-  ImportHierarchyResponse,
-  LegacyHierarchyInventoryResponse,
-} from "@bitig/core";
+import type { ImportHierarchyInput, ImportHierarchyResponse, LegacyHierarchyInventoryResponse } from "@bitig/core";
 
 const BASE_HEADERS = {
   Accept: "application/json",
@@ -97,10 +93,7 @@ export async function importLegacyHierarchy(
     ...(signal ? { signal } : {}),
   });
   if (!response.ok) {
-    throw new HierarchyApiError(
-      response.status,
-      await parseErrorMessage(response, "Could not import hierarchy edges"),
-    );
+    throw new HierarchyApiError(response.status, await parseErrorMessage(response, "Could not import hierarchy edges"));
   }
   return (await response.json()) as ImportHierarchyResponse;
 }

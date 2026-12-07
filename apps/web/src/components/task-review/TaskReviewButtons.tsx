@@ -24,13 +24,27 @@ export function TaskReviewButtons({ task, actions, isBusy, onEdit }: TaskReviewB
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {isPending && (
-        <button type="button" disabled={isBusy} onClick={() => { actions.onApprove([task.id]); }} className={APPROVE_CLASSES}>
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => {
+            actions.onApprove([task.id]);
+          }}
+          className={APPROVE_CLASSES}
+        >
           <ShieldCheck size={ICON_SIZE} aria-hidden="true" />
           Approve
         </button>
       )}
       {isPending && onApproveAndQueue && task.code && (
-        <button type="button" disabled={isBusy} onClick={() => { onApproveAndQueue([task.id]); }} className={APPROVE_CLASSES}>
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => {
+            onApproveAndQueue([task.id]);
+          }}
+          className={APPROVE_CLASSES}
+        >
           <ListPlus size={ICON_SIZE} aria-hidden="true" />
           Approve and queue
         </button>
@@ -40,7 +54,14 @@ export function TaskReviewButtons({ task, actions, isBusy, onEdit }: TaskReviewB
         Edit
       </button>
       {isPending && (
-        <button type="button" disabled={isBusy} onClick={() => { actions.onReject(task.id); }} className={REJECT_CLASSES}>
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => {
+            actions.onReject(task.id);
+          }}
+          className={REJECT_CLASSES}
+        >
           <Trash2 size={ICON_SIZE} aria-hidden="true" />
           Reject
         </button>

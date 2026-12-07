@@ -15,9 +15,7 @@ export function useEscapeToClose(isOpen: boolean, onClose: () => void) {
   }, [isOpen, onClose]);
 }
 
-export function useTaskDetailModalState(
-  onChecklistChange: TaskDetailModalProps["onChecklistChange"],
-) {
+export function useTaskDetailModalState(onChecklistChange: TaskDetailModalProps["onChecklistChange"]) {
   // A toggled checklist shows at once and gives way to the saved task once the save settles
   // (or reverts if it fails). Only the latest toggle clears it, so quick clicks don't flicker.
   const [pendingChecklist, setPendingChecklist] = useState<{
@@ -28,13 +26,10 @@ export function useTaskDetailModalState(
   // The T3 run and model list, reported by TaskT3Section for the comment box's model picker.
   const [t3Context, setT3Context] = useState<TaskT3ModalContext | null>(null);
 
-  const handleT3ContextChange = useCallback(
-    (context: { run: AgentRun | null; capabilities: T3ModelCapability[] }) => {
-      const run = context.run;
-      setT3Context(run ? { taskId: run.taskId, run, capabilities: context.capabilities } : null);
-    },
-    [],
-  );
+  const handleT3ContextChange = useCallback((context: { run: AgentRun | null; capabilities: T3ModelCapability[] }) => {
+    const run = context.run;
+    setT3Context(run ? { taskId: run.taskId, run, capabilities: context.capabilities } : null);
+  }, []);
 
   function resolveChecklist(current: Task): ChecklistItem[] | undefined {
     return pendingChecklist?.taskId === current.id ? pendingChecklist.items : current.checklist;

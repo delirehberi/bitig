@@ -20,10 +20,7 @@ export const agentRunChildren = sqliteTable(
     finishedAt: integer("finished_at"),
   },
   (table) => [
-    uniqueIndex("agent_run_children_parent_child_unique").on(
-      table.parentTaskId,
-      table.childTaskId,
-    ),
+    uniqueIndex("agent_run_children_parent_child_unique").on(table.parentTaskId, table.childTaskId),
     index("agent_run_children_parent_task_id_idx").on(table.parentTaskId),
     index("agent_run_children_child_task_id_idx").on(table.childTaskId),
   ],

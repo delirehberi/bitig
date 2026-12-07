@@ -147,7 +147,9 @@ describe("T3 Code integration: attachments in launch prompts", () => {
     ).toBe(201);
     const taskAttsPrompt = lastLaunchPrompt();
     expect(taskAttsPrompt).toContain("## Attachments");
-    expect(taskAttsPrompt).toContain(`### \`spec.md\` (\`text/markdown\`, ${String(smallSpec.size)} bytes, id: \`${smallSpec.id}\`)`);
+    expect(taskAttsPrompt).toContain(
+      `### \`spec.md\` (\`text/markdown\`, ${String(smallSpec.size)} bytes, id: \`${smallSpec.id}\`)`,
+    );
     expect(taskAttsPrompt).toContain("Implement attachment inlining.");
     expect(taskAttsPrompt).toContain(
       `\`mockup.png\` (id: \`${binaryImg.id}\`, image/png, ${String(binaryImg.size)} bytes) — inspect with \`get_attachment({ id: "${binaryImg.id}" })\``,
@@ -257,11 +259,15 @@ describe("T3 Code integration: attachments in launch prompts", () => {
     expect(startChildRes.isError).toBeUndefined();
     const childLaunchPrompt = lastLaunchPrompt();
     expect(childLaunchPrompt).toContain("## Attachments");
-    expect(childLaunchPrompt).toContain(`### \`child-notes.txt\` (\`text/plain\`, ${String(childNote.size)} bytes, id: \`${childNote.id}\`)`);
+    expect(childLaunchPrompt).toContain(
+      `### \`child-notes.txt\` (\`text/plain\`, ${String(childNote.size)} bytes, id: \`${childNote.id}\`)`,
+    );
     expect(childLaunchPrompt).toContain("Specific child implementation detail.");
     expect(childLaunchPrompt).toContain("## Umbrella Task");
     expect(childLaunchPrompt).toContain(`## Umbrella Task Attachments (${startUmbrella.code})`);
-    expect(childLaunchPrompt).toContain(`### \`umbrella-plan.md\` (\`text/markdown\`, ${String(umbrellaPlan.size)} bytes, id: \`${umbrellaPlan.id}\`)`);
+    expect(childLaunchPrompt).toContain(
+      `### \`umbrella-plan.md\` (\`text/markdown\`, ${String(umbrellaPlan.size)} bytes, id: \`${umbrellaPlan.id}\`)`,
+    );
     expect(childLaunchPrompt).toContain("Shared architecture decisions.");
     expect(childLaunchPrompt).toContain(
       `\`diagram.pdf\` (id: \`${umbrellaPdf.id}\`, application/pdf, ${String(umbrellaPdf.size)} bytes) — inspect with \`get_attachment({ id: "${umbrellaPdf.id}" })\``,

@@ -26,10 +26,7 @@ export interface ConversationListProps {
   readonly onNew: () => void;
   /** Called when a conversation is opened, so an unsent new conversation is dropped. */
   readonly onSelect: () => void;
-  readonly onUpdateThread: (
-    row: ConversationRow,
-    patch: UpdateProjectT3ThreadInput,
-  ) => Promise<ProjectT3Thread>;
+  readonly onUpdateThread: (row: ConversationRow, patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>;
   readonly emptyMessage: string;
 }
 
@@ -92,11 +89,19 @@ function ConversationRowsList({
             showProjectChip={showProjectChip}
             onSelect={onSelect}
             onDraftChange={mutations.setEditingDraft}
-            onStartRename={() => { mutations.startRename(row.thread); }}
+            onStartRename={() => {
+              mutations.startRename(row.thread);
+            }}
             onCancelRename={mutations.cancelRename}
-            onSubmitRename={() => { void mutations.submitRename(row); }}
-            onTogglePin={() => { void mutations.togglePin(row); }}
-            onToggleArchive={() => { void mutations.toggleArchive(row); }}
+            onSubmitRename={() => {
+              void mutations.submitRename(row);
+            }}
+            onTogglePin={() => {
+              void mutations.togglePin(row);
+            }}
+            onToggleArchive={() => {
+              void mutations.toggleArchive(row);
+            }}
           />
         );
       })}
@@ -120,7 +125,9 @@ export function ConversationList(props: ConversationListProps) {
         onClick={props.onNew}
         aria-pressed={props.isNewActive}
         className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition-colors ${
-          props.isNewActive ? "border-accent bg-accent-soft text-accent-ink" : "border-rule bg-paper text-ink hover:bg-paper-3"
+          props.isNewActive
+            ? "border-accent bg-accent-soft text-accent-ink"
+            : "border-rule bg-paper text-ink hover:bg-paper-3"
         }`}
       >
         <MessageSquarePlus size={ICON_SIZE} aria-hidden="true" />
@@ -134,7 +141,10 @@ export function ConversationList(props: ConversationListProps) {
       />
 
       {mutations.actionError && (
-        <p role="alert" className="m-0 rounded-md border border-danger/30 bg-danger-soft px-2 py-1.5 text-2xs text-danger">
+        <p
+          role="alert"
+          className="m-0 rounded-md border border-danger/30 bg-danger-soft px-2 py-1.5 text-2xs text-danger"
+        >
           {mutations.actionError}
         </p>
       )}

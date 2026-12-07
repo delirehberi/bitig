@@ -31,7 +31,9 @@ export function WhereYouLeftOff({ projects, tasks }: WhereYouLeftOffProps) {
                 href={taskHref(code ?? task.id, locationHref)}
                 className="inline-flex min-w-0 items-baseline gap-2 rounded-md border border-rule bg-paper-2 px-3 py-1.5 text-sm text-ink hover:bg-paper-3 hover:text-accent-ink focus-visible:outline-focus"
               >
-                {code !== undefined && <span className="shrink-0 font-mono text-xs font-semibold text-ink-3">{code}</span>}
+                {code !== undefined && (
+                  <span className="shrink-0 font-mono text-xs font-semibold text-ink-3">{code}</span>
+                )}
                 <span className="max-w-64 truncate font-semibold">{task.title}</span>
               </Link>
             </li>

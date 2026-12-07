@@ -43,8 +43,7 @@ const listTasksInput = {
 };
 
 async function listTasks({ storage }: ToolContext, args: ToolArgs<typeof listTasksInput>, opts: OperationOptions) {
-  const projectId =
-    args.projectId === undefined ? undefined : await resolveProjectRef(storage, args.projectId, opts);
+  const projectId = args.projectId === undefined ? undefined : await resolveProjectRef(storage, args.projectId, opts);
   // Every task, since a dependency can live in another project.
   const all = withTaskCodes(await storage.getTasks(undefined, opts), await storage.getProjects(opts));
   const byId = new Map(all.map((task) => [task.id, task]));
@@ -72,8 +71,7 @@ function registerListTasks(context: ToolContext): void {
       annotations: { readOnlyHint: true },
       inputSchema: listTasksInput,
     },
-    (args, extra) =>
-      runTool(async () => formatSuccessResult(await listTasks(context, args, { signal: extra.signal }))),
+    (args, extra) => runTool(async () => formatSuccessResult(await listTasks(context, args, { signal: extra.signal }))),
   );
 }
 

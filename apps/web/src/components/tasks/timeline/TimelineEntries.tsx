@@ -32,17 +32,12 @@ export function TimelineEventRow({
   onNotificationLevelChange,
 }: TimelineEventRowProps) {
   return (
-    <div
-      data-testid="thread-event"
-      className="ml-9 flex flex-wrap items-center gap-1.5 text-2xs text-ink-3"
-    >
+    <div data-testid="thread-event" className="ml-9 flex flex-wrap items-center gap-1.5 text-2xs text-ink-3">
       <EventIcon eventType={item.eventType} />
       {item.actor && <strong className="font-semibold text-ink-2">{item.actor}</strong>}
       <span>{item.text}</span>
       {item.monoDetail && (
-        <code className="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink-2">
-          {item.monoDetail}
-        </code>
+        <code className="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink-2">{item.monoDetail}</code>
       )}
       <span>·</span>
       <time dateTime={item.timestamp} title={formatFullTimestamp(item.timestamp)}>
@@ -63,23 +58,20 @@ export function TimelineEventRow({
   );
 }
 
-function CommentRoleBadge({ isWaitingQuestion, isAgent }: {
+function CommentRoleBadge({
+  isWaitingQuestion,
+  isAgent,
+}: {
   readonly isWaitingQuestion: boolean;
   readonly isAgent: boolean;
 }) {
   if (isWaitingQuestion) {
     return (
-      <span className="rounded bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent-ink">
-        Needs you
-      </span>
+      <span className="rounded bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent-ink">Needs you</span>
     );
   }
   if (isAgent) {
-    return (
-      <span className="rounded bg-paper-2 px-1.5 py-0.5 text-2xs font-medium text-ink-3">
-        Agent
-      </span>
-    );
+    return <span className="rounded bg-paper-2 px-1.5 py-0.5 text-2xs font-medium text-ink-3">Agent</span>;
   }
   return null;
 }
@@ -146,12 +138,8 @@ export function TimelineCommentArticle({
 }: TimelineCommentArticleProps) {
   const isAgent = comment.authorType === "agent";
   const name = comment.author ?? (isAgent ? agentName : "You");
-  const avatarClass = isAgent
-    ? "bg-accent-soft text-accent-ink"
-    : "border border-rule bg-paper-2 text-ink-2";
-  const bodyWrapClass = isWaitingQuestion
-    ? "rounded-r-md border-l-2 border-accent bg-accent-soft/50 px-3 py-2"
-    : "";
+  const avatarClass = isAgent ? "bg-accent-soft text-accent-ink" : "border border-rule bg-paper-2 text-ink-2";
+  const bodyWrapClass = isWaitingQuestion ? "rounded-r-md border-l-2 border-accent bg-accent-soft/50 px-3 py-2" : "";
   const extraNeedsHuman = extraNeedsHumanText(isWaitingQuestion, task.needsHuman, comment.body);
 
   return (
@@ -173,9 +161,7 @@ export function TimelineCommentArticle({
         <div className={bodyWrapClass}>
           <Markdown content={comment.body} storage={storage} className="text-sm text-ink" />
           {extraNeedsHuman !== undefined && (
-            <p className="m-0 mt-1.5 text-xs font-semibold text-accent-ink">
-              Needs you: {extraNeedsHuman}
-            </p>
+            <p className="m-0 mt-1.5 text-xs font-semibold text-accent-ink">Needs you: {extraNeedsHuman}</p>
           )}
         </div>
       </div>
@@ -183,15 +169,15 @@ export function TimelineCommentArticle({
   );
 }
 
-export function StandaloneNeedsHumanArticle({ agentName, prompt }: {
+export function StandaloneNeedsHumanArticle({
+  agentName,
+  prompt,
+}: {
   readonly agentName: string;
   readonly prompt: string;
 }) {
   return (
-    <article
-      data-testid="highlighted-agent-question"
-      className="grid grid-cols-[28px_minmax(0,1fr)] gap-2.5"
-    >
+    <article data-testid="highlighted-agent-question" className="grid grid-cols-[28px_minmax(0,1fr)] gap-2.5">
       <div
         aria-hidden="true"
         className="grid size-7 place-items-center rounded-md bg-accent-soft text-2xs font-bold text-accent-ink"
@@ -201,9 +187,7 @@ export function StandaloneNeedsHumanArticle({ agentName, prompt }: {
       <div className="min-w-0">
         <div className="mb-1 flex flex-wrap items-baseline gap-2 text-2xs text-ink-3">
           <strong className="text-xs font-semibold text-ink">{agentName}</strong>
-          <span className="rounded bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent-ink">
-            Needs you
-          </span>
+          <span className="rounded bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent-ink">Needs you</span>
         </div>
         <div className="rounded-r-md border-l-2 border-accent bg-accent-soft/50 px-3 py-2 text-sm text-ink">
           {prompt}

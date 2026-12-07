@@ -13,15 +13,20 @@ export class D1RunControlStore {
   }
 
   async claim(runId: string, requestId: string, now: number): Promise<boolean> {
-    const rows = await this.db.update(agentRuns)
+    const rows = await this.db
+      .update(agentRuns)
       .set({ controlRequestId: requestId, controlLockedUntil: now + CONTROL_LEASE_MS })
-      .where(and(eq(agentRuns.id, runId), or(isNull(agentRuns.controlRequestId), lte(agentRuns.controlLockedUntil, now))))
+      .where(
+        and(eq(agentRuns.id, runId), or(isNull(agentRuns.controlRequestId), lte(agentRuns.controlLockedUntil, now))),
+      )
       .returning({ id: agentRuns.id });
     return rows.length === 1;
   }
 
   async release(runId: string, requestId: string): Promise<void> {
-    await this.db.update(agentRuns).set({ controlRequestId: null, controlLockedUntil: 0 })
+    await this.db
+      .update(agentRuns)
+      .set({ controlRequestId: null, controlLockedUntil: 0 })
       .where(and(eq(agentRuns.id, runId), eq(agentRuns.controlRequestId, requestId)));
   }
 

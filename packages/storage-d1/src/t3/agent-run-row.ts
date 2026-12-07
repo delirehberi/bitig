@@ -118,4 +118,3 @@ export function toAgentRun(row: AgentRunRecord): AgentRun {
     updatedAt: toTimestamp(new Date(row.updatedAt)),
   });
 }
-

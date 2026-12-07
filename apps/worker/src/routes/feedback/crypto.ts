@@ -28,13 +28,9 @@ function constantTimeStringEqual(a: string, b: string): boolean {
 
 async function hmacSha256Hex(secret: string, message: string): Promise<string> {
   const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
+    "sign",
+  ]);
   const sig = await crypto.subtle.sign("HMAC", key, encoder.encode(message));
   return bytesToHex(new Uint8Array(sig));
 }
@@ -66,10 +62,7 @@ function resolveFeedbackHmacSecret(config?: FeedbackSecretConfig): string {
  * Computes the keyed HMAC-SHA256 hex digest of a submitter IP address.
  * Raw IP addresses are never stored.
  */
-export async function computeFeedbackIpHash(
-  ip: string,
-  config?: FeedbackSecretConfig,
-): Promise<string> {
+export async function computeFeedbackIpHash(ip: string, config?: FeedbackSecretConfig): Promise<string> {
   const secret = resolveFeedbackHmacSecret(config);
   return hmacSha256Hex(secret, `feedback-ip:${ip.trim().toLowerCase()}`);
 }

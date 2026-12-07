@@ -33,7 +33,9 @@ export async function sendProjectT3Message(
     const selection = options.modelSelection;
     const switched = await switchT3ThreadModel(mcpClient, existing.threadId, existing, selection);
     if (switched) {
-      thread = (await deps.store.updateProjectThreadModel(projectId, threadId, { selection, now, hostId: targetHostId })) ?? existing;
+      thread =
+        (await deps.store.updateProjectThreadModel(projectId, threadId, { selection, now, hostId: targetHostId })) ??
+        existing;
       switchedTo = switched.to;
     }
   }

@@ -4,8 +4,11 @@ import { CreateMcpTokenSchema, MCP_TOKEN_LABEL_MAX_LENGTH } from "./mcp-tokens";
 describe("MCP credential input", () => {
   it("normalizes labels and supports both transports", () => {
     for (const transport of ["bearer", "query"]) {
-      expect(CreateMcpTokenSchema.parse({ label: " Client ", transport, expiresAt: null }))
-        .toEqual({ label: "Client", transport, expiresAt: null });
+      expect(CreateMcpTokenSchema.parse({ label: " Client ", transport, expiresAt: null })).toEqual({
+        label: "Client",
+        transport,
+        expiresAt: null,
+      });
     }
   });
 

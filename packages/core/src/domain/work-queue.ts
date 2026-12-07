@@ -71,7 +71,12 @@ const WorkQueueEntryStateSchema = z.enum(WORK_QUEUE_ENTRY_STATES);
  * Entries in these states occupy their task: a task may have at most one of
  * them. The D1 partial unique index mirrors this list, so keep both in sync.
  */
-export const ACTIVE_WORK_QUEUE_ENTRY_STATES = ["waiting", "ready", "running", "merged"] as const satisfies readonly WorkQueueEntryState[];
+export const ACTIVE_WORK_QUEUE_ENTRY_STATES = [
+  "waiting",
+  "ready",
+  "running",
+  "merged",
+] as const satisfies readonly WorkQueueEntryState[];
 
 export function isActiveWorkQueueEntryState(state: WorkQueueEntryState): boolean {
   return (ACTIVE_WORK_QUEUE_ENTRY_STATES as readonly WorkQueueEntryState[]).includes(state);

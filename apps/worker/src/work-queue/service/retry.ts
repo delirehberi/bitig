@@ -55,7 +55,11 @@ async function assertLevelExists(
 
 function assertSameParent(entry: WorkQueueEntry, task: Task): void {
   if (entry.umbrellaTaskId === null || task.parentId === undefined || task.parentId === entry.umbrellaTaskId) return;
-  throw customIssue("workQueueEntry", "taskId", "The task was moved under another parent and cannot rejoin this queue.");
+  throw customIssue(
+    "workQueueEntry",
+    "taskId",
+    "The task was moved under another parent and cannot rejoin this queue.",
+  );
 }
 
 /** Runs `work` with the task back under its queue umbrella, detaching it again if the work fails. */

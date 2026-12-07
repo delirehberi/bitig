@@ -161,7 +161,9 @@ describe("T3 Code integration: fresh sessions and Cloudflare Access headers", ()
     expect(freshPrompt).toContain("## Latest Checkpoint (from prior session)");
     expect(freshPrompt).toContain("Completed schema and storage changes.");
     expect(freshPrompt).toContain("packages/core/src/domain/t3.ts");
-    expect(freshPrompt).toContain("- **Prior Git State:** branch `feat/bit-165` · commit `1234567` · 2 files changed (+48 / -4)");
+    expect(freshPrompt).toContain(
+      "- **Prior Git State:** branch `feat/bit-165` · commit `1234567` · 2 files changed (+48 / -4)",
+    );
     expect(freshPrompt).toContain("## Follow-Up Instruction (Fresh T3 Session)");
     expect(freshPrompt).toContain("Follow this instruction from **emre**:\n\nNow add the UI checkbox and run tests.");
     expect(freshPrompt).toContain(`runId "${freshBody.run.id}"`);

@@ -2,9 +2,7 @@ import { useEffect, useState } from "react";
 import { BuildInfoError, fetchBuildInfo, type BuildInfo } from "../services/build-info";
 
 export type BuildInfoState =
-  | { kind: "loading" }
-  | { kind: "ready"; info: BuildInfo }
-  | { kind: "unavailable"; reason: string };
+  { kind: "loading" } | { kind: "ready"; info: BuildInfo } | { kind: "unavailable"; reason: string };
 
 const UNKNOWN_FAILURE = "build check failed";
 

@@ -112,9 +112,7 @@ describe("TaskDetailPage side rail and mobile details strip", () => {
       </FeatureFlagsProvider>,
     );
 
-    expect(screen.getByRole("combobox", { name: "Task run notifications" })).toHaveValue(
-      "milestones",
-    );
+    expect(screen.getByRole("combobox", { name: "Task run notifications" })).toHaveValue("milestones");
     expect(screen.getByRole("combobox", { name: "Run notifications" })).toHaveValue("milestones");
 
     await user.selectOptions(screen.getByRole("combobox", { name: "Run notifications" }), "silent");

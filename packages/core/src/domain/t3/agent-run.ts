@@ -85,14 +85,7 @@ export const AgentRunSchema = z.strictObject({
   modelOptions: T3ModelSelectionOptionsSchema.exactOptional(),
   /** Where the run's model selection came from (#BIT-186). */
   modelSource: z
-    .enum([
-      "explicit",
-      "explicit_level",
-      "profile_override",
-      "profile_level",
-      "project_default_level",
-      "default",
-    ])
+    .enum(["explicit", "explicit_level", "profile_override", "profile_level", "project_default_level", "default"])
     .exactOptional(),
   /** The run level key that resolved the model selection, when resolved through a level (#BIT-186). */
   levelKey: z.string().trim().min(1).max(64).exactOptional(),

@@ -65,10 +65,7 @@ export class RunLevelStore {
     );
   }
 
-  async getRunLevel(
-    key: string,
-    options?: ListRunLevelsOptions,
-  ): Promise<RunLevel | undefined> {
+  async getRunLevel(key: string, options?: ListRunLevelsOptions): Promise<RunLevel | undefined> {
     const normalizedKey = parseOrThrow(RunLevelKeySchema, key, "getRunLevel key");
     const levels = await this.listRunLevels(options);
     return levels.find((level) => level.key === normalizedKey);
@@ -98,17 +95,11 @@ export class RunLevelStore {
     const existingRows = await this.levels.ensureSeeded(now);
     const key = parseOrThrow(RunLevelKeySchema, input.key, "upsertRunLevel key");
     const label = parseOrThrow(RunLevelLabelSchema, input.label, "upsertRunLevel label");
-    const description = parseOrThrow(
-      RunLevelDescriptionSchema,
-      input.description,
-      "upsertRunLevel description",
-    );
+    const description = parseOrThrow(RunLevelDescriptionSchema, input.description, "upsertRunLevel description");
     const existing = existingRows.find((r) => r.key === key);
     const maxOrder = existingRows.reduce((max, r) => Math.max(max, r.sortOrder), -1);
     const sortOrder =
-      input.order !== undefined
-        ? Math.max(0, Math.floor(input.order))
-        : (existing?.sortOrder ?? maxOrder + 1);
+      input.order !== undefined ? Math.max(0, Math.floor(input.order)) : (existing?.sortOrder ?? maxOrder + 1);
 
     await this.writeLevelRow({ key, label, description, sortOrder }, existing !== undefined, now);
     await this.models.saveDefaultModel(key, input.selection, now);

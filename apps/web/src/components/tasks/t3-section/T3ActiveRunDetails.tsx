@@ -5,11 +5,7 @@ import type { AgentRun, T3ContinueModelOption, T3PendingQuestion } from "@bitig/
 import { Link } from "../../../routing/Link";
 import { taskHref } from "../../../routing/router";
 import { formatRunElapsed } from "../t3-run-usage";
-import {
-  formatContinueOptionLabel,
-  selectionKey,
-  type WaitingChildDetails,
-} from "./t3-section-helpers";
+import { formatContinueOptionLabel, selectionKey, type WaitingChildDetails } from "./t3-section-helpers";
 
 /**
  * Elapsed time for a finished run (#BIT-163). Shows "not reported" when T3 gave no timing, and nothing
@@ -50,7 +46,10 @@ export function T3GitMetadataRow({ run }: { readonly run: AgentRun }) {
         </span>
       )}
       {run.headSha && (
-        <code title={run.headSha} className="inline-flex items-center gap-1 rounded bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2">
+        <code
+          title={run.headSha}
+          className="inline-flex items-center gap-1 rounded bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2"
+        >
           {run.headSha.slice(0, T3_SHORT_SHA_LENGTH)}
         </code>
       )}
@@ -70,7 +69,8 @@ export function T3GitMetadataRow({ run }: { readonly run: AgentRun }) {
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent-ink hover:underline break-all"
         >
-          {url}<ExternalLink size={11} aria-hidden="true" />
+          {url}
+          <ExternalLink size={11} aria-hidden="true" />
         </a>
       ))}
     </div>
@@ -109,7 +109,10 @@ export function WaitingSubagentBanner({
     >
       <span className="flex flex-wrap items-baseline gap-1.5">
         <span>Waiting for subagent task</span>
-        <Link href={taskHref(targetRef, locationHref)} className="inline-flex items-baseline gap-1 font-semibold underline">
+        <Link
+          href={taskHref(targetRef, locationHref)}
+          className="inline-flex items-baseline gap-1 font-semibold underline"
+        >
           <span className="font-mono">{displayCode}</span>
           {matchedChild?.title && <span>{matchedChild.title}</span>}
         </Link>
@@ -139,14 +142,17 @@ function PendingQuestionField({
         <select
           id={inputId}
           value={value}
-          onChange={(e) => { onChange(e.target.value); }}
+          onChange={(e) => {
+            onChange(e.target.value);
+          }}
           required
           className="rounded-md border border-rule bg-paper px-2.5 py-1.5 text-xs text-ink"
         >
           <option value="">Select an answer…</option>
           {question.options?.map((opt) => (
             <option key={opt.label} value={opt.label}>
-              {opt.label}{opt.description ? ` — ${opt.description}` : ""}
+              {opt.label}
+              {opt.description ? ` — ${opt.description}` : ""}
             </option>
           ))}
         </select>
@@ -156,7 +162,9 @@ function PendingQuestionField({
           type="text"
           required
           value={value}
-          onChange={(e) => { onChange(e.target.value); }}
+          onChange={(e) => {
+            onChange(e.target.value);
+          }}
           placeholder="Type your response…"
           className="rounded-md border border-rule bg-paper px-2.5 py-1.5 text-xs text-ink"
         />
@@ -186,7 +194,9 @@ export function PendingQuestionsForm({
           key={q.id}
           question={q}
           value={answers[q.id] ?? ""}
-          onChange={(val) => { onAnswerChange(q.id, val); }}
+          onChange={(val) => {
+            onAnswerChange(q.id, val);
+          }}
         />
       ))}
       <div className="flex justify-end">
@@ -218,12 +228,16 @@ export function ContinueOnControls({
 }) {
   return (
     <div data-testid="t3-continue-on-controls" className="flex flex-wrap items-center gap-1.5">
-      <label htmlFor="t3-continue-model" className="sr-only">Continue on model</label>
+      <label htmlFor="t3-continue-model" className="sr-only">
+        Continue on model
+      </label>
       <select
         id="t3-continue-model"
         aria-label="Continue on model"
         value={selectionKey(selectedOption)}
-        onChange={(e) => { onSelectKey(e.target.value); }}
+        onChange={(e) => {
+          onSelectKey(e.target.value);
+        }}
         disabled={isBusy}
         className="rounded-md border border-rule bg-paper px-2 py-1 text-2xs text-ink"
       >
@@ -238,7 +252,9 @@ export function ContinueOnControls({
       </select>
       <button
         type="button"
-        onClick={() => { onContinue(selectedOption); }}
+        onClick={() => {
+          onContinue(selectedOption);
+        }}
         disabled={isBusy}
         className="inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2.5 py-1 text-2xs font-semibold text-ink hover:bg-paper-3 disabled:opacity-50"
       >

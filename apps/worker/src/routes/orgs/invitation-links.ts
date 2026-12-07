@@ -48,10 +48,7 @@ invitationsAcceptRouter.post(
     const invStore = new D1InvitationStore(c.env.DB);
     const inv = await invStore.getByTokenHash(tokenHash);
     if (!inv) {
-      return c.json(
-        { error: "invalid_invitation", message: "Invitation is invalid, expired, or already used" },
-        400,
-      );
+      return c.json({ error: "invalid_invitation", message: "Invitation is invalid, expired, or already used" }, 400);
     }
 
     if (inv.email.toLowerCase() !== user.email.toLowerCase()) {

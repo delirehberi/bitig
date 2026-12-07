@@ -164,7 +164,9 @@ describe("POST /api/me/nostr/sync", () => {
     const cookie = await nostrCookie(new Uint8Array(32).fill(0x33));
     const appReq = appFor({ fetchProfile: () => Promise.resolve(null) });
     for (let attempt = 0; attempt < NOSTR_SYNC_RATE_MAX; attempt += 1) {
-      expect((await appReq("/api/me/nostr/sync", { method: "POST", headers: SCRIPT_HEADERS, cookie })).status).toBe(200);
+      expect((await appReq("/api/me/nostr/sync", { method: "POST", headers: SCRIPT_HEADERS, cookie })).status).toBe(
+        200,
+      );
     }
     const blocked = await appReq("/api/me/nostr/sync", { method: "POST", headers: SCRIPT_HEADERS, cookie });
     expect(blocked.status).toBe(429);

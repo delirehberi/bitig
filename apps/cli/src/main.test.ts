@@ -191,7 +191,17 @@ describe("CLI main commands", () => {
     // 8. Link outside resources to the project
     for (const args of [
       ["projects", "link", "add", projectId, "https://github.com/acme/work", "-t", "repository"],
-      ["projects", "link", "add", projectId, "https://acme.atlassian.net/browse/WRK", "-t", "issue_tracker", "-l", "Jira"],
+      [
+        "projects",
+        "link",
+        "add",
+        projectId,
+        "https://acme.atlassian.net/browse/WRK",
+        "-t",
+        "issue_tracker",
+        "-l",
+        "Jira",
+      ],
       ["projects", "link", "add", projectId, "https://figma.com/design/x", "-t", "design"],
       ["projects", "link", "edit", projectId, "1", "-l", "Code"],
       ["projects", "link", "remove", projectId, "3"],

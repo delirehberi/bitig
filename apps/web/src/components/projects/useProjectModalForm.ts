@@ -44,10 +44,7 @@ function resolveApiHostId(selectedHost: T3HostConnectionStatus | undefined): str
   return selectedHost && selectedHost.id !== "default" ? selectedHost.id : undefined;
 }
 
-function useFolderCheckState(
-  displayedFolderPath: string,
-  selectedHost: T3HostConnectionStatus | undefined,
-) {
+function useFolderCheckState(displayedFolderPath: string, selectedHost: T3HostConnectionStatus | undefined) {
   const [isCheckingFolder, setIsCheckingFolder] = useState(false);
   const [folderCheck, setFolderCheck] = useState<HostFolderCheckResult | null>(null);
   const [folderCheckError, setFolderCheckError] = useState<string | null>(null);
@@ -71,9 +68,7 @@ function useFolderCheckState(
     try {
       setFolderCheck(await checkT3HostFolder(folder, undefined, resolveApiHostId(selectedHost)));
     } catch (err: unknown) {
-      setFolderCheckError(
-        err instanceof T3ApiError ? err.message : "Could not check the folder on the T3 host.",
-      );
+      setFolderCheckError(err instanceof T3ApiError ? err.message : "Could not check the folder on the T3 host.");
     } finally {
       setIsCheckingFolder(false);
     }
@@ -148,9 +143,7 @@ export function useProjectDraftFields(project: Project | null | undefined) {
   const [name, setName] = useState(initial.name);
   const [description, setDescription] = useState(initial.description);
   const [kind, setKind] = useState<ProjectKind>(initial.kind);
-  const [runNotificationLevel, setRunNotificationLevel] = useState<RunNotificationLevel>(
-    initial.level,
-  );
+  const [runNotificationLevel, setRunNotificationLevel] = useState<RunNotificationLevel>(initial.level);
   // Empty means "derive from the name" for a new project and "keep" for one without a key yet.
   const [key, setKey] = useState(initial.key);
   const [resources, setResources] = useState<ResourceDraft[]>(initial.resources);
@@ -204,15 +197,8 @@ type PreparedSubmission =
       readonly extras: ProjectModalSubmitExtras | undefined;
     };
 
-function buildCreateProjectInput(
-  args: BuildSubmissionArgs,
-  parsedResources: ProjectResource[],
-): CreateProjectInput {
-  const includeLevel = shouldIncludeNotificationLevel(
-    args.isEditing,
-    args.project,
-    args.runNotificationLevel,
-  );
+function buildCreateProjectInput(args: BuildSubmissionArgs, parsedResources: ProjectResource[]): CreateProjectInput {
+  const includeLevel = shouldIncludeNotificationLevel(args.isEditing, args.project, args.runNotificationLevel);
   const trimmedKey = args.key.trim();
   const includeKey = trimmedKey !== "" && trimmedKey.toUpperCase() !== args.project?.key;
   const includeResources = parsedResources.length > 0 || args.isEditing;
@@ -242,16 +228,12 @@ function prepareSubmission(args: BuildSubmissionArgs): PreparedSubmission {
     }
   }
   const hostId = resolveApiHostId(args.selectedHost);
-  const extras =
-    folder !== "" ? { hostFolderPath: folder, ...(hostId ? { hostId } : {}) } : undefined;
+  const extras = folder !== "" ? { hostFolderPath: folder, ...(hostId ? { hostId } : {}) } : undefined;
   return { ok: true, input: buildCreateProjectInput(args, links.resources), extras };
 }
 
 interface SubmitHandlerOptions extends BuildSubmissionArgs {
-  readonly onSubmit: (
-    input: CreateProjectInput,
-    extras?: ProjectModalSubmitExtras,
-  ) => Promise<void>;
+  readonly onSubmit: (input: CreateProjectInput, extras?: ProjectModalSubmitExtras) => Promise<void>;
   readonly onClose: () => void;
 }
 
@@ -269,9 +251,7 @@ export function useProjectModalSubmit(options: SubmitHandlerOptions) {
     setIsSubmitting(true);
     setError(null);
     try {
-      await (prepared.extras
-        ? options.onSubmit(prepared.input, prepared.extras)
-        : options.onSubmit(prepared.input));
+      await (prepared.extras ? options.onSubmit(prepared.input, prepared.extras) : options.onSubmit(prepared.input));
       options.onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save project");

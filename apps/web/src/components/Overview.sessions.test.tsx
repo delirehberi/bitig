@@ -14,7 +14,9 @@ describe("Overview sessions and conversations", () => {
   it("loads T3 sessions itself and updates live from realtime events", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ runs: [run(WORKING, "working")], activeSessions: [] }))),
+      vi.fn<typeof fetch>(() =>
+        Promise.resolve(Response.json({ runs: [run(WORKING, "working")], activeSessions: [] })),
+      ),
     );
     render(<Overview mode="cloudflare" projects={[PROJECT_ALPHA]} tasks={[WORKING]} now={NOW} />);
 
@@ -140,9 +142,10 @@ describe("Overview sessions and conversations", () => {
     expect(items[2]).toHaveTextContent("Third recent conversation");
     expect(within(recentList).queryByText("Oldest fourth conversation")).not.toBeInTheDocument();
     expect(within(recentList).queryByText("Archived brainstorm")).not.toBeInTheDocument();
-    expect(
-      within(recentList).getByRole("link", { name: /Newest roadmap discussion/ }),
-    ).toHaveAttribute("href", `/projects/ALP/conversations/${threads[1]?.id ?? ""}`);
+    expect(within(recentList).getByRole("link", { name: /Newest roadmap discussion/ })).toHaveAttribute(
+      "href",
+      `/projects/ALP/conversations/${threads[1]?.id ?? ""}`,
+    );
     expect(within(convSection).getByRole("link", { name: "All conversations" })).toHaveAttribute(
       "href",
       "/conversations",

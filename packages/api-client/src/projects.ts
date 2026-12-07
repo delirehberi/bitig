@@ -37,7 +37,11 @@ export async function createProject(
   throwIfAborted(opts?.signal);
   const validated = parseOrThrow(CreateProjectInputSchema, input, "createProject");
   const res = await client.request("/api/projects", jsonBody("POST", validated), opts);
-  await assertResponse(res, { failure: "Failed to create project", invalid: "createProject", status: CREATED_STATUSES });
+  await assertResponse(res, {
+    failure: "Failed to create project",
+    invalid: "createProject",
+    status: CREATED_STATUSES,
+  });
   return parseJsonResponse<Project>(res);
 }
 

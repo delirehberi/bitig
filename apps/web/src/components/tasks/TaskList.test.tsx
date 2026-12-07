@@ -98,9 +98,18 @@ describe("TaskList sorting and project column visibility", () => {
     const original = TASKS[0];
     if (!original) throw new Error("Missing task fixture");
     const task: Task = { ...original, status };
-    render(<TaskList tasks={[task]} projects={[PROJECT_ALPHA, PROJECT_ZETA]}
-      onView={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onComplete={vi.fn()}
-      onStatusChange={vi.fn()} onMoveToBacklog={onMoveToBacklog} />);
+    render(
+      <TaskList
+        tasks={[task]}
+        projects={[PROJECT_ALPHA, PROJECT_ZETA]}
+        onView={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onComplete={vi.fn()}
+        onStatusChange={vi.fn()}
+        onMoveToBacklog={onMoveToBacklog}
+      />,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Move to Backlog" }));
     expect(onMoveToBacklog).toHaveBeenCalledWith(task);
   });
@@ -108,9 +117,18 @@ describe("TaskList sorting and project column visibility", () => {
   it("hides the Backlog action for tasks already awaiting approval", () => {
     const original = TASKS[0];
     if (!original) throw new Error("Missing task fixture");
-    render(<TaskList tasks={[{ ...original, status: "todo", pendingApproval: true }]} projects={[PROJECT_ALPHA, PROJECT_ZETA]}
-      onView={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onComplete={vi.fn()}
-      onStatusChange={vi.fn()} onMoveToBacklog={vi.fn()} />);
+    render(
+      <TaskList
+        tasks={[{ ...original, status: "todo", pendingApproval: true }]}
+        projects={[PROJECT_ALPHA, PROJECT_ZETA]}
+        onView={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onComplete={vi.fn()}
+        onStatusChange={vi.fn()}
+        onMoveToBacklog={vi.fn()}
+      />,
+    );
     expect(screen.queryByRole("button", { name: "Move to Backlog" })).not.toBeInTheDocument();
   });
 
@@ -278,4 +296,3 @@ describe("TaskList sorting and project column visibility", () => {
     expect(screen.queryByText("Hidden archived task")).not.toBeInTheDocument();
   });
 });
-

@@ -25,16 +25,40 @@ export function prefixTitle(title: string | undefined, prefix: string | undefine
 }
 
 export function metadataLines(entries: readonly (readonly [string, string | undefined])[]): string[] {
-  return entries.flatMap(([label, value]) => value === undefined ? [] : [`- **${label}:** ${value}`]);
+  return entries.flatMap(([label, value]) => (value === undefined ? [] : [`- **${label}:** ${value}`]));
 }
 
 const PRIORITY_ALIASES: Readonly<Record<string, TaskPriority>> = {
-  fatal: "urgent", blocker: "urgent", critical: "urgent", highest: "urgent",
-  sev0: "urgent", sev1: "urgent", p0: "urgent", p1: "urgent",
-  error: "high", high: "high", major: "high", sev2: "high", p2: "high",
-  warning: "medium", warn: "medium", medium: "medium", normal: "medium", moderate: "medium", sev3: "medium", p3: "medium",
-  info: "low", low: "low", minor: "low", sev4: "low", p4: "low",
-  debug: "trivial", trivial: "trivial", lowest: "trivial", cosmetic: "trivial", p5: "trivial",
+  fatal: "urgent",
+  blocker: "urgent",
+  critical: "urgent",
+  highest: "urgent",
+  sev0: "urgent",
+  sev1: "urgent",
+  p0: "urgent",
+  p1: "urgent",
+  error: "high",
+  high: "high",
+  major: "high",
+  sev2: "high",
+  p2: "high",
+  warning: "medium",
+  warn: "medium",
+  medium: "medium",
+  normal: "medium",
+  moderate: "medium",
+  sev3: "medium",
+  p3: "medium",
+  info: "low",
+  low: "low",
+  minor: "low",
+  sev4: "low",
+  p4: "low",
+  debug: "trivial",
+  trivial: "trivial",
+  lowest: "trivial",
+  cosmetic: "trivial",
+  p5: "trivial",
 };
 
 /**

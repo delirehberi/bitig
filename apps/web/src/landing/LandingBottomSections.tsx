@@ -24,11 +24,7 @@ function ManagedHostingCard() {
         Sign in, copy your MCP endpoint, and your agents are connected. Hosted on Cloudflare's edge.
       </p>
       <CheckList
-        items={[
-          "Remote MCP over HTTP with a bearer token",
-          "Web dashboard included",
-          "Nothing to install or maintain",
-        ]}
+        items={["Remote MCP over HTTP with a bearer token", "Web dashboard included", "Nothing to install or maintain"]}
       />
       <ButtonLink href={APP_HREF} variant="primary" className="mt-auto">
         Start free

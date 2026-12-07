@@ -79,7 +79,8 @@ function KindAndRootFields({ form }: { readonly form: ConnectHostFormState }) {
           className="w-full rounded-md border border-rule bg-paper px-3 py-2 font-mono text-sm text-ink focus-visible:outline-focus"
         />
         <span className="text-2xs text-ink-3">
-          Default parent folder suggested when creating host-bound projects (<code className="font-mono">&lt;projects root&gt;/&lt;project-slug&gt;</code>).
+          Default parent folder suggested when creating host-bound projects (
+          <code className="font-mono">&lt;projects root&gt;/&lt;project-slug&gt;</code>).
         </span>
       </div>
     </>

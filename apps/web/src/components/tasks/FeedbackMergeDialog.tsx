@@ -82,7 +82,9 @@ function FeedbackMergeCandidatesList({ candidates, projects, busy, onPick }: Can
           <button
             type="button"
             disabled={busy}
-            onClick={() => { onPick(task); }}
+            onClick={() => {
+              onPick(task);
+            }}
             className="flex w-full items-center gap-2 rounded-md border border-rule bg-paper px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-paper-2 disabled:opacity-60 focus-visible:outline-focus"
           >
             <span className="shrink-0 font-mono text-2xs text-ink-3">{taskRef(task, projects)}</span>
@@ -124,25 +126,44 @@ export function FeedbackMergeDialog({ source, tasks, projects, onClose, onConfir
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="feedback-merge-title" className="fixed inset-0 z-modal flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs">
-      <div ref={panelRef} tabIndex={-1} className="relative flex max-h-[80vh] w-full max-w-md flex-col gap-4 rounded-lg border border-rule bg-paper p-6 shadow-lg outline-none">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="feedback-merge-title"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs"
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative flex max-h-[80vh] w-full max-w-md flex-col gap-4 rounded-lg border border-rule bg-paper p-6 shadow-lg outline-none"
+      >
         <FeedbackMergeHeader source={source} projects={projects} onClose={onClose} />
         <label className="flex flex-col gap-1 text-xs font-semibold text-ink-2">
           <span>Search tasks</span>
           <input
             type="search"
             value={query}
-            onChange={(e) => { setQuery(e.target.value); }}
+            onChange={(e) => {
+              setQuery(e.target.value);
+            }}
             placeholder="Filter by title"
             className="rounded-md border border-rule bg-paper-2 px-3 py-2 text-sm text-ink focus-visible:outline-focus"
           />
         </label>
         {error && (
-          <div role="alert" className="rounded-md border border-danger/30 bg-danger-soft p-3 text-xs font-medium text-danger">
+          <div
+            role="alert"
+            className="rounded-md border border-danger/30 bg-danger-soft p-3 text-xs font-medium text-danger"
+          >
             {error}
           </div>
         )}
-        <FeedbackMergeCandidatesList candidates={candidates} projects={projects} busy={busyId !== null} onPick={(task) => void handlePick(task)} />
+        <FeedbackMergeCandidatesList
+          candidates={candidates}
+          projects={projects}
+          busy={busyId !== null}
+          onPick={(task) => void handlePick(task)}
+        />
       </div>
     </div>
   );

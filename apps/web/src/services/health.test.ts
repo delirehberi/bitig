@@ -10,9 +10,9 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 describe("fetchHealth", () => {
   it("returns the payload when the worker is healthy and defaults omitted hierarchyMode to explicit", async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ status: "ok", version: "1.2.3", storageMode: "cloudflare" }),
-    );
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ status: "ok", version: "1.2.3", storageMode: "cloudflare" }));
 
     await expect(fetchHealth(new AbortController().signal, fetchImpl)).resolves.toEqual({
       status: "ok",
@@ -24,9 +24,11 @@ describe("fetchHealth", () => {
   });
 
   it("preserves explicit or legacy hierarchyMode reported by the worker", async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ status: "ok", version: "1.2.3", storageMode: "cloudflare", hierarchyMode: "legacy" }),
-    );
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        jsonResponse({ status: "ok", version: "1.2.3", storageMode: "cloudflare", hierarchyMode: "legacy" }),
+      );
 
     await expect(fetchHealth(new AbortController().signal, fetchImpl)).resolves.toEqual({
       status: "ok",
@@ -37,13 +39,13 @@ describe("fetchHealth", () => {
   });
 
   it("rejects an unknown hierarchy mode", async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ status: "ok", version: "1.2.3", storageMode: "cloudflare", hierarchyMode: "inferred" }),
-    );
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        jsonResponse({ status: "ok", version: "1.2.3", storageMode: "cloudflare", hierarchyMode: "inferred" }),
+      );
 
-    await expect(fetchHealth(new AbortController().signal, fetchImpl)).rejects.toBeInstanceOf(
-      HealthCheckError,
-    );
+    await expect(fetchHealth(new AbortController().signal, fetchImpl)).rejects.toBeInstanceOf(HealthCheckError);
   });
 
   it("rejects a non-2xx response", async () => {
@@ -57,29 +59,21 @@ describe("fetchHealth", () => {
   it("rejects a body with the wrong shape", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ status: "ok" }));
 
-    await expect(fetchHealth(new AbortController().signal, fetchImpl)).rejects.toBeInstanceOf(
-      HealthCheckError,
-    );
+    await expect(fetchHealth(new AbortController().signal, fetchImpl)).rejects.toBeInstanceOf(HealthCheckError);
   });
 
   it("rejects a body without a storage mode", async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ status: "ok", version: "1.2.3" }),
-    );
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ status: "ok", version: "1.2.3" }));
 
-    await expect(fetchHealth(new AbortController().signal, fetchImpl)).rejects.toBeInstanceOf(
-      HealthCheckError,
-    );
+    await expect(fetchHealth(new AbortController().signal, fetchImpl)).rejects.toBeInstanceOf(HealthCheckError);
   });
 
   it("rejects an unknown storage mode", async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({ status: "ok", version: "1.2.3", storageMode: "bogus" }),
-    );
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ status: "ok", version: "1.2.3", storageMode: "bogus" }));
 
-    await expect(fetchHealth(new AbortController().signal, fetchImpl)).rejects.toBeInstanceOf(
-      HealthCheckError,
-    );
+    await expect(fetchHealth(new AbortController().signal, fetchImpl)).rejects.toBeInstanceOf(HealthCheckError);
   });
 
   it("rejects a body that is not JSON", async () => {
@@ -93,9 +87,7 @@ describe("fetchHealth", () => {
   it("wraps network failures", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("Failed to fetch"));
 
-    await expect(fetchHealth(new AbortController().signal, fetchImpl)).rejects.toThrow(
-      "worker did not respond",
-    );
+    await expect(fetchHealth(new AbortController().signal, fetchImpl)).rejects.toThrow("worker did not respond");
   });
 
   it("propagates the caller's abort unchanged", async () => {
@@ -109,4 +101,3 @@ describe("fetchHealth", () => {
     await expect(fetchHealth(controller.signal, fetchImpl)).rejects.toBe(abortError);
   });
 });
-

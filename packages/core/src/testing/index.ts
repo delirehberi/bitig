@@ -33,12 +33,7 @@ import { registerTasksWorkflowContract } from "./contract/tasks-workflow";
 import { registerTicketCodesContract } from "./contract/ticket-codes";
 import { registerWebhooksContract } from "./contract/webhooks";
 
-export {
-  TEST_EPOCH,
-  createSequentialIdGenerator,
-  createTestClock,
-  createTestRuntime,
-} from "./fixtures";
+export { TEST_EPOCH, createSequentialIdGenerator, createTestClock, createTestRuntime } from "./fixtures";
 export type { TestClock, TestRuntime } from "./fixtures";
 export type { StorageHarness } from "./contract/context";
 

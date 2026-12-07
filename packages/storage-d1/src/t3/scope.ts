@@ -12,9 +12,7 @@ export async function ignoreMissingTable<T>(promise: Promise<T>, fallback: T): P
     return await promise;
   } catch (err) {
     const message =
-      err instanceof Error
-        ? `${err.message} ${err.cause instanceof Error ? err.cause.message : ""}`
-        : String(err);
+      err instanceof Error ? `${err.message} ${err.cause instanceof Error ? err.cause.message : ""}` : String(err);
     if (message.includes("no such table")) {
       return fallback;
     }
@@ -36,15 +34,17 @@ export class T3StoreScope {
 
   async canAccessProject(projectId: string): Promise<boolean> {
     if (!this.explicitOrgScope) return true;
-    const row = await this.db.select({ id: projects.id }).from(projects)
-      .where(and(eq(projects.id, projectId), eq(projects.orgId, this.orgId))).get();
+    const row = await this.db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.orgId, this.orgId)))
+      .get();
     return row !== undefined;
   }
 
   async canAccessTask(taskId: string): Promise<boolean> {
     if (!this.explicitOrgScope) return true;
-    const row = await this.db.select({ projectId: tasks.projectId }).from(tasks)
-      .where(eq(tasks.id, taskId)).get();
+    const row = await this.db.select({ projectId: tasks.projectId }).from(tasks).where(eq(tasks.id, taskId)).get();
     return row !== undefined && this.canAccessProject(row.projectId);
   }
 

@@ -1,10 +1,5 @@
 import { Check } from "lucide-react";
-import {
-  ROADMAP_STATUS_LABELS,
-  sortRoadmapMilestones,
-  type RoadmapMilestone,
-  type RoadmapStatus,
-} from "./roadmap";
+import { ROADMAP_STATUS_LABELS, sortRoadmapMilestones, type RoadmapMilestone, type RoadmapStatus } from "./roadmap";
 
 interface StatusStyle {
   readonly badge: string;
@@ -42,13 +37,7 @@ const STATUS_STYLES: Readonly<Record<RoadmapStatus, StatusStyle>> = {
 
 const MARKER_BASE = "mt-5 shrink-0 rounded-full sm:mt-6";
 
-function TimelineMarker({
-  status,
-  highlighted,
-}: {
-  readonly status: RoadmapStatus;
-  readonly highlighted: boolean;
-}) {
+function TimelineMarker({ status, highlighted }: { readonly status: RoadmapStatus; readonly highlighted: boolean }) {
   if (status === "completed") {
     return (
       <span aria-hidden="true" className={`${MARKER_BASE} grid size-6 place-items-center bg-ok text-paper`}>

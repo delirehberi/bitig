@@ -6,11 +6,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { describe, expect, it } from "vitest";
 import { registerBitigTools } from "../register";
-import {
-  extractGeneratedMcpBlock,
-  formatArchitectureMcpToolsBlock,
-  formatReadmeMcpToolsBlock,
-} from "./doc-tool-list";
+import { extractGeneratedMcpBlock, formatArchitectureMcpToolsBlock, formatReadmeMcpToolsBlock } from "./doc-tool-list";
 
 const README_PATH = fileURLToPath(new URL("../../../../README.md", import.meta.url));
 const ARCHITECTURE_PATH = fileURLToPath(new URL("../../../../docs/architecture.md", import.meta.url));
@@ -43,8 +39,6 @@ describe("MCP tool registration and documentation parity", () => {
     const architecture = readFileSync(ARCHITECTURE_PATH, "utf8");
 
     expect(extractGeneratedMcpBlock(readme, "README.md")).toBe(formatReadmeMcpToolsBlock(tools));
-    expect(extractGeneratedMcpBlock(architecture, "docs/architecture.md")).toBe(
-      formatArchitectureMcpToolsBlock(tools),
-    );
+    expect(extractGeneratedMcpBlock(architecture, "docs/architecture.md")).toBe(formatArchitectureMcpToolsBlock(tools));
   });
 });

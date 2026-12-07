@@ -15,13 +15,7 @@ export const runLevelModels = sqliteTable(
     options: text("options", { mode: "json" }).$type<T3ModelSelectionOption[]>(),
     updatedAt: integer("updated_at").notNull(),
   },
-  (table) => [
-    uniqueIndex("run_level_models_org_level_host_unique").on(
-      table.orgId,
-      table.levelKey,
-      table.hostId,
-    ),
-  ],
+  (table) => [uniqueIndex("run_level_models_org_level_host_unique").on(table.orgId, table.levelKey, table.hostId)],
 );
 
 export type RunLevelModelRecord = typeof runLevelModels.$inferSelect;

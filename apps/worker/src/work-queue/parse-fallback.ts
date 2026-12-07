@@ -27,11 +27,7 @@ const WORK_QUEUE_PARSE_TIMEOUT_MS = 8_000;
 /** Longer prompts are not sent to the model; the deterministic result is returned instead. */
 export const WORK_QUEUE_PROMPT_MAX_CHARS = 2_000;
 
-export type WorkQueueFallbackStatus =
-  | "not_needed"
-  | "applied"
-  | "router_unavailable"
-  | "failed";
+export type WorkQueueFallbackStatus = "not_needed" | "applied" | "router_unavailable" | "failed";
 
 export interface WorkQueueFallbackParseResult extends WorkQueueParseResult {
   readonly fallback: WorkQueueFallbackStatus;

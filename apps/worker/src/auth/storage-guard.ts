@@ -6,10 +6,7 @@ import { projectGuards, transferGuards } from "./project-guards";
 import { checkpointGuards, taskGuards } from "./task-guards";
 
 /** Wraps the request storage with role checks and server-side attribution. */
-export function withUserAndRoleGuard(
-  storage: StorageProvider,
-  guard: StorageGuardOptions,
-): StorageProvider {
+export function withUserAndRoleGuard(storage: StorageProvider, guard: StorageGuardOptions): StorageProvider {
   return {
     ...projectGuards(storage, guard),
     ...taskGuards(storage, guard),

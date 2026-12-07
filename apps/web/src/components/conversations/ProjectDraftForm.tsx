@@ -48,7 +48,9 @@ function DraftKindSelect({
         id="draft-project-kind"
         value={kind}
         disabled={isBusy}
-        onChange={(event) => { onKindChange(event.target.value as ProjectKind); }}
+        onChange={(event) => {
+          onKindChange(event.target.value as ProjectKind);
+        }}
         className={FIELD_CLASSES}
       >
         {PROJECT_KINDS.map((option) => (
@@ -74,7 +76,9 @@ function DraftIdentityFields(props: DraftIdentityFieldsProps) {
           maxLength={PROJECT_NAME_MAX}
           required
           disabled={props.isBusy}
-          onChange={(event) => { props.onNameChange(event.target.value); }}
+          onChange={(event) => {
+            props.onNameChange(event.target.value);
+          }}
           className={FIELD_CLASSES}
         />
       </div>
@@ -87,7 +91,9 @@ function DraftIdentityFields(props: DraftIdentityFieldsProps) {
           value={props.projectKey}
           disabled={props.isBusy}
           placeholder="Auto"
-          onChange={(event) => { props.onKeyChange(event.target.value); }}
+          onChange={(event) => {
+            props.onKeyChange(event.target.value);
+          }}
           className={`${FIELD_CLASSES} font-mono uppercase`}
         />
       </div>
@@ -117,14 +123,18 @@ function DraftTasksFieldset({ tasks, isBusy, onRename, onRemove }: DraftTasksFie
                 aria-label={`Task ${String(index + 1)} title`}
                 value={task.title}
                 disabled={isBusy}
-                onChange={(event) => { onRename(index, event.target.value); }}
+                onChange={(event) => {
+                  onRename(index, event.target.value);
+                }}
                 className={FIELD_CLASSES}
               />
               <button
                 type="button"
                 aria-label={`Remove task ${String(index + 1)}`}
                 disabled={isBusy}
-                onClick={() => { onRemove(index); }}
+                onClick={() => {
+                  onRemove(index);
+                }}
                 className="inline-flex shrink-0 items-center justify-center rounded-md p-1.5 text-ink-3 hover:bg-paper-3 hover:text-ink disabled:opacity-50"
               >
                 <X size={14} aria-hidden="true" />
@@ -186,7 +196,9 @@ function DraftDescriptionField({
         value={description}
         rows={3}
         disabled={isBusy}
-        onChange={(event) => { onChange(event.target.value); }}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
         className={FIELD_CLASSES}
       />
     </div>
@@ -235,8 +247,12 @@ export function ProjectDraftForm({ proposal, isBusy, onSubmit, onRedraft }: Proj
       <DraftTasksFieldset
         tasks={tasks}
         isBusy={isBusy}
-        onRename={(index, title) => { setTasks((cur) => cur.map((task, pos) => (pos === index ? { ...task, title } : task))); }}
-        onRemove={(index) => { setTasks((cur) => cur.filter((_, pos) => pos !== index)); }}
+        onRename={(index, title) => {
+          setTasks((cur) => cur.map((task, pos) => (pos === index ? { ...task, title } : task)));
+        }}
+        onRemove={(index) => {
+          setTasks((cur) => cur.filter((_, pos) => pos !== index));
+        }}
       />
       <DraftFormButtons isBusy={isBusy} canSubmit={name.trim() !== ""} onRedraft={onRedraft} />
     </form>

@@ -27,7 +27,9 @@ export class RealtimeHub extends DurableObject<Env> {
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     this.activity = new RunActivityPoller({
       now: Date.now,
-      publish: (event) => { this.publish(event); },
+      publish: (event) => {
+        this.publish(event);
+      },
       alert: async (run, alert, signal) => {
         if (!this.orgId) throw new Error("T3 activity organisation is not registered");
         const milestone = await saveStuckMilestone({ env: this.env, orgId: this.orgId, run, alert, signal });

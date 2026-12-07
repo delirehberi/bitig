@@ -55,7 +55,10 @@ export class NotFoundError extends BitigError {
 
 export class ProjectBusyError extends BitigError {
   constructor(projectId: string) {
-    super(ERROR_CODES.projectBusy, `Project "${projectId}" has active or offline sessions. Stop or reconcile them before detaching or deleting it.`);
+    super(
+      ERROR_CODES.projectBusy,
+      `Project "${projectId}" has active or offline sessions. Stop or reconcile them before detaching or deleting it.`,
+    );
     this.name = "ProjectBusyError";
   }
 }
@@ -109,11 +112,7 @@ function formatIssues(issues: readonly z.core.$ZodIssue[]): string {
  * Validates `input` against `schema`, throwing a `ValidationError` that names
  * the operation (`context`) on failure. The zod error is kept as `cause`.
  */
-export function parseOrThrow<S extends z.ZodType>(
-  schema: S,
-  input: unknown,
-  context: string,
-): z.output<S> {
+export function parseOrThrow<S extends z.ZodType>(schema: S, input: unknown, context: string): z.output<S> {
   const result = schema.safeParse(input);
   if (result.success) return result.data;
   throw new ValidationError(context, result.error.issues, { cause: result.error });

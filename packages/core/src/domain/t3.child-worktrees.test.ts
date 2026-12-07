@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildT3LaunchPrompt, T3GitMetadataSchema, buildT3SubagentCompletedComment, buildT3SubagentCompletedPrompt } from "./t3";
+import {
+  buildT3LaunchPrompt,
+  T3GitMetadataSchema,
+  buildT3SubagentCompletedComment,
+  buildT3SubagentCompletedPrompt,
+} from "./t3";
 import type { Task } from "./types";
 
 describe("child worktrees, branches, merge step, and out-of-bounds handback (BIT-190)", () => {
@@ -59,7 +64,9 @@ describe("child worktrees, branches, merge step, and out-of-bounds handback (BIT
       taskCode: "BIT-183",
     });
     expect(standalone.prompt).toContain("integration branch `bitig/BIT-183`");
-    expect(standalone.prompt).toContain("commit your own work so the worktree has no uncommitted tracked changes and call `report_t3_git_metadata` with `branch`, `headSha`, `worktreePath`, and `dirty: false`");
+    expect(standalone.prompt).toContain(
+      "commit your own work so the worktree has no uncommitted tracked changes and call `report_t3_git_metadata` with `branch`, `headSha`, `worktreePath`, and `dirty: false`",
+    );
     expect(standalone.prompt).toContain("report_child_merge");
 
     const childPrompt = buildT3LaunchPrompt({
@@ -85,11 +92,15 @@ describe("child worktrees, branches, merge step, and out-of-bounds handback (BIT
       outOfBoundsPaths: ["apps/worker/src/t3/service.ts"],
     };
     const comment = buildT3SubagentCompletedComment(handbackInput);
-    expect(comment).toContain("- Warning — left declared paths (declared touches: `packages/core/src/**`): `apps/worker/src/t3/service.ts` — merge with care");
+    expect(comment).toContain(
+      "- Warning — left declared paths (declared touches: `packages/core/src/**`): `apps/worker/src/t3/service.ts` — merge with care",
+    );
 
     const resumePrompt = buildT3SubagentCompletedPrompt(handbackInput);
     expect(resumePrompt).toContain("merging with care if BIT-190 left its declared paths");
-    expect(resumePrompt).toContain('report_child_merge({ parentTaskId: "BIT-183", childTaskId: "BIT-190", mergedSha: "<sha>" })');
+    expect(resumePrompt).toContain(
+      'report_child_merge({ parentTaskId: "BIT-183", childTaskId: "BIT-190", mergedSha: "<sha>" })',
+    );
     expect(resumePrompt).toContain("removing BIT-190's worktree and branch");
   });
 });

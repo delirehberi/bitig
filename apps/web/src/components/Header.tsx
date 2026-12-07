@@ -67,7 +67,9 @@ export function Header({ mode, health, searchQuery, onSearchChange, onExpandRail
           type="search"
           placeholder="Search tasks and projects…"
           value={searchQuery}
-          onChange={(e) => { onSearchChange(e.target.value); }}
+          onChange={(e) => {
+            onSearchChange(e.target.value);
+          }}
           className="w-full min-w-0 rounded-pill border border-rule bg-paper-2 py-2 pr-4 pl-9 text-sm text-ink placeholder:text-ink-3 focus-visible:outline-focus"
         />
       </label>
@@ -75,12 +77,20 @@ export function Header({ mode, health, searchQuery, onSearchChange, onExpandRail
       <WorkerHealthDot mode={mode} health={health} />
 
       {passwordLogin && auth.status === "authenticated" && auth.user && (
-        <HeaderUserControls auth={auth} user={auth.user} onOpenNewOrg={() => { setNewOrgOpen(true); }} />
+        <HeaderUserControls
+          auth={auth}
+          user={auth.user}
+          onOpenNewOrg={() => {
+            setNewOrgOpen(true);
+          }}
+        />
       )}
 
       {newOrgOpen && (
         <NewOrganisationModal
-          onClose={() => { setNewOrgOpen(false); }}
+          onClose={() => {
+            setNewOrgOpen(false);
+          }}
           selectOrg={auth.selectOrg}
           refreshAuth={auth.refreshAuth}
         />

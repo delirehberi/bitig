@@ -2,7 +2,16 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { UNKNOWN_RESET_MS, isFailoverRun, resumeLimitedRun } from "../src/failover/continue";
 import { applyD1Migrations } from "./helpers/d1-migrations";
-import { HOST, HOUR_MS, MODELS, USAGE_LIMIT_TEXT, UNKNOWN_RESET_LIMIT_TEXT, setup, health, comments } from "./helpers/failover-continuation";
+import {
+  HOST,
+  HOUR_MS,
+  MODELS,
+  USAGE_LIMIT_TEXT,
+  UNKNOWN_RESET_LIMIT_TEXT,
+  setup,
+  health,
+  comments,
+} from "./helpers/failover-continuation";
 
 describe("continuing a stopped run on the next provider (BIT-297)", () => {
   beforeEach(async () => {
@@ -117,7 +126,10 @@ describe("continuing a stopped run on the next provider (BIT-297)", () => {
       failoverAttempt: 3,
       resumeAt: new Date(claudeReset).toISOString(),
     });
-    expect(paused?.providerHistory?.at(-1)).toMatchObject({ providerInstanceId: "antigravity", leftReason: "usage_limit" });
+    expect(paused?.providerHistory?.at(-1)).toMatchObject({
+      providerInstanceId: "antigravity",
+      leftReason: "usage_limit",
+    });
     expect(isFailoverRun(await fixture.read())).toBe(true);
     // Paused, not handed to a person.
     expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toBeUndefined();
@@ -139,22 +151,36 @@ describe("continuing a stopped run on the next provider (BIT-297)", () => {
       { hostId: HOST, sessionId: "thread-1" },
       { providerInstanceId: "claudeAgent", model: "claude-opus" },
     );
-    expect(fixture.runtime.send.mock.calls.at(-1)?.[1].prompt).toContain("gemini-pro (antigravity) hit its usage limit");
+    expect(fixture.runtime.send.mock.calls.at(-1)?.[1].prompt).toContain(
+      "gemini-pro (antigravity) hit its usage limit",
+    );
   });
 
   it("resumes a paused run on its own provider once it resets, and waits again while the ledger still blocks it", async () => {
     const fixture = await setup([MODELS[0]]);
     const paused = await fixture.stop(USAGE_LIMIT_TEXT);
     const reset = fixture.now() + 2 * HOUR_MS;
-    expect(paused).toMatchObject({ state: "limited", providerInstanceId: "claudeAgent", resumeAt: new Date(reset).toISOString() });
+    expect(paused).toMatchObject({
+      state: "limited",
+      providerInstanceId: "claudeAgent",
+      resumeAt: new Date(reset).toISOString(),
+    });
 
     // Another task hit the limit again meanwhile: the run waits for the new reset.
     const extended = reset + HOUR_MS;
     await fixture.store.providerFailover.recordProviderHealth({
-      hostId: HOST, providerInstanceId: "claudeAgent", status: "limited", untilSource: "parsed",
-      reason: "limit", until: extended, now: reset - 1,
+      hostId: HOST,
+      providerInstanceId: "claudeAgent",
+      status: "limited",
+      untilSource: "parsed",
+      reason: "limit",
+      until: extended,
+      now: reset - 1,
     });
-    expect(await fixture.resumeWhenDue()).toMatchObject({ state: "limited", resumeAt: new Date(extended).toISOString() });
+    expect(await fixture.resumeWhenDue()).toMatchObject({
+      state: "limited",
+      resumeAt: new Date(extended).toISOString(),
+    });
     expect(fixture.runtime.send).not.toHaveBeenCalled();
 
     const resumed = await fixture.resumeWhenDue();

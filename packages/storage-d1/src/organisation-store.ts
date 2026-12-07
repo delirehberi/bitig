@@ -43,10 +43,7 @@ export class D1OrganisationStore implements OrganisationStore {
   readonly #db: DrizzleD1Database<typeof schema>;
   readonly #deps: RuntimeDeps;
 
-  constructor(
-    db: D1Database | DrizzleD1Database<typeof schema>,
-    deps: RuntimeDeps = defaultRuntimeDeps,
-  ) {
+  constructor(db: D1Database | DrizzleD1Database<typeof schema>, deps: RuntimeDeps = defaultRuntimeDeps) {
     this.#db = isD1Database(db) ? drizzle(db, { schema }) : db;
     this.#deps = deps;
   }
@@ -108,11 +105,7 @@ export class D1OrganisationStore implements OrganisationStore {
 
   async listForUser(userId: string): Promise<UserOrganisationMembership[]> {
     const validUserId = parseOrThrow(IdSchema, userId, "listOrganisationsForUser");
-    const mRows = await this.#db
-      .select()
-      .from(memberships)
-      .where(eq(memberships.userId, validUserId))
-      .all();
+    const mRows = await this.#db.select().from(memberships).where(eq(memberships.userId, validUserId)).all();
     if (mRows.length === 0) return [];
     const allOrgs = await this.#db.select().from(organisations).where(isNull(organisations.deletedAt)).all();
     const orgById = new Map(allOrgs.map((o) => [o.id, recordToOrganisation(o)]));

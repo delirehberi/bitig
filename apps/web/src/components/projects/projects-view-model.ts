@@ -1,10 +1,4 @@
-import type {
-  Project,
-  ProjectKind,
-  T3HostConnectionStatus,
-  T3ProjectMapping,
-  Task,
-} from "@bitig/core";
+import type { Project, ProjectKind, T3HostConnectionStatus, T3ProjectMapping, Task } from "@bitig/core";
 import type { ResolvedProjectActiveSession } from "./activeSessions";
 import type { ProjectBoundHostDisplay } from "./ProjectCard";
 
@@ -50,10 +44,7 @@ export function resolveBoundHostDisplay(
   };
 }
 
-export function countNeedsHumanProjects(
-  activeProjects: readonly Project[],
-  tasks: readonly Task[],
-): number {
+export function countNeedsHumanProjects(activeProjects: readonly Project[], tasks: readonly Task[]): number {
   return activeProjects.filter((project) =>
     tasks.some((task) => task.projectId === project.id && task.needsHuman !== undefined),
   ).length;
@@ -63,15 +54,11 @@ export function countActiveT3Projects(
   activeProjects: readonly Project[],
   activeSessionsByProject: ReadonlyMap<string, readonly ResolvedProjectActiveSession[]>,
 ): number {
-  return activeProjects.filter(
-    (project) => (activeSessionsByProject.get(project.id)?.length ?? 0) > 0,
-  ).length;
+  return activeProjects.filter((project) => (activeSessionsByProject.get(project.id)?.length ?? 0) > 0).length;
 }
 
 export function hasActiveCategoryFilters(filters: ProjectFilterState): boolean {
-  return Boolean(
-    filters.kindFilter || filters.taskFilter || filters.t3Filter || filters.needsHumanOnly,
-  );
+  return Boolean(filters.kindFilter || filters.taskFilter || filters.t3Filter || filters.needsHumanOnly);
 }
 
 function matchesTaskFilter(projectTasks: readonly Task[], taskFilter: ProjectTaskFilter): boolean {
@@ -79,10 +66,7 @@ function matchesTaskFilter(projectTasks: readonly Task[], taskFilter: ProjectTas
     return projectTasks.some((t) => t.status === "todo" || t.status === "in_progress");
   }
   if (taskFilter === "done") {
-    return (
-      projectTasks.length > 0 &&
-      projectTasks.every((t) => t.status === "done" || t.status === "archived")
-    );
+    return projectTasks.length > 0 && projectTasks.every((t) => t.status === "done" || t.status === "archived");
   }
   if (taskFilter === "empty") {
     return projectTasks.length === 0;
@@ -131,12 +115,7 @@ export function filterProjects(options: FilterProjectsOptions): Project[] {
   return options.projects.filter((project) => {
     if (
       !options.isArchivedView &&
-      !matchesActiveProjectCriteria(
-        project,
-        options.tasks,
-        options.activeSessionsByProject,
-        options.filters,
-      )
+      !matchesActiveProjectCriteria(project, options.tasks, options.activeSessionsByProject, options.filters)
     ) {
       return false;
     }

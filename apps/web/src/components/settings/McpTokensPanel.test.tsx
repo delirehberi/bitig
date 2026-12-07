@@ -7,13 +7,24 @@ import { createMcpToken, listMcpTokens, revokeMcpToken } from "../../services/mc
 import { CREATED_TOKEN, TOKEN_METADATA } from "../../test/mcp-token-fixtures";
 
 vi.mock("../../services/mcp-tokens", () => ({
-  createMcpToken: vi.fn(), listMcpTokens: vi.fn(), revokeMcpToken: vi.fn(),
+  createMcpToken: vi.fn(),
+  listMcpTokens: vi.fn(),
+  revokeMcpToken: vi.fn(),
 }));
 
 function deferred<Value>() {
-  let complete: (value: Value) => void = () => { throw new Error("Promise is not initialized"); };
-  const promise = new Promise<Value>((resolve) => { complete = resolve; });
-  return { promise, resolve: (value: Value) => { complete(value); } };
+  let complete: (value: Value) => void = () => {
+    throw new Error("Promise is not initialized");
+  };
+  const promise = new Promise<Value>((resolve) => {
+    complete = resolve;
+  });
+  return {
+    promise,
+    resolve: (value: Value) => {
+      complete(value);
+    },
+  };
 }
 
 async function generate() {
@@ -75,7 +86,10 @@ describe("MCP tokens panel", () => {
     expect(screen.getByText(/URL tokens can appear in client history/)).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Client name" }), TOKEN_METADATA.label);
     await user.click(screen.getByRole("button", { name: "Generate token" }));
-    expect(createMcpToken).toHaveBeenCalledWith(expect.objectContaining({ transport: "query", expiresAt: null }), expect.any(AbortSignal));
+    expect(createMcpToken).toHaveBeenCalledWith(
+      expect.objectContaining({ transport: "query", expiresAt: null }),
+      expect.any(AbortSignal),
+    );
   });
 
   it("rejects past expiry and converts a future local time to ISO", async () => {
@@ -91,7 +105,10 @@ describe("MCP tokens panel", () => {
     await user.clear(expiry);
     await user.type(expiry, "2099-01-01T12:00");
     await user.click(screen.getByRole("button", { name: "Generate token" }));
-    expect(createMcpToken).toHaveBeenCalledWith(expect.objectContaining({ expiresAt: new Date("2099-01-01T12:00").toISOString() }), expect.any(AbortSignal));
+    expect(createMcpToken).toHaveBeenCalledWith(
+      expect.objectContaining({ expiresAt: new Date("2099-01-01T12:00").toISOString() }),
+      expect.any(AbortSignal),
+    );
   });
 
   it("requires confirmation, supports cancel, and revokes only the selected client", async () => {
@@ -105,14 +122,17 @@ describe("MCP tokens panel", () => {
     expect(screen.queryByRole("button", { name: "Confirm revoke" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: `Revoke ${TOKEN_METADATA.label}` }));
     await user.click(screen.getByRole("button", { name: "Confirm revoke" }));
-    await waitFor(() => { expect(revokeMcpToken).toHaveBeenCalledTimes(1); });
+    await waitFor(() => {
+      expect(revokeMcpToken).toHaveBeenCalledTimes(1);
+    });
     expect(revokeMcpToken).toHaveBeenCalledWith(TOKEN_METADATA.id, expect.any(AbortSignal));
     expect(await screen.findByText("Revoked")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Revoke Other client" })).toBeEnabled();
   });
 
   it("recovers a failed list on reload and shows expired metadata", async () => {
-    vi.mocked(listMcpTokens).mockRejectedValueOnce(new Error("Storage unavailable"))
+    vi.mocked(listMcpTokens)
+      .mockRejectedValueOnce(new Error("Storage unavailable"))
       .mockResolvedValueOnce([{ ...TOKEN_METADATA, expiresAt: "2020-01-01T00:00:00.000Z" }]);
     render(<McpTokensPanel />);
     const user = userEvent.setup();
@@ -130,7 +150,9 @@ describe("MCP tokens panel", () => {
     expect(createMcpToken).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Generate token" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Reload tokens" }));
-    await waitFor(() => { expect(screen.getByRole("button", { name: "Generate token" })).toBeEnabled(); });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Generate token" })).toBeEnabled();
+    });
   });
 
   it("shows failed revocation without falsely marking the credential revoked", async () => {
@@ -165,7 +187,10 @@ describe("MCP tokens panel", () => {
     const signal = vi.mocked(createMcpToken).mock.calls[0]?.[1];
     view.unmount();
     expect(signal?.aborted).toBe(true);
-    await act(async () => { pending.resolve(CREATED_TOKEN); await pending.promise; });
+    await act(async () => {
+      pending.resolve(CREATED_TOKEN);
+      await pending.promise;
+    });
     expect(within(document.body).queryByText("Save your token now")).not.toBeInTheDocument();
   });
 });

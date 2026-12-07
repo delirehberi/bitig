@@ -152,8 +152,8 @@ function OrgSettingsHeader({ slug }: { readonly slug: string }) {
           Organisation Settings
         </h1>
         <p className="m-0 mt-1 text-sm text-ink-3">
-          Configure <span className="font-mono font-semibold text-ink-2">/{slug}</span>, export a backup, or delete
-          the organisation.
+          Configure <span className="font-mono font-semibold text-ink-2">/{slug}</span>, export a backup, or delete the
+          organisation.
         </p>
       </div>
       <Link
@@ -189,12 +189,18 @@ function OrgSettingsAlerts({ error, message }: { readonly error: string | null; 
   return (
     <>
       {error && (
-        <div role="alert" className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
+        >
           {error}
         </div>
       )}
       {message && (
-        <div role="status" className="mb-4 flex items-center gap-1.5 rounded-md border border-ok/30 bg-paper-2 px-3 py-2 text-xs text-ink">
+        <div
+          role="status"
+          className="mb-4 flex items-center gap-1.5 rounded-md border border-ok/30 bg-paper-2 px-3 py-2 text-xs text-ink"
+        >
           <Check size={14} aria-hidden="true" className="text-ok" />
           {message}
         </div>
@@ -203,10 +209,7 @@ function OrgSettingsAlerts({ error, message }: { readonly error: string | null; 
   );
 }
 
-function resolveOrgSettingsContext(
-  auth: ReturnType<typeof useAuth>,
-  slug: string,
-) {
+function resolveOrgSettingsContext(auth: ReturnType<typeof useAuth>, slug: string) {
   const membership = auth.memberships.find((m) => m.organisation.slug === slug);
   const isOwner = membership?.role === "owner";
   return {
@@ -246,8 +249,12 @@ export function OrgSettingsView({ slug }: OrgSettingsViewProps) {
       <OrgSettingsHeader slug={slug} />
       <OrgSettingsAlerts error={general.error} message={save.message} />
       <OrgGeneralSection
-        name={general.name} newSlug={general.newSlug} canManage={ctx.canManage} saving={save.saving}
-        onNameChange={general.setName} onSlugChange={general.setNewSlug}
+        name={general.name}
+        newSlug={general.newSlug}
+        canManage={ctx.canManage}
+        saving={save.saving}
+        onNameChange={general.setName}
+        onSlugChange={general.setNewSlug}
         onSubmit={(e) => void save.handleSave(e)}
       />
       {ctx.isOwner && <OrgOwnerSections slug={slug} isActiveOrg={ctx.isActiveOrg} />}
@@ -255,8 +262,11 @@ export function OrgSettingsView({ slug }: OrgSettingsViewProps) {
         <>
           <OrgExportSection exporting={extra.exporting} onExport={() => void extra.handleExport()} />
           <OrgDeleteSection
-            slug={slug} confirmSlug={extra.confirmSlug} deleting={extra.deleting}
-            onConfirmSlugChange={extra.setConfirmSlug} onSubmit={(e) => void extra.handleDelete(e)}
+            slug={slug}
+            confirmSlug={extra.confirmSlug}
+            deleting={extra.deleting}
+            onConfirmSlugChange={extra.setConfirmSlug}
+            onSubmit={(e) => void extra.handleDelete(e)}
           />
         </>
       )}

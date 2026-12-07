@@ -73,10 +73,13 @@ export async function saveCheckpoint(
   const checkpoint = buildCheckpoint(parsed, ctx.deps, existing, opts?.actor);
   const values = checkpointToRecord(checkpoint);
   // The (task, step) unique index makes a concurrent save of the same step update instead of duplicate.
-  await ctx.db.insert(checkpoints).values(values).onConflictDoUpdate({
-    target: [checkpoints.taskId, checkpoints.stepIndex],
-    set: { status: values.status, stateSnapshot: values.stateSnapshot, createdBy: values.createdBy },
-  });
+  await ctx.db
+    .insert(checkpoints)
+    .values(values)
+    .onConflictDoUpdate({
+      target: [checkpoints.taskId, checkpoints.stepIndex],
+      set: { status: values.status, stateSnapshot: values.stateSnapshot, createdBy: values.createdBy },
+    });
   throwIfAborted(opts?.signal);
   return checkpoint;
 }

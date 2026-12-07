@@ -6,8 +6,5 @@
     "types": ["./worker-configuration.d.ts", "@cloudflare/vitest-plugin/types"]
   },
   "include": ["src", "worker-configuration.d.ts", "vitest.config.ts", "drizzle.config.ts"],
-  "references": [
-    { "path": "../core" },
-    { "path": "../storage-markdown" }
-  ]
+  "references": [{ "path": "../core" }, { "path": "../storage-markdown" }]
 }

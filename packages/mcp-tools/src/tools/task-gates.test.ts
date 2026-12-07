@@ -46,8 +46,9 @@ describe("MCP task gates, codes and mentions", () => {
     expect(created.status).toBe("todo");
 
     // An agent cannot opt out at creation or approve through update_task
-    const optedOut = (await call("add_task", { projectId: "BIT", title: "Sneaky", pendingApproval: false }))
-      .data as { pendingApproval?: true };
+    const optedOut = (await call("add_task", { projectId: "BIT", title: "Sneaky", pendingApproval: false })).data as {
+      pendingApproval?: true;
+    };
     expect(optedOut.pendingApproval).toBe(true);
     await call("update_task", { id: "BIT-1", pendingApproval: null });
     expect((await storage.getTask(created.id))?.pendingApproval).toBe(true);

@@ -78,12 +78,10 @@ export function registerWebhooksContract(ctx: ContractContext): void {
     });
 
     it("rejects webhooks on missing projects and mutations on missing webhooks", async () => {
-      await expect(
-        ctx.storage.createWebhook({ projectId: UNKNOWN_ID, name: "Missing" }),
-      ).rejects.toBeInstanceOf(NotFoundError);
-      await expect(ctx.storage.updateWebhook(UNKNOWN_ID, { name: "Renamed" })).rejects.toBeInstanceOf(
+      await expect(ctx.storage.createWebhook({ projectId: UNKNOWN_ID, name: "Missing" })).rejects.toBeInstanceOf(
         NotFoundError,
       );
+      await expect(ctx.storage.updateWebhook(UNKNOWN_ID, { name: "Renamed" })).rejects.toBeInstanceOf(NotFoundError);
       await expect(ctx.storage.deleteWebhook(UNKNOWN_ID)).rejects.toBeInstanceOf(NotFoundError);
       await expect(ctx.storage.recordWebhookTrigger(UNKNOWN_ID)).rejects.toBeInstanceOf(NotFoundError);
     });

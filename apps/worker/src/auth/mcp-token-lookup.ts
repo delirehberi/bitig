@@ -25,11 +25,7 @@ async function resolveLegacyOrManagedMcpTokenOrgId(
     return DEFAULT_ORGANISATION_ID;
   }
   if (!MANAGED_MCP_TOKEN_PATTERN.test(token)) return null;
-  return new McpTokenStore(db).resolveOrgId(
-    await digestMcpToken(token),
-    transport,
-    new Date().toISOString(),
-  );
+  return new McpTokenStore(db).resolveOrgId(await digestMcpToken(token), transport, new Date().toISOString());
 }
 
 /** Resolves a legacy or managed token to its organisation; `unavailable` when verification fails. */

@@ -152,7 +152,9 @@ export function confirmResult(plan: WorkQueuePlanView, codes: readonly string[])
         taskCode: code,
       })),
     },
-    umbrellas: [{ projectId: BIT_PROJECT_ID, taskId: taskId(300), code: "BIT-300", title: "Queue", children: [...codes] }],
+    umbrellas: [
+      { projectId: BIT_PROJECT_ID, taskId: taskId(300), code: "BIT-300", title: "Queue", children: [...codes] },
+    ],
     approved: [],
     plan,
   };

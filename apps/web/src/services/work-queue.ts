@@ -269,11 +269,18 @@ const INCLUDE_CLOSED_QUERY = "all=true";
 const ITEMS_PATH = "/api/work-queue-items";
 
 function isQueueView(value: unknown): value is WorkQueueView {
-  return isRecord(value) && typeof value.id === "string" && typeof value.state === "string" && Array.isArray(value.entries);
+  return (
+    isRecord(value) && typeof value.id === "string" && typeof value.state === "string" && Array.isArray(value.entries)
+  );
 }
 
 function isEntryView(value: unknown): value is WorkQueueEntryView {
-  return isRecord(value) && typeof value.id === "string" && typeof value.queueId === "string" && typeof value.state === "string";
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.queueId === "string" &&
+    typeof value.state === "string"
+  );
 }
 
 function isQueueList(body: unknown): body is WorkQueueView[] {
@@ -307,7 +314,13 @@ async function send<T>(options: SendOptions<T>): Promise<T> {
 
 /** Open work queues (planning, active, paused) with their entries, for the dashboard panel. */
 export function fetchWorkQueues(signal?: AbortSignal): Promise<WorkQueueView[]> {
-  return send({ method: "GET", path: QUEUES_PATH, fallback: "Could not load the work queues", guard: isQueueList, signal });
+  return send({
+    method: "GET",
+    path: QUEUES_PATH,
+    fallback: "Could not load the work queues",
+    guard: isQueueList,
+    signal,
+  });
 }
 
 /** Every work queue, finished and cancelled ones included (`?all=true`), for the Queue page history. */
@@ -323,22 +336,46 @@ export function fetchAllWorkQueues(signal?: AbortSignal): Promise<WorkQueueView[
 
 /** Pauses an active queue: no new entries start until it is resumed. */
 export function pauseWorkQueue(queueId: string): Promise<WorkQueueView> {
-  return send({ method: "POST", path: `${QUEUES_PATH}/${encodeURIComponent(queueId)}/pause`, fallback: "Could not pause the queue", guard: isQueueView, payload: {} });
+  return send({
+    method: "POST",
+    path: `${QUEUES_PATH}/${encodeURIComponent(queueId)}/pause`,
+    fallback: "Could not pause the queue",
+    guard: isQueueView,
+    payload: {},
+  });
 }
 
 /** Resumes a paused queue. */
 export function resumeWorkQueue(queueId: string): Promise<WorkQueueView> {
-  return send({ method: "POST", path: `${QUEUES_PATH}/${encodeURIComponent(queueId)}/resume`, fallback: "Could not resume the queue", guard: isQueueView, payload: {} });
+  return send({
+    method: "POST",
+    path: `${QUEUES_PATH}/${encodeURIComponent(queueId)}/resume`,
+    fallback: "Could not resume the queue",
+    guard: isQueueView,
+    payload: {},
+  });
 }
 
 /** Cancels a queue; unstarted entries are cancelled and running ones finish as they are. */
 export function cancelWorkQueue(queueId: string): Promise<WorkQueueView> {
-  return send({ method: "POST", path: `${QUEUES_PATH}/${encodeURIComponent(queueId)}/cancel`, fallback: "Could not cancel the queue", guard: isQueueView, payload: {} });
+  return send({
+    method: "POST",
+    path: `${QUEUES_PATH}/${encodeURIComponent(queueId)}/cancel`,
+    fallback: "Could not cancel the queue",
+    guard: isQueueView,
+    payload: {},
+  });
 }
 
 /** Takes a waiting or ready entry out of its queue. */
 export function skipWorkQueueItem(entryId: string): Promise<WorkQueueEntryView> {
-  return send({ method: "POST", path: `${ITEMS_PATH}/${encodeURIComponent(entryId)}/skip`, fallback: "Could not skip the task", guard: isEntryView, payload: {} });
+  return send({
+    method: "POST",
+    path: `${ITEMS_PATH}/${encodeURIComponent(entryId)}/skip`,
+    fallback: "Could not skip the task",
+    guard: isEntryView,
+    payload: {},
+  });
 }
 
 /** Re-queues a failed, skipped or cancelled entry, optionally on a different run level. */

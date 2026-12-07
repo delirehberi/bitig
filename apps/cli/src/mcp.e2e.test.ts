@@ -68,7 +68,6 @@ describe("Bitig CLI STDIO MCP Server E2E", () => {
     await fs.mkdir(dataHome, { recursive: true, mode: 0o700 });
     await fs.mkdir(configHome, { recursive: true, mode: 0o700 });
 
-
     transport = new StdioClientTransport({
       command: "node",
       args: [cliPath, "mcp"],
@@ -230,7 +229,9 @@ describe("Bitig CLI STDIO MCP Server E2E", () => {
     const awaiting = await callToolJson<TaskResult[]>("list_tasks", { pendingApproval: true });
     expect(awaiting).toHaveLength(2);
     expect(await callToolJson("next_task", { projectId: "ALL" })).toMatchObject({
-      primary: null, context: null, counts: { pendingApproval: 1, actionableTodo: 0 },
+      primary: null,
+      context: null,
+      counts: { pendingApproval: 1, actionableTodo: 0 },
     });
     await approveWithCli("ALL-1");
     expect(await callToolJson("next_task", { projectId: project.id })).toMatchObject({

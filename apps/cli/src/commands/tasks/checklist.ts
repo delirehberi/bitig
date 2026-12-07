@@ -28,16 +28,14 @@ async function editChecklist(
   const output = formatOutput(
     updated,
     () => formatChecklist(updated.checklist),
-    () => `Checklist of '${updated.title}' ${progressLabel(updated) || "(empty)"}\n${formatChecklist(updated.checklist)}`,
+    () =>
+      `Checklist of '${updated.title}' ${progressLabel(updated) || "(empty)"}\n${formatChecklist(updated.checklist)}`,
     options,
   );
   console.log(output);
 }
 
-export function registerTaskChecklistCommands(
-  tasks: Command,
-  getStorage: () => Promise<StorageProvider>,
-): void {
+export function registerTaskChecklistCommands(tasks: Command, getStorage: () => Promise<StorageProvider>): void {
   // item: checklist (subtask) editing. Positions are 1-based, as `tasks show` prints them.
   const item = tasks.command("item").description("Edit a task's checklist (subtasks)");
 
@@ -54,7 +52,9 @@ export function registerTaskChecklistCommands(
     .description("Mark an item done")
     .option("--json", "Output JSON")
     .action(async (taskId: string, position: string, options: { json?: boolean }) => {
-      await editChecklist(getStorage, taskId, options, (list) => setChecklistItemDone(list, parsePosition(position), true));
+      await editChecklist(getStorage, taskId, options, (list) =>
+        setChecklistItemDone(list, parsePosition(position), true),
+      );
     });
 
   item
@@ -62,7 +62,9 @@ export function registerTaskChecklistCommands(
     .description("Mark an item not done")
     .option("--json", "Output JSON")
     .action(async (taskId: string, position: string, options: { json?: boolean }) => {
-      await editChecklist(getStorage, taskId, options, (list) => setChecklistItemDone(list, parsePosition(position), false));
+      await editChecklist(getStorage, taskId, options, (list) =>
+        setChecklistItemDone(list, parsePosition(position), false),
+      );
     });
 
   item
@@ -70,7 +72,9 @@ export function registerTaskChecklistCommands(
     .description("Change an item's text")
     .option("--json", "Output JSON")
     .action(async (taskId: string, position: string, text: string, options: { json?: boolean }) => {
-      await editChecklist(getStorage, taskId, options, (list) => renameChecklistItem(list, parsePosition(position), text));
+      await editChecklist(getStorage, taskId, options, (list) =>
+        renameChecklistItem(list, parsePosition(position), text),
+      );
     });
 
   item

@@ -1,11 +1,6 @@
 import * as os from "node:os";
 import { ALL_AGENT_ADAPTERS, type AgentContext } from "../agents";
-import {
-  getCredentialsConfigPath,
-  loadSavedCredentials,
-  resolveMcpUrl,
-  validateMcpToken,
-} from "../auth";
+import { getCredentialsConfigPath, loadSavedCredentials, resolveMcpUrl, validateMcpToken } from "../auth";
 import { hasAgentSkillsInstalled } from "../skills";
 import type { CliRuntimeDeps } from "./deps";
 
@@ -30,11 +25,7 @@ interface StatusReport {
   readonly agents: ReturnType<typeof agentStatuses>;
 }
 
-async function checkEndpoint(
-  url: string,
-  token: string | undefined,
-  fetchFn: typeof fetch,
-): Promise<EndpointStatus> {
+async function checkEndpoint(url: string, token: string | undefined, fetchFn: typeof fetch): Promise<EndpointStatus> {
   if (!token) return { connected: false, error: "No saved credentials or token found." };
   const check = await validateMcpToken(url, token, fetchFn);
   return {
@@ -99,10 +90,7 @@ function resolveTarget(
   };
 }
 
-export async function runStatusCommand(
-  opts: StatusOptions,
-  deps: CliRuntimeDeps = {},
-): Promise<number> {
+export async function runStatusCommand(opts: StatusOptions, deps: CliRuntimeDeps = {}): Promise<number> {
   const homedir = deps.homedir ?? os.homedir();
   const env = deps.env ?? process.env;
   const { url, token } = resolveTarget(opts, env, homedir);

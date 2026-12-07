@@ -106,10 +106,14 @@ export class FileLock implements LockPort {
       return true;
     } catch (err: unknown) {
       if (hasCode(err, "EEXIST")) return false;
-      throw new StorageError("lock", `Failed to create lock file: ${err instanceof Error ? err.message : String(err)}`, {
-        location: this.#activeLockPath,
-        cause: err,
-      });
+      throw new StorageError(
+        "lock",
+        `Failed to create lock file: ${err instanceof Error ? err.message : String(err)}`,
+        {
+          location: this.#activeLockPath,
+          cause: err,
+        },
+      );
     }
   }
 

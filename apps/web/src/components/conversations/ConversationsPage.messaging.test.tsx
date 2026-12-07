@@ -210,12 +210,7 @@ describe("ConversationsPage messaging and creation (BIT-272)", () => {
     await user.type(await screen.findByLabelText("Message for Check the environment"), "Hello");
     await user.click(screen.getByRole("button", { name: "Send" }));
 
-    expect(sendProjectT3Message).toHaveBeenCalledWith(
-      PROJECT.id,
-      "thread-1",
-      { body: "Hello" },
-      { hostId: "host-a" },
-    );
+    expect(sendProjectT3Message).toHaveBeenCalledWith(PROJECT.id, "thread-1", { body: "Hello" }, { hostId: "host-a" });
   });
 
   it("disables sending while the agent is working and says when it can reply", async () => {
@@ -232,7 +227,9 @@ describe("ConversationsPage messaging and creation (BIT-272)", () => {
 
     await user.type(await screen.findByLabelText("Message for Check the environment"), "Wait");
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
-    expect(screen.getByText("The agent is replying. You can send your next message when it finishes.")).toBeInTheDocument();
+    expect(
+      screen.getByText("The agent is replying. You can send your next message when it finishes."),
+    ).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Agent is working\u2026");
   });
 });

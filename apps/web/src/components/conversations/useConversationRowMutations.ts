@@ -66,13 +66,19 @@ export function useConversationRowMutations(
     submitRename: async (row) => {
       const nextTitle = editingDraft.trim();
       if (!nextTitle) return;
-      if (nextTitle === row.thread.title || (await runPatch(row, { title: nextTitle }, "Could not rename conversation."))) {
+      if (
+        nextTitle === row.thread.title ||
+        (await runPatch(row, { title: nextTitle }, "Could not rename conversation."))
+      ) {
         cancelRename();
       }
     },
     togglePin: (row) => runPatch(row, { pinned: !row.thread.pinnedAt }, "Could not update conversation pin."),
     toggleArchive: async (row) => {
-      if ((await runPatch(row, { archived: !row.thread.archivedAt }, "Could not archive conversation.")) && editingId === row.thread.id) {
+      if (
+        (await runPatch(row, { archived: !row.thread.archivedAt }, "Could not archive conversation.")) &&
+        editingId === row.thread.id
+      ) {
         cancelRename();
       }
     },

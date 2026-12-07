@@ -96,7 +96,15 @@ export function T3FailoverAndStopBanners({
   const failoverSummary = describeRunFailover(run);
   const isFailedOrStopped = run.state === "failed" || run.state === "stopped";
   const { showLimitedActions, limitedActions } = buildLimitedActions({ run, isBusy, isDone, onResumeNow });
-  const continueNode = buildContinueNode({ run, isBusy, isDone, continueOptions, selectedContinueKey, onSelectContinueKey, onContinueOn });
+  const continueNode = buildContinueNode({
+    run,
+    isBusy,
+    isDone,
+    continueOptions,
+    selectedContinueKey,
+    onSelectContinueKey,
+    onContinueOn,
+  });
 
   return (
     <>

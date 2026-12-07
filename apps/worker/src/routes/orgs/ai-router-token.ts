@@ -18,10 +18,7 @@ const CLEARED_TOKEN = {
 } as const;
 
 function missingEncryptionKey(c: Context<AppEnv>): Response {
-  return c.json(
-    { error: "configuration_error", message: "T3_ENCRYPTION_KEY is not configured" },
-    HTTP_BAD_REQUEST,
-  );
+  return c.json({ error: "configuration_error", message: "T3_ENCRYPTION_KEY is not configured" }, HTTP_BAD_REQUEST);
 }
 
 /** The token columns to write: cleared, newly encrypted, or empty to keep the stored token. */

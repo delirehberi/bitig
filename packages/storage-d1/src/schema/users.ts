@@ -1,10 +1,5 @@
 import { sqliteTable, text, integer, uniqueIndex } from "drizzle-orm/sqlite-core";
-import {
-  DEFAULT_PLATFORM_ROLE,
-  DEFAULT_USER_STATUS,
-  type PlatformRole,
-  type UserStatus,
-} from "@bitig/core";
+import { DEFAULT_PLATFORM_ROLE, DEFAULT_USER_STATUS, type PlatformRole, type UserStatus } from "@bitig/core";
 
 export const users = sqliteTable(
   "users",
@@ -15,10 +10,7 @@ export const users = sqliteTable(
     displayName: text("display_name").notNull(),
     avatarUrl: text("avatar_url"),
     nip05: text("nip05"),
-    platformRole: text("platform_role")
-      .$type<PlatformRole>()
-      .notNull()
-      .default(DEFAULT_PLATFORM_ROLE),
+    platformRole: text("platform_role").$type<PlatformRole>().notNull().default(DEFAULT_PLATFORM_ROLE),
     status: text("status").$type<UserStatus>().notNull().default(DEFAULT_USER_STATUS),
     emailVerifiedAt: integer("email_verified_at"),
     createdAt: integer("created_at").notNull(),

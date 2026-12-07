@@ -60,8 +60,8 @@ export function MemberHostsView({
               Project T3 Hosts
             </h2>
             <p className="m-0 text-xs text-ink-2">
-              View the T3 Code host bound to each project in this organisation. Only organisation owners
-              can connect, reauthorise, or disconnect hosts, or change a project&apos;s bound host folder.
+              View the T3 Code host bound to each project in this organisation. Only organisation owners can connect,
+              reauthorise, or disconnect hosts, or change a project&apos;s bound host folder.
             </p>
           </div>
           <span className="inline-flex items-center rounded-pill border border-rule bg-paper-2 px-3 py-1 text-xs font-medium text-ink-3">
@@ -74,12 +74,7 @@ export function MemberHostsView({
         <MemberProjectList settings={settings} projects={projects} />
       </section>
 
-      <ProviderHealthSection
-        hosts={hosts}
-        entries={providerHealth}
-        isLoading={isLoading}
-        canClear={false}
-      />
+      <ProviderHealthSection hosts={hosts} entries={providerHealth} isLoading={isLoading} canClear={false} />
     </div>
   );
 }

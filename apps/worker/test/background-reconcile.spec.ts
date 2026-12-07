@@ -28,7 +28,9 @@ interface OrgSeed {
 /** Creates an organisation with a connected T3 host, one project, one task and one agent run. */
 async function seedOrg(seed: OrgSeed): Promise<void> {
   if (seed.orgId !== DEFAULT_ORGANISATION_ID) {
-    await env.DB.prepare("INSERT OR IGNORE INTO organisations (id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO organisations (id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+    )
       .bind(seed.orgId, seed.key, seed.key.toLowerCase(), NOW, NOW)
       .run();
   }
@@ -36,20 +38,43 @@ async function seedOrg(seed: OrgSeed): Promise<void> {
   const storage = new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId: seed.orgId });
   const encrypted = await encryptT3Token(TEST_TOKEN, TEST_T3_ENCRYPTION_KEY);
   await store.saveConnection({
-    id: seed.hostId, orgId: seed.orgId, mcpUrl: `https://${seed.hostId}.test/mcp`, issuer: `https://${seed.hostId}.test`,
-    clientId: "test", encryptedAccessToken: encrypted.ciphertext, tokenIv: encrypted.iv, scope: "mcp:tools",
-    expiresAt: NOW + HOUR_MS, now: NOW,
+    id: seed.hostId,
+    orgId: seed.orgId,
+    mcpUrl: `https://${seed.hostId}.test/mcp`,
+    issuer: `https://${seed.hostId}.test`,
+    clientId: "test",
+    encryptedAccessToken: encrypted.ciphertext,
+    tokenIv: encrypted.iv,
+    scope: "mcp:tools",
+    expiresAt: NOW + HOUR_MS,
+    now: NOW,
   });
   const project = await storage.createProject({ name: seed.key, key: seed.key });
-  await store.upsertProjectMapping({ projectId: project.id, hostId: seed.hostId, t3ProjectId: `project-${seed.key}`, t3ProjectTitle: seed.key });
+  await store.upsertProjectMapping({
+    projectId: project.id,
+    hostId: seed.hostId,
+    t3ProjectId: `project-${seed.key}`,
+    t3ProjectTitle: seed.key,
+  });
   const task = await storage.saveTask({ projectId: project.id, title: `${seed.key} task` });
   await store.saveAgentRun({
-    id: defaultIdGenerator(), taskId: task.id, hostId: seed.hostId, t3ProjectId: `project-${seed.key}`,
-    threadId: `thread-${seed.hostId}`, state: seed.runState, startedAt: NOW, updatedAt: seed.runUpdatedAt,
+    id: defaultIdGenerator(),
+    taskId: task.id,
+    hostId: seed.hostId,
+    t3ProjectId: `project-${seed.key}`,
+    threadId: `thread-${seed.hostId}`,
+    state: seed.runState,
+    startedAt: NOW,
+    updatedAt: seed.runUpdatedAt,
   });
   if (seed.withWorkQueue) {
     const queues = new D1WorkQueueStore(env.DB, seed.orgId);
-    const created = await queues.createQueue({ id: defaultIdGenerator(), prompt: "queue", createdBy: "test", now: NOW });
+    const created = await queues.createQueue({
+      id: defaultIdGenerator(),
+      prompt: "queue",
+      createdBy: "test",
+      now: NOW,
+    });
     await queues.transitionQueue(created.id, "active", NOW);
   }
 }
@@ -63,19 +88,48 @@ function idleT3Host(calls: string[]): typeof fetch {
     const request = new Request(input, init);
     if (request.method === "DELETE") return new Response(null, { status: 204 });
     if (request.method !== "POST") return new Response(null, { status: 405 });
-    const body = await request.json<{ id?: number | string; method: string; params?: { name: string; arguments: Record<string, unknown> } }>();
+    const body = await request.json<{
+      id?: number | string;
+      method: string;
+      params?: { name: string; arguments: Record<string, unknown> };
+    }>();
     const headers = { "mcp-session-id": SESSION_HEADER };
     if (body.method === "notifications/initialized") return new Response(null, { status: 202, headers });
-    if (body.method === "initialize") return Response.json({ jsonrpc: "2.0", id: body.id, result: {
-      protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "reconcile-test", version: "1" },
-    } }, { headers });
+    if (body.method === "initialize")
+      return Response.json(
+        {
+          jsonrpc: "2.0",
+          id: body.id,
+          result: {
+            protocolVersion: "2025-06-18",
+            capabilities: { tools: {} },
+            serverInfo: { name: "reconcile-test", version: "1" },
+          },
+        },
+        { headers },
+      );
     const hostId = new URL(request.url).hostname.split(".")[0] ?? "";
     const name = body.params?.name ?? "";
     calls.push(`${hostId}:${name}`);
-    const payload = name === "t3_thread_list"
-      ? { threads: [{ threadId: `thread-${hostId}`, status: "idle", activeRunId: null, pendingRequestCount: 0, pendingBackgroundTasks: [], settled: true }] }
-      : { ok: true };
-    return Response.json({ jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: JSON.stringify(payload) }] } }, { headers });
+    const payload =
+      name === "t3_thread_list"
+        ? {
+            threads: [
+              {
+                threadId: `thread-${hostId}`,
+                status: "idle",
+                activeRunId: null,
+                pendingRequestCount: 0,
+                pendingBackgroundTasks: [],
+                settled: true,
+              },
+            ],
+          }
+        : { ok: true };
+    return Response.json(
+      { jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: JSON.stringify(payload) }] } },
+      { headers },
+    );
   };
 }
 
@@ -140,7 +194,13 @@ describe("Active-run reconciliation (BIT-251)", () => {
   });
 
   it("reconciles an org with an active run and no work queue, marking an idle thread finished", async () => {
-    await seedOrg({ orgId: DEFAULT_ORGANISATION_ID, key: "ACTIVE", hostId: "host-active", runState: "working", runUpdatedAt: NOW });
+    await seedOrg({
+      orgId: DEFAULT_ORGANISATION_ID,
+      key: "ACTIVE",
+      hostId: "host-active",
+      runState: "working",
+      runUpdatedAt: NOW,
+    });
     const calls: string[] = [];
 
     await runScheduledActiveRunReconciliation(env, { fetchFn: idleT3Host(calls) });
@@ -151,9 +211,22 @@ describe("Active-run reconciliation (BIT-251)", () => {
   });
 
   it("skips orgs that have an open work queue and orgs whose runs have all settled", async () => {
-    await seedOrg({ orgId: ORG_QUEUED, key: "QUEUED", hostId: "host-queued", runState: "working", runUpdatedAt: NOW, withWorkQueue: true });
+    await seedOrg({
+      orgId: ORG_QUEUED,
+      key: "QUEUED",
+      hostId: "host-queued",
+      runState: "working",
+      runUpdatedAt: NOW,
+      withWorkQueue: true,
+    });
     await seedOrg({ orgId: ORG_IDLE, key: "IDLE", hostId: "host-idle", runState: "finished", runUpdatedAt: NOW });
-    await seedOrg({ orgId: DEFAULT_ORGANISATION_ID, key: "ACTIVE", hostId: "host-active", runState: "waiting_for_approval", runUpdatedAt: NOW });
+    await seedOrg({
+      orgId: DEFAULT_ORGANISATION_ID,
+      key: "ACTIVE",
+      hostId: "host-active",
+      runState: "waiting_for_approval",
+      runUpdatedAt: NOW,
+    });
     const reconciled: string[] = [];
 
     await runScheduledActiveRunReconciliation(env, {
@@ -168,7 +241,13 @@ describe("Active-run reconciliation (BIT-251)", () => {
   });
 
   it("reconciles an org whose only run is paused until a provider resets, so the cron can resume it (#BIT-299)", async () => {
-    await seedOrg({ orgId: DEFAULT_ORGANISATION_ID, key: "PAUSED", hostId: "host-paused", runState: "limited", runUpdatedAt: NOW });
+    await seedOrg({
+      orgId: DEFAULT_ORGANISATION_ID,
+      key: "PAUSED",
+      hostId: "host-paused",
+      runState: "limited",
+      runUpdatedAt: NOW,
+    });
     const reconciled: string[] = [];
 
     await runScheduledActiveRunReconciliation(env, {
@@ -184,8 +263,20 @@ describe("Active-run reconciliation (BIT-251)", () => {
 
   it("keeps reconciling other organisations when one organisation fails", async () => {
     // The failing organisation's run is older, so it is reconciled first.
-    await seedOrg({ orgId: ORG_FAILING, key: "FAILING", hostId: "host-failing", runState: "working", runUpdatedAt: NOW - HOUR_MS });
-    await seedOrg({ orgId: DEFAULT_ORGANISATION_ID, key: "ACTIVE", hostId: "host-active", runState: "working", runUpdatedAt: NOW });
+    await seedOrg({
+      orgId: ORG_FAILING,
+      key: "FAILING",
+      hostId: "host-failing",
+      runState: "working",
+      runUpdatedAt: NOW - HOUR_MS,
+    });
+    await seedOrg({
+      orgId: DEFAULT_ORGANISATION_ID,
+      key: "ACTIVE",
+      hostId: "host-active",
+      runState: "working",
+      runUpdatedAt: NOW,
+    });
     const reconciled: string[] = [];
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
@@ -215,7 +306,13 @@ describe("Active-run reconciliation (BIT-251)", () => {
   });
 
   it("syncs a pending T3 interactive question into task.needsHuman in one scheduled cycle without opening the task (#BIT-255)", async () => {
-    await seedOrg({ orgId: DEFAULT_ORGANISATION_ID, key: "ASK", hostId: "host-ask", runState: "working", runUpdatedAt: NOW });
+    await seedOrg({
+      orgId: DEFAULT_ORGANISATION_ID,
+      key: "ASK",
+      hostId: "host-ask",
+      runState: "working",
+      runUpdatedAt: NOW,
+    });
     const calls: string[] = [];
 
     const waitingHost = createWaitingHost(calls);

@@ -2,7 +2,14 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_ORGANISATION_ID } from "@bitig/core";
 import { T3D1Store } from "./t3-store";
-import { CHILD_TASK_ID, LATER, PARENT_TASK_ID, STARTED_AT, runInput, setupAgentRuns } from "./test-helpers/t3-store-fixtures";
+import {
+  CHILD_TASK_ID,
+  LATER,
+  PARENT_TASK_ID,
+  STARTED_AT,
+  runInput,
+  setupAgentRuns,
+} from "./test-helpers/t3-store-fixtures";
 
 function lastLeasing(run: Awaited<ReturnType<T3D1Store["claimAgentRunFailover"]>>): boolean | undefined {
   return run?.providerHistory?.at(-1)?.leasing;
@@ -13,8 +20,21 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
 
   describe("failover state (BIT-297)", () => {
     const HISTORY = [
-      { providerInstanceId: "claude", model: "opus", levelKey: "strong", startedAt: "2026-11-03T10:00:00.000Z", leftAt: "2026-11-03T11:00:00.000Z", leftReason: "usage_limit" as const },
-      { providerInstanceId: "codex", model: "gpt-codex", options: [{ id: "reasoningEffort", value: "high" }], levelKey: "strong", startedAt: "2026-11-03T11:00:00.000Z" },
+      {
+        providerInstanceId: "claude",
+        model: "opus",
+        levelKey: "strong",
+        startedAt: "2026-11-03T10:00:00.000Z",
+        leftAt: "2026-11-03T11:00:00.000Z",
+        leftReason: "usage_limit" as const,
+      },
+      {
+        providerInstanceId: "codex",
+        model: "gpt-codex",
+        options: [{ id: "reasoningEffort", value: "high" }],
+        levelKey: "strong",
+        startedAt: "2026-11-03T11:00:00.000Z",
+      },
     ];
 
     async function savedRun(store: T3D1Store) {
@@ -44,7 +64,11 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
           failoverAttempt: 1,
           transientFailures: 2,
           providerHistory: HISTORY,
-          selection: { providerInstanceId: "codex", model: "gpt-codex", options: [{ id: "reasoningEffort", value: "high" }] },
+          selection: {
+            providerInstanceId: "codex",
+            model: "gpt-codex",
+            options: [{ id: "reasoningEffort", value: "high" }],
+          },
           levelKey: "strong",
         },
         LATER,
@@ -81,8 +105,12 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
       expect(await store.claimAgentRunFailover(run, { failoverAttempt: 1 }, LATER)).toBeUndefined();
       const current = winners[0];
       if (!current) throw new Error("Expected one claim to win");
-      expect(await store.claimAgentRunFailover({ ...current, threadId: "replaced" }, { failoverAttempt: 1 }, LATER)).toBeUndefined();
-      expect(await store.claimAgentRunFailover({ ...current, failoverAttempt: 3 }, { failoverAttempt: 4 }, LATER)).toBeUndefined();
+      expect(
+        await store.claimAgentRunFailover({ ...current, threadId: "replaced" }, { failoverAttempt: 1 }, LATER),
+      ).toBeUndefined();
+      expect(
+        await store.claimAgentRunFailover({ ...current, failoverAttempt: 3 }, { failoverAttempt: 4 }, LATER),
+      ).toBeUndefined();
 
       const cleared = await store.claimAgentRunFailover(current, { state: "working", resumeAt: null }, LATER);
       expect(cleared?.state).toBe("working");
@@ -102,7 +130,13 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
       const run = await savedRun(store);
       await store.claimAgentRunFailover(
         run,
-        { state: "limited", resumeAt: "2026-11-03T11:00:30.000Z", failoverAttempt: 2, transientFailures: 1, providerHistory: HISTORY },
+        {
+          state: "limited",
+          resumeAt: "2026-11-03T11:00:30.000Z",
+          failoverAttempt: 2,
+          transientFailures: 1,
+          providerHistory: HISTORY,
+        },
         LATER,
       );
 
@@ -205,7 +239,12 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
       expect(
         await store.claimAgentRunFailover(
           pausedOther,
-          { state: "limited", resumeAt: new Date(LATER + 90_000).toISOString(), providerHistory: leasedHistory, requireHostSlot: true },
+          {
+            state: "limited",
+            resumeAt: new Date(LATER + 90_000).toISOString(),
+            providerHistory: leasedHistory,
+            requireHostSlot: true,
+          },
           LATER + 10_000,
         ),
       ).toBeUndefined();
@@ -213,11 +252,15 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
       // Once the lease expires (`resume_at <= now`), it no longer blocks the slot.
       const afterExpiry = await store.claimAgentRunFailover(
         pausedOther,
-        { state: "limited", resumeAt: new Date(LATER + 180_000).toISOString(), providerHistory: leasedHistory, requireHostSlot: true },
+        {
+          state: "limited",
+          resumeAt: new Date(LATER + 180_000).toISOString(),
+          providerHistory: leasedHistory,
+          requireHostSlot: true,
+        },
         LATER + 60_001,
       );
       expect(lastLeasing(afterExpiry)).toBe(true);
     });
   });
-
 });

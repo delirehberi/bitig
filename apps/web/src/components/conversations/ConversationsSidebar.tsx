@@ -14,7 +14,9 @@ function ProjectFilterSelect({ model }: { readonly model: ConversationsPageModel
         aria-label="Filter by project"
         value={model.selectedProjectValue}
         disabled={model.isProjectsLoading && model.projects.length === 0}
-        onChange={(event) => { model.handleProjectSelect(event.target.value); }}
+        onChange={(event) => {
+          model.handleProjectSelect(event.target.value);
+        }}
         className="w-full rounded-md border border-rule bg-paper py-1.5 pr-2.5 pl-7 text-xs font-medium text-ink focus-visible:outline-focus disabled:opacity-50"
       >
         {model.isProjectMissing && (

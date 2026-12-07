@@ -14,15 +14,11 @@ interface RouterPost {
 }
 
 export type RouterPostResult =
-  | { readonly ok: true; readonly json: unknown }
-  | { readonly ok: false; readonly failure: RunProfileSuggestionFailure };
+  { readonly ok: true; readonly json: unknown } | { readonly ok: false; readonly failure: RunProfileSuggestionFailure };
 
 async function httpFailure(response: Response, apiToken: string): Promise<RunProfileSuggestionFailure> {
   // Redact before truncating so a token cut at the boundary cannot survive.
-  const detail = redactSecret((await response.text().catch(() => "")).trim(), apiToken).slice(
-    0,
-    HTTP_ERROR_DETAIL_MAX,
-  );
+  const detail = redactSecret((await response.text().catch(() => "")).trim(), apiToken).slice(0, HTTP_ERROR_DETAIL_MAX);
   return { reason: "http_error", status: response.status, ...(detail ? { detail } : {}) };
 }
 

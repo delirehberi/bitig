@@ -77,9 +77,7 @@ export function buildClefRequest(
     questions[CLEF_EFFORT_QUESTION_ID] = {
       type: "choice",
       instructions: CLEF_EFFORT_INSTRUCTIONS,
-      criteria: Object.fromEntries(
-        [...efforts].map((effort) => [effort, CLEF_EFFORT_DESCRIPTIONS[effort] ?? null]),
-      ),
+      criteria: Object.fromEntries([...efforts].map((effort) => [effort, CLEF_EFFORT_DESCRIPTIONS[effort] ?? null])),
     };
   }
 

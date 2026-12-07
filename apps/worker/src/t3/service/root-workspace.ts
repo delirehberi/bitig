@@ -109,9 +109,7 @@ export async function assertRootWorkspaceFree(
 
   for (const run of candidates) {
     const listedThread = listedById.get(run.threadId);
-    const threadState = listedThread
-      ? listedThreadState(listedThread)
-      : await readThreadState(mcpClient, run.threadId);
+    const threadState = listedThread ? listedThreadState(listedThread) : await readThreadState(mcpClient, run.threadId);
     const liveState = await resolveUmbrellaRunState(deps, run, threadState);
     await storeRunState(deps, run, liveState, now);
     if (isActiveAgentRunState(liveState)) {

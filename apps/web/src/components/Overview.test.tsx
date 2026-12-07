@@ -114,7 +114,13 @@ describe("Overview", () => {
     renderOverview({
       agentRuns: [],
       activeSessions: [
-        { threadId: "thread-p", projectId: PROJECT_ALPHA.id, t3ProjectId: "t3", state: "working", title: "Ad-hoc chat" },
+        {
+          threadId: "thread-p",
+          projectId: PROJECT_ALPHA.id,
+          t3ProjectId: "t3",
+          state: "working",
+          title: "Ad-hoc chat",
+        },
       ],
     });
     const working = screen.getByRole("region", { name: /Agents working now/ });
@@ -126,10 +132,7 @@ describe("Overview", () => {
     const child = task(11, { title: "Child task" });
     renderOverview({
       tasks: [umbrella, child],
-      agentRuns: [
-        run(umbrella, "waiting_subagent", { waitingForTaskId: child.id }),
-        run(child, "working"),
-      ],
+      agentRuns: [run(umbrella, "waiting_subagent", { waitingForTaskId: child.id }), run(child, "working")],
     });
     const working = screen.getByRole("region", { name: /Agents working now/ });
     expect(within(working).getByText("waiting for subagent")).toBeInTheDocument();

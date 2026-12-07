@@ -145,10 +145,7 @@ export function recordConversationLinkedTasks(threadId: string, refs: readonly s
   try {
     const prev = readLinkedTasksStore();
     const merged = [...new Set([...(prev[threadId] ?? []), ...normalized])];
-    window.localStorage.setItem(
-      CONVERSATION_LINKED_TASKS_STORAGE_KEY,
-      JSON.stringify({ ...prev, [threadId]: merged }),
-    );
+    window.localStorage.setItem(CONVERSATION_LINKED_TASKS_STORAGE_KEY, JSON.stringify({ ...prev, [threadId]: merged }));
   } catch {
     const existing = fallbackLinkedTasks.get(threadId) ?? [];
     fallbackLinkedTasks.set(threadId, [...new Set([...existing, ...normalized])]);

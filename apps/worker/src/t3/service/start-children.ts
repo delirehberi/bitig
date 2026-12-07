@@ -65,13 +65,14 @@ async function describeHeldChild(
     title: task?.title ?? taskId,
     reason: error instanceof WorkQueueCapReachedError ? "cap_reached" : "blocked",
     detail: providersUnavailable ? error.detail : error.message,
-    ...(providersUnavailable
-      ? { providersUnavailable, ...omitFalsy({ providersUnavailableUntil: error.until }) }
-      : {}),
+    ...(providersUnavailable ? { providersUnavailable, ...omitFalsy({ providersUnavailableUntil: error.until }) } : {}),
   };
 }
 
-function describeStartedChild({ task, run }: LaunchTaskInT3Result, project: Project | undefined): StartedReadyChildSummary {
+function describeStartedChild(
+  { task, run }: LaunchTaskInT3Result,
+  project: Project | undefined,
+): StartedReadyChildSummary {
   return {
     taskId: task.id,
     title: task.title,

@@ -123,7 +123,10 @@ describe("sanitizeAnalyticsPath", () => {
 describe("trackPageView", () => {
   it("sends a page_view with the sanitized path and no query string", () => {
     initAnalytics(MANAGED_ENV);
-    trackPageView(parseRoute("/orgs/acme/settings", "?task=BIT-41"), "https://bitig.emre.xyz/orgs/acme/settings?task=BIT-41");
+    trackPageView(
+      parseRoute("/orgs/acme/settings", "?task=BIT-41"),
+      "https://bitig.emre.xyz/orgs/acme/settings?task=BIT-41",
+    );
 
     expect(lastCommand()).toEqual([
       "event",
@@ -167,11 +170,7 @@ describe("gtag command contract", () => {
     expect(Array.isArray(entry)).toBe(false);
     expect(Object.prototype.toString.call(entry)).toBe("[object Arguments]");
     expect(Object.keys(entry as Record<string, unknown>)).toEqual(["0", "1", "2"]);
-    expect(Array.from(entry as ArrayLike<unknown>)).toEqual([
-      "event",
-      "activation_step",
-      { step: "project_created" },
-    ]);
+    expect(Array.from(entry as ArrayLike<unknown>)).toEqual(["event", "activation_step", { step: "project_created" }]);
   });
 });
 

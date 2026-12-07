@@ -18,21 +18,14 @@ export interface HostFolderNotice {
 
 function safeFetchHosts(signal: AbortSignal): Promise<T3HostConnectionStatus[]> {
   if ("fetchT3Hosts" in t3Service && typeof t3Service.fetchT3Hosts === "function") {
-    return Promise.resolve(t3Service.fetchT3Hosts(signal)).catch(
-      (): T3HostConnectionStatus[] => [],
-    );
+    return Promise.resolve(t3Service.fetchT3Hosts(signal)).catch((): T3HostConnectionStatus[] => []);
   }
   return Promise.resolve<T3HostConnectionStatus[]>([]);
 }
 
 function safeFetchMappings(signal: AbortSignal): Promise<T3ProjectMapping[]> {
-  if (
-    "fetchT3ProjectMappings" in t3Service &&
-    typeof t3Service.fetchT3ProjectMappings === "function"
-  ) {
-    return Promise.resolve(t3Service.fetchT3ProjectMappings(signal)).catch(
-      (): T3ProjectMapping[] => [],
-    );
+  if ("fetchT3ProjectMappings" in t3Service && typeof t3Service.fetchT3ProjectMappings === "function") {
+    return Promise.resolve(t3Service.fetchT3ProjectMappings(signal)).catch((): T3ProjectMapping[] => []);
   }
   return Promise.resolve<T3ProjectMapping[]>([]);
 }
@@ -76,14 +69,7 @@ interface CreateCheckOptions {
 }
 
 function useCreateModalHostCheck(options: CreateCheckOptions) {
-  const {
-    hostFolderEnabled,
-    isCreating,
-    openKey,
-    setHosts,
-    setHostConnected,
-    setIsHostsLoading,
-  } = options;
+  const { hostFolderEnabled, isCreating, openKey, setHosts, setHostConnected, setIsHostsLoading } = options;
 
   useEffect(() => {
     if (!hostFolderEnabled || !isCreating) return;
@@ -128,10 +114,7 @@ async function registerNewProjectFolder(
     const result = hostId
       ? await registerT3HostFolder(created.id, folder, undefined, hostId)
       : await registerT3HostFolder(created.id, folder);
-    handlers.setMappings((prev) => [
-      ...prev.filter((m) => m.projectId !== created.id),
-      result.mapping,
-    ]);
+    handlers.setMappings((prev) => [...prev.filter((m) => m.projectId !== created.id), result.mapping]);
     trackEvent("project_host_linked", { source: "project_create" });
     handlers.setHostFolderNotice({
       tone: "success",
@@ -151,10 +134,7 @@ async function registerNewProjectFolder(
   }
 }
 
-function useProjectModalState(
-  hostFolderEnabled: boolean,
-  setIsHostsLoading: Dispatch<SetStateAction<boolean>>,
-) {
+function useProjectModalState(hostFolderEnabled: boolean, setIsHostsLoading: Dispatch<SetStateAction<boolean>>) {
   const [modalState, setModalState] = useState<{
     isOpen: boolean;
     project: Project | null;

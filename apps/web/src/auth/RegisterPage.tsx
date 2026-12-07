@@ -130,7 +130,19 @@ function useRegisterController(next: string | undefined, invite: string | undefi
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const inviteInfo = useInvitePreview(invite, setEmail);
-  const ctx = { auth, email, username, displayName, organisationName, code, next, invite, setStep, setError, setSubmitting };
+  const ctx = {
+    auth,
+    email,
+    username,
+    displayName,
+    organisationName,
+    code,
+    next,
+    invite,
+    setStep,
+    setError,
+    setSubmitting,
+  };
   const resetToDetails = () => {
     setStep("details");
     setCode("");

@@ -27,7 +27,10 @@ export const NOW = Date.UTC(2026, 10, 16, 12);
 
 const SELECTION = { providerInstanceId: "test-provider", model: "test-model" };
 
-interface ToolCall { name: string; args: Record<string, unknown> }
+interface ToolCall {
+  name: string;
+  args: Record<string, unknown>;
+}
 
 type ToolOverride = { isError?: boolean; payload?: unknown; text?: string } | undefined;
 
@@ -119,40 +122,84 @@ export const setUp = async () => {
   sim.tick = NOW;
   const fetchFn = createQueueHost();
   deps = {
-    store, storage, encryptionKey: TEST_T3_ENCRYPTION_KEY, fetchFn,
-    now: () => sim.tick, workQueue: { db: env.DB, orgId: DEFAULT_ORGANISATION_ID },
+    store,
+    storage,
+    encryptionKey: TEST_T3_ENCRYPTION_KEY,
+    fetchFn,
+    now: () => sim.tick,
+    workQueue: { db: env.DB, orgId: DEFAULT_ORGANISATION_ID },
     dispatchingWorkQueue: true,
-    publishRealtime: (event) => { events.push(RealtimeEventSchema.parse(event)); return Promise.resolve(); },
+    publishRealtime: (event) => {
+      events.push(RealtimeEventSchema.parse(event));
+      return Promise.resolve();
+    },
   };
   await host(HOST_ID);
 };
 
 export async function host(id: string): Promise<void> {
   const encrypted = await encryptT3Token(TEST_TOKEN, TEST_T3_ENCRYPTION_KEY);
-  await store.saveConnection({ id, orgId: DEFAULT_ORGANISATION_ID, mcpUrl: `https://${id}.test/mcp`, issuer: `https://${id}.test`,
-    clientId: "test", encryptedAccessToken: encrypted.ciphertext, tokenIv: encrypted.iv, scope: "mcp:tools", expiresAt: NOW + HOUR_MS, now: NOW });
+  await store.saveConnection({
+    id,
+    orgId: DEFAULT_ORGANISATION_ID,
+    mcpUrl: `https://${id}.test/mcp`,
+    issuer: `https://${id}.test`,
+    clientId: "test",
+    encryptedAccessToken: encrypted.ciphertext,
+    tokenIv: encrypted.iv,
+    scope: "mcp:tools",
+    expiresAt: NOW + HOUR_MS,
+    now: NOW,
+  });
 }
 
 export async function task(key: string, hostId = HOST_ID): Promise<Task> {
   const project = await storage.createProject({ name: key, key });
-  await store.upsertProjectMapping({ projectId: project.id, hostId, t3ProjectId: `project-${key}`, t3ProjectTitle: key });
+  await store.upsertProjectMapping({
+    projectId: project.id,
+    hostId,
+    t3ProjectId: `project-${key}`,
+    t3ProjectTitle: key,
+  });
   return storage.saveTask({ projectId: project.id, title: `${key} task` });
 }
 
-export async function queue(tasks: Task[], umbrellaTaskId?: string): Promise<{ id: string; entries: WorkQueueEntry[] }> {
-  const created = await queues.createQueue({ id: defaultIdGenerator(), prompt: "test queue", createdBy: "test", now: sim.tick });
+export async function queue(
+  tasks: Task[],
+  umbrellaTaskId?: string,
+): Promise<{ id: string; entries: WorkQueueEntry[] }> {
+  const created = await queues.createQueue({
+    id: defaultIdGenerator(),
+    prompt: "test queue",
+    createdBy: "test",
+    now: sim.tick,
+  });
   const entries: WorkQueueEntry[] = [];
   for (const [position, candidate] of tasks.entries()) {
-    entries.push(await queues.addEntry({ id: defaultIdGenerator(), queueId: created.id, taskId: candidate.id, lane: candidate.projectId,
-      position, resolvedSelection: SELECTION, umbrellaTaskId: umbrellaTaskId ?? null, now: sim.tick }));
+    entries.push(
+      await queues.addEntry({
+        id: defaultIdGenerator(),
+        queueId: created.id,
+        taskId: candidate.id,
+        lane: candidate.projectId,
+        position,
+        resolvedSelection: SELECTION,
+        umbrellaTaskId: umbrellaTaskId ?? null,
+        now: sim.tick,
+      }),
+    );
   }
   await queues.transitionQueue(created.id, "active", sim.tick);
   return { id: created.id, entries };
 }
 
-export async function dispatch(): Promise<void> { await dispatchWorkQueues({ db: env.DB, orgId: DEFAULT_ORGANISATION_ID, t3: deps }); }
+export async function dispatch(): Promise<void> {
+  await dispatchWorkQueues({ db: env.DB, orgId: DEFAULT_ORGANISATION_ID, t3: deps });
+}
 
-export function launches(): ToolCall[] { return calls.filter((call) => call.name === "t3_thread_launch"); }
+export function launches(): ToolCall[] {
+  return calls.filter((call) => call.name === "t3_thread_launch");
+}
 
 export async function runFor(taskId: string): Promise<AgentRun> {
   const run = await store.getAgentRunByTaskId(taskId);

@@ -132,9 +132,7 @@ export function parseMetadataContent(content: string): ParsedMetadata | null {
   }
   if (!isRecord(body)) return null;
   const displayName =
-    sanitizeDisplayName(body.display_name) ??
-    sanitizeDisplayName(body.displayName) ??
-    sanitizeDisplayName(body.name);
+    sanitizeDisplayName(body.display_name) ?? sanitizeDisplayName(body.displayName) ?? sanitizeDisplayName(body.name);
   const avatarUrl = sanitizeAvatarUrl(body.picture);
   const nip05 = typeof body.nip05 === "string" ? Nip05Schema.safeParse(body.nip05) : undefined;
   return {
@@ -287,8 +285,7 @@ export function createNostrProfileFetcher(options: NostrProfileFetcherOptions = 
       const metadata = parseMetadataContent(event.content);
       if (!metadata) return null;
       const claim = metadata.nip05Claim;
-      const nip05 =
-        claim !== undefined && (await verifyNip05(claim, pubkey, fetchImpl, combined)) ? claim : undefined;
+      const nip05 = claim !== undefined && (await verifyNip05(claim, pubkey, fetchImpl, combined)) ? claim : undefined;
       return {
         ...(metadata.displayName !== undefined ? { displayName: metadata.displayName } : {}),
         ...(metadata.avatarUrl !== undefined ? { avatarUrl: metadata.avatarUrl } : {}),

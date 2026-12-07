@@ -29,7 +29,11 @@ function MarkdownTableBlock({
             {block.headers.map((header, col) => {
               const headerKey = `${block.key}-h-${String(col)}`;
               return (
-                <th key={headerKey} scope="col" className="border border-rule bg-paper-2 px-2 py-1 font-semibold text-ink">
+                <th
+                  key={headerKey}
+                  scope="col"
+                  className="border border-rule bg-paper-2 px-2 py-1 font-semibold text-ink"
+                >
                   <MarkdownInline text={header} keyPrefix={headerKey} locationHref={locationHref} resolve={resolve} />
                 </th>
               );
@@ -43,7 +47,12 @@ function MarkdownTableBlock({
                 const cellKey = `${block.key}-r-${String(rowIndex)}-${String(col)}`;
                 return (
                   <td key={cellKey} className="border border-rule px-2 py-1 align-top text-ink">
-                    <MarkdownInline text={row[col] ?? ""} keyPrefix={cellKey} locationHref={locationHref} resolve={resolve} />
+                    <MarkdownInline
+                      text={row[col] ?? ""}
+                      keyPrefix={cellKey}
+                      locationHref={locationHref}
+                      resolve={resolve}
+                    />
                   </td>
                 );
               })}

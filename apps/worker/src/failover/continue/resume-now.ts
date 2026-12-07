@@ -97,10 +97,7 @@ async function resumeEligibility(
  * Implements "Resume now" (#BIT-301): tries `pickAvailableModel` immediately for a paused run (or
  * executes a waiting transient retry immediately), ignoring `resumeAt > now`.
  */
-export async function resumeLimitedRunNow(
-  deps: FailoverDeps,
-  run: AgentRun,
-): Promise<ResumeLimitedRunNowResult> {
+export async function resumeLimitedRunNow(deps: FailoverDeps, run: AgentRun): Promise<ResumeLimitedRunNowResult> {
   if (run.state !== "limited") return notResumed(run, "This run is not paused or waiting to retry.");
   const now = currentTime(deps);
   const eligibility = await resumeEligibility(deps, run, now);

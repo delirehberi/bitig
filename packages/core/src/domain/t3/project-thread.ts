@@ -118,10 +118,9 @@ export const UpdateProjectT3ThreadInputSchema = z
     pinned: z.boolean().exactOptional(),
     archived: z.boolean().exactOptional(),
   })
-  .refine(
-    (input) => input.title !== undefined || input.pinned !== undefined || input.archived !== undefined,
-    { message: "Provide at least one of title, pinned, or archived" },
-  );
+  .refine((input) => input.title !== undefined || input.pinned !== undefined || input.archived !== undefined, {
+    message: "Provide at least one of title, pinned, or archived",
+  });
 
 export type UpdateProjectT3ThreadInput = z.input<typeof UpdateProjectT3ThreadInputSchema>;
 

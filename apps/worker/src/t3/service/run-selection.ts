@@ -57,7 +57,12 @@ export interface LaunchSelection {
   skippedReason?: string | undefined;
 }
 
-export function toLaunchSelection({ selection, source, levelKey, skippedReason }: ResolvedRunSelection): LaunchSelection {
+export function toLaunchSelection({
+  selection,
+  source,
+  levelKey,
+  skippedReason,
+}: ResolvedRunSelection): LaunchSelection {
   return {
     ...omitFalsy({
       providerInstanceId: selection?.providerInstanceId.trim(),

@@ -5,7 +5,15 @@ import { FeatureFlagsProvider } from "../../domain/feature-context";
 import { TaskMentionsProvider } from "../../domain/task-mentions-context";
 import * as t3Service from "../../services/t3";
 import { TaskDetailPage } from "./TaskDetailPage";
-import { FIFTEEN_MIN_AGO, FIVE_MIN_AGO, NOW, ONE_HOUR_AGO, PROJECT, makeRun, makeSession } from "./TaskRunActivityRow.fixtures";
+import {
+  FIFTEEN_MIN_AGO,
+  FIVE_MIN_AGO,
+  NOW,
+  ONE_HOUR_AGO,
+  PROJECT,
+  makeRun,
+  makeSession,
+} from "./TaskRunActivityRow.fixtures";
 import { mockMatchMedia } from "./TaskRunActivityRow.media";
 
 describe("TaskDetailPage live activity integration", () => {

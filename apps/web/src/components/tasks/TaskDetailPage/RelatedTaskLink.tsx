@@ -18,9 +18,7 @@ export function RelatedTaskLink({
   return (
     <Link
       href={taskHref(related.code ?? related.id, locationHref)}
-      className={
-        closed === undefined ? LINK_CLASS : `${LINK_CLASS} ${closed ? "line-through text-ink-3" : ""}`
-      }
+      className={closed === undefined ? LINK_CLASS : `${LINK_CLASS} ${closed ? "line-through text-ink-3" : ""}`}
     >
       {icon}
       <span className="font-mono font-semibold">{related.code ?? related.id}</span>

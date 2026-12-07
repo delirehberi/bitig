@@ -2,14 +2,8 @@ import type { T3ModelSelection } from "../t3";
 import type { RunLevel } from "./levels";
 import type { RunProfileSource, TaskRunProfile } from "./profile";
 
-
 export type RunSelectionSource =
-  | "explicit"
-  | "explicit_level"
-  | "profile_override"
-  | "profile_level"
-  | "project_default_level"
-  | "default";
+  "explicit" | "explicit_level" | "profile_override" | "profile_level" | "project_default_level" | "default";
 
 type RunSelectionSkipRule = "explicit_level" | "profile_level" | "project_default_level";
 
@@ -69,10 +63,10 @@ function cloneSelection(selection: T3ModelSelection): T3ModelSelection {
 function isValidSelection(selection: T3ModelSelection | null | undefined): selection is T3ModelSelection {
   return Boolean(
     selection &&
-      typeof selection.providerInstanceId === "string" &&
-      selection.providerInstanceId.trim().length > 0 &&
-      typeof selection.model === "string" &&
-      selection.model.trim().length > 0,
+    typeof selection.providerInstanceId === "string" &&
+    selection.providerInstanceId.trim().length > 0 &&
+    typeof selection.model === "string" &&
+    selection.model.trim().length > 0,
   );
 }
 
@@ -96,12 +90,11 @@ export function resolveRunSelection(input: ResolveRunSelectionInput): ResolvedRu
   }
   const context = { skipped, levelsByKey };
   const explicit = resolveExplicitSelection(input.explicit, levelsByKey);
-  const selected = explicit
-    ?? tryLevelRule(input.explicitLevel, "explicit_level", context)
-    ?? resolveProfileSelection(input.profile)
-    ?? tryLevelRule(input.profile?.level, "profile_level", context, input.profile)
-    ?? tryLevelRule(input.projectDefaultLevel, "project_default_level", context)
-    ?? { source: "default" as const };
+  const selected = explicit ??
+    tryLevelRule(input.explicitLevel, "explicit_level", context) ??
+    resolveProfileSelection(input.profile) ??
+    tryLevelRule(input.profile?.level, "profile_level", context, input.profile) ??
+    tryLevelRule(input.projectDefaultLevel, "project_default_level", context) ?? { source: "default" as const };
   const firstSkip = skipped[0];
   return { ...selected, skipped, ...(firstSkip ? { skippedReason: firstSkip.message } : {}) };
 }
@@ -122,7 +115,11 @@ function resolveExplicitSelection(
   const explicitProvider = typeof explicit.providerInstanceId === "string" ? explicit.providerInstanceId.trim() : "";
   const providerInstanceId = explicitProvider || inferProvider(model, levels);
   return {
-    selection: cloneSelection({ providerInstanceId, model, ...(explicit.options ? { options: explicit.options } : {}) }),
+    selection: cloneSelection({
+      providerInstanceId,
+      model,
+      ...(explicit.options ? { options: explicit.options } : {}),
+    }),
     source: "explicit",
   };
 }
@@ -164,14 +161,18 @@ function tryLevelRule(
   const level = context.levelsByKey.get(key);
   if (!level) {
     context.skipped.push({
-      rule, levelKey: key, reason: "unknown_level",
+      rule,
+      levelKey: key,
+      reason: "unknown_level",
       message: `Level "${key}" (${rule}) does not exist in the organisation's run levels`,
     });
     return undefined;
   }
   if (!isValidSelection(level.selection)) {
     context.skipped.push({
-      rule, levelKey: level.key, reason: "unmapped_level",
+      rule,
+      levelKey: level.key,
+      reason: "unmapped_level",
       message: `Level "${level.key}" (${rule}) has no model mapped`,
     });
     return undefined;

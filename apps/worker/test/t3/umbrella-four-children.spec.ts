@@ -27,10 +27,11 @@ describe("umbrella with four children (#BIT-151)", () => {
   });
 
   it("runs an umbrella with four children (two independent, one overlapping, one dependent) in parallel on different levels, resumes once with both results, records merges, then runs the rest one at a time (#BIT-192)", async () => {
-    const { umbrella, umbRun, child1, child2, child3, child4 } = await setupFourChildrenFixture(
-      hostAState,
-      { multiRequest, authorizeHost, multiMcpCall },
-    );
+    const { umbrella, umbRun, child1, child2, child3, child4 } = await setupFourChildrenFixture(hostAState, {
+      multiRequest,
+      authorizeHost,
+      multiMcpCall,
+    });
 
     // 2. Batch 1: start_ready_children launches E2E-2 (cheap) and E2E-3 (strong) in parallel,
     // skipping E2E-4 (overlaps_picked with E2E-2) and E2E-5 (blocked by E2E-4)

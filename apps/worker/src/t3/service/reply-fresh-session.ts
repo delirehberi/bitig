@@ -75,9 +75,7 @@ async function resolveFreshSessionModel(
   return {
     mcpClient: canRead && !current ? undefined : mcpClient,
     selection: requested,
-    ...(switched
-      ? { switchComment: await addModelSwitchComment(deps, run.taskId, switched, input.actor) }
-      : {}),
+    ...(switched ? { switchComment: await addModelSwitchComment(deps, run.taskId, switched, input.actor) } : {}),
   };
 }
 

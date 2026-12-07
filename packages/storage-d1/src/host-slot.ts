@@ -21,8 +21,7 @@ export const HOST_CAP_STATES_SQL = "('queued','working','waiting_for_approval','
  * (`resume_at > ?` and the latest provider visit has `leasing: true`). Once the lease completes
  * or expires, the run stops counting against host occupancy automatically.
  */
-export const HOST_SLOT_AGENT_RUN_PREDICATE_SQL =
-  `(r.state IN ${HOST_CAP_STATES_SQL} OR (r.state = 'limited' AND r.resume_at > ? AND json_extract(r.provider_history, '$[#-1].leasing') = 1))`;
+export const HOST_SLOT_AGENT_RUN_PREDICATE_SQL = `(r.state IN ${HOST_CAP_STATES_SQL} OR (r.state = 'limited' AND r.resume_at > ? AND json_extract(r.provider_history, '$[#-1].leasing') = 1))`;
 
 export interface HostFreeSlotInput {
   readonly orgId: string;

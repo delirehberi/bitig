@@ -38,7 +38,11 @@ const README_PATH = fileURLToPath(new URL("../README.md", import.meta.url));
 const ARCH_PATH = fileURLToPath(new URL("../docs/architecture.md", import.meta.url));
 
 function summarize(description = "") {
-  const first = description.trim().split(/(?<!\be\.g|\bi\.e)\.\s+/)[0]?.trim() ?? "";
+  const first =
+    description
+      .trim()
+      .split(/(?<!\be\.g|\bi\.e)\.\s+/)[0]
+      ?.trim() ?? "";
   if (first.length === 0) return "";
   return first.endsWith(".") ? first : `${first}.`;
 }
@@ -87,7 +91,9 @@ for (const target of targets) {
   const updated = replaceBlock(current, target.block, target.label);
   if (updated !== current) {
     if (checkOnly) {
-      console.error(`${target.label} is out of sync with packages/mcp-tools. Run: pnpm --filter @bitig/mcp-tools run generate-docs`);
+      console.error(
+        `${target.label} is out of sync with packages/mcp-tools. Run: pnpm --filter @bitig/mcp-tools run generate-docs`,
+      );
       drifted = true;
     } else {
       writeFileSync(target.path, updated, "utf8");

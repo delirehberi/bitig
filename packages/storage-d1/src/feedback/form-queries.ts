@@ -12,12 +12,7 @@ import {
 import { feedbackForms, projects, type FeedbackFormRecord } from "../schema";
 import { compareFeedbackForms, resolveOrgId, toFeedbackDb } from "./helpers";
 import { recordToFeedbackForm } from "./mappers";
-import type {
-  FeedbackDb,
-  FeedbackFormListFilter,
-  FeedbackStoreContext,
-  StringOrOptsArgs,
-} from "./types";
+import type { FeedbackDb, FeedbackFormListFilter, FeedbackStoreContext, StringOrOptsArgs } from "./types";
 
 /**
  * Resolves the owning organisation of a form by `publicId` (unscoped). Shared
@@ -46,19 +41,12 @@ export async function lookupFormOrgIdByPublicId(
  * Resolves the owning organisation ID for a feedback form by its `publicId`,
  * mirroring `findWebhookOrgId` for unauthenticated public submissions.
  */
-export async function findFormByPublicId(
-  dbInput: D1Database | FeedbackDb,
-  publicId: string,
-): Promise<string | null> {
+export async function findFormByPublicId(dbInput: D1Database | FeedbackDb, publicId: string): Promise<string | null> {
   return lookupFormOrgIdByPublicId(toFeedbackDb(dbInput), publicId);
 }
 
 /** Selects a form row by (already validated) ID within an organisation. */
-async function selectFormRow(
-  db: FeedbackDb,
-  id: string,
-  orgId: string,
-): Promise<FeedbackFormRecord | undefined> {
+async function selectFormRow(db: FeedbackDb, id: string, orgId: string): Promise<FeedbackFormRecord | undefined> {
   return db
     .select()
     .from(feedbackForms)
@@ -106,12 +94,7 @@ export async function getFormByPublicId(
   const row = await ctx.db
     .select()
     .from(feedbackForms)
-    .where(
-      and(
-        eq(feedbackForms.publicId, parsed.data),
-        eq(feedbackForms.orgId, targetOrgId),
-      ),
-    )
+    .where(and(eq(feedbackForms.publicId, parsed.data), eq(feedbackForms.orgId, targetOrgId)))
     .get();
   throwIfAborted(args.opts?.signal);
   return row ? cloneFeedbackForm(recordToFeedbackForm(row)) : null;
@@ -135,25 +118,12 @@ export async function listForms(
   args: StringOrOptsArgs,
 ): Promise<FeedbackForm[]> {
   throwIfAborted(args.opts?.signal);
-  const filterOrgId =
-    typeof filterOrProjectId === "object" ? filterOrProjectId.orgId : undefined;
-  const targetOrgId = resolveOrgId(
-    ctx,
-    args.value ?? filterOrgId,
-    "listFeedbackForms orgId",
-  );
-  const projectId =
-    typeof filterOrProjectId === "string"
-      ? filterOrProjectId
-      : filterOrProjectId?.projectId;
+  const filterOrgId = typeof filterOrProjectId === "object" ? filterOrProjectId.orgId : undefined;
+  const targetOrgId = resolveOrgId(ctx, args.value ?? filterOrgId, "listFeedbackForms orgId");
+  const projectId = typeof filterOrProjectId === "string" ? filterOrProjectId : filterOrProjectId?.projectId;
   const validProjectId =
-    projectId !== undefined
-      ? parseOrThrow(IdSchema, projectId, "listFeedbackForms projectId")
-      : undefined;
+    projectId !== undefined ? parseOrThrow(IdSchema, projectId, "listFeedbackForms projectId") : undefined;
   const rows = await selectFormRows(ctx.db, targetOrgId, validProjectId);
   throwIfAborted(args.opts?.signal);
-  return rows
-    .map(recordToFeedbackForm)
-    .sort(compareFeedbackForms)
-    .map(cloneFeedbackForm);
+  return rows.map(recordToFeedbackForm).sort(compareFeedbackForms).map(cloneFeedbackForm);
 }

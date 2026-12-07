@@ -26,11 +26,7 @@ function readOptionalUtf8(filePath: string): string | null {
   }
 }
 
-function ensureDataDir(
-  paths: ResolvedBitigPaths,
-  options: StorageFactoryOptions | undefined,
-  quiet: boolean,
-): void {
+function ensureDataDir(paths: ResolvedBitigPaths, options: StorageFactoryOptions | undefined, quiet: boolean): void {
   if (paths.dataDirSource === "default") {
     mkdirSync(paths.dataDir, { recursive: true, mode: DATA_DIR_MODE });
     return;
@@ -133,9 +129,11 @@ if (import.meta.url.startsWith("file:") && process.argv[1] && import.meta.url.en
     }
   });
 
-  runCli().then((code) => {
-    if (code !== EXIT_OK) process.exit(code);
-  }).catch(() => {
-    process.exit(EXIT_FAILURE);
-  });
+  runCli()
+    .then((code) => {
+      if (code !== EXIT_OK) process.exit(code);
+    })
+    .catch(() => {
+      process.exit(EXIT_FAILURE);
+    });
 }

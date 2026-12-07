@@ -1,11 +1,5 @@
 import { AlertTriangle, GitBranch, Play } from "lucide-react";
-import type {
-  AgentRun,
-  ResolvedRunSelection,
-  RunLevel,
-  T3ModelCapability,
-  T3RuntimeMode,
-} from "@bitig/core";
+import type { AgentRun, ResolvedRunSelection, RunLevel, T3ModelCapability, T3RuntimeMode } from "@bitig/core";
 import { Link } from "../../../routing/Link";
 import { hrefFor } from "../../../routing/router";
 import type { TaskRunProfileResponse } from "../../../services/run-orchestration";
@@ -24,9 +18,7 @@ function LaunchModelSelect({
   readonly onSelectModelKey: (key: string) => void;
 }) {
   const resolvedKey = resolvedSelection ? selectionKey(resolvedSelection) : undefined;
-  const resolvedLabel = resolvedKey
-    ? capabilities.find((cap) => selectionKey(cap) === resolvedKey)?.label
-    : undefined;
+  const resolvedLabel = resolvedKey ? capabilities.find((cap) => selectionKey(cap) === resolvedKey)?.label : undefined;
   const defaultOptionText = resolvedSelection
     ? `${resolvedLabel ?? resolvedSelection.model} (resolved)`
     : "Default T3 model";
@@ -35,7 +27,9 @@ function LaunchModelSelect({
     <select
       aria-label="T3 model"
       value={selectedModelKey}
-      onChange={(e) => { onSelectModelKey(e.target.value); }}
+      onChange={(e) => {
+        onSelectModelKey(e.target.value);
+      }}
       className="rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink"
     >
       <option value={USE_RESOLVED_MODEL}>{defaultOptionText}</option>
@@ -64,7 +58,9 @@ function RuntimeModeSelect({
     <select
       aria-label="T3 permission scope"
       value={value}
-      onChange={(e) => { onChange(e.target.value as "" | T3RuntimeMode); }}
+      onChange={(e) => {
+        onChange(e.target.value as "" | T3RuntimeMode);
+      }}
       className="rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink"
     >
       <option value="">Default permissions</option>
@@ -101,7 +97,9 @@ function LaunchOptionsRow({
         <input
           type="checkbox"
           checked={useWorktree}
-          onChange={(e) => { onWorktreeChange(e.target.checked); }}
+          onChange={(e) => {
+            onWorktreeChange(e.target.checked);
+          }}
         />
         <GitBranch size={12} aria-hidden="true" />
         <span>Isolated git worktree</span>
@@ -155,8 +153,8 @@ function RootCheckoutBusyNotice() {
     <div role="status" className="flex flex-wrap items-center gap-1.5 text-xs text-ink-2">
       <AlertTriangle size={12} aria-hidden="true" />
       <span>
-        Another task&apos;s T3 session is active in this project&apos;s root checkout. Use an
-        isolated git worktree, or wait until it finishes.
+        Another task&apos;s T3 session is active in this project&apos;s root checkout. Use an isolated git worktree, or
+        wait until it finishes.
       </span>
     </div>
   );

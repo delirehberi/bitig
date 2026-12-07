@@ -33,7 +33,10 @@ export function CurrentChecklistStep({ checklist }: { readonly checklist: readon
   const step = currentChecklistStep(checklist);
   if (!step) return null;
   return (
-    <span title={`Working on: ${step.text}`} className="inline-flex min-w-0 max-w-xs items-center gap-1 text-2xs text-ink-2">
+    <span
+      title={`Working on: ${step.text}`}
+      className="inline-flex min-w-0 max-w-xs items-center gap-1 text-2xs text-ink-2"
+    >
       <Play size={11} aria-hidden="true" />
       <span className="truncate">{step.text}</span>
     </span>

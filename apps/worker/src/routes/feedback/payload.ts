@@ -5,9 +5,7 @@ import type { AppEnv } from "../../index";
 // Public submission request parsing (JSON, form posts, and raw bodies)
 // ---------------------------------------------------------------------------
 
-export type ParsedSubmissionBody =
-  | { ok: true; raw: Record<string, unknown>; isFormPost: boolean }
-  | { ok: false };
+export type ParsedSubmissionBody = { ok: true; raw: Record<string, unknown>; isFormPost: boolean } | { ok: false };
 
 const KNOWN_AUXILIARY_FORM_KEYS = new Set([
   "embed",
@@ -141,19 +139,14 @@ function parseTextSubmissionBody(text: string): ParsedSubmissionBody {
   return { ok: true, raw, isFormPost: true };
 }
 
-export async function parsePublicSubmissionBody(
-  c: Context<AppEnv>,
-): Promise<ParsedSubmissionBody> {
+export async function parsePublicSubmissionBody(c: Context<AppEnv>): Promise<ParsedSubmissionBody> {
   const contentType = (c.req.header("content-type") ?? "").toLowerCase();
 
   if (isJsonContentType(contentType)) {
     return parseJsonSubmissionBody(c);
   }
 
-  if (
-    contentType.includes("application/x-www-form-urlencoded") ||
-    contentType.includes("multipart/form-data")
-  ) {
+  if (contentType.includes("application/x-www-form-urlencoded") || contentType.includes("multipart/form-data")) {
     return parseFormSubmissionBody(c);
   }
 

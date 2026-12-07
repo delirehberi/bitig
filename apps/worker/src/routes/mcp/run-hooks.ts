@@ -1,11 +1,6 @@
 import { requestRunApproval } from "../../t3/approvals";
 import { recordRunMilestones, reportRunChecks } from "../../t3/run-milestones";
-import {
-  launchTaskInT3,
-  reportChildMerge,
-  reportTaskT3GitMetadata,
-  startReadyChildrenInT3,
-} from "../../t3/service";
+import { launchTaskInT3, reportChildMerge, reportTaskT3GitMetadata, startReadyChildrenInT3 } from "../../t3/service";
 import { requireRole, type McpRequest, type ToolHooks } from "./context";
 
 type ReportHooks = Pick<

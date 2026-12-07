@@ -54,12 +54,7 @@ export type TimelineItem =
       readonly timestamp: string;
       readonly sortOrder: number;
       readonly eventType:
-        | "run_started"
-        | "run_ended"
-        | "checkpoint"
-        | "activity"
-        | "needs_human_set"
-        | "needs_human_cleared";
+        "run_started" | "run_ended" | "checkpoint" | "activity" | "needs_human_set" | "needs_human_cleared";
       readonly actor?: string | undefined;
       readonly text: string;
       readonly monoDetail?: string | undefined;
@@ -134,10 +129,7 @@ function activityTimelineItems(task: Task, groups: readonly RunGroup[]): Timelin
   return items;
 }
 
-function checkpointTimelineItems(
-  checkpoints: readonly Checkpoint[],
-  groups: readonly RunGroup[],
-): TimelineItem[] {
+function checkpointTimelineItems(checkpoints: readonly Checkpoint[], groups: readonly RunGroup[]): TimelineItem[] {
   const items: TimelineItem[] = [];
   for (const cp of checkpoints) {
     if (isDuringRun(groups, cp.createdAt)) continue;
@@ -204,8 +196,7 @@ export function buildTimelineItems({
   now = new Date(),
 }: BuildTimelineItemsOptions): TimelineItem[] {
   const groups = groupRunMilestones(milestones, run, now);
-  const ungroupedRunItems =
-    run && !groups.some((group) => group.runId === run.id) ? runEvents(run, agentName) : [];
+  const ungroupedRunItems = run && !groups.some((group) => group.runId === run.id) ? runEvents(run, agentName) : [];
   const commentItems: TimelineItem[] = comments.map((comment) => ({
     kind: "comment",
     id: `comment-${comment.id}`,

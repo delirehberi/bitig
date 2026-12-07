@@ -29,11 +29,24 @@ const LEVEL_RESOLVED: ResolvedRunSelection = {
 };
 
 const CATALOG: RuntimeModel[] = [
-  { providerInstanceId: CODEX, model: "gpt-codex-max", options: [{ id: "reasoningEffort", values: ["medium", "high"] }] },
+  {
+    providerInstanceId: CODEX,
+    model: "gpt-codex-max",
+    options: [{ id: "reasoningEffort", values: ["medium", "high"] }],
+  },
 ];
 
 function modelLevel(providerInstanceId: string, model: string, levelKey: string): ModelLevelEntry {
-  return { hostId: HOST_ID, providerInstanceId, model, options: null, levelKey, rank: 0, status: "confirmed", source: "manual" };
+  return {
+    hostId: HOST_ID,
+    providerInstanceId,
+    model,
+    options: null,
+    levelKey,
+    rank: 0,
+    status: "confirmed",
+    source: "manual",
+  };
 }
 
 function limited(providerInstanceId: string): ProviderHealthEntry {
@@ -57,11 +70,13 @@ function fakeStore(options: {
   const health = options.health ?? [];
   const store = {
     listRunLevels: vi.fn<ProviderAvailabilityStore["listRunLevels"]>().mockResolvedValue(LEVELS),
-    getProjectRunSettings: vi.fn<ProviderAvailabilityStore["getProjectRunSettings"]>().mockResolvedValue(
-      options.defaultRunLevel
-        ? { projectId: PROJECT_ID, defaultRunLevel: options.defaultRunLevel, serialPaths: [], maxParallelChildren: 3 }
-        : undefined,
-    ),
+    getProjectRunSettings: vi
+      .fn<ProviderAvailabilityStore["getProjectRunSettings"]>()
+      .mockResolvedValue(
+        options.defaultRunLevel
+          ? { projectId: PROJECT_ID, defaultRunLevel: options.defaultRunLevel, serialPaths: [], maxParallelChildren: 3 }
+          : undefined,
+      ),
     providerFailover: {
       listActiveProviderHealth: vi
         .fn<ProviderAvailabilityStore["providerFailover"]["listActiveProviderHealth"]>()
@@ -83,7 +98,11 @@ describe("applyProviderAvailability (#BIT-295)", () => {
     const loadCatalog = vi.fn(() => Promise.resolve(CATALOG));
 
     const result = await applyProviderAvailability(store, {
-      hostId: HOST_ID, projectId: PROJECT_ID, resolved: LEVEL_RESOLVED, now: NOW, loadCatalog,
+      hostId: HOST_ID,
+      projectId: PROJECT_ID,
+      resolved: LEVEL_RESOLVED,
+      now: NOW,
+      loadCatalog,
     });
 
     expect(result).toBe(LEVEL_RESOLVED);
@@ -98,7 +117,10 @@ describe("applyProviderAvailability (#BIT-295)", () => {
     });
 
     const result = await applyProviderAvailability(store, {
-      hostId: HOST_ID, projectId: PROJECT_ID, resolved: LEVEL_RESOLVED, now: NOW,
+      hostId: HOST_ID,
+      projectId: PROJECT_ID,
+      resolved: LEVEL_RESOLVED,
+      now: NOW,
       loadCatalog: () => Promise.resolve(CATALOG),
     });
 
@@ -122,7 +144,11 @@ describe("applyProviderAvailability (#BIT-295)", () => {
     const result = await applyProviderAvailability(store, {
       hostId: HOST_ID,
       projectId: PROJECT_ID,
-      resolved: { selection: { providerInstanceId: CLAUDE, model: "claude-unmapped" }, source: "explicit", skipped: [] },
+      resolved: {
+        selection: { providerInstanceId: CLAUDE, model: "claude-unmapped" },
+        source: "explicit",
+        skipped: [],
+      },
       now: NOW,
     });
 
@@ -137,7 +163,10 @@ describe("applyProviderAvailability (#BIT-295)", () => {
     });
 
     const launch = applyProviderAvailability(store, {
-      hostId: HOST_ID, projectId: PROJECT_ID, resolved: LEVEL_RESOLVED, now: NOW,
+      hostId: HOST_ID,
+      projectId: PROJECT_ID,
+      resolved: LEVEL_RESOLVED,
+      now: NOW,
     });
 
     await expect(launch).rejects.toBeInstanceOf(ProvidersUnavailableError);
@@ -151,7 +180,11 @@ describe("applyProviderAvailability (#BIT-295)", () => {
       applyProviderAvailability(store, {
         hostId: HOST_ID,
         projectId: PROJECT_ID,
-        resolved: { selection: { providerInstanceId: CLAUDE, model: "claude-unmapped" }, source: "explicit", skipped: [] },
+        resolved: {
+          selection: { providerInstanceId: CLAUDE, model: "claude-unmapped" },
+          source: "explicit",
+          skipped: [],
+        },
         now: NOW,
       }),
     ).rejects.toBeInstanceOf(ProvidersUnavailableError);
@@ -161,7 +194,10 @@ describe("applyProviderAvailability (#BIT-295)", () => {
     const store = fakeStore({ health: new Error("D1_ERROR: no such table: provider_health") });
 
     const result = await applyProviderAvailability(store, {
-      hostId: HOST_ID, projectId: PROJECT_ID, resolved: LEVEL_RESOLVED, now: NOW,
+      hostId: HOST_ID,
+      projectId: PROJECT_ID,
+      resolved: LEVEL_RESOLVED,
+      now: NOW,
     });
 
     expect(result).toBe(LEVEL_RESOLVED);
@@ -179,7 +215,10 @@ describe("applyProviderAvailability (#BIT-295)", () => {
     };
 
     const result = await applyProviderAvailability(store, {
-      hostId: HOST_ID, projectId: PROJECT_ID, resolved: unmappedResolved, now: NOW,
+      hostId: HOST_ID,
+      projectId: PROJECT_ID,
+      resolved: unmappedResolved,
+      now: NOW,
     });
 
     expect(result.selection).toEqual({ providerInstanceId: CODEX, model: "gpt-codex-max" });
@@ -191,14 +230,14 @@ describe("applyProviderAvailability (#BIT-295)", () => {
   it("infers provider family from model name offline when provider instance ID is custom", async () => {
     const store = fakeStore({
       health: [limited(CLAUDE)],
-      modelLevels: [
-        modelLevel(CLAUDE, "claude-opus", "strong"),
-        modelLevel("work-account", "gpt-codex-max", "strong"),
-      ],
+      modelLevels: [modelLevel(CLAUDE, "claude-opus", "strong"), modelLevel("work-account", "gpt-codex-max", "strong")],
     });
 
     const result = await applyProviderAvailability(store, {
-      hostId: HOST_ID, projectId: PROJECT_ID, resolved: LEVEL_RESOLVED, now: NOW,
+      hostId: HOST_ID,
+      projectId: PROJECT_ID,
+      resolved: LEVEL_RESOLVED,
+      now: NOW,
     });
 
     expect(result.selection).toEqual({ providerInstanceId: "work-account", model: "gpt-codex-max" });

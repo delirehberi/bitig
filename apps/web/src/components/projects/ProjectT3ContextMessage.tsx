@@ -11,10 +11,7 @@ export interface ProjectT3ContextMessageProps {
  * Renders the auto-injected project planning context block at the top of a conversation (#BIT-271),
  * collapsed by default so the thread stays compact while making what the agent was told visible.
  */
-export function ProjectT3ContextMessage({
-  context,
-  defaultOpen = false,
-}: ProjectT3ContextMessageProps) {
+export function ProjectT3ContextMessage({ context, defaultOpen = false }: ProjectT3ContextMessageProps) {
   const [open, setOpen] = useState(defaultOpen);
   const Chevron = open ? ChevronDown : ChevronRight;
 
@@ -40,10 +37,7 @@ export function ProjectT3ContextMessage({
         </span>
       </button>
       {open && (
-        <div
-          data-testid="project-t3-context-content"
-          className="border-t border-rule pt-2"
-        >
+        <div data-testid="project-t3-context-content" className="border-t border-rule pt-2">
           <Markdown content={context} className="text-xs text-ink" />
         </div>
       )}

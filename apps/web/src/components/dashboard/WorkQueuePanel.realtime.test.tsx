@@ -2,11 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_RUN_PROFILES, RunProfilesContext } from "../../domain/run-profiles";
 import { dispatchRealtimeEvent } from "../../hooks/useRealtime";
-import {
-  fetchWorkQueues,
-  type WorkQueueEntryView,
-  type WorkQueueView,
-} from "../../services/work-queue";
+import { fetchWorkQueues, type WorkQueueEntryView, type WorkQueueView } from "../../services/work-queue";
 import { WQ_LEVELS } from "./work-queue-fixtures";
 import type * as WorkQueueService from "../../services/work-queue";
 import { WorkQueuePanel } from "./WorkQueuePanel";
@@ -109,7 +105,9 @@ describe("WorkQueuePanel realtime updates", () => {
     });
     expect(within(itemRow("BIT-2")).getByText("Running")).toBeTruthy();
     expect(within(itemRow("BIT-2")).getByRole("link", { name: "BIT-2" })).toBeTruthy();
-    expect(screen.getByRole("list", { name: "Lane progress" })).toHaveTextContent("BIT: 2 running, 1 waiting, 1 merged");
+    expect(screen.getByRole("list", { name: "Lane progress" })).toHaveTextContent(
+      "BIT: 2 running, 1 waiting, 1 merged",
+    );
   });
 
   it("updates the queue's state when a queue update arrives", async () => {
@@ -204,7 +202,15 @@ describe("WorkQueuePanel realtime updates", () => {
     act(() => {
       dispatchRealtimeEvent({
         type: "work_queue.updated",
-        queue: { id: "unknown", orgId: "o", createdBy: "x", prompt: "p", state: "active", createdAt: CREATED_AT, updatedAt: CREATED_AT },
+        queue: {
+          id: "unknown",
+          orgId: "o",
+          createdBy: "x",
+          prompt: "p",
+          state: "active",
+          createdAt: CREATED_AT,
+          updatedAt: CREATED_AT,
+        },
       });
     });
     await waitFor(() => {

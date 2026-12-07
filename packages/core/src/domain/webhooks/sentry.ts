@@ -1,5 +1,12 @@
 import type { ExtractedFields } from "./values";
-import { recordValue, asNonEmptyString, normalizeExternalPriority, firstText, prefixTitle, metadataLines } from "./values";
+import {
+  recordValue,
+  asNonEmptyString,
+  normalizeExternalPriority,
+  firstText,
+  prefixTitle,
+  metadataLines,
+} from "./values";
 
 interface SentryFields {
   payload: Readonly<Record<string, unknown>>;

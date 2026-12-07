@@ -42,17 +42,25 @@ export function ModelLevelsSection({ orgSlug, isActiveOrg }: ModelLevelsSectionP
   }, [isActiveOrg]);
 
   return (
-    <section aria-labelledby="org-model-levels-heading" className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs">
-      <h2 id="org-model-levels-heading" className="m-0 mb-1 flex items-center gap-2 font-display text-base font-bold text-ink">
+    <section
+      aria-labelledby="org-model-levels-heading"
+      className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs"
+    >
+      <h2
+        id="org-model-levels-heading"
+        className="m-0 mb-1 flex items-center gap-2 font-display text-base font-bold text-ink"
+      >
         <Layers size={16} aria-hidden="true" className="text-accent-ink" />
         Model levels
       </h2>
       <p className="m-0 mb-4 text-xs text-ink-3">
-        Which models run at each level. Models on the same level count as equivalent: when a provider hits its limit, a run
-        continues on the next provider in the failover order at the same level. Suggested models are only used once you
-        confirm them. The first confirmed model of the first provider is the level&apos;s launch model.
+        Which models run at each level. Models on the same level count as equivalent: when a provider hits its limit, a
+        run continues on the next provider in the failover order at the same level. Suggested models are only used once
+        you confirm them. The first confirmed model of the first provider is the level&apos;s launch model.
       </p>
-      {!isActiveOrg && <p className="m-0 text-xs text-ink-3">Switch to this organisation to map its hosts&apos; models.</p>}
+      {!isActiveOrg && (
+        <p className="m-0 text-xs text-ink-3">Switch to this organisation to map its hosts&apos; models.</p>
+      )}
       {isActiveOrg && scope === undefined && <p className="m-0 text-xs text-ink-3">Loading hosts…</p>}
       {isActiveOrg && scope !== undefined && (
         <ModelLevelsScope key={scope} orgSlug={orgSlug} hosts={hosts} scope={scope} onScope={setScope} />

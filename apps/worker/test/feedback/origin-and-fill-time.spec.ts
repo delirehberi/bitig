@@ -1,10 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FEEDBACK_MAX_FILL_MS, FEEDBACK_MIN_FILL_MS, type Project } from "@bitig/core";
-import {
-  GENERIC_FEEDBACK_SUBMISSION_ERROR,
-  type FeedbackFormResponse,
-} from "../../src/routes/feedback";
+import { GENERIC_FEEDBACK_SUBMISSION_ERROR, type FeedbackFormResponse } from "../../src/routes/feedback";
 import { TEST_AUTH_HEADER } from "../constants";
 import {
   BASE_URL,
@@ -200,10 +197,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     });
 
     // 3. Expired (> 2 h) -> generic error
-    const expiredTs = await buildValidTimestampFields(
-      form.publicId,
-      FEEDBACK_MAX_FILL_MS + 5_000,
-    );
+    const expiredTs = await buildValidTimestampFields(form.publicId, FEEDBACK_MAX_FILL_MS + 5_000);
     const expiredRes = await app.fetch(
       new Request(`${BASE_URL}/f/${form.publicId}`, {
         method: "POST",

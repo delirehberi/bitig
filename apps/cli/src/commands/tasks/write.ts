@@ -106,8 +106,7 @@ async function runUpdateTaskAction(
   const storage = await getStorage();
   const id = await resolveTaskRef(storage, ref);
   const description = await resolveUpdateDescription(storage, id, options);
-  const projectId =
-    options.project === undefined ? undefined : await resolveProjectRef(storage, options.project);
+  const projectId = options.project === undefined ? undefined : await resolveProjectRef(storage, options.project);
   const status = options.status as TaskStatus | undefined;
   const dependsOn = await resolveUpdateDependencies(storage, options);
   const opts = await statusChangeOptions({
@@ -230,7 +229,8 @@ function registerLifecycleCommands(tasks: Command, getStorage: () => Promise<Sto
         throw new Error(`Task ${ref} not found`);
       }
       // Approving twice is a no-op rather than an error, so scripts can re-run it.
-      const saved = current.pendingApproval === true ? await storage.updateTask(id, { pendingApproval: null }) : current;
+      const saved =
+        current.pendingApproval === true ? await storage.updateTask(id, { pendingApproval: null }) : current;
       const approved = await withCode(storage, saved);
       const output = formatOutput(
         approved,

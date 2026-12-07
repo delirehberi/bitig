@@ -40,9 +40,7 @@ export function useHostActions(options: {
         await disconnectT3Host(host.id);
       }
       setHosts((prev) => prev.filter((item) => item.id !== host.id));
-      setRemoteProjectsByHost((prev) =>
-        Object.fromEntries(Object.entries(prev).filter(([key]) => key !== host.id)),
-      );
+      setRemoteProjectsByHost((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== host.id)));
       trackEvent("host_disconnected", { host_kind: host.kind });
       setBanner(`Disconnected ${hostDisplayName(host)}.`);
     }, "Could not disconnect T3 host.");

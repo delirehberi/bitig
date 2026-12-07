@@ -36,8 +36,7 @@ function summarizeProject(
     inProgressTasks: projectTasks.filter((task) => task.status === "in_progress").length,
     totalTasks: projectTasks.length,
     totalSpentMs: timed.reduce((total, { spentMs }) => total + (spentMs ?? 0), 0),
-    averageSpentMs:
-      completedSpent.length > 0 ? Math.round(completedSpentMs / completedSpent.length) : 0,
+    averageSpentMs: completedSpent.length > 0 ? Math.round(completedSpentMs / completedSpent.length) : 0,
   };
 }
 
@@ -61,15 +60,9 @@ export function aggregateTimeByProject(
 }
 
 /** One project's task rows, by spent time descending, then canonical task order. */
-function projectTaskRows(
-  project: Project,
-  projectTasks: readonly Task[],
-  nowMs: number | undefined,
-): TaskTimeRow[] {
+function projectTaskRows(project: Project, projectTasks: readonly Task[], nowMs: number | undefined): TaskTimeRow[] {
   const withTiming = projectTasks.map((task) => ({ task, timing: getTaskTiming(task, nowMs) }));
-  withTiming.sort(
-    (a, b) => (b.timing.spentMs ?? 0) - (a.timing.spentMs ?? 0) || compareTasks(a.task, b.task),
-  );
+  withTiming.sort((a, b) => (b.timing.spentMs ?? 0) - (a.timing.spentMs ?? 0) || compareTasks(a.task, b.task));
   return withTiming.map(({ task, timing }) => {
     const progress = checklistProgress(task.checklist);
     return {
@@ -96,11 +89,7 @@ function projectTaskRows(
  * Lists task-by-task time and lifecycle rows across `projects`, ordered by project summary
  * rank and within each project by spent time descending (falling back to canonical task order).
  */
-export function listTaskTimeRows(
-  projects: readonly Project[],
-  tasks: readonly Task[],
-  nowMs?: number,
-): TaskTimeRow[] {
+export function listTaskTimeRows(projects: readonly Project[], tasks: readonly Task[], nowMs?: number): TaskTimeRow[] {
   const projectMap = new Map(projects.map((project) => [project.id, project]));
   const tasksByProject = groupByProject(tasks);
   return aggregateTimeByProject(projects, tasks, nowMs).flatMap((summary) => {
@@ -161,8 +150,6 @@ export function aggregateTimeByProjectAndWeek(
   }
   return [...buckets.values()].sort(
     (a, b) =>
-      b.week.localeCompare(a.week) ||
-      b.totalSpentMs - a.totalSpentMs ||
-      a.projectName.localeCompare(b.projectName),
+      b.week.localeCompare(a.week) || b.totalSpentMs - a.totalSpentMs || a.projectName.localeCompare(b.projectName),
   );
 }

@@ -1,4 +1,10 @@
-import { applyWebhookPatch, buildWebhook, cloneWebhook, compareWebhooks, recordWebhookTriggerEntity } from "../domain/entities";
+import {
+  applyWebhookPatch,
+  buildWebhook,
+  cloneWebhook,
+  compareWebhooks,
+  recordWebhookTriggerEntity,
+} from "../domain/entities";
 import { parseOrThrow } from "../domain/errors";
 import { WebhookFilterSchema, WebhookTokenSchema } from "../domain/schemas";
 import type { CreateWebhookInput, UpdateWebhookInput, Webhook, WebhookFilter } from "../domain/types";

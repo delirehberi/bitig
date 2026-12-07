@@ -34,7 +34,12 @@ export const projectApprovalGatesRouter = new Hono<AppEnv>()
   })
   .put("/:id/approval-gates", validateGates, async (c) => {
     const actor = editorActor(c);
-    const gates = await saveProjectApprovalGates(buildServiceDeps(c), c.req.param("id"), c.req.valid("json").gates, actor);
+    const gates = await saveProjectApprovalGates(
+      buildServiceDeps(c),
+      c.req.param("id"),
+      c.req.valid("json").gates,
+      actor,
+    );
     return c.json({ gates });
   });
 
@@ -44,5 +49,7 @@ export const taskApprovalGatesRouter = new Hono<AppEnv>()
   })
   .put("/:id/approval-gates", validateGates, async (c) => {
     const actor = editorActor(c);
-    return c.json(await saveTaskApprovalGates(buildServiceDeps(c), c.req.param("id"), c.req.valid("json").gates, actor));
+    return c.json(
+      await saveTaskApprovalGates(buildServiceDeps(c), c.req.param("id"), c.req.valid("json").gates, actor),
+    );
   });

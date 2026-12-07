@@ -32,11 +32,7 @@ const CAPABILITIES: T3ModelCapability[] = [
   },
 ];
 
-export function makeRun(
-  taskId: string,
-  state: AgentRunState,
-  overrides: Partial<AgentRun> = {},
-): AgentRun {
+export function makeRun(taskId: string, state: AgentRunState, overrides: Partial<AgentRun> = {}): AgentRun {
   return {
     id: "01940000-0000-7000-8000-000000000099",
     taskId,

@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { HttpRunProfileRouter, buildAiRouterEndpointUrl, buildRouterRequest, isPrivateOrLoopbackHost, validateAiRouterBaseUrl } from "../../src/t3/router";
+import {
+  HttpRunProfileRouter,
+  buildAiRouterEndpointUrl,
+  buildRouterRequest,
+  isPrivateOrLoopbackHost,
+  validateAiRouterBaseUrl,
+} from "../../src/t3/router";
 import { createMultiHostContext } from "./helpers/multi-host";
 
 describe("AI router validation (#BIT-151)", () => {
@@ -10,27 +16,17 @@ describe("AI router validation (#BIT-151)", () => {
   it("validates AI router URLs and models, builds dynamic level rubrics without model names or comments/attachments, and supports cloudflare-run and openai styles (#BIT-187)", async () => {
     // 1. URL validation & SSRF protection
     expect(
-      validateAiRouterBaseUrl(
-        "https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run/",
-      ),
-    ).toBe(
-      "https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run",
-    );
+      validateAiRouterBaseUrl("https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run/"),
+    ).toBe("https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run");
     expect(
       buildAiRouterEndpointUrl(
         "https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run",
         "@cf/cloudflare/clef",
         "cloudflare-run",
       ),
-    ).toBe(
-      "https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run/@cf/cloudflare/clef",
-    );
+    ).toBe("https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run/@cf/cloudflare/clef");
     expect(
-      buildAiRouterEndpointUrl(
-        "https://gateway.ai.cloudflare.com/v1/acc/gw/compat",
-        "@cf/cloudflare/clef",
-        "openai",
-      ),
+      buildAiRouterEndpointUrl("https://gateway.ai.cloudflare.com/v1/acc/gw/compat", "@cf/cloudflare/clef", "openai"),
     ).toBe("https://gateway.ai.cloudflare.com/v1/acc/gw/compat/chat/completions");
 
     for (const badHost of [
@@ -110,16 +106,12 @@ describe("AI router validation (#BIT-151)", () => {
     expect(sysPrompt).not.toContain("claude-opus-4-7");
     expect(built.messages[1].content).not.toContain("gpt-6-sol");
     expect(built.messages[1].content).not.toContain("claude-opus-4-7");
-    expect((built.jsonSchema.properties.level as { enum: string[] }).enum).toEqual([
-      "nano",
-      "architect",
-    ]);
+    expect((built.jsonSchema.properties.level as { enum: string[] }).enum).toEqual(["nano", "architect"]);
 
     // 3. Direct HttpRunProfileRouter test for both cloudflare-run and openai styles, plus rejection of invalid keys/efforts/low confidence
     const capturedCalls: { url: string; auth: string | null; body: Record<string, unknown> }[] = [];
     const cfRouter = new HttpRunProfileRouter({
-      baseUrl:
-        "https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run",
+      baseUrl: "https://api.cloudflare.com/client/v4/accounts/8423a8bddcba5f61bc5f599e64bbdd62/ai/run",
       model: "@cf/cloudflare/clef",
       apiToken: "cf-secret-token-9876",
       apiStyle: "cloudflare-run",
@@ -227,9 +219,7 @@ describe("AI router validation (#BIT-151)", () => {
       },
     });
     expect(openAiCalls).toHaveLength(1);
-    expect(openAiCalls[0]?.url).toBe(
-      "https://gateway.ai.cloudflare.com/v1/acc/gw/compat/chat/completions",
-    );
+    expect(openAiCalls[0]?.url).toBe("https://gateway.ai.cloudflare.com/v1/acc/gw/compat/chat/completions");
     expect(openAiCalls[0]?.body.model).toBe("@cf/cloudflare/clef");
 
     // Rejects unknown level key, effort not supported by that level, or low confidence

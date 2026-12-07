@@ -9,6 +9,11 @@ export const RunStuckSchema = z.strictObject({
 });
 export type RunStuck = z.output<typeof RunStuckSchema>;
 
-export function isRunIdle(state: string, lastEventAt: string | undefined, now: number, thresholdMs = DEFAULT_RUN_IDLE_MS): boolean {
+export function isRunIdle(
+  state: string,
+  lastEventAt: string | undefined,
+  now: number,
+  thresholdMs = DEFAULT_RUN_IDLE_MS,
+): boolean {
   return state === "working" && lastEventAt !== undefined && now - Date.parse(lastEventAt) > thresholdMs;
 }

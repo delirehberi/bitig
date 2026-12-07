@@ -50,11 +50,7 @@ async function loadCapabilities(
   return (await Promise.all(connections.map((connection) => listForHost(connection.id)))).flat();
 }
 
-function assertOptionSupported(
-  capability: T3ModelCapability,
-  option: T3ModelSelectionOption,
-  levelKey: string,
-): void {
+function assertOptionSupported(capability: T3ModelCapability, option: T3ModelSelectionOption, levelKey: string): void {
   const descriptor = capability.options?.find((candidate) => candidate.id === option.id);
   if (!descriptor) {
     makeValidationIssue(
@@ -70,7 +66,10 @@ function assertOptionSupported(
   }
 }
 
-function assertBindingSupported({ levelKey, selection }: LevelBinding, capabilities: readonly T3ModelCapability[]): void {
+function assertBindingSupported(
+  { levelKey, selection }: LevelBinding,
+  capabilities: readonly T3ModelCapability[],
+): void {
   const providerInstanceId = selection.providerInstanceId.trim();
   const model = selection.model.trim();
   const capability = capabilities.find(
@@ -111,9 +110,6 @@ export async function validateAndSaveOrgRunLevels(
     now,
   });
 
-  const [levels, models] = await Promise.all([
-    deps.store.listRunLevels({ now }),
-    deps.store.listRunLevelModels(),
-  ]);
+  const [levels, models] = await Promise.all([deps.store.listRunLevels({ now }), deps.store.listRunLevelModels()]);
   return { levels, models };
 }

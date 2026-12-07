@@ -45,7 +45,8 @@ export function parseYamlMapping(text: string): Record<string, unknown> {
     uniqueKeys: true,
   });
   const [firstError] = doc.errors;
-  if (firstError !== undefined) throw new FrontmatterError(`invalid YAML: ${firstError.message}`, { cause: firstError });
+  if (firstError !== undefined)
+    throw new FrontmatterError(`invalid YAML: ${firstError.message}`, { cause: firstError });
   const value: unknown = doc.toJS({ maxAliasCount: 0 });
   // An empty document parses to null; treat it as an empty mapping so schema
   // validation reports the missing fields instead of a generic type error.
@@ -55,10 +56,7 @@ export function parseYamlMapping(text: string): Record<string, unknown> {
 }
 
 /** Serializes a mapping, double-quoting the values of `quotedKeys`. */
-export function stringifyYamlMapping(
-  data: Readonly<Record<string, unknown>>,
-  quotedKeys: ReadonlySet<string>,
-): string {
+export function stringifyYamlMapping(data: Readonly<Record<string, unknown>>, quotedKeys: ReadonlySet<string>): string {
   const doc = new Document(data, { schema: "core" });
   for (const key of quotedKeys) {
     const node = doc.get(key, true);
@@ -92,4 +90,3 @@ export function stringifyFrontmatter(
   const bodyText = body === "" ? "" : `${body}${NEWLINE}`;
   return `${FENCE}${NEWLINE}${yamlText}${FENCE}${NEWLINE}${bodyText}`;
 }
-

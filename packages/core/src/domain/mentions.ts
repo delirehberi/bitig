@@ -43,7 +43,10 @@ function fencedBlockRanges(text: string): MentionRange[] {
     if (open === undefined) {
       const fence = FENCE_OPEN_PATTERN.exec(line)?.[1];
       // A backtick fence's info string may not contain backticks.
-      if (fence !== undefined && !(fence.startsWith("`") && line.slice(line.indexOf(fence) + fence.length).includes("`"))) {
+      if (
+        fence !== undefined &&
+        !(fence.startsWith("`") && line.slice(line.indexOf(fence) + fence.length).includes("`"))
+      ) {
         open = { char: fence.charAt(0), length: fence.length, start: offset };
       }
     } else {

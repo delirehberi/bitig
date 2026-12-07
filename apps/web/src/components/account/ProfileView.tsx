@@ -68,9 +68,7 @@ function ProfileSummaryCard({
         )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="m-0 font-display text-xl font-bold text-ink">
-              {profile?.displayName ?? user ?? "User"}
-            </h2>
+            <h2 className="m-0 font-display text-xl font-bold text-ink">{profile?.displayName ?? user ?? "User"}</h2>
             {profile?.platformRole === "admin" && (
               <span className="inline-flex items-center gap-1 rounded-pill bg-accent-soft px-2 py-0.5 text-2xs font-bold uppercase text-accent-ink">
                 <Shield size={11} aria-hidden="true" />
@@ -104,7 +102,11 @@ function MembershipItem({ membership, isActive, selectOrg }: MembershipItemProps
         <div className="flex items-center gap-2">
           <span className="font-semibold text-ink">{organisation.name}</span>
           <span className="font-mono text-xs text-ink-3">/{organisation.slug}</span>
-          {isActive && (<span className="rounded-pill bg-accent-soft px-2 py-0.5 text-2xs font-semibold text-accent-ink">Active</span>)}
+          {isActive && (
+            <span className="rounded-pill bg-accent-soft px-2 py-0.5 text-2xs font-semibold text-accent-ink">
+              Active
+            </span>
+          )}
         </div>
         <div className="mt-0.5 text-xs text-ink-3">
           Role: <strong className="font-semibold text-ink-2">{role}</strong>
@@ -112,12 +114,34 @@ function MembershipItem({ membership, isActive, selectOrg }: MembershipItemProps
       </div>
       <div className="flex items-center gap-2">
         {!isActive && (
-          <button type="button" onClick={() => { selectOrg(organisation.slug); }} className="rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink-2 hover:text-ink">
+          <button
+            type="button"
+            onClick={() => {
+              selectOrg(organisation.slug);
+            }}
+            className="rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink-2 hover:text-ink"
+          >
             Switch to org
           </button>
         )}
-        <button type="button" onClick={() => { openRoute("org_members"); }} className="rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink-2 hover:text-ink">Members</button>
-        <button type="button" onClick={() => { openRoute("org_settings"); }} className="rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink-2 hover:text-ink">Settings</button>
+        <button
+          type="button"
+          onClick={() => {
+            openRoute("org_members");
+          }}
+          className="rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink-2 hover:text-ink"
+        >
+          Members
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            openRoute("org_settings");
+          }}
+          className="rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink-2 hover:text-ink"
+        >
+          Settings
+        </button>
       </div>
     </li>
   );
@@ -154,7 +178,10 @@ export function ProfileView() {
       <ProfileSummaryCard profile={profile} user={user} />
 
       <section aria-labelledby="profile-orgs-heading" className="rounded-lg border border-rule bg-paper p-6 shadow-xs">
-        <h2 id="profile-orgs-heading" className="m-0 mb-4 flex items-center gap-2 font-display text-base font-bold text-ink">
+        <h2
+          id="profile-orgs-heading"
+          className="m-0 mb-4 flex items-center gap-2 font-display text-base font-bold text-ink"
+        >
           <Building2 size={16} aria-hidden="true" className="text-accent-ink" />
           Organisations ({String(memberships.length)})
         </h2>

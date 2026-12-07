@@ -27,7 +27,9 @@ function useCommentsState(storage: StorageProvider, taskId: string) {
         setError(err instanceof Error ? err.message : "Failed to load comments");
         setIsLoading(false);
       });
-    return () => { controller.abort(); };
+    return () => {
+      controller.abort();
+    };
   }, [storage, taskId]);
 
   useCommentsRealtime(storage, taskId, setComments);
@@ -52,8 +54,12 @@ function useCommentsRealtime(
       case "sync":
         void storage
           .getComments(taskId)
-          .then((result) => { setComments(result); })
-          .catch((err: unknown) => { console.warn("failed to resync comments", err); });
+          .then((result) => {
+            setComments(result);
+          })
+          .catch((err: unknown) => {
+            console.warn("failed to resync comments", err);
+          });
         break;
       default:
         break;

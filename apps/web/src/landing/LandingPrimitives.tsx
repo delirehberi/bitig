@@ -131,7 +131,9 @@ export function ProductMock() {
           <MockTaskRow key={task.title} task={task} />
         ))}
         <li className="flex flex-col gap-1 rounded-md bg-ink px-4 py-3 font-mono text-xs">
-          <span className="truncate text-paper-3">→ add_task {"{"} title: "Fix CSRF check", project: "bitig" {"}"}</span>
+          <span className="truncate text-paper-3">
+            → add_task {"{"} title: "Fix CSRF check", project: "bitig" {"}"}
+          </span>
           <span className="text-accent-soft">✓ created by cursor · 0.2s</span>
         </li>
       </ul>

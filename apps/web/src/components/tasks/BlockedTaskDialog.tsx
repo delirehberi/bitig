@@ -100,11 +100,23 @@ export function BlockedTaskDialog({ change, onClose }: BlockedTaskDialogProps) {
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="blocked-task-title" className="fixed inset-0 z-modal flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs">
-      <div ref={panelRef} tabIndex={-1} className="relative w-full max-w-sm rounded-lg border border-rule bg-paper p-6 shadow-lg outline-none">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="blocked-task-title"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs"
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative w-full max-w-sm rounded-lg border border-rule bg-paper p-6 shadow-lg outline-none"
+      >
         <BlockedTaskHeader onClose={onClose} />
         {error && (
-          <div role="alert" className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
+          <div
+            role="alert"
+            className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
+          >
             {error}
           </div>
         )}
@@ -113,7 +125,12 @@ export function BlockedTaskDialog({ change, onClose }: BlockedTaskDialogProps) {
           <strong className="font-mono text-ink">{activeChange.blockedBy.join(", ")}</strong>. {verb} it anyway? The
           override is recorded in the task&apos;s activity.
         </p>
-        <BlockedTaskActions verb={verb} isSaving={isSaving} onClose={onClose} onOverride={() => void handleOverride()} />
+        <BlockedTaskActions
+          verb={verb}
+          isSaving={isSaving}
+          onClose={onClose}
+          onOverride={() => void handleOverride()}
+        />
       </div>
     </div>
   );

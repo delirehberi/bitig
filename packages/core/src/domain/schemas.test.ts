@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DESCRIPTION_MAX,
-  LABELS_MAX_COUNT,
-  LABEL_MAX,
-  PROJECT_NAME_MAX,
-  TASK_TITLE_MAX,
-} from "./constants";
+import { DESCRIPTION_MAX, LABELS_MAX_COUNT, LABEL_MAX, PROJECT_NAME_MAX, TASK_TITLE_MAX } from "./constants";
 import {
   CreateProjectInputSchema,
   CreateTaskInputSchema,
@@ -53,12 +47,9 @@ describe("DueDateSchema", () => {
     expect(DueDateSchema.safeParse(value).success).toBe(true);
   });
 
-  it.each(["2026-02-30", "2027-02-29", "2026-13-01", "2026-10-08T00:00:00Z", "08/10/2026"])(
-    "rejects %s",
-    (value) => {
-      expect(DueDateSchema.safeParse(value).success).toBe(false);
-    },
-  );
+  it.each(["2026-02-30", "2027-02-29", "2026-13-01", "2026-10-08T00:00:00Z", "08/10/2026"])("rejects %s", (value) => {
+    expect(DueDateSchema.safeParse(value).success).toBe(false);
+  });
 });
 
 describe("LabelsSchema", () => {
@@ -114,12 +105,9 @@ describe("UpdateProjectInputSchema", () => {
     });
   });
 
-  it.each([{}, { name: undefined }, { kind: null }, { name: null }, { id: ID_A }])(
-    "rejects %o",
-    (input) => {
-      expect(UpdateProjectInputSchema.safeParse(input).success).toBe(false);
-    },
-  );
+  it.each([{}, { name: undefined }, { kind: null }, { name: null }, { id: ID_A }])("rejects %o", (input) => {
+    expect(UpdateProjectInputSchema.safeParse(input).success).toBe(false);
+  });
 });
 
 describe("CreateTaskInputSchema", () => {
@@ -165,7 +153,8 @@ describe("UpdateTaskInputSchema", () => {
     "normalizes a Backlog patch from %s to todo",
     (status) => {
       expect(UpdateTaskInputSchema.parse({ status, pendingApproval: true })).toEqual({
-        status: "todo", pendingApproval: true,
+        status: "todo",
+        pendingApproval: true,
       });
     },
   );
@@ -181,12 +170,9 @@ describe("UpdateTaskInputSchema", () => {
     expect(UpdateTaskInputSchema.parse(patch)).toEqual(patch);
   });
 
-  it.each([{}, { title: null }, { status: null }, { isPublic: null }, { projectId: null }])(
-    "rejects %o",
-    (input) => {
-      expect(UpdateTaskInputSchema.safeParse(input).success).toBe(false);
-    },
-  );
+  it.each([{}, { title: null }, { status: null }, { isPublic: null }, { projectId: null }])("rejects %o", (input) => {
+    expect(UpdateTaskInputSchema.safeParse(input).success).toBe(false);
+  });
 });
 
 describe("entity schemas", () => {

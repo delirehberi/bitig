@@ -17,7 +17,12 @@ const MAX_SUGGESTIONS = 8;
 
 type CodedTask = ReturnType<typeof withTaskCodes>[number];
 
-function matchesDependencyQuery(task: CodedTask, q: string, excludeId: string | undefined, chosen: ReadonlySet<string>): boolean {
+function matchesDependencyQuery(
+  task: CodedTask,
+  q: string,
+  excludeId: string | undefined,
+  chosen: ReadonlySet<string>,
+): boolean {
   if (task.id === excludeId || chosen.has(task.id) || task.status === "archived") return false;
   return task.code?.toLowerCase().includes(q) === true || task.title.toLowerCase().includes(q);
 }
@@ -46,7 +51,9 @@ function ChosenDependenciesList({ value, byId, disabled, onRemove }: ChosenDepen
             {task?.code !== undefined && <span className="max-w-40 truncate text-ink-2">{task.title}</span>}
             <button
               type="button"
-              onClick={() => { onRemove(id); }}
+              onClick={() => {
+                onRemove(id);
+              }}
               disabled={disabled}
               aria-label={`Remove dependency ${name}`}
               className="rounded-pill p-0.5 text-ink-3 hover:text-ink focus-visible:outline-focus"
@@ -73,7 +80,9 @@ function DependencySuggestionsList({
         <li key={t.id}>
           <button
             type="button"
-            onClick={() => { onSelect(t.id); }}
+            onClick={() => {
+              onSelect(t.id);
+            }}
             className="flex w-full items-baseline gap-2 px-3 py-1.5 text-left text-sm text-ink hover:bg-paper-2 focus-visible:outline-focus"
           >
             {t.code !== undefined && <span className="font-mono text-xs font-semibold text-ink-3">{t.code}</span>}
@@ -93,9 +102,8 @@ export function DependsOnPicker({ value, onChange, tasks, projects, excludeId, d
   const byId = new Map(coded.map((t) => [t.id, t]));
   const chosen = new Set(value);
   const q = query.trim().toLowerCase();
-  const suggestions = q === ""
-    ? []
-    : coded.filter((t) => matchesDependencyQuery(t, q, excludeId, chosen)).slice(0, MAX_SUGGESTIONS);
+  const suggestions =
+    q === "" ? [] : coded.filter((t) => matchesDependencyQuery(t, q, excludeId, chosen)).slice(0, MAX_SUGGESTIONS);
 
   function add(id: string) {
     onChange([...value, id]);
@@ -106,16 +114,24 @@ export function DependsOnPicker({ value, onChange, tasks, projects, excludeId, d
     <div className="flex flex-col gap-2">
       {value.length > 0 && (
         <ChosenDependenciesList
-          value={value} byId={byId} disabled={disabled}
-          onRemove={(id) => { onChange(value.filter((other) => other !== id)); }}
+          value={value}
+          byId={byId}
+          disabled={disabled}
+          onRemove={(id) => {
+            onChange(value.filter((other) => other !== id));
+          }}
         />
       )}
-      <label htmlFor={inputId} className="sr-only">Find a task to depend on</label>
+      <label htmlFor={inputId} className="sr-only">
+        Find a task to depend on
+      </label>
       <input
         id={inputId}
         type="search"
         value={query}
-        onChange={(e) => { setQuery(e.target.value); }}
+        onChange={(e) => {
+          setQuery(e.target.value);
+        }}
         onKeyDown={(e) => {
           if (e.key !== "Enter") return;
           e.preventDefault();

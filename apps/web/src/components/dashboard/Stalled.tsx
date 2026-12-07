@@ -132,7 +132,9 @@ export function Stalled({ stalled, now, onStartT3Thread }: StalledProps) {
       await start(task);
       setStartStates((prev) => updateStartState(prev, task.id, undefined));
     } catch (error: unknown) {
-      setStartStates((prev) => updateStartState(prev, task.id, { kind: "failed", message: startFailureMessage(error) }));
+      setStartStates((prev) =>
+        updateStartState(prev, task.id, { kind: "failed", message: startFailureMessage(error) }),
+      );
     }
   }
 

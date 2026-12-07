@@ -25,11 +25,9 @@ function namesModel(item: {
   return item.selection !== undefined || (Boolean(item.providerInstanceId) && Boolean(item.model));
 }
 
-const runLevelBindingInputSchema = z
-  .object({ levelKey: RunLevelKeySchema, ...bindingShape })
-  .refine(namesModel, {
-    message: "Each model binding must specify selection or providerInstanceId and model",
-  });
+const runLevelBindingInputSchema = z.object({ levelKey: RunLevelKeySchema, ...bindingShape }).refine(namesModel, {
+  message: "Each model binding must specify selection or providerInstanceId and model",
+});
 
 const perLevelHostBindingInputSchema = z.object(bindingShape).refine(namesModel, {
   message: "Each host model binding must specify selection or providerInstanceId and model",
@@ -45,10 +43,7 @@ export const putRunLevelsBodySchema = z.object({
         order: RunLevelOrderSchema.optional(),
         selection: T3ModelSelectionSchema.nullable().optional(),
         models: z
-          .union([
-            z.array(perLevelHostBindingInputSchema),
-            z.record(z.string(), T3ModelSelectionSchema),
-          ])
+          .union([z.array(perLevelHostBindingInputSchema), z.record(z.string(), T3ModelSelectionSchema)])
           .optional(),
       }),
     )
@@ -102,8 +97,7 @@ function levelBindings(level: RunLevelsBody["levels"][number]): ModelBinding[] {
 
 /** The save request, with every model binding flattened into one list when any was sent. */
 export function toRunLevelsUpdate(body: RunLevelsBody) {
-  const hasExplicitModels =
-    body.models !== undefined || body.levels.some((l) => l.models !== undefined);
+  const hasExplicitModels = body.models !== undefined || body.levels.some((l) => l.models !== undefined);
   const models = [
     ...body.levels.flatMap(levelBindings),
     ...(body.models ?? []).map((m) => ({

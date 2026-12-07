@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ReplyToT3RunInputSchema, T3ModelCapabilitySchema, buildT3ModelSwitchComment, buildT3ModelSwitchNotice, canSwitchT3Model, formatT3ModelSelection, isSameT3ModelSelection } from "./t3";
+import {
+  ReplyToT3RunInputSchema,
+  T3ModelCapabilitySchema,
+  buildT3ModelSwitchComment,
+  buildT3ModelSwitchNotice,
+  canSwitchT3Model,
+  formatT3ModelSelection,
+  isSameT3ModelSelection,
+} from "./t3";
 
 describe("T3 model switching (BIT-119)", () => {
   it("allows a switch only when the thread waits or its turn has ended", () => {
@@ -34,12 +42,21 @@ describe("T3 model switching (BIT-119)", () => {
         ],
       }),
     ).toBe(false);
-    expect(isSameT3ModelSelection({ providerInstanceId: "codex", model: "gpt-6-sol" }, { providerInstanceId: "codex", model: "gpt-6-sol", options: [] })).toBe(true);
+    expect(
+      isSameT3ModelSelection(
+        { providerInstanceId: "codex", model: "gpt-6-sol" },
+        { providerInstanceId: "codex", model: "gpt-6-sol", options: [] },
+      ),
+    ).toBe(true);
   });
 
   it("formats selections and builds the switch comment and notice", () => {
     expect(
-      formatT3ModelSelection({ providerInstanceId: "codex", model: "gpt-6-sol", options: [{ id: "reasoningEffort", value: "high" }] }),
+      formatT3ModelSelection({
+        providerInstanceId: "codex",
+        model: "gpt-6-sol",
+        options: [{ id: "reasoningEffort", value: "high" }],
+      }),
     ).toBe("gpt-6-sol (codex, reasoningEffort: high)");
     expect(formatT3ModelSelection({ model: "claude-opus-5-5" })).toBe("claude-opus-5-5");
     expect(formatT3ModelSelection({})).toBe("the default model");
@@ -56,7 +73,11 @@ describe("T3 model switching (BIT-119)", () => {
     expect(
       ReplyToT3RunInputSchema.safeParse({
         body: "Go on",
-        modelSelection: { providerInstanceId: "codex", model: "gpt-6-sol", options: [{ id: "reasoningEffort", value: "high" }] },
+        modelSelection: {
+          providerInstanceId: "codex",
+          model: "gpt-6-sol",
+          options: [{ id: "reasoningEffort", value: "high" }],
+        },
         freshSession: true,
       }).success,
     ).toBe(true);

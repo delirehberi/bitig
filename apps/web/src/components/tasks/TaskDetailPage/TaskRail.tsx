@@ -44,13 +44,7 @@ function RailTimestamps({ task }: { readonly task: Task }) {
   );
 }
 
-function RailAttachments({
-  task,
-  storage,
-}: {
-  readonly task: Task;
-  readonly storage: StorageProvider | undefined;
-}) {
+function RailAttachments({ task, storage }: { readonly task: Task; readonly storage: StorageProvider | undefined }) {
   return (
     <div>
       <dt className="sr-only">Attachments</dt>
@@ -96,10 +90,7 @@ export function TaskRail({
         activeRun={run.activeRun}
       />
 
-      <div
-        data-testid="task-rail-content"
-        className={`${detailsOpen ? "block pb-3" : "hidden"} md:block`}
-      >
+      <div data-testid="task-rail-content" className={`${detailsOpen ? "block pb-3" : "hidden"} md:block`}>
         <dl className="m-0 flex flex-col gap-3.5">
           <RailRunSection page={page} project={project} run={run} />
           <RailFacts task={task} project={project} subtasks={subtasks} />

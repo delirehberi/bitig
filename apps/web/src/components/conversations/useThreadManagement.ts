@@ -3,9 +3,7 @@ import type { ProjectT3Thread, UpdateProjectT3ThreadInput } from "@bitig/core";
 import { errorMessage } from "./conversation-model";
 
 /** Rename, pin, archive and distill requests of the open conversation, sharing one busy flag and error. */
-export function useThreadManagement(
-  onUpdateThread: (patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>,
-) {
+export function useThreadManagement(onUpdateThread: (patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>) {
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

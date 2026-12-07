@@ -9,4 +9,3 @@
   "exclude": ["src/node", "src/**/*.test.ts"],
   "references": [{ "path": "../core" }]
 }
-

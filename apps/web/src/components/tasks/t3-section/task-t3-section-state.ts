@@ -32,11 +32,11 @@ export interface TaskT3SectionProps {
   readonly initialRun?: AgentRun | null | undefined;
   readonly onTaskUpdated?: ((task: Task) => void) | undefined;
   /** Reports the task's run and the T3 model list, so the comment box can switch models (#BIT-119). */
-  readonly onT3ContextChange?: ((context: { run: AgentRun | null; capabilities: T3ModelCapability[] }) => void) | undefined;
+  readonly onT3ContextChange?:
+    ((context: { run: AgentRun | null; capabilities: T3ModelCapability[] }) => void) | undefined;
   /** When provided, renders the run-header notification toggle next to the T3 run chip (#BIT-290). */
   readonly onNotificationLevelChange?: ((level: RunNotificationLevel | null) => unknown) | undefined;
 }
-
 
 /** Keeps a ref pointing at the latest value so async callbacks never read a stale closure. */
 function useLatestRef<T>(value: T) {
@@ -70,32 +70,62 @@ export function useTaskT3RunController(props: TaskT3SectionProps) {
     setSelectedContinueKey((prev) => defaultContinueKey(next, prev));
   }, []);
 
-  const applyLiveRun = useCallback((live: T3TaskRunLiveResponse) => {
-    setRun(live.run);
-    setPendingRequestId(live.pendingRequestId);
-    setPendingQuestions(live.pendingQuestions);
-    setStopReason(live.stopReason);
-    applyContinueOptions(live.continueOptions);
-    if (live.task) onTaskUpdatedRef.current?.(live.task);
-  }, [applyContinueOptions, onTaskUpdatedRef]);
+  const applyLiveRun = useCallback(
+    (live: T3TaskRunLiveResponse) => {
+      setRun(live.run);
+      setPendingRequestId(live.pendingRequestId);
+      setPendingQuestions(live.pendingQuestions);
+      setStopReason(live.stopReason);
+      applyContinueOptions(live.continueOptions);
+      if (live.task) onTaskUpdatedRef.current?.(live.task);
+    },
+    [applyContinueOptions, onTaskUpdatedRef],
+  );
 
   const applyLiveRunRef = useLatestRef(applyLiveRun);
 
-  const refreshRunStatus = useCallback(async (signal?: AbortSignal) => {
-    try {
-      applyLiveRun(await fetchTaskT3Run(props.task.id, signal));
-    } catch (err) {
-      if (!signal?.aborted) setError(err instanceof Error ? err.message : "Could not check T3 thread status.");
-    }
-  }, [applyLiveRun, props.task.id]);
+  const refreshRunStatus = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        applyLiveRun(await fetchTaskT3Run(props.task.id, signal));
+      } catch (err) {
+        if (!signal?.aborted) setError(err instanceof Error ? err.message : "Could not check T3 thread status.");
+      }
+    },
+    [applyLiveRun, props.task.id],
+  );
 
   return {
-    run, setRun, pendingRequestId, setPendingRequestId, pendingQuestions, setPendingQuestions,
-    stopReason, setStopReason, continueOptions, selectedContinueKey, setSelectedContinueKey,
-    resumeNotice, setResumeNotice, answers, setAnswers, selectedModelKey, setSelectedModelKey,
-    selectedRuntimeMode, setSelectedRuntimeMode, useWorktree, setUseWorktree,
-    isBusy, setIsBusy, error, setError, onTaskUpdatedRef,
-    applyContinueOptions, applyLiveRun, applyLiveRunRef, refreshRunStatus,
+    run,
+    setRun,
+    pendingRequestId,
+    setPendingRequestId,
+    pendingQuestions,
+    setPendingQuestions,
+    stopReason,
+    setStopReason,
+    continueOptions,
+    selectedContinueKey,
+    setSelectedContinueKey,
+    resumeNotice,
+    setResumeNotice,
+    answers,
+    setAnswers,
+    selectedModelKey,
+    setSelectedModelKey,
+    selectedRuntimeMode,
+    setSelectedRuntimeMode,
+    useWorktree,
+    setUseWorktree,
+    isBusy,
+    setIsBusy,
+    error,
+    setError,
+    onTaskUpdatedRef,
+    applyContinueOptions,
+    applyLiveRun,
+    applyLiveRunRef,
+    refreshRunStatus,
   };
 }
 
@@ -164,10 +194,13 @@ export function useTaskT3DerivedModel(props: TaskT3SectionProps, state: T3RunSta
   });
   const { runProfile, setRunProfile } = useTaskRunProfileState(task.id, state.run?.state, state.run?.levelKey);
 
-  const handleRunProfileChange = useCallback((res: TaskRunProfileResponse) => {
-    setRunProfile(res);
-    publishProfile(task.id, res.profile);
-  }, [publishProfile, setRunProfile, task.id]);
+  const handleRunProfileChange = useCallback(
+    (res: TaskRunProfileResponse) => {
+      setRunProfile(res);
+      publishProfile(task.id, res.profile);
+    },
+    [publishProfile, setRunProfile, task.id],
+  );
 
   useEffect(() => {
     onT3ContextChange?.({ run: state.run, capabilities: initial.capabilities });
@@ -183,7 +216,12 @@ export function useTaskT3DerivedModel(props: TaskT3SectionProps, state: T3RunSta
 
   useT3RealtimeBinding(task.id, state, rootGuard);
 
-  const { isDone, gateReason, showSettingsLink } = deriveT3LaunchGate({ task, project, hasUnfinishedDependencies, initial });
+  const { isDone, gateReason, showSettingsLink } = deriveT3LaunchGate({
+    task,
+    project,
+    hasUnfinishedDependencies,
+    initial,
+  });
 
   return {
     levels,
@@ -198,4 +236,3 @@ export function useTaskT3DerivedModel(props: TaskT3SectionProps, state: T3RunSta
     showSettingsLink,
   };
 }
-

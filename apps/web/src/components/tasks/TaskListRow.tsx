@@ -101,11 +101,24 @@ function ParentRowChip({
   );
 }
 
-function CountPill({ count, singular, plural, kind }: { readonly count: number; readonly singular: string; readonly plural: string; readonly kind: "comment" | "attachment" }) {
+function CountPill({
+  count,
+  singular,
+  plural,
+  kind,
+}: {
+  readonly count: number;
+  readonly singular: string;
+  readonly plural: string;
+  readonly kind: "comment" | "attachment";
+}) {
   if (count <= 0) return null;
   const Icon = kind === "comment" ? MessageSquare : Paperclip;
   return (
-    <span className="inline-flex items-center gap-1 rounded-pill bg-paper-2 px-2 py-0.5 font-mono text-2xs font-medium text-ink-2" title={`${String(count)} ${count === 1 ? singular : plural}`}>
+    <span
+      className="inline-flex items-center gap-1 rounded-pill bg-paper-2 px-2 py-0.5 font-mono text-2xs font-medium text-ink-2"
+      title={`${String(count)} ${count === 1 ? singular : plural}`}
+    >
       <Icon size={11} aria-hidden="true" />
       <span>{count}</span>
     </span>
@@ -134,13 +147,19 @@ function TitleCellBadges({
       <CountPill count={task.commentCount ?? 0} singular="comment" plural="comments" kind="comment" />
       <CountPill count={task.attachmentCount ?? 0} singular="attachment" plural="attachments" kind="attachment" />
       {spentMs !== undefined && (
-        <span className="inline-flex items-center gap-1 rounded-pill bg-paper-2 px-2 py-0.5 font-mono text-2xs font-medium text-ink-2" title="Time spent">
+        <span
+          className="inline-flex items-center gap-1 rounded-pill bg-paper-2 px-2 py-0.5 font-mono text-2xs font-medium text-ink-2"
+          title="Time spent"
+        >
           <Clock size={11} aria-hidden="true" />
           <span>{formatDuration(spentMs)}</span>
         </span>
       )}
       {actor !== undefined && (
-        <span className="inline-flex items-center gap-1 rounded-pill bg-paper-2 px-2 py-0.5 font-mono text-2xs font-medium text-ink-2" title={`Last touched by ${actor}`}>
+        <span
+          className="inline-flex items-center gap-1 rounded-pill bg-paper-2 px-2 py-0.5 font-mono text-2xs font-medium text-ink-2"
+          title={`Last touched by ${actor}`}
+        >
           <Bot size={11} aria-hidden="true" />
           <span>{actor}</span>
         </span>
@@ -167,14 +186,38 @@ function RowActionsCell({
     <td className="py-3 pr-4 text-right whitespace-nowrap">
       <div className="flex items-center justify-end gap-1">
         {task.pendingApproval === true && onApprove && (
-          <button type="button" onClick={() => { onApprove(task); }} title="Approve task" aria-label={`Approve ${task.title}`} className="rounded-md p-1.5 text-ink-3 transition-colors hover:bg-ok-soft hover:text-ok focus-visible:outline-focus">
+          <button
+            type="button"
+            onClick={() => {
+              onApprove(task);
+            }}
+            title="Approve task"
+            aria-label={`Approve ${task.title}`}
+            className="rounded-md p-1.5 text-ink-3 transition-colors hover:bg-ok-soft hover:text-ok focus-visible:outline-focus"
+          >
             <ShieldCheck size={ICON_SIZE} />
           </button>
         )}
-        <button type="button" onClick={() => { onEdit(task); }} title="Edit task" aria-label={`Edit ${task.title}`} className="rounded-md p-1.5 text-ink-3 transition-colors hover:bg-paper-2 hover:text-ink focus-visible:outline-focus">
+        <button
+          type="button"
+          onClick={() => {
+            onEdit(task);
+          }}
+          title="Edit task"
+          aria-label={`Edit ${task.title}`}
+          className="rounded-md p-1.5 text-ink-3 transition-colors hover:bg-paper-2 hover:text-ink focus-visible:outline-focus"
+        >
           <Edit2 size={ICON_SIZE} />
         </button>
-        <button type="button" onClick={() => { onDelete(task); }} title="Delete task" aria-label={`Delete ${task.title}`} className="rounded-md p-1.5 text-ink-3 transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-focus">
+        <button
+          type="button"
+          onClick={() => {
+            onDelete(task);
+          }}
+          title="Delete task"
+          aria-label={`Delete ${task.title}`}
+          className="rounded-md p-1.5 text-ink-3 transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-focus"
+        >
           <Trash2 size={ICON_SIZE} />
         </button>
       </div>
@@ -200,7 +243,13 @@ function RowStatusAndMetaCells({
       {showProject && <td className="py-3 px-3 whitespace-nowrap text-ink-2">{project?.name ?? "\u2014"}</td>}
       <td className="py-3 px-3 whitespace-nowrap">
         {task.pendingApproval !== true && onMoveToBacklog && (
-          <button type="button" onClick={() => { onMoveToBacklog(task); }} className="mr-2 rounded-md border border-rule px-2 py-0.5 text-2xs font-semibold text-ink focus-visible:outline-focus">
+          <button
+            type="button"
+            onClick={() => {
+              onMoveToBacklog(task);
+            }}
+            className="mr-2 rounded-md border border-rule px-2 py-0.5 text-2xs font-semibold text-ink focus-visible:outline-focus"
+          >
             Move to Backlog
           </button>
         )}
@@ -220,7 +269,9 @@ function RowStatusAndMetaCells({
       </td>
       <td className="py-3 px-3 whitespace-nowrap">
         {task.priority ? (
-          <span className={`rounded-pill border px-2 py-0.5 text-2xs uppercase tracking-wider ${PRIORITY_BADGES[task.priority]}`}>
+          <span
+            className={`rounded-pill border px-2 py-0.5 text-2xs uppercase tracking-wider ${PRIORITY_BADGES[task.priority]}`}
+          >
             {task.priority}
           </span>
         ) : (
@@ -270,7 +321,11 @@ function RowToggleCell({
         aria-label={toggleLabel}
         className="text-ink-3 hover:text-ok focus-visible:outline-focus"
       >
-        {isDone ? <CheckCircle2 size={16} className="text-ok" /> : <Circle size={16} className="text-ink-3 hover:text-ok" />}
+        {isDone ? (
+          <CheckCircle2 size={16} className="text-ok" />
+        ) : (
+          <Circle size={16} className="text-ink-3 hover:text-ok" />
+        )}
       </button>
     </td>
   );
@@ -299,17 +354,42 @@ export function TaskListRow(props: TaskListRowProps) {
           <span className="flex flex-wrap items-center gap-2">
             <TaskBasketToggle task={task} project={project} />
             <TaskCode task={task} project={project} />
-            <button type="button" onClick={() => { props.onView(task); }} title="View task details" className={`cursor-pointer self-start text-left font-semibold text-ink hover:underline focus-visible:outline-focus ${isDone ? "line-through text-ink-3" : ""}`}>
+            <button
+              type="button"
+              onClick={() => {
+                props.onView(task);
+              }}
+              title="View task details"
+              className={`cursor-pointer self-start text-left font-semibold text-ink hover:underline focus-visible:outline-focus ${isDone ? "line-through text-ink-3" : ""}`}
+            >
               {task.title}
             </button>
             <ParentRowChip parentLink={parentLink} parentEntity={parentEntity} onView={props.onView} />
-            <TitleCellBadges task={task} umbrellaProgress={props.umbrellaProgress} runBadge={runBadge} effectiveNow={effectiveNow} />
+            <TitleCellBadges
+              task={task}
+              umbrellaProgress={props.umbrellaProgress}
+              runBadge={runBadge}
+              effectiveNow={effectiveNow}
+            />
           </span>
-          {agentRun && <T3GitBadges branch={agentRun.branch} headSha={agentRun.headSha} diffStat={agentRun.diffStat} pullRequestUrls={agentRun.pullRequestUrls} />}
+          {agentRun && (
+            <T3GitBadges
+              branch={agentRun.branch}
+              headSha={agentRun.headSha}
+              diffStat={agentRun.diffStat}
+              pullRequestUrls={agentRun.pullRequestUrls}
+            />
+          )}
           {task.description && <span className="line-clamp-1 text-2xs text-ink-3">{task.description}</span>}
         </div>
       </td>
-      <RowStatusAndMetaCells task={task} project={project} showProject={props.showProject} onMoveToBacklog={props.onMoveToBacklog} onStatusChange={props.onStatusChange} />
+      <RowStatusAndMetaCells
+        task={task}
+        project={project}
+        showProject={props.showProject}
+        onMoveToBacklog={props.onMoveToBacklog}
+        onStatusChange={props.onStatusChange}
+      />
       <RowActionsCell task={task} onApprove={props.onApprove} onEdit={props.onEdit} onDelete={props.onDelete} />
     </tr>
   );

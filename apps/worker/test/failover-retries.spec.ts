@@ -10,7 +10,17 @@ import {
   resumeLimitedRun,
 } from "../src/failover/continue";
 import { applyD1Migrations } from "./helpers/d1-migrations";
-import { HOST, MODELS, USAGE_LIMIT_TEXT, TRANSIENT_TEXT, NOT_FOUND_TEXT, NEON, setup, health, comments } from "./helpers/failover-continuation";
+import {
+  HOST,
+  MODELS,
+  USAGE_LIMIT_TEXT,
+  TRANSIENT_TEXT,
+  NOT_FOUND_TEXT,
+  NEON,
+  setup,
+  health,
+  comments,
+} from "./helpers/failover-continuation";
 
 describe("continuing a stopped run on the next provider (BIT-297)", () => {
   beforeEach(async () => {
@@ -94,7 +104,11 @@ describe("continuing a stopped run on the next provider (BIT-297)", () => {
       await fixture.resumeWhenDue();
       await fixture.stop(TRANSIENT_TEXT);
     }
-    expect(await fixture.read()).toMatchObject({ providerInstanceId: "antigravity", failoverAttempt: 3, transientFailures: 3 });
+    expect(await fixture.read()).toMatchObject({
+      providerInstanceId: "antigravity",
+      failoverAttempt: 3,
+      transientFailures: 3,
+    });
 
     await fixture.stop(TRANSIENT_TEXT);
     await fixture.resumeWhenDue();
@@ -158,7 +172,10 @@ describe("continuing a stopped run on the next provider (BIT-297)", () => {
     expect((await fixture.storage.getTask(fixture.task.id))?.needsHuman).toBeUndefined();
     const run = await fixture.read();
     expect(run).toMatchObject({ state: "working", providerInstanceId: "claudeBackup", failoverAttempt: 1 });
-    expect(run.providerHistory?.[0]).toMatchObject({ sessionId: "thread-1", supersededBySessionId: "replacement-session" });
+    expect(run.providerHistory?.[0]).toMatchObject({
+      sessionId: "thread-1",
+      supersededBySessionId: "replacement-session",
+    });
     expect(isFailoverRun(run)).toBe(false);
   });
 });
@@ -215,7 +232,10 @@ describe("a provider that answers NOT_FOUND (BIT-336)", () => {
 
     expect(fixture.runtime.switchModel).not.toHaveBeenCalled();
     expect(fixture.runtime.launch).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ selection: expect.objectContaining(NEON) as unknown, worktreePath: "/worktrees/BIT-1" }),
+      expect.objectContaining({
+        selection: expect.objectContaining(NEON) as unknown,
+        worktreePath: "/worktrees/BIT-1",
+      }),
     );
     expect(await health(fixture.store, fixture.now())).toEqual([]);
     expect(await fixture.read()).toMatchObject({ state: "working", threadId: "replacement-session", ...NEON });

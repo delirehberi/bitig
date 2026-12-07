@@ -10,9 +10,27 @@ import { TaskDetailModal } from "./tasks/TaskDetailModal";
 import { TaskComments } from "./tasks/TaskComments";
 
 const NOW = "2026-10-21T12:00:00.000Z";
-const PROJECT: Project = { id: "p1", name: "Bitig", key: "BIT", description: "", kind: "hobby", createdAt: NOW, updatedAt: NOW };
+const PROJECT: Project = {
+  id: "p1",
+  name: "Bitig",
+  key: "BIT",
+  description: "",
+  kind: "hobby",
+  createdAt: NOW,
+  updatedAt: NOW,
+};
 function task(number: number, title: string, status: Task["status"] = "todo"): Task {
-  return { id: `t${String(number)}`, projectId: PROJECT.id, number, title, description: "", status, isPublic: false, createdAt: NOW, updatedAt: NOW };
+  return {
+    id: `t${String(number)}`,
+    projectId: PROJECT.id,
+    number,
+    title,
+    description: "",
+    status,
+    isPublic: false,
+    createdAt: NOW,
+    updatedAt: NOW,
+  };
 }
 const SCHEMA = task(63, "Schema", "done");
 const SIGNUP = task(64, "Signup");
@@ -67,7 +85,9 @@ describe("task mentions", () => {
   it("leaves unknown codes, code spans, links and URLs as text", () => {
     render(
       withMentions(
-        <Markdown content={"#BIT-99 and `#BIT-64` and [see #BIT-64](https://example.test) and https://x.test/#BIT-64"} />,
+        <Markdown
+          content={"#BIT-99 and `#BIT-64` and [see #BIT-64](https://example.test) and https://x.test/#BIT-64"}
+        />,
       ),
     );
     expect(screen.getAllByRole("link")).toHaveLength(1);

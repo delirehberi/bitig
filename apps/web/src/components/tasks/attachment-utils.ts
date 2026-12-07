@@ -1,8 +1,4 @@
-import {
-  inferAttachmentMimeType,
-  normalizeAttachmentMimeType,
-  type AttachmentMimeType,
-} from "@bitig/core";
+import { inferAttachmentMimeType, normalizeAttachmentMimeType, type AttachmentMimeType } from "@bitig/core";
 
 const BYTES_PER_KB = 1024;
 const BYTES_PER_MB = 1024 * 1024;

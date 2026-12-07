@@ -196,9 +196,7 @@ describe("task checklist", () => {
     await user.type(screen.getByLabelText("New subtask"), "Publish package");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
-    expect(onChecklistChange).toHaveBeenCalledWith(taskWithoutChecklist, [
-      { text: "Publish package", done: false },
-    ]);
+    expect(onChecklistChange).toHaveBeenCalledWith(taskWithoutChecklist, [{ text: "Publish package", done: false }]);
     expect(screen.getByLabelText("Publish package")).not.toBeChecked();
     expect(screen.getByLabelText("New subtask")).toHaveValue("");
   });

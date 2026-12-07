@@ -83,7 +83,11 @@ function ComposerDraftFields(props: ComposerDraftFieldsProps) {
 }
 
 export function TaskComposerView(props: TaskComposerViewProps) {
-  const { borderClass, placeholder } = composerVisuals(props.attachments.isDragging, props.flags, props.resolvedAgentName);
+  const { borderClass, placeholder } = composerVisuals(
+    props.attachments.isDragging,
+    props.flags,
+    props.resolvedAgentName,
+  );
 
   return (
     <form
@@ -104,8 +108,25 @@ export function TaskComposerView(props: TaskComposerViewProps) {
       }}
       className={`overflow-hidden rounded-md border bg-paper transition-colors ${borderClass}`}
     >
-      <ComposerRouteStrip taskId={props.taskId} t3={props.t3} flags={props.flags} onSteerChange={props.setSteer} resolvedAgentName={props.resolvedAgentName} needsHuman={props.needsHuman} onResolve={props.onResolve} />
-      <ComposerDraftFields taskId={props.taskId} draft={props.draft} setDraft={props.setDraft} placeholder={placeholder} isBusy={props.isBusy} saveError={props.saveError} attachments={props.attachments} onSubmit={props.onSubmit} />
+      <ComposerRouteStrip
+        taskId={props.taskId}
+        t3={props.t3}
+        flags={props.flags}
+        onSteerChange={props.setSteer}
+        resolvedAgentName={props.resolvedAgentName}
+        needsHuman={props.needsHuman}
+        onResolve={props.onResolve}
+      />
+      <ComposerDraftFields
+        taskId={props.taskId}
+        draft={props.draft}
+        setDraft={props.setDraft}
+        placeholder={placeholder}
+        isBusy={props.isBusy}
+        saveError={props.saveError}
+        attachments={props.attachments}
+        onSubmit={props.onSubmit}
+      />
       <ComposerToolbar
         taskId={props.taskId}
         t3={props.t3}

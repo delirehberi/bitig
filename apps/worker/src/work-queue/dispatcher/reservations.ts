@@ -16,8 +16,12 @@ export async function releaseWorkQueueReservation(deps: WorkQueueDispatchDeps, t
 }
 
 export async function releaseStaleReservations(deps: WorkQueueDispatchDeps): Promise<void> {
-  await deps.db.prepare(`UPDATE agent_runs SET state = 'failed', updated_at = ?
+  await deps.db
+    .prepare(
+      `UPDATE agent_runs SET state = 'failed', updated_at = ?
     WHERE thread_id LIKE ? AND state = 'queued' AND updated_at < ? AND task_id IN
-      (SELECT t.id FROM tasks t JOIN projects p ON p.id = t.project_id WHERE p.org_id = ?)`)
-    .bind(now(deps), `${RESERVED_PREFIX}%`, now(deps) - STALE_RESERVATION_MS, deps.orgId).run();
+      (SELECT t.id FROM tasks t JOIN projects p ON p.id = t.project_id WHERE p.org_id = ?)`,
+    )
+    .bind(now(deps), `${RESERVED_PREFIX}%`, now(deps) - STALE_RESERVATION_MS, deps.orgId)
+    .run();
 }

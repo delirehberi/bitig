@@ -1,4 +1,10 @@
-import { representativeWorkQueueEntries, type AgentRun, type Task, type WorkQueue, type WorkQueueEntry } from "@bitig/core";
+import {
+  representativeWorkQueueEntries,
+  type AgentRun,
+  type Task,
+  type WorkQueue,
+  type WorkQueueEntry,
+} from "@bitig/core";
 import { cancelQueue } from "./cancel";
 import {
   FINISHED_TASKS,

@@ -120,7 +120,9 @@ describe("T3 Code integration: offline queueing", () => {
 
     it("queues a launch when the OAuth token is expired and dispatches automatically upon OAuth callback reconnect", async () => {
       await connectT3Host();
-      await env.DB.prepare("UPDATE t3_connections SET expires_at = ?").bind(Date.now() - 60_000).run();
+      await env.DB.prepare("UPDATE t3_connections SET expires_at = ?")
+        .bind(Date.now() - 60_000)
+        .run();
       const { task } = await setupMappedProjectAndTask("Expired token queue");
 
       const launchRes = await request(`/api/tasks/${task.id}/t3-run`, {
@@ -172,5 +174,4 @@ describe("T3 Code integration: offline queueing", () => {
       expect(mockState.toolCalls.filter((c) => c.name === "t3_thread_launch")).toHaveLength(0);
     });
   });
-
 });

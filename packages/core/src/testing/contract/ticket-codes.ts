@@ -15,12 +15,8 @@ export function registerTicketCodesContract(ctx: ContractContext): void {
     it("takes a given key uppercased and rejects one in use", async () => {
       const project = await ctx.storage.createProject({ name: "Project", key: " web " });
       expect(project.key).toBe("WEB");
-      await expect(ctx.storage.createProject({ name: "Other", key: "Web" })).rejects.toBeInstanceOf(
-        ValidationError,
-      );
-      await expect(ctx.storage.createProject({ name: "Other", key: "1AB" })).rejects.toBeInstanceOf(
-        ValidationError,
-      );
+      await expect(ctx.storage.createProject({ name: "Other", key: "Web" })).rejects.toBeInstanceOf(ValidationError);
+      await expect(ctx.storage.createProject({ name: "Other", key: "1AB" })).rejects.toBeInstanceOf(ValidationError);
       expect(await ctx.storage.getProjects()).toEqual([project]);
     });
 
@@ -66,9 +62,7 @@ export function registerTicketCodesContract(ctx: ContractContext): void {
       await expect(
         ctx.storage.saveTask({ projectId: project.id, title: "t", number: 9 } as never),
       ).rejects.toBeInstanceOf(ValidationError);
-      await expect(ctx.storage.updateTask(task.id, { number: 9 } as never)).rejects.toBeInstanceOf(
-        ValidationError,
-      );
+      await expect(ctx.storage.updateTask(task.id, { number: 9 } as never)).rejects.toBeInstanceOf(ValidationError);
       expect(await ctx.storage.getTasks()).toEqual([task]);
     });
 

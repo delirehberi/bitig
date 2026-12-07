@@ -41,10 +41,7 @@ function taskOrder(task: WorkQueuePlanTask): number {
   return task.order ?? Number.MAX_SAFE_INTEGER;
 }
 
-function createLane(
-  project: WorkQueuePlanProject,
-  items: readonly WorkQueuePlanItem[],
-): LaneState | undefined {
+function createLane(project: WorkQueuePlanProject, items: readonly WorkQueuePlanItem[]): LaneState | undefined {
   const laneItems = items.filter(
     (entry) => entry.task?.projectId === project.id && LANE_CLASSIFICATIONS.has(entry.classification),
   );

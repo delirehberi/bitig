@@ -6,12 +6,8 @@ describe("deriveLiveAgentRunState", () => {
     expect(deriveLiveAgentRunState({ threadStatus: "running", pendingQuestionIds: ["req-1"] })).toBe(
       "waiting_for_approval",
     );
-    expect(deriveLiveAgentRunState({ threadStatus: "running", pendingRequestCount: 1 })).toBe(
-      "waiting_for_approval",
-    );
-    expect(deriveLiveAgentRunState({ threadStatus: "waiting", pendingRequestCount: 1 })).toBe(
-      "waiting_for_approval",
-    );
+    expect(deriveLiveAgentRunState({ threadStatus: "running", pendingRequestCount: 1 })).toBe("waiting_for_approval");
+    expect(deriveLiveAgentRunState({ threadStatus: "waiting", pendingRequestCount: 1 })).toBe("waiting_for_approval");
     expect(deriveLiveAgentRunState({ threadStatus: "waiting", pendingRequestIds: ["req-2"] })).toBe(
       "waiting_for_approval",
     );

@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { createTestRuntime } from "../testing/fixtures";
-import { CreateFeedbackFormInputSchema, DEFAULT_FEEDBACK_THANK_YOU_TEXT, FEEDBACK_CATEGORIES_MAX_COUNT, FeedbackFormSchema, UpdateFeedbackFormInputSchema, applyFeedbackFormPatch, buildFeedbackForm, cloneFeedbackForm, isFeedbackIpHashBlocked, normalizeAllowedOrigin } from "./feedback";
+import {
+  CreateFeedbackFormInputSchema,
+  DEFAULT_FEEDBACK_THANK_YOU_TEXT,
+  FEEDBACK_CATEGORIES_MAX_COUNT,
+  FeedbackFormSchema,
+  UpdateFeedbackFormInputSchema,
+  applyFeedbackFormPatch,
+  buildFeedbackForm,
+  cloneFeedbackForm,
+  isFeedbackIpHashBlocked,
+  normalizeAllowedOrigin,
+} from "./feedback";
 
 const ORG_ID = "0192f0c8-7b4a-7c3e-8f12-3456789abcde";
 
@@ -96,10 +107,7 @@ describe("FeedbackForm schemas and builders", () => {
   });
 
   it("rejects more than 10 category options or duplicate categories", () => {
-    const elevenCategories = Array.from(
-      { length: FEEDBACK_CATEGORIES_MAX_COUNT + 1 },
-      (_, i) => `Cat ${String(i)}`,
-    );
+    const elevenCategories = Array.from({ length: FEEDBACK_CATEGORIES_MAX_COUNT + 1 }, (_, i) => `Cat ${String(i)}`);
     expect(
       CreateFeedbackFormInputSchema.safeParse({
         projectId: PROJECT_ID,

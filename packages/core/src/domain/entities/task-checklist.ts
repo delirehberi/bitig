@@ -33,7 +33,13 @@ export function stampChecklistOnUpdate(
   });
 }
 
-function matchChecklistItem({ item, index, previous, usedPrev, patchLength }: {
+function matchChecklistItem({
+  item,
+  index,
+  previous,
+  usedPrev,
+  patchLength,
+}: {
   item: ChecklistItem;
   index: number;
   previous: readonly ChecklistItem[];
@@ -42,20 +48,22 @@ function matchChecklistItem({ item, index, previous, usedPrev, patchLength }: {
 }): number | undefined {
   const sameSlot = previous[index];
   if (sameSlot !== undefined && !usedPrev.has(index) && sameSlot.text === item.text) return index;
-  const matching = previous.findIndex((candidate, candidateIndex) => !usedPrev.has(candidateIndex) && candidate.text === item.text);
+  const matching = previous.findIndex(
+    (candidate, candidateIndex) => !usedPrev.has(candidateIndex) && candidate.text === item.text,
+  );
   if (matching !== -1) return matching;
   if (previous.length === patchLength && !usedPrev.has(index)) return index;
   return undefined;
 }
 
 function stampUpdatedItem(item: ChecklistItem, matched: ChecklistItem | undefined, now: string): ChecklistItem {
-    const next: ChecklistItem = { text: item.text, done: item.done };
-    // Only a finished step keeps its start time from the stored item; an unchecked
-    // step takes exactly what the client sent, so `todo` can clear `startedAt`.
-    const startedAt = item.startedAt ?? (item.done ? matched?.startedAt : undefined);
-    if (startedAt !== undefined) next.startedAt = startedAt;
-    if (item.done) {
-      next.completedAt = item.completedAt ?? (matched?.done ? matched.completedAt : undefined) ?? now;
-    }
-    return next;
+  const next: ChecklistItem = { text: item.text, done: item.done };
+  // Only a finished step keeps its start time from the stored item; an unchecked
+  // step takes exactly what the client sent, so `todo` can clear `startedAt`.
+  const startedAt = item.startedAt ?? (item.done ? matched?.startedAt : undefined);
+  if (startedAt !== undefined) next.startedAt = startedAt;
+  if (item.done) {
+    next.completedAt = item.completedAt ?? (matched?.done ? matched.completedAt : undefined) ?? now;
+  }
+  return next;
 }

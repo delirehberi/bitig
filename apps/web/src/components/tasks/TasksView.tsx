@@ -66,40 +66,40 @@ type TasksViewController = ReturnType<typeof useTasksViewController>;
 function TasksViewToolbarRow(props: { readonly viewProps: TasksViewProps; readonly ctrl: TasksViewController }) {
   const { viewProps: p, ctrl: c } = props;
   return (
-      <TasksViewToolbar
-        projects={p.projects}
-        selectedProjectId={p.selectedProjectId}
-        onSelectProject={p.onSelectProject}
-        priorityFilter={c.priorityFilter}
-        onPriorityFilterChange={c.setPriorityFilter}
-        counts={c.counts}
-        needsHumanOnly={c.needsHumanOnly}
-        onToggleNeedsHuman={() => {
-          p.onNeedsHumanOnlyChange?.(!c.needsHumanOnly);
-        }}
-        awaitingApprovalOnly={c.awaitingApprovalOnly}
-        onToggleAwaitingApproval={() => {
-          p.onAwaitingApprovalOnlyChange?.(!c.awaitingApprovalOnly);
-        }}
-        feedbackOnly={c.feedbackOnly}
-        onToggleFeedbackOnly={() => {
-          c.setFeedbackOnly(!c.feedbackOnly);
-        }}
-        blockedOnly={c.blockedOnly}
-        onToggleBlockedOnly={() => {
-          p.onBlockedOnlyChange?.(!c.blockedOnly);
-        }}
-        effectiveHierarchyMode={c.idx.effectiveHierarchyMode}
-        showSubtasks={c.showSubtasks}
-        onToggleShowSubtasks={() => {
-          c.setShowSubtasks((prev) => {
-            writeShowSubtasks(!prev);
-            return !prev;
-          });
-        }}
-        viewMode={c.viewMode}
-        onViewModeChange={c.setViewMode}
-      />
+    <TasksViewToolbar
+      projects={p.projects}
+      selectedProjectId={p.selectedProjectId}
+      onSelectProject={p.onSelectProject}
+      priorityFilter={c.priorityFilter}
+      onPriorityFilterChange={c.setPriorityFilter}
+      counts={c.counts}
+      needsHumanOnly={c.needsHumanOnly}
+      onToggleNeedsHuman={() => {
+        p.onNeedsHumanOnlyChange?.(!c.needsHumanOnly);
+      }}
+      awaitingApprovalOnly={c.awaitingApprovalOnly}
+      onToggleAwaitingApproval={() => {
+        p.onAwaitingApprovalOnlyChange?.(!c.awaitingApprovalOnly);
+      }}
+      feedbackOnly={c.feedbackOnly}
+      onToggleFeedbackOnly={() => {
+        c.setFeedbackOnly(!c.feedbackOnly);
+      }}
+      blockedOnly={c.blockedOnly}
+      onToggleBlockedOnly={() => {
+        p.onBlockedOnlyChange?.(!c.blockedOnly);
+      }}
+      effectiveHierarchyMode={c.idx.effectiveHierarchyMode}
+      showSubtasks={c.showSubtasks}
+      onToggleShowSubtasks={() => {
+        c.setShowSubtasks((prev) => {
+          writeShowSubtasks(!prev);
+          return !prev;
+        });
+      }}
+      viewMode={c.viewMode}
+      onViewModeChange={c.setViewMode}
+    />
   );
 }
 
@@ -141,52 +141,56 @@ function TasksViewUpperSection(props: {
   );
 }
 
-function TasksViewDialogsBlock({ props, c, viewTask }: {
+function TasksViewDialogsBlock({
+  props,
+  c,
+  viewTask,
+}: {
   readonly props: TasksViewProps;
   readonly c: TasksViewController;
   readonly viewTask: Task | null;
 }) {
   return (
-        <TasksViewDialogs
-          viewTask={viewTask}
-          tasks={props.tasks}
-          projects={props.projects}
-          agentRuns={props.agentRuns}
-          activeSessions={props.activeSessions}
-          umbrellaIndex={c.idx.umbrellaIndex}
-          mentionIndex={c.idx.mentionIndex}
-          effectiveHierarchyMode={c.idx.effectiveHierarchyMode}
-          selectedProjectId={props.selectedProjectId}
-          storage={props.storage}
-          feedbackApi={props.feedbackApi}
-          modalState={c.modal.modalState}
-          onCloseModal={c.modal.closeTaskModal}
-          onModalSubmit={c.mut.handleModalSubmit}
-          onCloseViewTask={() => {
-            props.onViewTaskChange(undefined);
-          }}
-          onOpenEditModal={c.modal.openTaskModal}
-          onRequestDelete={c.mut.setDeleteTarget}
-          onComplete={c.mut.handleComplete}
-          onStatusChange={c.mut.handleStatusChange}
-          onUpdateTask={props.onUpdateTask}
-          onApprove={c.mut.handleApprove}
-          onMoveToBacklog={c.mut.handleMoveToBacklog}
-          mergeSource={c.fb.mergeSource}
-          onCloseMerge={() => {
-            c.fb.setMergeSource(null);
-          }}
-          onConfirmMerge={c.fb.mergeFeedback}
-          blockedChange={c.mut.blockedChange}
-          onCloseBlocked={() => {
-            c.mut.setBlockedChange(null);
-          }}
-          deleteTarget={c.mut.deleteTarget}
-          onCloseDelete={() => {
-            c.mut.setDeleteTarget(null);
-          }}
-          onConfirmDelete={props.onDeleteTask}
-        />
+    <TasksViewDialogs
+      viewTask={viewTask}
+      tasks={props.tasks}
+      projects={props.projects}
+      agentRuns={props.agentRuns}
+      activeSessions={props.activeSessions}
+      umbrellaIndex={c.idx.umbrellaIndex}
+      mentionIndex={c.idx.mentionIndex}
+      effectiveHierarchyMode={c.idx.effectiveHierarchyMode}
+      selectedProjectId={props.selectedProjectId}
+      storage={props.storage}
+      feedbackApi={props.feedbackApi}
+      modalState={c.modal.modalState}
+      onCloseModal={c.modal.closeTaskModal}
+      onModalSubmit={c.mut.handleModalSubmit}
+      onCloseViewTask={() => {
+        props.onViewTaskChange(undefined);
+      }}
+      onOpenEditModal={c.modal.openTaskModal}
+      onRequestDelete={c.mut.setDeleteTarget}
+      onComplete={c.mut.handleComplete}
+      onStatusChange={c.mut.handleStatusChange}
+      onUpdateTask={props.onUpdateTask}
+      onApprove={c.mut.handleApprove}
+      onMoveToBacklog={c.mut.handleMoveToBacklog}
+      mergeSource={c.fb.mergeSource}
+      onCloseMerge={() => {
+        c.fb.setMergeSource(null);
+      }}
+      onConfirmMerge={c.fb.mergeFeedback}
+      blockedChange={c.mut.blockedChange}
+      onCloseBlocked={() => {
+        c.mut.setBlockedChange(null);
+      }}
+      deleteTarget={c.mut.deleteTarget}
+      onCloseDelete={() => {
+        c.mut.setDeleteTarget(null);
+      }}
+      onConfirmDelete={props.onDeleteTask}
+    />
   );
 }
 

@@ -262,7 +262,13 @@ function ModelOverrideField({
  * the profile as set by you, which an agent or the router never overwrites.
  */
 export function TaskRunProfileControl({
-  taskId, levels, capabilities, profile, routerEnabled, disabled = false, onChange,
+  taskId,
+  levels,
+  capabilities,
+  profile,
+  routerEnabled,
+  disabled = false,
+  onChange,
 }: TaskRunProfileControlProps) {
   const ctrl = useTaskRunProfileController({ taskId, levels, profile, onChange });
   const isLocked = disabled || ctrl.isBusy;
@@ -280,14 +286,18 @@ export function TaskRunProfileControl({
         levels={levels}
         reason={profile?.reason}
         disabled={isLocked}
-        onLevelChange={(level) => { ctrl.setDraft((prev) => ({ ...prev, level })); }}
+        onLevelChange={(level) => {
+          ctrl.setDraft((prev) => ({ ...prev, level }));
+        }}
       />
       <ModelOverrideField
         idPrefix={idPrefix}
         capabilities={capabilities}
         selection={ctrl.draft.selection}
         disabled={isLocked}
-        onSelect={(selection) => { ctrl.setDraft((prev) => ({ ...prev, selection })); }}
+        onSelect={(selection) => {
+          ctrl.setDraft((prev) => ({ ...prev, selection }));
+        }}
       />
       <TouchesAndParallelFields
         touchesId={`${idPrefix}-touches`}
@@ -295,8 +305,16 @@ export function TaskRunProfileControl({
         disabled={isLocked}
         onDraftChange={ctrl.setDraft}
       />
-      {ctrl.error && <p role="alert" className="m-0 text-2xs text-danger">{ctrl.error}</p>}
-      {ctrl.notice && <p role="status" className="m-0 text-2xs text-ink-3">{ctrl.notice}</p>}
+      {ctrl.error && (
+        <p role="alert" className="m-0 text-2xs text-danger">
+          {ctrl.error}
+        </p>
+      )}
+      {ctrl.notice && (
+        <p role="status" className="m-0 text-2xs text-ink-3">
+          {ctrl.notice}
+        </p>
+      )}
       <RunProfileActionBar
         disabled={isLocked}
         routerEnabled={routerEnabled}

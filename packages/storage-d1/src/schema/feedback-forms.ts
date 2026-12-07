@@ -27,19 +27,13 @@ export const feedbackForms = sqliteTable(
     name: text("name").notNull(),
     title: text("title").notNull(),
     intro: text("intro").notNull().default(DEFAULT_DESCRIPTION),
-    enabled: integer("enabled", { mode: "boolean" })
-      .notNull()
-      .default(DEFAULT_FEEDBACK_ENABLED),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(DEFAULT_FEEDBACK_ENABLED),
     fields: text("fields", { mode: "json" }).$type<FeedbackFields>().notNull(),
     allowedOrigins: text("allowed_origins", { mode: "json" }).$type<string[]>().notNull(),
-    turnstile: integer("turnstile", { mode: "boolean" })
-      .notNull()
-      .default(DEFAULT_FEEDBACK_TURNSTILE),
+    turnstile: integer("turnstile", { mode: "boolean" }).notNull().default(DEFAULT_FEEDBACK_TURNSTILE),
     defaultLabels: text("default_labels", { mode: "json" }).$type<string[]>(),
     defaultPriority: text("default_priority").$type<TaskPriority>(),
-    thankYouText: text("thank_you_text")
-      .notNull()
-      .default(DEFAULT_FEEDBACK_THANK_YOU_TEXT),
+    thankYouText: text("thank_you_text").notNull().default(DEFAULT_FEEDBACK_THANK_YOU_TEXT),
     accentColor: text("accent_color"),
     bannedWords: text("banned_words", { mode: "json" }).$type<string[]>(),
     submissionCount: integer("submission_count").notNull().default(0),

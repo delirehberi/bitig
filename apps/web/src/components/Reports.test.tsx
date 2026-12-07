@@ -54,12 +54,7 @@ const TASKS: readonly [Task, Task] = [
 describe("Reports time analytics and CSV export", () => {
   it("renders by-project and by-week time charts and filters by project", async () => {
     const user = userEvent.setup();
-    render(
-      <Reports
-        projects={[PROJECT_ALPHA, PROJECT_BETA]}
-        tasks={TASKS}
-      />,
-    );
+    render(<Reports projects={[PROJECT_ALPHA, PROJECT_BETA]} tasks={TASKS} />);
 
     const chartsGrid = screen.getByTestId("time-charts-grid");
     expect(chartsGrid).toHaveClass("lg:grid-cols-2");
@@ -75,10 +70,7 @@ describe("Reports time analytics and CSV export", () => {
     expect(within(byWeekChart).getByText("2026-W11")).toBeInTheDocument();
 
     // Filter to Alpha only
-    await user.selectOptions(
-      screen.getByLabelText("Filter analytics by project"),
-      PROJECT_ALPHA.id,
-    );
+    await user.selectOptions(screen.getByLabelText("Filter analytics by project"), PROJECT_ALPHA.id);
     expect(within(byProjectChart).getByText("Alpha")).toBeInTheDocument();
     expect(within(byProjectChart).queryByText("Beta")).not.toBeInTheDocument();
     expect(within(byWeekChart).getByText("2026-W10")).toBeInTheDocument();
@@ -88,13 +80,7 @@ describe("Reports time analytics and CSV export", () => {
   it("exports CSV by project and by week", async () => {
     const user = userEvent.setup();
     const onExportCsv = vi.fn();
-    render(
-      <Reports
-        projects={[PROJECT_ALPHA, PROJECT_BETA]}
-        tasks={TASKS}
-        onExportCsv={onExportCsv}
-      />,
-    );
+    render(<Reports projects={[PROJECT_ALPHA, PROJECT_BETA]} tasks={TASKS} onExportCsv={onExportCsv} />);
 
     await user.click(screen.getByRole("button", { name: /export by project \(csv\)/i }));
     expect(onExportCsv).toHaveBeenCalledWith(

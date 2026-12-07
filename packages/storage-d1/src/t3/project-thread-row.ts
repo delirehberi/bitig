@@ -33,4 +33,3 @@ export function toProjectT3Thread(row: ProjectT3ThreadRecord): ProjectT3Thread {
     updatedAt: toTimestamp(new Date(row.updatedAt)),
   });
 }
-

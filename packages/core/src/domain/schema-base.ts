@@ -1,5 +1,40 @@
 import { z } from "zod";
-import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MIME_TYPES, ATTACHMENT_NAME_MAX, CHECKLIST_ITEM_TEXT_MAX, CHECKLIST_MAX_ITEMS, PLAN_STEP_STATUSES, COMMENT_AUTHOR_MAX, COMMENT_AUTHOR_TYPES, COMMENT_BODY_MAX, DESCRIPTION_MAX, HIERARCHY_MODES, LABELS_MAX_COUNT, DEPENDS_ON_MAX_COUNT, LABEL_MAX, NEEDS_HUMAN_MAX, SOURCE_THREAD_ID_MAX, PROJECT_KINDS, PROJECT_KEY_PATTERN, PROJECT_NAME_MAX, RESOURCES_MAX_COUNT, RESOURCE_LABEL_MAX, RESOURCE_TYPES, RESOURCE_URL_MAX, RUN_NOTIFICATION_LEVELS, TASK_ACTIVITY_ACTIONS, TASK_ACTIVITY_MAX_ITEMS, TASK_ACTOR_MAX, TASK_PRIORITIES, TASK_STATUSES, TASK_TITLE_MAX, WEBHOOK_MAPPING_PATH_MAX, WEBHOOK_NAME_MAX, WEBHOOK_PROVIDERS, WEBHOOK_TOKEN_PATTERN } from "./constants";
+import {
+  ATTACHMENT_MAX_BYTES,
+  ATTACHMENT_MIME_TYPES,
+  ATTACHMENT_NAME_MAX,
+  CHECKLIST_ITEM_TEXT_MAX,
+  CHECKLIST_MAX_ITEMS,
+  PLAN_STEP_STATUSES,
+  COMMENT_AUTHOR_MAX,
+  COMMENT_AUTHOR_TYPES,
+  COMMENT_BODY_MAX,
+  DESCRIPTION_MAX,
+  HIERARCHY_MODES,
+  LABELS_MAX_COUNT,
+  DEPENDS_ON_MAX_COUNT,
+  LABEL_MAX,
+  NEEDS_HUMAN_MAX,
+  SOURCE_THREAD_ID_MAX,
+  PROJECT_KINDS,
+  PROJECT_KEY_PATTERN,
+  PROJECT_NAME_MAX,
+  RESOURCES_MAX_COUNT,
+  RESOURCE_LABEL_MAX,
+  RESOURCE_TYPES,
+  RESOURCE_URL_MAX,
+  RUN_NOTIFICATION_LEVELS,
+  TASK_ACTIVITY_ACTIONS,
+  TASK_ACTIVITY_MAX_ITEMS,
+  TASK_ACTOR_MAX,
+  TASK_PRIORITIES,
+  TASK_STATUSES,
+  TASK_TITLE_MAX,
+  WEBHOOK_MAPPING_PATH_MAX,
+  WEBHOOK_NAME_MAX,
+  WEBHOOK_PROVIDERS,
+  WEBHOOK_TOKEN_PATTERN,
+} from "./constants";
 import { IdSchema, TaskActorSchema, TimestampSchema } from "./checkpoint-schemas";
 
 // ---------------------------------------------------------------------------
@@ -83,7 +118,10 @@ export const TaskActivityEntrySchema = z.strictObject({
   actor: TaskActorSchema,
   timestamp: TimestampSchema,
   userId: IdSchema.exactOptional(),
-  userAvatarUrl: z.url({ protocol: /^https?$/ }).max(RESOURCE_URL_MAX).exactOptional(),
+  userAvatarUrl: z
+    .url({ protocol: /^https?$/ })
+    .max(RESOURCE_URL_MAX)
+    .exactOptional(),
   fromStatus: TaskStatusSchema.exactOptional(),
   toStatus: TaskStatusSchema.exactOptional(),
   /** On `dependency_override`: the unfinished dependencies (ticket codes, or IDs without one) a person overrode. */
@@ -233,7 +271,10 @@ export const CommentSchema = z.strictObject({
   createdAt: TimestampSchema,
   author: CommentAuthorSchema.exactOptional(),
   authorId: IdSchema.exactOptional(),
-  authorAvatarUrl: z.url({ protocol: /^https?$/ }).max(RESOURCE_URL_MAX).exactOptional(),
+  authorAvatarUrl: z
+    .url({ protocol: /^https?$/ })
+    .max(RESOURCE_URL_MAX)
+    .exactOptional(),
 });
 
 /** Metadata for a file attached to a task. Binary content is fetched via `getAttachment`. */
@@ -265,4 +306,3 @@ export const WebhookSchema = z.strictObject({
   skipPendingFeedback: z.boolean().exactOptional(),
   lastTriggeredAt: TimestampSchema.exactOptional(),
 });
-

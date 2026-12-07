@@ -10,6 +10,7 @@ Thank you for your interest in contributing to Bitig! This document outlines the
 ## Getting Started
 
 1. Clone the repository and install dependencies:
+
    ```bash
    git clone https://github.com/delirehberi/bitig.git
    cd bitig
@@ -17,6 +18,7 @@ Thank you for your interest in contributing to Bitig! This document outlines the
    ```
 
 2. Run the full verification suite (lint, typecheck, tests, and build):
+
    ```bash
    make check
    ```
@@ -91,4 +93,3 @@ make deploy LEVEL=major    # override automatic detection for this deployment
 2. Add or update unit/contract tests covering your changes.
 3. Run `make check` locally and verify everything passes.
 4. Open a pull request with a clear description of the problem and solution.
-

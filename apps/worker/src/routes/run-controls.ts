@@ -27,11 +27,15 @@ export const taskRunControlsRouter = new Hono<AppEnv>().post(
     assertMayControl(input.action, c.get("orgRole"));
     const actor = c.get("user")?.displayName ?? c.req.header("X-Bitig-Actor")?.trim() ?? "";
     try {
-      return c.json(await controlTaskRun(buildServiceDeps(c), c.req.param("id"), input, {
-        actor: actor.length > 0 ? actor : "API user", signal: c.req.raw.signal,
-      }));
+      return c.json(
+        await controlTaskRun(buildServiceDeps(c), c.req.param("id"), input, {
+          actor: actor.length > 0 ? actor : "API user",
+          signal: c.req.raw.signal,
+        }),
+      );
     } catch (error) {
-      if (error instanceof RunControlConflict) return c.json({ error: "run_control_conflict", message: error.message }, HTTP_CONFLICT);
+      if (error instanceof RunControlConflict)
+        return c.json({ error: "run_control_conflict", message: error.message }, HTTP_CONFLICT);
       return handleT3RouteError(error, c);
     }
   },

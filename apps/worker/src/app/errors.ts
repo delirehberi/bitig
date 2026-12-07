@@ -25,10 +25,7 @@ function domainErrorResponse(err: Error, c: Context<AppEnv>): Response | undefin
   }
   if (err instanceof ValidationError) {
     // `details` matches the route validators' shape, so API clients can rebuild the error.
-    return c.json(
-      { error: "validation_error", message: err.message, details: err.issues },
-      HTTP_BAD_REQUEST,
-    );
+    return c.json({ error: "validation_error", message: err.message, details: err.issues }, HTTP_BAD_REQUEST);
   }
   return undefined;
 }

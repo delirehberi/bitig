@@ -48,10 +48,7 @@ function findCycles(graph: Omit<DependencyGraph, "cyclicIds">): Set<string> {
 }
 
 /** Drops, until nothing changes, tasks waiting on something that will not be queued. */
-function pruneStranded(
-  eligibleIds: Set<string>,
-  waitsOutside: (id: string) => boolean,
-): void {
+function pruneStranded(eligibleIds: Set<string>, waitsOutside: (id: string) => boolean): void {
   let removed = true;
   while (removed) {
     removed = false;
@@ -63,10 +60,7 @@ function pruneStranded(
   }
 }
 
-export function buildDependencyGraph(
-  items: readonly WorkQueuePlanItem[],
-  lookup: TaskLookup,
-): DependencyGraph {
+export function buildDependencyGraph(items: readonly WorkQueuePlanItem[], lookup: TaskLookup): DependencyGraph {
   const tasks = items.filter(isSchedulable).flatMap((entry) => entry.task ?? []);
   const eligibleIds = new Set(tasks.map((task) => task.id));
   const blockersById = new Map<string, readonly string[]>(

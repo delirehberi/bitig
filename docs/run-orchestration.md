@@ -41,14 +41,14 @@ Each task can carry a run profile stored in D1 (`task_run_profiles`):
 
 Whenever Bitig launches a T3 session — from the **Start in T3** dialog (`POST /api/tasks/:id/t3-run`), the `/t3 run` comment command, MCP `start_t3_thread`, an umbrella child batch (`start_ready_children` or `POST /api/tasks/:id/children/start-ready`), or when replaying a queued offline launch — it resolves the model selection in strict order:
 
-| Priority | Rule | `modelSource` | Behaviour |
-| --- | --- | --- | --- |
-| 1a | Explicit model in launch call or Start dialog (`providerInstanceId` + `model` + `options`) | `explicit_model` | Uses the caller's exact model selection for this run. |
-| 1b | Explicit `level` in launch call or Start dialog | `explicit_level` | Resolves the level's mapped model on the target host (or org default binding). |
-| 2a | Task run profile's explicit model (`profile.selection`) | `profile_model` | Uses the explicit model saved on the task's run profile. |
-| 2b | Task run profile's level (`profile.level` + optional `profile.effort`) | `profile_level` | Resolves the profile's level on the target host and applies `profile.effort` when supported. |
-| 3 | Project default level (`project_run_settings.default_run_level`) | `project_default_level` | Uses the project's default level when the task has no profile (or its profile failed to resolve). |
-| 4 | Nothing configured | `default` | Sends no `modelSelection`; T3 Code uses its own host default. |
+| Priority | Rule                                                                                       | `modelSource`           | Behaviour                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------- |
+| 1a       | Explicit model in launch call or Start dialog (`providerInstanceId` + `model` + `options`) | `explicit_model`        | Uses the caller's exact model selection for this run.                                             |
+| 1b       | Explicit `level` in launch call or Start dialog                                            | `explicit_level`        | Resolves the level's mapped model on the target host (or org default binding).                    |
+| 2a       | Task run profile's explicit model (`profile.selection`)                                    | `profile_model`         | Uses the explicit model saved on the task's run profile.                                          |
+| 2b       | Task run profile's level (`profile.level` + optional `profile.effort`)                     | `profile_level`         | Resolves the profile's level on the target host and applies `profile.effort` when supported.      |
+| 3        | Project default level (`project_run_settings.default_run_level`)                           | `project_default_level` | Uses the project's default level when the task has no profile (or its profile failed to resolve). |
+| 4        | Nothing configured                                                                         | `default`               | Sends no `modelSelection`; T3 Code uses its own host default.                                     |
 
 **Fall-through and `skippedReason`:** If a referenced level key no longer exists, or if that level has no model mapped for the target host (neither a host-specific binding nor an organisation-wide default binding), Bitig records a human-readable `skippedReason` (for example, `Level "low" (profile_level) has no model mapped`) and falls through to the next rule in the table.
 
@@ -246,23 +246,24 @@ Submitting the prompt (**Plan** or `Cmd+Enter` / `Ctrl+Enter` → `POST /api/wor
 
 For each parsed code, `planWorkQueue` classifies live task state:
 
-| `classification` | Preview status | Queued on confirm? |
-| --- | --- | --- |
-| `ready` | Ready | Yes |
-| `after_queued_task` | After `<blocker>` (unfinished dependency is also queued in this batch) | Yes (waits in queue) |
-| `needs_approval` | Needs approval (**Approve `<CODE>`** checkbox + **Approve all**) | Only if ticked by a person |
-| `waits_on_unqueued_task` | Waits on `<blocker>` (not queued), with **Add `<blocker>`** button | No (until blocker added) |
-| `already_running` | Already running (`status === "in_progress"` or active `agent_runs`) | No |
-| `already_queued` | Already queued (occupies an active entry in an open queue) | No |
-| `done` | Done (`done` or `archived`) | No |
-| `not_found` | `<CODE>` doesn't exist (e.g. gap in a range) | No |
-| `project_not_connected` | Project has no T3 mapping, with **Map it in Projects** link | No |
-| `needs_person` | Waiting on you (`needsHuman` set on task) | No |
-| `folded` | Folded under `<UMBRELLA>` (both an umbrella and its child were listed) | No (umbrella runs it) |
-| `unlisted_parent` | Part of `<PARENT>` (task already has an unlisted `parentId`), with **Queue `<PARENT>` instead** button | No (never re-parented) |
-| `dependency_cycle` | Cyclic `dependsOn` chain among listed tasks | No |
+| `classification`         | Preview status                                                                                         | Queued on confirm?         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------- |
+| `ready`                  | Ready                                                                                                  | Yes                        |
+| `after_queued_task`      | After `<blocker>` (unfinished dependency is also queued in this batch)                                 | Yes (waits in queue)       |
+| `needs_approval`         | Needs approval (**Approve `<CODE>`** checkbox + **Approve all**)                                       | Only if ticked by a person |
+| `waits_on_unqueued_task` | Waits on `<blocker>` (not queued), with **Add `<blocker>`** button                                     | No (until blocker added)   |
+| `already_running`        | Already running (`status === "in_progress"` or active `agent_runs`)                                    | No                         |
+| `already_queued`         | Already queued (occupies an active entry in an open queue)                                             | No                         |
+| `done`                   | Done (`done` or `archived`)                                                                            | No                         |
+| `not_found`              | `<CODE>` doesn't exist (e.g. gap in a range)                                                           | No                         |
+| `project_not_connected`  | Project has no T3 mapping, with **Map it in Projects** link                                            | No                         |
+| `needs_person`           | Waiting on you (`needsHuman` set on task)                                                              | No                         |
+| `folded`                 | Folded under `<UMBRELLA>` (both an umbrella and its child were listed)                                 | No (umbrella runs it)      |
+| `unlisted_parent`        | Part of `<PARENT>` (task already has an unlisted `parentId`), with **Queue `<PARENT>` instead** button | No (never re-parented)     |
+| `dependency_cycle`       | Cyclic `dependsOn` chain among listed tasks                                                            | No                         |
 
 **Decision engine & preview overrides:**
+
 - During `POST /api/work-queue/plan`, Bitig invokes the AI router (`suggestTaskRunProfile` with `onlyWhenUnprofiled: true`, bounded by a `10 s` batch timeout) in parallel for unprofiled `ready`, `after_queued_task`, and `needs_approval` tasks, saving `source: "router"` profiles (including `touches`) and recomputing lane waves. (MCP `plan_work_queue` passes `route: false` so MCP previews remain strictly read-only.)
 - If neither a task profile nor the project's `defaultRunLevel` selects a level, the planner falls back to the organisation's lowest run level and marks the row `"default, not routed"`.
 - In the preview (`WorkQueuePlanPreview`), people can remove code chips, apply one-click unknown-key suggestions (**Use `KMZ (Komuz)`**), tick **Approve `<CODE>`** / **Approve all**, and change any row's `level`, `model`, or `effort`.
@@ -357,54 +358,54 @@ Bitig keeps humans in control of every privilege boundary, cost escalation, and 
 
 ### REST endpoints
 
-| Route | Role | Purpose |
-| --- | --- | --- |
-| `GET /api/orgs/:id/run-levels` | Member | List the organisation's ordered run levels and model bindings (`?hostId=<id>` resolves host-specific bindings) |
-| `PUT /api/orgs/:id/run-levels` | Owner | Save ordered run levels, default/per-host model bindings, and `replacementKeys` for removed levels |
-| `GET /api/orgs/:id/model-levels` | Owner | Read the model map, catalog and failover order (`?hostId=<id>`; omit for the organisation-wide default) |
-| `PUT /api/orgs/:id/model-levels` | Owner | Save one scope's model mappings and, for a host, its failover order |
-| `POST /api/orgs/:id/model-levels/suggest` | Owner | Suggest levels for unmapped models in a scope |
-| `GET /api/t3/provider-health` | Member | List active provider limits and cooldowns (`?hostId=<id>`) |
-| `DELETE /api/t3/hosts/:hostId/provider-health/:providerInstanceId` | Owner | Clear a provider's health entries on a host (`?pool=<pool>`) |
-| `POST /api/tasks/:id/t3-run/resume` | Editor / Owner | Resume a paused or retry-waiting run now |
-| `POST /api/tasks/:id/t3-run/continue` | Editor / Owner | Continue a paused or stopped run on `{ selection }` |
-| `GET /api/orgs/:id/ai-router` | Owner | Read AI router configuration (`baseUrl`, `model`, `apiStyle`, `hasToken`, `tokenStatus`, `tokenLast4`, `enabled`, `configured`) |
-| `PUT /api/orgs/:id/ai-router` | Owner | Configure AI router endpoint, model, style, encrypted token, or enabled state |
-| `DELETE /api/orgs/:id/ai-router` | Owner | Delete AI router configuration and stored token |
-| `POST /api/orgs/:id/ai-router/test` | Owner | Probe the AI router endpoint with a test task and return `{ ok, status, latencyMs, suggestion?, error? }` |
-| `GET /api/projects/:id/run-settings` | Member | Read project `defaultRunLevel`, `serialPaths`, and `maxParallelChildren` (also mounted at `/api/t3/projects/:projectId/run-settings`) |
-| `PUT` / `PATCH /api/projects/:id/run-settings` | Editor / Owner | Update project `defaultRunLevel`, `serialPaths`, and `maxParallelChildren` |
-| `GET /api/t3/run-profiles` | Member | List all task run profiles and run levels in the organisation for board/list level chips |
-| `GET /api/tasks/:id/run-profile` | Member | Get a task's `profile`, `resolved` model selection, `routerEnabled`, and optional `nextLevelUp` |
-| `PUT /api/tasks/:id/run-profile` | Editor / Owner | Save a manual run profile (`source: "manual"`) on a task |
-| `DELETE /api/tasks/:id/run-profile` | Editor / Owner | Clear a task's run profile so agent/router suggestions or project defaults apply |
-| `POST /api/tasks/:id/run-profile/suggest` | Editor / Owner | Invoke the AI router on demand for a task (never overwrites `manual` or `agent` profiles) |
-| `GET /api/tasks/:id/children` | Member | Inspect an umbrella task's children, resolved levels/models, `readyBatch` preview, `waitingReason`s, git/merge status, and `progress` |
-| `POST /api/tasks/:id/children/start-ready` | Editor / Owner | Launch the next parallel-safe batch of ready children for an umbrella task |
-| `POST /api/tasks/:id/children/stop` | Editor / Owner | Stop all currently running child T3 sessions of an umbrella task |
-| `GET /api/tasks/hierarchy/inventory` | Member | Read-only inventory of pre-cutoff legacy hierarchy candidates and conflicts (`?projectId=<id>`) |
-| `POST /api/tasks/hierarchy/import` | Editor / Owner | Human-confirmed import of selected legacy child-parent links into explicit `task.parentId` |
-| `POST /api/work-queue/plan` | Editor / Owner | Parse a free-text `prompt` (or explicit `items`), route unprofiled tasks via the AI router, and return the `WorkQueuePlanView` preview |
-| `POST /api/work-queue` | Editor / Owner | Confirm a work queue from `items`, applying human `approvals` and manual `overrides`, creating 2+ task lane umbrellas, and activating the queue (`409 nothing_to_queue` if none are queueable) |
-| `GET /api/work-queues` | Member | List open work queues and decorated entries (`?all=true` includes `done` and `cancelled` queues, up to 50 newest) |
-| `POST /api/work-queues/:id/pause` | Editor / Owner | Pause an `active` work queue so no new sessions or offline drains start |
-| `POST /api/work-queues/:id/resume` | Editor / Owner | Resume a `paused` work queue |
-| `POST /api/work-queues/:id/cancel` | Editor / Owner | Cancel a work queue, detaching unstarted children from queue umbrellas and stopping running sessions via the dispatcher |
-| `POST /api/work-queue-items/:id/skip` | Editor / Owner | Skip an unstarted (`waiting` / `ready`) queue item and detach its task from any queue umbrella |
-| `POST /api/work-queue-items/:id/retry` | Editor / Owner | Append a fresh `waiting` item for a `failed`, `skipped`, or `cancelled` queue item (accepts optional `{ level }`) |
+| Route                                                              | Role           | Purpose                                                                                                                                                                                        |
+| ------------------------------------------------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/orgs/:id/run-levels`                                     | Member         | List the organisation's ordered run levels and model bindings (`?hostId=<id>` resolves host-specific bindings)                                                                                 |
+| `PUT /api/orgs/:id/run-levels`                                     | Owner          | Save ordered run levels, default/per-host model bindings, and `replacementKeys` for removed levels                                                                                             |
+| `GET /api/orgs/:id/model-levels`                                   | Owner          | Read the model map, catalog and failover order (`?hostId=<id>`; omit for the organisation-wide default)                                                                                        |
+| `PUT /api/orgs/:id/model-levels`                                   | Owner          | Save one scope's model mappings and, for a host, its failover order                                                                                                                            |
+| `POST /api/orgs/:id/model-levels/suggest`                          | Owner          | Suggest levels for unmapped models in a scope                                                                                                                                                  |
+| `GET /api/t3/provider-health`                                      | Member         | List active provider limits and cooldowns (`?hostId=<id>`)                                                                                                                                     |
+| `DELETE /api/t3/hosts/:hostId/provider-health/:providerInstanceId` | Owner          | Clear a provider's health entries on a host (`?pool=<pool>`)                                                                                                                                   |
+| `POST /api/tasks/:id/t3-run/resume`                                | Editor / Owner | Resume a paused or retry-waiting run now                                                                                                                                                       |
+| `POST /api/tasks/:id/t3-run/continue`                              | Editor / Owner | Continue a paused or stopped run on `{ selection }`                                                                                                                                            |
+| `GET /api/orgs/:id/ai-router`                                      | Owner          | Read AI router configuration (`baseUrl`, `model`, `apiStyle`, `hasToken`, `tokenStatus`, `tokenLast4`, `enabled`, `configured`)                                                                |
+| `PUT /api/orgs/:id/ai-router`                                      | Owner          | Configure AI router endpoint, model, style, encrypted token, or enabled state                                                                                                                  |
+| `DELETE /api/orgs/:id/ai-router`                                   | Owner          | Delete AI router configuration and stored token                                                                                                                                                |
+| `POST /api/orgs/:id/ai-router/test`                                | Owner          | Probe the AI router endpoint with a test task and return `{ ok, status, latencyMs, suggestion?, error? }`                                                                                      |
+| `GET /api/projects/:id/run-settings`                               | Member         | Read project `defaultRunLevel`, `serialPaths`, and `maxParallelChildren` (also mounted at `/api/t3/projects/:projectId/run-settings`)                                                          |
+| `PUT` / `PATCH /api/projects/:id/run-settings`                     | Editor / Owner | Update project `defaultRunLevel`, `serialPaths`, and `maxParallelChildren`                                                                                                                     |
+| `GET /api/t3/run-profiles`                                         | Member         | List all task run profiles and run levels in the organisation for board/list level chips                                                                                                       |
+| `GET /api/tasks/:id/run-profile`                                   | Member         | Get a task's `profile`, `resolved` model selection, `routerEnabled`, and optional `nextLevelUp`                                                                                                |
+| `PUT /api/tasks/:id/run-profile`                                   | Editor / Owner | Save a manual run profile (`source: "manual"`) on a task                                                                                                                                       |
+| `DELETE /api/tasks/:id/run-profile`                                | Editor / Owner | Clear a task's run profile so agent/router suggestions or project defaults apply                                                                                                               |
+| `POST /api/tasks/:id/run-profile/suggest`                          | Editor / Owner | Invoke the AI router on demand for a task (never overwrites `manual` or `agent` profiles)                                                                                                      |
+| `GET /api/tasks/:id/children`                                      | Member         | Inspect an umbrella task's children, resolved levels/models, `readyBatch` preview, `waitingReason`s, git/merge status, and `progress`                                                          |
+| `POST /api/tasks/:id/children/start-ready`                         | Editor / Owner | Launch the next parallel-safe batch of ready children for an umbrella task                                                                                                                     |
+| `POST /api/tasks/:id/children/stop`                                | Editor / Owner | Stop all currently running child T3 sessions of an umbrella task                                                                                                                               |
+| `GET /api/tasks/hierarchy/inventory`                               | Member         | Read-only inventory of pre-cutoff legacy hierarchy candidates and conflicts (`?projectId=<id>`)                                                                                                |
+| `POST /api/tasks/hierarchy/import`                                 | Editor / Owner | Human-confirmed import of selected legacy child-parent links into explicit `task.parentId`                                                                                                     |
+| `POST /api/work-queue/plan`                                        | Editor / Owner | Parse a free-text `prompt` (or explicit `items`), route unprofiled tasks via the AI router, and return the `WorkQueuePlanView` preview                                                         |
+| `POST /api/work-queue`                                             | Editor / Owner | Confirm a work queue from `items`, applying human `approvals` and manual `overrides`, creating 2+ task lane umbrellas, and activating the queue (`409 nothing_to_queue` if none are queueable) |
+| `GET /api/work-queues`                                             | Member         | List open work queues and decorated entries (`?all=true` includes `done` and `cancelled` queues, up to 50 newest)                                                                              |
+| `POST /api/work-queues/:id/pause`                                  | Editor / Owner | Pause an `active` work queue so no new sessions or offline drains start                                                                                                                        |
+| `POST /api/work-queues/:id/resume`                                 | Editor / Owner | Resume a `paused` work queue                                                                                                                                                                   |
+| `POST /api/work-queues/:id/cancel`                                 | Editor / Owner | Cancel a work queue, detaching unstarted children from queue umbrellas and stopping running sessions via the dispatcher                                                                        |
+| `POST /api/work-queue-items/:id/skip`                              | Editor / Owner | Skip an unstarted (`waiting` / `ready`) queue item and detach its task from any queue umbrella                                                                                                 |
+| `POST /api/work-queue-items/:id/retry`                             | Editor / Owner | Append a fresh `waiting` item for a `failed`, `skipped`, or `cancelled` queue item (accepts optional `{ level }`)                                                                              |
 
 ### MCP tools
 
-| Tool | Purpose |
-| --- | --- |
-| `list_run_levels` | List the organisation's ordered run levels (`key`, `label`, `description`, `order`, `selection`) before breaking work into tasks |
-| `add_task` / `update_task` (`parentId`, `runProfile`) | Set explicit single-parent `parentId` containment and save `{ level, effort, selection, touches, parallelSafe, reason }` on a task with `source: "agent"` (never overwrites `source: "manual"`) |
-| `suggest_run_profile` | Ask the organisation's AI router to suggest and store a `router` profile for a task |
-| `start_t3_thread` | Launch a task (or a single umbrella child with `parentTaskId`, requiring `task.parentId === parentTaskId` in explicit mode) in T3, optionally overriding `level`, `model`, `providerInstanceId`, and `options` |
-| `start_ready_children` | Pick and launch the next batch of approved, unblocked, non-overlapping child tasks for `parentTaskId` |
-| `report_t3_git_metadata` | Report `branch`, `headSha`, `worktreePath`, `dirty` / `uncommittedChanges`, `changedPaths`, `diffStat`, and `pullRequestUrls` |
-| `report_child_merge` | Record that the umbrella session merged `childTaskId`'s branch into `parentTaskId`'s integration branch at `mergedSha` |
-| `list_legacy_hierarchy_inventory` | Inspect pre-cutoff inferred parent-child candidates and conflicts without mutating tasks (applying selected links is REST-only via `POST /api/tasks/hierarchy/import`) |
-| `plan_work_queue` | Read-only preview (`route: false`, no writes) of how a `prompt` or `items` list parses into rows, classifications, lanes, waves, and run selections |
-| `queue_tasks` | Queue listed ticket `items` with `prompt` (`editor`+ role; never approves `needs_approval` tasks, returning `{ queued: false, reason: "nothing_to_queue", plan }` when nothing can be queued) |
-| `list_work_queues` | List open work queues and their entries (or all up to 50 with `includeClosed: true`) |
+| Tool                                                  | Purpose                                                                                                                                                                                                        |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_run_levels`                                     | List the organisation's ordered run levels (`key`, `label`, `description`, `order`, `selection`) before breaking work into tasks                                                                               |
+| `add_task` / `update_task` (`parentId`, `runProfile`) | Set explicit single-parent `parentId` containment and save `{ level, effort, selection, touches, parallelSafe, reason }` on a task with `source: "agent"` (never overwrites `source: "manual"`)                |
+| `suggest_run_profile`                                 | Ask the organisation's AI router to suggest and store a `router` profile for a task                                                                                                                            |
+| `start_t3_thread`                                     | Launch a task (or a single umbrella child with `parentTaskId`, requiring `task.parentId === parentTaskId` in explicit mode) in T3, optionally overriding `level`, `model`, `providerInstanceId`, and `options` |
+| `start_ready_children`                                | Pick and launch the next batch of approved, unblocked, non-overlapping child tasks for `parentTaskId`                                                                                                          |
+| `report_t3_git_metadata`                              | Report `branch`, `headSha`, `worktreePath`, `dirty` / `uncommittedChanges`, `changedPaths`, `diffStat`, and `pullRequestUrls`                                                                                  |
+| `report_child_merge`                                  | Record that the umbrella session merged `childTaskId`'s branch into `parentTaskId`'s integration branch at `mergedSha`                                                                                         |
+| `list_legacy_hierarchy_inventory`                     | Inspect pre-cutoff inferred parent-child candidates and conflicts without mutating tasks (applying selected links is REST-only via `POST /api/tasks/hierarchy/import`)                                         |
+| `plan_work_queue`                                     | Read-only preview (`route: false`, no writes) of how a `prompt` or `items` list parses into rows, classifications, lanes, waves, and run selections                                                            |
+| `queue_tasks`                                         | Queue listed ticket `items` with `prompt` (`editor`+ role; never approves `needs_approval` tasks, returning `{ queued: false, reason: "nothing_to_queue", plan }` when nothing can be queued)                  |
+| `list_work_queues`                                    | List open work queues and their entries (or all up to 50 with `includeClosed: true`)                                                                                                                           |

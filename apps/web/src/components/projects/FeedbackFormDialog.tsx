@@ -3,11 +3,7 @@ import { X } from "lucide-react";
 import type { FeedbackFormSummary } from "@bitig/api-client";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { FeedbackFormFields } from "./FeedbackFormFields";
-import {
-  feedbackFormDraftFrom,
-  emptyFeedbackFormDraft,
-  type FeedbackFormDraft,
-} from "./feedback-form-draft";
+import { feedbackFormDraftFrom, emptyFeedbackFormDraft, type FeedbackFormDraft } from "./feedback-form-draft";
 
 const ICON_SIZE = 16;
 const SAVE_ERROR_FALLBACK = "Could not save the feedback form.";
@@ -20,7 +16,10 @@ export interface FeedbackFormDialogProps {
   readonly onSave: (draft: FeedbackFormDraft) => Promise<void>;
 }
 
-function useFeedbackFormDraftState(editing: FeedbackFormSummary | null, onSave: (draft: FeedbackFormDraft) => Promise<void>) {
+function useFeedbackFormDraftState(
+  editing: FeedbackFormSummary | null,
+  onSave: (draft: FeedbackFormDraft) => Promise<void>,
+) {
   const [draft, setDraft] = useState<FeedbackFormDraft>(() =>
     editing ? feedbackFormDraftFrom(editing) : emptyFeedbackFormDraft(),
   );
@@ -51,11 +50,7 @@ function useFeedbackFormDraftState(editing: FeedbackFormSummary | null, onSave: 
   return { draft, error, saving, update, handleSubmit };
 }
 
-function FeedbackDialogForm({
-  editing,
-  onClose,
-  onSave,
-}: FeedbackFormDialogProps) {
+function FeedbackDialogForm({ editing, onClose, onSave }: FeedbackFormDialogProps) {
   const idPrefix = useId();
   const fieldId = (name: string): string => `${idPrefix}-${name}`;
   const { draft, error, saving, update, handleSubmit } = useFeedbackFormDraftState(editing, onSave);

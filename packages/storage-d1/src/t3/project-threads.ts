@@ -126,19 +126,32 @@ export class ProjectThreadStore {
    * The thread with this T3 thread ID in one project, or among the conversations without a project
    * when `projectId` is `null`; `undefined` when it belongs elsewhere.
    */
-  async getProjectThread(projectId: string | null, threadId: string, hostId?: string): Promise<ProjectT3Thread | undefined> {
+  async getProjectThread(
+    projectId: string | null,
+    threadId: string,
+    hostId?: string,
+  ): Promise<ProjectT3Thread | undefined> {
     if (projectId !== null && !(await this.scope.canAccessProject(projectId))) return undefined;
     const rows = await this.scope.db
       .select()
       .from(projectT3Threads)
-      .where(and(
-        projectId === null ? this.globalThreadCondition() : eq(projectT3Threads.projectId, projectId),
-        eq(projectT3Threads.threadId, threadId),
-        hostId === undefined ? undefined : eq(projectT3Threads.hostId, hostId)))
+      .where(
+        and(
+          projectId === null ? this.globalThreadCondition() : eq(projectT3Threads.projectId, projectId),
+          eq(projectT3Threads.threadId, threadId),
+          hostId === undefined ? undefined : eq(projectT3Threads.hostId, hostId),
+        ),
+      )
       .orderBy(desc(projectT3Threads.startedAt), desc(projectT3Threads.id))
       .limit(2);
     if (rows.length > 1) {
-      throw new ValidationError("t3Thread", [{ code: "custom", path: ["hostId"], message: "This thread ID exists on multiple hosts. Select its recorded host." }]);
+      throw new ValidationError("t3Thread", [
+        {
+          code: "custom",
+          path: ["hostId"],
+          message: "This thread ID exists on multiple hosts. Select its recorded host.",
+        },
+      ]);
     }
     const row = rows[0];
     return row ? toProjectT3Thread(row) : undefined;

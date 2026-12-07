@@ -29,10 +29,7 @@ function isBuildInfo(value: unknown): value is BuildInfo {
   );
 }
 
-export async function fetchBuildInfo(
-  signal: AbortSignal,
-  fetchImpl: typeof fetch = fetch,
-): Promise<BuildInfo> {
+export async function fetchBuildInfo(signal: AbortSignal, fetchImpl: typeof fetch = fetch): Promise<BuildInfo> {
   const combined = AbortSignal.any([signal, AbortSignal.timeout(BUILD_INFO_TIMEOUT_MS)]);
 
   let response: Response;

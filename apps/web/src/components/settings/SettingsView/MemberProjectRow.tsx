@@ -51,9 +51,7 @@ export function MemberProjectRow({
         {currentMapping ? (
           <span className="text-xs text-ink-2">
             Folder:{" "}
-            <code className="font-mono text-ink">
-              {currentMapping.workspaceRoot ?? currentMapping.t3ProjectTitle}
-            </code>
+            <code className="font-mono text-ink">{currentMapping.workspaceRoot ?? currentMapping.t3ProjectTitle}</code>
           </span>
         ) : (
           <span className="text-xs text-ink-3">Not bound to a T3 host</span>

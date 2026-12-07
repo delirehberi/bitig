@@ -224,9 +224,7 @@ describe("D1Storage extra tests", () => {
       storage.saveTask({ projectId: otherProj.id, title: "Move 3" }),
     ]);
 
-    const moved = await Promise.all(
-      otherTasks.map((t) => storage.updateTask(t.id, { projectId: proj.id })),
-    );
+    const moved = await Promise.all(otherTasks.map((t) => storage.updateTask(t.id, { projectId: proj.id })));
 
     expect(moved.map((t) => t.number).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([5, 6, 7]);
   });
@@ -268,4 +266,3 @@ describe("D1Storage extra tests", () => {
     }
   });
 });
-

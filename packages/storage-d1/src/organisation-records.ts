@@ -1,10 +1,5 @@
 import type { Membership, Organisation } from "@bitig/core";
-import type {
-  InsertMembershipRecord,
-  InsertOrganisationRecord,
-  MembershipRecord,
-  OrganisationRecord,
-} from "./schema";
+import type { InsertMembershipRecord, InsertOrganisationRecord, MembershipRecord, OrganisationRecord } from "./schema";
 
 export function recordToOrganisation(row: OrganisationRecord): Organisation {
   return {

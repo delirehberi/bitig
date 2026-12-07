@@ -1,6 +1,14 @@
 import { type AgentRun, type WorkQueue, type WorkQueueEntry } from "@bitig/core";
 import { stopTaskT3Run } from "../../t3/service";
-import { activeRun, now, ownsRun, queueStore, RESERVED_PREFIX, TERMINAL_ENTRIES, type WorkQueueDispatchDeps } from "./context";
+import {
+  activeRun,
+  now,
+  ownsRun,
+  queueStore,
+  RESERVED_PREFIX,
+  TERMINAL_ENTRIES,
+  type WorkQueueDispatchDeps,
+} from "./context";
 import { updateEntry } from "./entries";
 
 /** Whether another queue has since taken the task over. */

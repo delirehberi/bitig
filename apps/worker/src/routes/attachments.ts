@@ -24,9 +24,7 @@ export const attachmentsRouter = new Hono<AppEnv>()
     return new Response(body.buffer, {
       status: 200,
       headers: {
-        "Content-Type": isTextAttachmentMimeType(meta.mimeType)
-          ? `${meta.mimeType}; charset=utf-8`
-          : meta.mimeType,
+        "Content-Type": isTextAttachmentMimeType(meta.mimeType) ? `${meta.mimeType}; charset=utf-8` : meta.mimeType,
         "Content-Length": String(meta.size),
         "Content-Disposition": disposition,
         "X-Content-Type-Options": "nosniff",

@@ -36,7 +36,15 @@ describe("run group in the timeline (BIT-285)", () => {
     const project = await storage.createProject({ name: "Bitig" });
     const saved = await storage.saveTask({ projectId: project.id, title: "Run" });
     task = { ...saved, activity: [{ action: "updated", actor: "claude", timestamp: at(2) }] };
-    run = { id: RUN_ID, taskId: task.id, t3ProjectId: "p", threadId: "t", state: "finished", startedAt: at(0), updatedAt: at(9) };
+    run = {
+      id: RUN_ID,
+      taskId: task.id,
+      t3ProjectId: "p",
+      threadId: "t",
+      state: "finished",
+      startedAt: at(0),
+      updatedAt: at(9),
+    };
     milestones = [
       milestone(1, { kind: "plan_set", steps: ["Read", "Write"] }, task.id),
       milestone(3, { kind: "step_done", index: 1, total: 2, text: "Read" }, task.id),
@@ -89,19 +97,23 @@ describe("run group in the timeline (BIT-285)", () => {
     render(<TimelineList items={build(milestones, run)} task={task} agentName="Claude" isWaitingForHuman={false} />);
     const group = screen.getByTestId("run-group");
     const header = within(group).getByRole("button", { name: /Run · claude-sonnet · 9m 00s/ });
-    expect(within(group).getAllByTestId("run-milestone").map((row) => row.dataset.kind)).toEqual([
-      "run_summary",
-      "checks_result",
-      "step_done",
-      "plan_set",
-    ]);
+    expect(
+      within(group)
+        .getAllByTestId("run-milestone")
+        .map((row) => row.dataset.kind),
+    ).toEqual(["run_summary", "checks_result", "step_done", "plan_set"]);
     await user.click(header);
     expect(within(group).queryAllByTestId("run-milestone")).toHaveLength(0);
   });
 
   it("marks a run that is still going as in progress", () => {
     render(
-      <TimelineList items={build(milestones.slice(0, 2), { ...run, state: "working" })} task={task} agentName="Claude" isWaitingForHuman={false} />,
+      <TimelineList
+        items={build(milestones.slice(0, 2), { ...run, state: "working" })}
+        task={task}
+        agentName="Claude"
+        isWaitingForHuman={false}
+      />,
     );
     expect(screen.getByRole("button", { name: /Run · claude-sonnet · 30m 00s · in progress/ })).toBeTruthy();
   });

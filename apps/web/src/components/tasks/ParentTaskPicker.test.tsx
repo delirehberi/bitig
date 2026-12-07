@@ -145,9 +145,7 @@ describe("ParentTaskPicker and TaskModal hierarchy editing (#BIT-195)", () => {
 
   it("shows server guard error inline when reparenting is refused", async () => {
     const user = userEvent.setup();
-    const onSubmit = vi
-      .fn()
-      .mockRejectedValue(new Error("Cannot change parentId while child session is active."));
+    const onSubmit = vi.fn().mockRejectedValue(new Error("Cannot change parentId while child session is active."));
 
     render(
       <TaskModal

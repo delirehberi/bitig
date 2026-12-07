@@ -175,10 +175,7 @@ export function ProjectDetailBody(props: ProjectDetailBodyProps) {
       </div>
       {hasResources && (
         <section aria-labelledby="project-detail-links" className="mb-5">
-          <h3
-            id="project-detail-links"
-            className="m-0 mb-2 text-2xs font-semibold uppercase tracking-wider text-ink-3"
-          >
+          <h3 id="project-detail-links" className="m-0 mb-2 text-2xs font-semibold uppercase tracking-wider text-ink-3">
             Links
           </h3>
           <ResourceLinks resources={project.resources} />
@@ -193,11 +190,7 @@ export function ProjectDetailBody(props: ProjectDetailBodyProps) {
       />
       {activeSessions.length > 0 && (
         <div className="mb-5">
-          <ProjectActiveSessionsList
-            projectId={project.id}
-            sessions={activeSessions}
-            onNavigateTask={props.onClose}
-          />
+          <ProjectActiveSessionsList projectId={project.id} sessions={activeSessions} onNavigateTask={props.onClose} />
         </div>
       )}
       <ProjectMetadataList

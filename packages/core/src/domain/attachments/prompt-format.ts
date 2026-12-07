@@ -1,4 +1,9 @@
-import type { FormatPromptAttachmentsOptions, PromptAttachment, FormatLaunchPromptAttachmentsInput, FormattedLaunchPromptAttachments } from "./prompt-model";
+import type {
+  FormatPromptAttachmentsOptions,
+  PromptAttachment,
+  FormatLaunchPromptAttachmentsInput,
+  FormattedLaunchPromptAttachments,
+} from "./prompt-model";
 import { PROMPT_ATTACHMENT_INLINE_MAX_BYTES, PROMPT_ATTACHMENT_INLINE_TOTAL_MAX_BYTES } from "./prompt-model";
 import { isTextAttachmentMimeType } from "./mime";
 import { encodeUtf8, decodeUtf8 } from "./utf8";
@@ -16,10 +21,7 @@ export function resolveInlineBudget(options?: FormatPromptAttachmentsOptions): {
   maxInlineBytes: number;
   maxTotalInlineBytes: number;
 } {
-  const maxInlineBytes = Math.max(
-    0,
-    Math.floor(options?.maxInlineBytes ?? PROMPT_ATTACHMENT_INLINE_MAX_BYTES),
-  );
+  const maxInlineBytes = Math.max(0, Math.floor(options?.maxInlineBytes ?? PROMPT_ATTACHMENT_INLINE_MAX_BYTES));
   const maxTotalInlineBytes = Math.max(
     0,
     Math.floor(options?.maxTotalInlineBytes ?? PROMPT_ATTACHMENT_INLINE_TOTAL_MAX_BYTES),
@@ -84,10 +86,7 @@ function attachmentText(
   return { text: fits ? decodeUtf8(att.data) : undefined, byteLength: att.data.byteLength };
 }
 
-function resolveInlineText(
-  att: PromptAttachment,
-  budget: InlineBudget,
-): { text: string } | { note?: string } {
+function resolveInlineText(att: PromptAttachment, budget: InlineBudget): { text: string } | { note?: string } {
   if (!isTextAttachmentMimeType(att.mimeType)) return {};
   const declaredNote = overBudgetNote(att.size, budget);
   if (declaredNote !== undefined) return { note: declaredNote };
@@ -122,10 +121,7 @@ function formatAttachmentsSectionWithBudget(
     parts.push(...inlinedBlocks);
   }
   if (referenceLines.length > 0) {
-    const intro =
-      inlinedBlocks.length > 0
-        ? "Other attachments (call `get_attachment` to inspect):"
-        : listIntro;
+    const intro = inlinedBlocks.length > 0 ? "Other attachments (call `get_attachment` to inspect):" : listIntro;
     parts.push([intro, ...referenceLines].join("\n"));
   }
   return parts.join("\n\n");
@@ -143,12 +139,10 @@ export function formatPromptAttachmentsSection(
 ): string {
   const { maxInlineBytes, maxTotalInlineBytes } = resolveInlineBudget(options);
   return (
-    formatAttachmentsSectionWithBudget(
-      heading,
-      "Attachments (call `get_attachment` to inspect):",
-      attachments,
-      { maxInlineBytes, remainingTotalBytes: maxTotalInlineBytes },
-    ) ?? ""
+    formatAttachmentsSectionWithBudget(heading, "Attachments (call `get_attachment` to inspect):", attachments, {
+      maxInlineBytes,
+      remainingTotalBytes: maxTotalInlineBytes,
+    }) ?? ""
   );
 }
 

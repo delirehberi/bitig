@@ -121,20 +121,10 @@ describe("REST API: Feedback form management (BIT-176)", () => {
       return res.json<{ taskId: string; entryId: string }>();
     }
 
-    const toMerge = await submitFeedback(
-      "Dark mode request",
-      "Please add a dark theme toggle to the settings page.",
-    );
-    const toReject = await submitFeedback(
-      "Off-topic question",
-      "Where is the billing portal?",
-    );
+    const toMerge = await submitFeedback("Dark mode request", "Please add a dark theme toggle to the settings page.");
+    const toReject = await submitFeedback("Off-topic question", "Where is the billing portal?");
     const spammerClientIp = "198.51.100.200";
-    const toSpam = await submitFeedback(
-      "Sneaky manual spam",
-      "Contact our agency for backlinks.",
-      spammerClientIp,
-    );
+    const toSpam = await submitFeedback("Sneaky manual spam", "Contact our agency for backlinks.", spammerClientIp);
 
     // 1. Viewer is forbidden (403) from merge, reject, and spam write actions
     const viewerMerge = await req(`/api/tasks/${toMerge.taskId}/feedback/merge`, {
@@ -188,9 +178,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     expect(mergeJson.deletedTaskId).toBe(toMerge.taskId);
     expect(mergeJson.targetTaskId).toBe(canonicalTask.id);
     expect(mergeJson.comment.body).toContain("Dark mode request");
-    expect(mergeJson.comment.body).toContain(
-      "Please add a dark theme toggle to the settings page.",
-    );
+    expect(mergeJson.comment.body).toContain("Please add a dark theme toggle to the settings page.");
 
     // Feedback task was deleted and comment exists on canonicalTask
     expect(
@@ -207,9 +195,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     });
     const comments = await commentsRes.json<Comment[]>();
     expect(comments).toHaveLength(1);
-    expect(comments[0]?.body).toContain(
-      "Please add a dark theme toggle to the settings page.",
-    );
+    expect(comments[0]?.body).toContain("Please add a dark theme toggle to the settings page.");
 
     // 3. Editor rejects feedback task
     const rejectRes = await req(`/api/tasks/${toReject.taskId}/feedback/reject`, {

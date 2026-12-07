@@ -140,47 +140,42 @@ function ownerStatements(db: D1Database, adminEmail: string, now: number): D1Pre
 /** Moves the bootstrap admin to the configured email and makes that account an admin and owner. */
 function adminEmailStatements(db: D1Database, email: string, now: number): D1PreparedStatement[] {
   return [
-          db
-            .prepare(
-              `UPDATE \`users\` SET \`email\` = ?, \`updated_at\` = ?
+    db
+      .prepare(
+        `UPDATE \`users\` SET \`email\` = ?, \`updated_at\` = ?
                WHERE \`id\` = ? AND \`email\` = 'admin@bitig.local'
                AND NOT EXISTS (SELECT 1 FROM \`users\` WHERE \`email\` = ?)`,
-            )
-            .bind(
-              email,
-              now,
-              BOOTSTRAP_ADMIN_USER_ID,
-              email,
-            ),
-          db
-            .prepare(
-              `UPDATE \`users\` SET \`platform_role\` = 'admin', \`updated_at\` = ?
+      )
+      .bind(email, now, BOOTSTRAP_ADMIN_USER_ID, email),
+    db
+      .prepare(
+        `UPDATE \`users\` SET \`platform_role\` = 'admin', \`updated_at\` = ?
                WHERE \`email\` = ? AND \`deleted_at\` IS NULL`,
-            )
-            .bind(now, email),
-          db
-            .prepare(
-              `INSERT OR IGNORE INTO \`memberships\` (\`org_id\`, \`user_id\`, \`role\`, \`created_at\`)
+      )
+      .bind(now, email),
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO \`memberships\` (\`org_id\`, \`user_id\`, \`role\`, \`created_at\`)
                SELECT ?, \`id\`, 'owner', ? FROM \`users\` WHERE \`email\` = ? AND \`deleted_at\` IS NULL`,
-            )
-            .bind(DEFAULT_ORGANISATION_ID, now, email),
+      )
+      .bind(DEFAULT_ORGANISATION_ID, now, email),
   ];
 }
 
 function testTokenStatement(db: D1Database, testTokenHash: string, now: number): D1PreparedStatement {
   return db
-      .prepare(
-        `INSERT OR IGNORE INTO \`access_tokens\` (\`id\`, \`user_id\`, \`org_id\`, \`name\`, \`token_hash\`, \`prefix\`, \`created_at\`)
+    .prepare(
+      `INSERT OR IGNORE INTO \`access_tokens\` (\`id\`, \`user_id\`, \`org_id\`, \`name\`, \`token_hash\`, \`prefix\`, \`created_at\`)
          VALUES (?, ?, ?, 'Bootstrap Token', ?, ?, ?)`,
-      )
-      .bind(
-        TEST_BOOTSTRAP_TOKEN_ID,
-        BOOTSTRAP_ADMIN_USER_ID,
-        DEFAULT_ORGANISATION_ID,
-        testTokenHash,
-        TEST_BOOTSTRAP_ACCESS_TOKEN.slice(0, 12),
-        now,
-      );
+    )
+    .bind(
+      TEST_BOOTSTRAP_TOKEN_ID,
+      BOOTSTRAP_ADMIN_USER_ID,
+      DEFAULT_ORGANISATION_ID,
+      testTokenHash,
+      TEST_BOOTSTRAP_ACCESS_TOKEN.slice(0, 12),
+      now,
+    );
 }
 
 /**

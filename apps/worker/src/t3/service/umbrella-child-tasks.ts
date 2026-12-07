@@ -2,7 +2,10 @@ import { buildMentionIndex, buildUmbrellaIndex, compareTasks, type Task } from "
 import type { UmbrellaData } from "./umbrella-data";
 
 /** The umbrella tasks above this one, and the tasks that share one of them. */
-function findRelatives(data: UmbrellaData): { readonly parents: ReadonlySet<string>; readonly siblings: ReadonlySet<string> } {
+function findRelatives(data: UmbrellaData): {
+  readonly parents: ReadonlySet<string>;
+  readonly siblings: ReadonlySet<string>;
+} {
   const { parentTask: self, parentRun, parentRows, tasks, projects, runs, runChildren } = data;
   const index = buildUmbrellaIndex({ tasks, projects, runs, runChildren, mode: "legacy" });
   const parents = new Set(parentRows.map((row) => row.parentTaskId));

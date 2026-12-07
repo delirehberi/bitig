@@ -198,8 +198,16 @@ interface SaveRunSettingsFooterProps {
 function SaveRunSettingsFooter({ error, notice, isSaving, canSave, onSave }: SaveRunSettingsFooterProps) {
   return (
     <>
-      {error && <p role="alert" className="m-0 text-2xs text-danger">{error}</p>}
-      {notice && <p role="status" className="m-0 text-2xs text-ink-3">{notice}</p>}
+      {error && (
+        <p role="alert" className="m-0 text-2xs text-danger">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="m-0 text-2xs text-ink-3">
+          {notice}
+        </p>
+      )}
       <div>
         <button
           type="button"
@@ -243,27 +251,35 @@ export function ProjectRunSettingsPanel({ projectId, levels }: ProjectRunSetting
         value={draft.defaultRunLevel}
         levels={levels}
         disabled={isSaving}
-        onChange={(defaultRunLevel) => { setDraft({ ...draft, defaultRunLevel }); }}
+        onChange={(defaultRunLevel) => {
+          setDraft({ ...draft, defaultRunLevel });
+        }}
       />
       <SerialPathsField
         fieldId={fieldId}
         value={draft.serialPathsText}
         disabled={isSaving}
-        onChange={(serialPathsText) => { setDraft({ ...draft, serialPathsText }); }}
+        onChange={(serialPathsText) => {
+          setDraft({ ...draft, serialPathsText });
+        }}
       />
       <MaxParallelField
         fieldId={fieldId}
         value={draft.maxParallelChildren}
         isValid={maxParallel !== undefined}
         disabled={isSaving}
-        onChange={(maxParallelChildren) => { setDraft({ ...draft, maxParallelChildren }); }}
+        onChange={(maxParallelChildren) => {
+          setDraft({ ...draft, maxParallelChildren });
+        }}
       />
       <SaveRunSettingsFooter
         error={error}
         notice={notice}
         isSaving={isSaving}
         canSave={maxParallel !== undefined}
-        onSave={() => { if (maxParallel !== undefined) void save(draft, maxParallel); }}
+        onSave={() => {
+          if (maxParallel !== undefined) void save(draft, maxParallel);
+        }}
       />
     </section>
   );

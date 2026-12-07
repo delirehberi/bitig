@@ -66,7 +66,9 @@ describe("useT3Runs", () => {
   it("applies agent_run.updated realtime events", async () => {
     stubRuns({
       runs: [RUN],
-      activeSessions: [{ threadId: RUN.threadId, projectId: "p", t3ProjectId: "t3", state: "working", taskId: RUN.taskId }],
+      activeSessions: [
+        { threadId: RUN.threadId, projectId: "p", t3ProjectId: "t3", state: "working", taskId: RUN.taskId },
+      ],
     });
     const { result } = renderHook(() => useT3Runs());
     await waitFor(() => {

@@ -9,7 +9,10 @@ export function selectionOf(visit: AgentRunProviderVisit): T3ModelSelection {
   };
 }
 
-export function baseline(headSha: string | null | undefined, checkpointAt: string | undefined): Partial<AgentRunProviderVisit> {
+export function baseline(
+  headSha: string | null | undefined,
+  checkpointAt: string | undefined,
+): Partial<AgentRunProviderVisit> {
   return { ...(headSha ? { headSha } : {}), ...(checkpointAt ? { checkpointAt } : {}) };
 }
 
@@ -28,7 +31,11 @@ export function historyOf(run: PlacedRun): AgentRunProviderVisit[] {
 }
 
 /** A new checkpoint step or a new head commit since the visit's baseline. */
-export function madeProgress(visit: AgentRunProviderVisit, headSha: string | null | undefined, checkpointAt: string | undefined): boolean {
+export function madeProgress(
+  visit: AgentRunProviderVisit,
+  headSha: string | null | undefined,
+  checkpointAt: string | undefined,
+): boolean {
   if (headSha && headSha !== visit.headSha) return true;
   if (!checkpointAt) return false;
   return !visit.checkpointAt || Date.parse(checkpointAt) > Date.parse(visit.checkpointAt);

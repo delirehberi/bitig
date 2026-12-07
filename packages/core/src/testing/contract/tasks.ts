@@ -72,7 +72,11 @@ export function registerTasksContract(ctx: ContractContext): void {
 
     it("persists and clears task runNotificationLevel", async () => {
       const project = await createProject(ctx);
-      const task = await ctx.storage.saveTask({ projectId: project.id, title: "Notify", runNotificationLevel: "silent" });
+      const task = await ctx.storage.saveTask({
+        projectId: project.id,
+        title: "Notify",
+        runNotificationLevel: "silent",
+      });
       expect(task.runNotificationLevel).toBe("silent");
       expect(await ctx.storage.getTask(task.id)).toEqual(task);
 
@@ -86,47 +90,48 @@ export function registerTasksContract(ctx: ContractContext): void {
     });
 
     it("requires an existing project", async () => {
-      await expect(ctx.storage.saveTask({ projectId: UNKNOWN_ID, title: "t" })).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
+      await expect(ctx.storage.saveTask({ projectId: UNKNOWN_ID, title: "t" })).rejects.toBeInstanceOf(NotFoundError);
       expect(await ctx.storage.getTasks()).toEqual([]);
     });
 
     it("rejects invalid task input", async () => {
       const project = await createProject(ctx);
       const task = await ctx.storage.saveTask({ projectId: project.id, title: "t" });
-      await expect(ctx.storage.saveTask({ projectId: project.id, title: " " })).rejects.toBeInstanceOf(
-        ValidationError,
-      );
+      await expect(ctx.storage.saveTask({ projectId: project.id, title: " " })).rejects.toBeInstanceOf(ValidationError);
       await expect(
         ctx.storage.saveTask({ projectId: project.id, title: "t", dueDate: "2026-02-30" }),
       ).rejects.toBeInstanceOf(ValidationError);
       await expect(ctx.storage.updateTask(task.id, {})).rejects.toBeInstanceOf(ValidationError);
-      await expect(
-        ctx.storage.updateTask(task.id, { title: null } as never),
-      ).rejects.toBeInstanceOf(ValidationError);
+      await expect(ctx.storage.updateTask(task.id, { title: null } as never)).rejects.toBeInstanceOf(ValidationError);
       await expect(ctx.storage.getTask(MALFORMED_ID)).rejects.toBeInstanceOf(ValidationError);
-      await expect(ctx.storage.getTasks({ projectId: MALFORMED_ID })).rejects.toBeInstanceOf(
-        ValidationError,
-      );
+      await expect(ctx.storage.getTasks({ projectId: MALFORMED_ID })).rejects.toBeInstanceOf(ValidationError);
       expect(await ctx.storage.getTasks()).toEqual([task]);
     });
 
-    it.each(["todo", "in_progress", "done", "archived"] as const)("persists moving %s back to Backlog and approving again", async (status) => {
-      const project = await createProject(ctx);
-      const blocker = await ctx.storage.saveTask({ projectId: project.id, title: "Dependency" });
-      const task = await ctx.storage.saveTask({ projectId: project.id, title: "Return to Backlog", status });
-      const updated = await ctx.storage.updateTask(task.id, { pendingApproval: true, order: 4, dependsOn: [blocker.id] });
-      expect(updated).toMatchObject({ status: "todo", pendingApproval: true, order: 4, dependsOn: [blocker.id] });
-      expect(updated).not.toHaveProperty("startedAt");
-      expect(updated).not.toHaveProperty("completedAt");
-      expect(await ctx.storage.getTask(task.id)).toEqual(updated);
-      expect((await ctx.storage.getTasks({ projectId: project.id })).find((candidate) => candidate.id === task.id)).toEqual(updated);
-      const approved = await ctx.storage.updateTask(task.id, { pendingApproval: null });
-      expect(approved.status).toBe("todo");
-      expect(approved).not.toHaveProperty("pendingApproval");
-      expect(await ctx.storage.getTask(task.id)).toEqual(approved);
-    });
+    it.each(["todo", "in_progress", "done", "archived"] as const)(
+      "persists moving %s back to Backlog and approving again",
+      async (status) => {
+        const project = await createProject(ctx);
+        const blocker = await ctx.storage.saveTask({ projectId: project.id, title: "Dependency" });
+        const task = await ctx.storage.saveTask({ projectId: project.id, title: "Return to Backlog", status });
+        const updated = await ctx.storage.updateTask(task.id, {
+          pendingApproval: true,
+          order: 4,
+          dependsOn: [blocker.id],
+        });
+        expect(updated).toMatchObject({ status: "todo", pendingApproval: true, order: 4, dependsOn: [blocker.id] });
+        expect(updated).not.toHaveProperty("startedAt");
+        expect(updated).not.toHaveProperty("completedAt");
+        expect(await ctx.storage.getTask(task.id)).toEqual(updated);
+        expect(
+          (await ctx.storage.getTasks({ projectId: project.id })).find((candidate) => candidate.id === task.id),
+        ).toEqual(updated);
+        const approved = await ctx.storage.updateTask(task.id, { pendingApproval: null });
+        expect(approved.status).toBe("todo");
+        expect(approved).not.toHaveProperty("pendingApproval");
+        expect(await ctx.storage.getTask(task.id)).toEqual(approved);
+      },
+    );
 
     it("patches fields, clears with null and bumps updatedAt", async () => {
       const project = await createProject(ctx);

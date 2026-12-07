@@ -21,7 +21,8 @@ function formatSuggestNotice(result: SuggestResult): string {
   const why = result.routerFailure
     ? ` (${ROUTER_FAILURE_MESSAGES[result.routerFailure] ?? `router: ${result.routerFailure}`})`
     : "";
-  const left = result.unplaced.length > 0 ? ` ${String(result.unplaced.length)} model(s) still need a level${why}.` : "";
+  const left =
+    result.unplaced.length > 0 ? ` ${String(result.unplaced.length)} model(s) still need a level${why}.` : "";
   return `${String(added)} new suggestion(s): ${String(result.added.rule)} by rule, ${String(result.added.router)} by the AI router.${left}`;
 }
 
@@ -77,7 +78,15 @@ export function useModelLevelGrid(orgSlug: string, hostId: string | null) {
     setBusy("saving");
     setError(null);
     try {
-      apply(await saveModelLevelGrid(orgSlug, toSaveInput(draft, grid.levels.map((level) => level.key))));
+      apply(
+        await saveModelLevelGrid(
+          orgSlug,
+          toSaveInput(
+            draft,
+            grid.levels.map((level) => level.key),
+          ),
+        ),
+      );
       setNotice("Model levels saved.");
     } catch (err) {
       setError(errorMessage(err, "Could not save model levels."));

@@ -144,10 +144,7 @@ export async function fetchT3Capabilities(
 }
 
 /** Lists active (unexpired) provider health entries (`limited` / `degraded`) per host (#BIT-301). */
-export async function fetchT3ProviderHealth(
-  signal?: AbortSignal,
-  hostId?: string,
-): Promise<ProviderHealthEntry[]> {
+export async function fetchT3ProviderHealth(signal?: AbortSignal, hostId?: string): Promise<ProviderHealthEntry[]> {
   const response = await fetch(`/api/t3/provider-health${hostQueryFor(hostId)}`, {
     headers: baseHeaders(),
     credentials: "same-origin",
@@ -161,11 +158,7 @@ export async function fetchT3ProviderHealth(
 }
 
 /** Clears provider health entries for a host + provider instance (owner only, #BIT-301). */
-export async function clearT3ProviderHealth(
-  hostId: string,
-  providerInstanceId: string,
-  pool?: string,
-): Promise<void> {
+export async function clearT3ProviderHealth(hostId: string, providerInstanceId: string, pool?: string): Promise<void> {
   const query = pool ? `?pool=${encodeURIComponent(pool)}` : "";
   const response = await fetch(
     `/api/t3/hosts/${encodeURIComponent(hostId)}/provider-health/${encodeURIComponent(providerInstanceId)}${query}`,

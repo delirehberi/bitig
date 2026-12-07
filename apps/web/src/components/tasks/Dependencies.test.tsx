@@ -74,8 +74,12 @@ describe("dependencies in the web app", () => {
     await user.click(screen.getByRole("button", { name: "Edit Signup" }));
     const form = screen.getByRole("dialog");
     await user.type(within(form).getByLabelText("Find a task to depend on"), "bit-1");
-    await user.click(within(within(form).getByRole("list", { name: "Matching tasks" })).getByRole("button", { name: /Schema/ }));
-    expect(within(within(form).getByRole("list", { name: "Chosen dependencies" })).getByText("BIT-1")).toBeInTheDocument();
+    await user.click(
+      within(within(form).getByRole("list", { name: "Matching tasks" })).getByRole("button", { name: /Schema/ }),
+    );
+    expect(
+      within(within(form).getByRole("list", { name: "Chosen dependencies" })).getByText("BIT-1"),
+    ).toBeInTheDocument();
     await user.click(within(form).getByRole("button", { name: "Save Changes" }));
 
     await waitFor(async () => {
@@ -94,7 +98,9 @@ describe("dependencies in the web app", () => {
     expect(window.location.pathname).toBe("/tasks/BIT-1");
     await user.click(screen.getByRole("button", { name: "Open modal BIT-1" }));
     const detail = screen.getByRole("dialog");
-    expect(within(within(detail).getByRole("list", { name: "Blocks" })).getByRole("link")).toHaveTextContent("BIT-2Signup");
+    expect(within(within(detail).getByRole("list", { name: "Blocks" })).getByRole("link")).toHaveTextContent(
+      "BIT-2Signup",
+    );
     await user.click(within(detail).getByRole("button", { name: "Close dialog" }));
 
     // Starting it asks for confirmation

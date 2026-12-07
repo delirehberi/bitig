@@ -82,13 +82,11 @@ function ColumnCardsBody(props: {
           props.renderCard(task, props.indicatorAt !== null && props.visible.indexOf(task) === props.indicatorAt),
         )
       )}
-      {props.indicatorAt !== null &&
-        props.indicatorAt === props.visible.length &&
-        props.visible.length > 0 && (
-          <div className="relative">
-            <DropIndicator />
-          </div>
-        )}
+      {props.indicatorAt !== null && props.indicatorAt === props.visible.length && props.visible.length > 0 && (
+        <div className="relative">
+          <DropIndicator />
+        </div>
+      )}
     </div>
   );
 }
@@ -130,12 +128,7 @@ export function ActiveStatusColumn(props: ActiveStatusColumnProps) {
       }`}
     >
       <ColumnHeaderRow {...props} />
-      <ColumnCardsBody
-        colTasks={colTasks}
-        visible={visible}
-        indicatorAt={indicatorAt}
-        renderCard={props.renderCard}
-      />
+      <ColumnCardsBody colTasks={colTasks} visible={visible} indicatorAt={indicatorAt} renderCard={props.renderCard} />
     </div>
   );
 }

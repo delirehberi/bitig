@@ -3,7 +3,16 @@ import { describe, expect, it, vi } from "vitest";
 import { TaskBoard } from "./TaskBoard";
 import { TaskCard } from "./TaskCard";
 import { TaskList } from "./TaskList";
-import { FIFTEEN_MIN_AGO, FIVE_MIN_AGO, NOW, ONE_HOUR_AGO, PROJECT, makeRun, makeSession, makeTask } from "./TaskRunActivityRow.fixtures";
+import {
+  FIFTEEN_MIN_AGO,
+  FIVE_MIN_AGO,
+  NOW,
+  ONE_HOUR_AGO,
+  PROJECT,
+  makeRun,
+  makeSession,
+  makeTask,
+} from "./TaskRunActivityRow.fixtures";
 
 describe("TaskCard, TaskBoard, and TaskList run badges", () => {
   const cardHandlers = {
@@ -76,13 +85,7 @@ describe("TaskCard, TaskBoard, and TaskList run badges", () => {
     expect(screen.getByTestId("task-run-badge")).toHaveTextContent("turn ended");
 
     rerender(
-      <TaskCard
-        task={task}
-        projects={[PROJECT]}
-        agentRun={makeRun(task.id, "offline")}
-        now={NOW}
-        {...cardHandlers}
-      />,
+      <TaskCard task={task} projects={[PROJECT]} agentRun={makeRun(task.id, "offline")} now={NOW} {...cardHandlers} />,
     );
     expect(screen.queryByTestId("task-run-badge")).not.toBeInTheDocument();
   });

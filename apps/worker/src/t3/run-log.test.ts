@@ -62,12 +62,15 @@ describe("readRunLogPage", () => {
 
     const page = await readRunLogPage(client as never, fakeRun(), { afterPosition: 4, signal });
 
-    expect(callTool).toHaveBeenCalledWith("t3_thread_read", expect.objectContaining({
-      threadId: THREAD_ID,
-      view: "activity",
-      limit: RUN_LOG_PAGE_SIZE,
-      afterPosition: 4,
-    }));
+    expect(callTool).toHaveBeenCalledWith(
+      "t3_thread_read",
+      expect.objectContaining({
+        threadId: THREAD_ID,
+        view: "activity",
+        limit: RUN_LOG_PAGE_SIZE,
+        afterPosition: 4,
+      }),
+    );
     expect(page).toEqual({
       runId: RUN_ID,
       entries: [{ position: 5, kind: "command", label: "Ran command", at: LATER }],
@@ -78,7 +81,10 @@ describe("readRunLogPage", () => {
 
   it("falls back to the last entry's position when T3 omits nextPosition, and starts at the beginning without a cursor", async () => {
     const callTool = vi.fn<ToolCall>(() =>
-      Promise.resolve({ items: [{ position: 0, type: "user_message", text: "hi", updatedAt: EARLIER }], hasMore: false }),
+      Promise.resolve({
+        items: [{ position: 0, type: "user_message", text: "hi", updatedAt: EARLIER }],
+        hasMore: false,
+      }),
     );
     const client = { withSession: (run: (tool: ToolCall) => Promise<unknown>) => run(callTool) };
 

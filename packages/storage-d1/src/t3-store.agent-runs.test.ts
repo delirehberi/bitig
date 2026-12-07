@@ -3,7 +3,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { defaultIdGenerator } from "@bitig/core";
 import { T3_REQUEST_LEASE_MS } from "./t3-request-store";
 import { T3D1Store } from "./t3-store";
-import { CHILD_TASK_ID, LATER, PARENT_TASK_ID, STARTED_AT, runInput, setupAgentRuns } from "./test-helpers/t3-store-fixtures";
+import {
+  CHILD_TASK_ID,
+  LATER,
+  PARENT_TASK_ID,
+  STARTED_AT,
+  runInput,
+  setupAgentRuns,
+} from "./test-helpers/t3-store-fixtures";
 
 describe("T3D1Store umbrella and child runs (BIT-141)", () => {
   beforeEach(setupAgentRuns);
@@ -14,7 +21,9 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
     expect(legacy.hierarchyMode).toBe("legacy");
     expect((await store.getAgentRunByTaskId(PARENT_TASK_ID))?.hierarchyMode).toBe("legacy");
 
-    const explicit = await store.saveAgentRun(runInput(CHILD_TASK_ID, "thread-explicit", { parentTaskId: PARENT_TASK_ID, hierarchyMode: "explicit" }));
+    const explicit = await store.saveAgentRun(
+      runInput(CHILD_TASK_ID, "thread-explicit", { parentTaskId: PARENT_TASK_ID, hierarchyMode: "explicit" }),
+    );
     expect(explicit.hierarchyMode).toBe("explicit");
     expect((await store.getAgentRunByTaskId(CHILD_TASK_ID))?.hierarchyMode).toBe("explicit");
   });
@@ -39,10 +48,18 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
     expect(await store.getAgentRunByTaskId(run.taskId)).toMatchObject({ ...metadata, branch: "run-id-only" });
     await store.updateAgentRunGitMetadata(run.taskId, run.id, run.threadId, { branch: "renamed" });
     expect(await store.getAgentRunByTaskId(run.taskId)).toMatchObject({ ...metadata, branch: "renamed" });
-    expect(await store.updateAgentRunGitMetadata(run.taskId, undefined, undefined, { branch: "wrong" })).toBeUndefined();
-    expect(await store.updateAgentRunGitMetadata(run.taskId, run.id, "stale-thread", { branch: "wrong" })).toBeUndefined();
-    expect(await store.updateAgentRunGitMetadata(run.taskId, defaultIdGenerator(), undefined, { branch: "wrong" })).toBeUndefined();
-    expect(await store.updateAgentRunGitMetadata(run.taskId, defaultIdGenerator(), run.threadId, { branch: "wrong" })).toBeUndefined();
+    expect(
+      await store.updateAgentRunGitMetadata(run.taskId, undefined, undefined, { branch: "wrong" }),
+    ).toBeUndefined();
+    expect(
+      await store.updateAgentRunGitMetadata(run.taskId, run.id, "stale-thread", { branch: "wrong" }),
+    ).toBeUndefined();
+    expect(
+      await store.updateAgentRunGitMetadata(run.taskId, defaultIdGenerator(), undefined, { branch: "wrong" }),
+    ).toBeUndefined();
+    expect(
+      await store.updateAgentRunGitMetadata(run.taskId, defaultIdGenerator(), run.threadId, { branch: "wrong" }),
+    ).toBeUndefined();
     await store.updateAgentRunGitMetadata(run.taskId, run.id, run.threadId, {
       branch: null,
       headSha: null,
@@ -79,7 +96,10 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
     await store.updateAgentRunState(PARENT_TASK_ID, { state: "working" });
     expect((await store.getAgentRunByTaskId(PARENT_TASK_ID))?.waitingForTaskId).toBe(CHILD_TASK_ID);
 
-    const claimed = await store.claimAgentRunWaitingFor(PARENT_TASK_ID, CHILD_TASK_ID, { state: "working", now: LATER });
+    const claimed = await store.claimAgentRunWaitingFor(PARENT_TASK_ID, CHILD_TASK_ID, {
+      state: "working",
+      now: LATER,
+    });
     expect(claimed?.state).toBe("working");
     expect(claimed?.waitingForTaskId).toBeUndefined();
     expect(await store.claimAgentRunWaitingFor(PARENT_TASK_ID, CHILD_TASK_ID, { state: "working" })).toBeUndefined();

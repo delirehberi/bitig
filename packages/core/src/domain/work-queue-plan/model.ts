@@ -32,7 +32,20 @@ export interface WorkQueuePlanInput {
   readonly queuedTaskIds?: readonly string[] | undefined;
 }
 
-export type WorkQueueClassification = "ready" | "needs_approval" | "after_queued_task" | "waits_on_unqueued_task" | "already_running" | "already_queued" | "done" | "not_found" | "project_not_connected" | "needs_person" | "unlisted_parent" | "folded" | "dependency_cycle";
+export type WorkQueueClassification =
+  | "ready"
+  | "needs_approval"
+  | "after_queued_task"
+  | "waits_on_unqueued_task"
+  | "already_running"
+  | "already_queued"
+  | "done"
+  | "not_found"
+  | "project_not_connected"
+  | "needs_person"
+  | "unlisted_parent"
+  | "folded"
+  | "dependency_cycle";
 
 export interface WorkQueuePlanItem {
   readonly item: WorkQueueItem;

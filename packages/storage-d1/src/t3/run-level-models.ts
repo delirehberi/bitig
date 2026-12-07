@@ -123,10 +123,7 @@ export class RunLevelModelStore {
 
   /** Each level's model on a host: the host's own binding when it has one, else the default binding. */
   async selectionsForHost(hostId: string | null): Promise<ReadonlyMap<string, T3ModelSelection>> {
-    const rows = await this.scope.db
-      .select()
-      .from(runLevelModels)
-      .where(eq(runLevelModels.orgId, this.scope.orgId));
+    const rows = await this.scope.db.select().from(runLevelModels).where(eq(runLevelModels.orgId, this.scope.orgId));
     const defaults = new Map<string, T3ModelSelection>();
     const hostSelections = new Map<string, T3ModelSelection>();
     for (const row of rows) {

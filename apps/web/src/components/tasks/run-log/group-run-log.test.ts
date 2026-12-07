@@ -28,16 +28,10 @@ function entry(
 describe("groupRunLog", () => {
   it("puts each entry under the plan step that was doing at its time, newest step first", () => {
     const sections = groupRunLog(
-      [
-        entry(0, "command", "Ran command", STEP_ONE_START),
-        entry(1, "command", "Ran command", STEP_TWO_START),
-      ],
+      [entry(0, "command", "Ran command", STEP_ONE_START), entry(1, "command", "Ran command", STEP_TWO_START)],
       PLAN,
     );
-    expect(sections.map((section) => section.title)).toEqual([
-      "Step 2: Write the drawer",
-      "Step 1: Read the code",
-    ]);
+    expect(sections.map((section) => section.title)).toEqual(["Step 2: Write the drawer", "Step 1: Read the code"]);
     expect(sections.map((section) => section.blocks[0]?.entries[0]?.position)).toEqual([1, 0]);
   });
 

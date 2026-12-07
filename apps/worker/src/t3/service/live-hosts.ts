@@ -1,9 +1,4 @@
-import {
-  type AgentRun,
-  T3_ACTIVE_THREAD_STATUSES,
-  type T3RunsLiveHostError,
-  type T3ThreadListItem,
-} from "@bitig/core";
+import { type AgentRun, T3_ACTIVE_THREAD_STATUSES, type T3RunsLiveHostError, type T3ThreadListItem } from "@bitig/core";
 import type { T3McpClient } from "../client/client";
 import { connectT3Host } from "./connection";
 import type { T3ServiceDeps } from "./deps";

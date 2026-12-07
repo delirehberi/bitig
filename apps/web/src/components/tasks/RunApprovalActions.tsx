@@ -48,7 +48,11 @@ export function RunApprovalActions({ taskId, run }: Props) {
       >
         Reject
       </button>
-      {error && <span role="alert" className="text-2xs text-danger">{error}</span>}
+      {error && (
+        <span role="alert" className="text-2xs text-danger">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

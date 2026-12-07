@@ -1,11 +1,4 @@
-import type {
-  BackupBundle,
-  Organisation,
-  OrganisationRole,
-  PlatformRole,
-  User,
-  UserStatus,
-} from "@bitig/core";
+import type { BackupBundle, Organisation, OrganisationRole, PlatformRole, User, UserStatus } from "@bitig/core";
 import { apiJson, jsonBodyInit } from "./multi-user/http";
 
 export interface SessionDeviceInfo {
@@ -187,11 +180,16 @@ export async function updateOrganisationMemberRole(
   userId: string,
   role: OrganisationRole,
 ): Promise<void> {
-  await apiJson(`/api/orgs/${encodeURIComponent(idOrSlug)}/members/${encodeURIComponent(userId)}`, jsonBodyInit("PATCH", { role }));
+  await apiJson(
+    `/api/orgs/${encodeURIComponent(idOrSlug)}/members/${encodeURIComponent(userId)}`,
+    jsonBodyInit("PATCH", { role }),
+  );
 }
 
 export async function removeOrganisationMember(idOrSlug: string, userId: string): Promise<void> {
-  await apiJson(`/api/orgs/${encodeURIComponent(idOrSlug)}/members/${encodeURIComponent(userId)}`, { method: "DELETE" });
+  await apiJson(`/api/orgs/${encodeURIComponent(idOrSlug)}/members/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+  });
 }
 
 export async function inviteOrganisationMember(

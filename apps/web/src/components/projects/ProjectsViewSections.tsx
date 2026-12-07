@@ -1,10 +1,4 @@
-import type {
-  Project,
-  T3HostConnectionStatus,
-  T3ProjectMapping,
-  Task,
-  UpdateProjectInput,
-} from "@bitig/core";
+import type { Project, T3HostConnectionStatus, T3ProjectMapping, Task, UpdateProjectInput } from "@bitig/core";
 import type { ResolvedProjectActiveSession } from "./activeSessions";
 import { DeleteProjectDialog } from "./DeleteProjectDialog";
 import { ProjectCard } from "./ProjectCard";
@@ -92,9 +86,7 @@ export interface ProjectsDialogsProps {
 
 function BoundProjectDetailModal(props: ProjectsDialogsProps) {
   const { modalAndHosts, viewProject } = props;
-  const viewSessions = viewProject
-    ? (props.activeSessionsByProject.get(viewProject.id) ?? [])
-    : [];
+  const viewSessions = viewProject ? (props.activeSessionsByProject.get(viewProject.id) ?? []) : [];
   return (
     <ProjectDetailModal
       project={viewProject}
@@ -110,9 +102,7 @@ function BoundProjectDetailModal(props: ProjectsDialogsProps) {
             : prev.filter((m) => m.projectId !== projectId),
         );
       }}
-      onNotificationLevelChange={(p, runNotificationLevel) =>
-        props.onUpdateProject(p.id, { runNotificationLevel })
-      }
+      onNotificationLevelChange={(p, runNotificationLevel) => props.onUpdateProject(p.id, { runNotificationLevel })}
       onClose={props.onCloseView}
       onEdit={(p) => {
         props.onCloseView();

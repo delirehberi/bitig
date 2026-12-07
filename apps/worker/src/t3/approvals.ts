@@ -50,7 +50,10 @@ export async function loadActiveApprovalGates(
   }
 }
 
-export async function getTaskApprovalGates(deps: Pick<T3ServiceDeps, "store" | "storage">, taskRef: string): Promise<TaskApprovalGates> {
+export async function getTaskApprovalGates(
+  deps: Pick<T3ServiceDeps, "store" | "storage">,
+  taskRef: string,
+): Promise<TaskApprovalGates> {
   const taskId = await resolveTaskRef(deps.storage, taskRef);
   const task = await deps.storage.getTask(taskId);
   if (!task) throw new NotFoundError("task", taskRef);
@@ -119,9 +122,13 @@ export async function requestRunApproval(
   const taskId = await resolveTaskRef(deps.storage, taskRef, storageOptions);
   if (!(await deps.storage.getTask(taskId, storageOptions))) throw new NotFoundError("task", taskRef);
   const run = await deps.store.getAgentRunByTaskId(taskId);
-  if (!run || !ASKING_STATES.has(run.state)) refuse("This task has no T3 run in progress to pause for approval.", taskRef);
+  if (!run || !ASKING_STATES.has(run.state))
+    refuse("This task has no T3 run in progress to pause for approval.", taskRef);
   if (run.awaitingApproval) {
-    refuse(`This run already waits on approval ${run.awaitingApproval.id}. End your turn and wait for the answer.`, taskRef);
+    refuse(
+      `This run already waits on approval ${run.awaitingApproval.id}. End your turn and wait for the answer.`,
+      taskRef,
+    );
   }
   options.signal?.throwIfAborted();
   const approval: PendingApproval = { id: defaultIdGenerator(), ...asked };
@@ -130,7 +137,11 @@ export async function requestRunApproval(
   await deps.storage.updateTask(taskId, { needsHuman: reason }, { actor: options.actor });
   await deps.store.controls.setAwaitingApproval(run.id, approval, now);
   const updated = (await deps.store.getAgentRunByTaskId(taskId)) ?? run;
-  const milestone = await deps.store.milestones.save({ run: updated, detail: { kind: "blocked", reason, approval }, now });
+  const milestone = await deps.store.milestones.save({
+    run: updated,
+    detail: { kind: "blocked", reason, approval },
+    now,
+  });
   await publish(deps, updated, milestone);
   return {
     approvalId: approval.id,

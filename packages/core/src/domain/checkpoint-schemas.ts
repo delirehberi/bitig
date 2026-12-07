@@ -22,7 +22,8 @@ export const TaskActorSchema = z.string().trim().min(1).max(TASK_ACTOR_MAX);
 
 export const CheckpointStatusSchema = z.enum(CHECKPOINT_STATUSES);
 const CheckpointValueSchema = z.union([z.string().max(CHECKPOINT_VALUE_MAX), z.number(), z.boolean(), z.null()]);
-const CheckpointMapSchema = z.record(z.string().min(1).max(CHECKPOINT_KEY_MAX), CheckpointValueSchema)
+const CheckpointMapSchema = z
+  .record(z.string().min(1).max(CHECKPOINT_KEY_MAX), CheckpointValueSchema)
   .refine((value) => Object.keys(value).length <= CHECKPOINT_ITEMS_MAX, "Too many checkpoint metadata fields");
 export const StateSnapshotSchema = z.strictObject({
   summary: z.string().trim().min(1).max(CHECKPOINT_SUMMARY_MAX),

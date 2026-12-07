@@ -16,21 +16,19 @@ function queue(state: WorkQueueState, entryStates: readonly WorkQueueEntryState[
     state,
     createdAt: NOW,
     updatedAt: NOW,
-    entries: entryStates.map(
-      (entryState, index): WorkQueueEntryView => ({
-        id: `entry-${state}-${String(index)}`,
-        queueId: `queue-${state}`,
-        taskId: `task-${String(index)}`,
-        position: index,
-        lane: "project-a",
-        state: entryState,
-        waitingReason: null,
-        resolvedSelection: null,
-        umbrellaTaskId: null,
-        createdAt: NOW,
-        updatedAt: NOW,
-      }),
-    ),
+    entries: entryStates.map((entryState, index): WorkQueueEntryView => ({
+      id: `entry-${state}-${String(index)}`,
+      queueId: `queue-${state}`,
+      taskId: `task-${String(index)}`,
+      position: index,
+      lane: "project-a",
+      state: entryState,
+      waitingReason: null,
+      resolvedSelection: null,
+      umbrellaTaskId: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+    })),
   };
 }
 

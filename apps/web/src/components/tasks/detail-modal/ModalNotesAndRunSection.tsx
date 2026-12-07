@@ -20,12 +20,7 @@ interface ModalStatusNotesProps {
   readonly onNeedsHumanResolve: ((task: Task) => void) | undefined;
 }
 
-export function ModalStatusNotes({
-  task,
-  onApprove,
-  onDelete,
-  onNeedsHumanResolve,
-}: ModalStatusNotesProps) {
+export function ModalStatusNotes({ task, onApprove, onDelete, onNeedsHumanResolve }: ModalStatusNotesProps) {
   return (
     <>
       {task.pendingApproval === true && (
@@ -73,13 +68,8 @@ interface ModalRunAndUmbrellaSectionProps {
   readonly dependencies: DependencyLinks | undefined;
   readonly isUmbrella: boolean | undefined;
   readonly hasCandidateChildren: boolean;
-  readonly onT3ContextChange: (context: {
-    run: AgentRun | null;
-    capabilities: T3ModelCapability[];
-  }) => void;
-  readonly onNotificationLevelChange:
-    | ((task: Task, level: RunNotificationLevel | null) => unknown)
-    | undefined;
+  readonly onT3ContextChange: (context: { run: AgentRun | null; capabilities: T3ModelCapability[] }) => void;
+  readonly onNotificationLevelChange: ((task: Task, level: RunNotificationLevel | null) => unknown) | undefined;
 }
 
 export function ModalRunAndUmbrellaSection({
@@ -106,9 +96,7 @@ export function ModalRunAndUmbrellaSection({
         hasUnfinishedDependencies={hasUnfinishedDependencies(dependencies)}
         onT3ContextChange={onT3ContextChange}
         onNotificationLevelChange={
-          onNotificationLevelChange
-            ? (level) => onNotificationLevelChange(task, level)
-            : undefined
+          onNotificationLevelChange ? (level) => onNotificationLevelChange(task, level) : undefined
         }
       />
       <UmbrellaChildrenPanel

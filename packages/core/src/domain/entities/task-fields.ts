@@ -1,4 +1,11 @@
-import type { Task, TaskActivityEntry, TaskPriority, ChecklistItem, RunNotificationLevel, ParsedUpdateTaskInput } from "../types";
+import type {
+  Task,
+  TaskActivityEntry,
+  TaskPriority,
+  ChecklistItem,
+  RunNotificationLevel,
+  ParsedUpdateTaskInput,
+} from "../types";
 import { TASK_ACTIVITY_MAX_ITEMS } from "../constants";
 
 type TaskRequiredFields = Omit<

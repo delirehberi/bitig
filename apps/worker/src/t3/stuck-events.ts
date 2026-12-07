@@ -2,9 +2,14 @@ import { z } from "zod";
 
 const MAX_IDENTITY_LENGTH = 16_000;
 const ItemSchema = z.object({
-  itemId: z.string(), type: z.string(), updatedAt: z.iso.datetime(),
-  createdAt: z.iso.datetime().optional(), runId: z.string().optional(),
-  status: z.string().optional(), text: z.string().optional(), title: z.string().nullable().optional(),
+  itemId: z.string(),
+  type: z.string(),
+  updatedAt: z.iso.datetime(),
+  createdAt: z.iso.datetime().optional(),
+  runId: z.string().optional(),
+  status: z.string().optional(),
+  text: z.string().optional(),
+  title: z.string().nullable().optional(),
   textTruncated: z.boolean().optional(),
 });
 export type StreamItem = z.output<typeof ItemSchema>;
@@ -30,7 +35,9 @@ export function streamItems(items: unknown): StreamItem[] {
 }
 
 const EVENT_KINDS: ReadonlyMap<string, StuckEvent["kind"]> = new Map([
-  ["command_execution", "command"], ["file_change", "edit"], ["file_edit", "edit"],
+  ["command_execution", "command"],
+  ["file_change", "edit"],
+  ["file_edit", "edit"],
 ]);
 
 /** The first line of the item's text, unless T3 cut the text off within it. */
@@ -57,8 +64,13 @@ async function toStuckEvent(item: StreamItem): Promise<StuckEvent | undefined> {
   if (!kind) return undefined;
   const identity = readIdentity(item, kind);
   if (kind === "edit" && !identity) return undefined;
-  return { id: item.itemId, at: item.createdAt ?? item.updatedAt, kind,
-    identity: await fingerprint(identity ?? item.itemId), failed: item.status === "failed" };
+  return {
+    id: item.itemId,
+    at: item.createdAt ?? item.updatedAt,
+    kind,
+    identity: await fingerprint(identity ?? item.itemId),
+    failed: item.status === "failed",
+  };
 }
 
 export async function stuckEvents(items: readonly StreamItem[], activeRunId?: string): Promise<StuckEvent[]> {

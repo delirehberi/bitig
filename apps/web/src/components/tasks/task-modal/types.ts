@@ -12,10 +12,7 @@ import type { AddAttachmentFileInput } from "../../../hooks/useAttachments";
 export interface TaskModalProps {
   readonly isOpen: boolean;
   readonly onClose: () => void;
-  readonly onSubmit: (
-    input: CreateTaskInput,
-    attachments?: readonly AddAttachmentFileInput[],
-  ) => Promise<void>;
+  readonly onSubmit: (input: CreateTaskInput, attachments?: readonly AddAttachmentFileInput[]) => Promise<void>;
   readonly task?: Task | null | undefined;
   readonly projects: Project[];
   readonly defaultProjectId?: string | undefined;

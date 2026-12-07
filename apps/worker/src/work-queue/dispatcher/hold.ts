@@ -14,7 +14,8 @@ import {
 async function locateLaunch(deps: WorkQueueDispatchDeps, taskId: string): Promise<QueueLaunch | undefined> {
   for (const queue of await queueStore(deps).listQueues()) {
     const entries = await queueStore(deps).listEntries(queue.id);
-    const entry = entries.findLast((item) => item.taskId === taskId) ?? entries.find((item) => item.umbrellaTaskId === taskId);
+    const entry =
+      entries.findLast((item) => item.taskId === taskId) ?? entries.find((item) => item.umbrellaTaskId === taskId);
     if (entry) return { queue, entry, umbrella: entry.umbrellaTaskId === taskId };
   }
   return undefined;
@@ -80,7 +81,8 @@ export async function holdReason(
 
 /** Reused at both enqueue and delivery, including umbrella-driven child starts. */
 export async function checkWorkQueueLaunch(
-  deps: T3ServiceDeps, taskId: string,
+  deps: T3ServiceDeps,
+  taskId: string,
 ): Promise<{ context: WorkQueueContext; launch: QueueLaunch } | undefined> {
   const context = await workQueueContext(deps);
   if (!context) return undefined;

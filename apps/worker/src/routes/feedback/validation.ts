@@ -28,10 +28,7 @@ export { MergeTaskFeedbackInputSchema, UpdateFeedbackFormInputSchema };
 export function jsonBody<T extends z.ZodType>(schema: T) {
   return zValidator("json", schema, (result, c) => {
     if (!result.success) {
-      return c.json(
-        { error: "validation_error", details: result.error.issues },
-        HTTP_BAD_REQUEST,
-      );
+      return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
     }
     return undefined;
   });

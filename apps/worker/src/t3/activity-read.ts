@@ -1,9 +1,4 @@
-import {
-  type AgentRunState,
-  type ChecklistItem,
-  deriveLiveAgentRunState,
-  type RunActivity,
-} from "@bitig/core";
+import { type AgentRunState, type ChecklistItem, deriveLiveAgentRunState, type RunActivity } from "@bitig/core";
 import { z } from "zod";
 import { parsePendingBackgroundTasks, type T3McpClient } from "./client";
 import { streamItems, type StuckEvent, stuckEvents } from "./stuck-events";
@@ -27,13 +22,23 @@ const ItemSchema = z.object({
   createdAt: z.iso.datetime().optional(),
 });
 const ACTION_KINDS: Readonly<Record<string, RunActivity["kind"]>> = {
-  command_execution: "command", tool_call: "command", file_change: "edit", file_edit: "edit",
-  read_file: "read", file_read: "read", reasoning: "thinking", plan: "thinking",
-  approval_request: "waiting", user_input_request: "waiting",
+  command_execution: "command",
+  tool_call: "command",
+  file_change: "edit",
+  file_edit: "edit",
+  read_file: "read",
+  file_read: "read",
+  reasoning: "thinking",
+  plan: "thinking",
+  approval_request: "waiting",
+  user_input_request: "waiting",
 };
 const ACTION_LABELS: Readonly<Record<RunActivity["kind"], string>> = {
-  command: "running command", edit: "editing files", read: "reading files",
-  thinking: "thinking", waiting: "waiting",
+  command: "running command",
+  edit: "editing files",
+  read: "reading files",
+  thinking: "thinking",
+  waiting: "waiting",
 };
 
 export interface ActivityReadout {
@@ -51,8 +56,9 @@ type ActivityItem = z.output<typeof ItemSchema>;
 type BackgroundTask = NonNullable<ReturnType<typeof parsePendingBackgroundTasks>>[number];
 
 function findLatestItem(items: unknown): ActivityItem | undefined {
-  return parseItems(items, (item) => ItemSchema.safeParse(item).data)
-    .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
+  return parseItems(items, (item) => ItemSchema.safeParse(item).data).sort(
+    (left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt),
+  )[0];
 }
 
 function findBackgroundCommand(tasks: readonly BackgroundTask[] = []): BackgroundTask | undefined {
@@ -60,7 +66,8 @@ function findBackgroundCommand(tasks: readonly BackgroundTask[] = []): Backgroun
 }
 
 function latestTimestamp(...timestamps: readonly (string | undefined)[]): string | undefined {
-  return timestamps.filter((value) => value !== undefined)
+  return timestamps
+    .filter((value) => value !== undefined)
     .sort((left, right) => Date.parse(right) - Date.parse(left))[0];
 }
 
@@ -79,9 +86,13 @@ function describeAction(
 
 export function parseActivityReadout(payload: Record<string, unknown>, now: number): ActivityReadout {
   const thread = ThreadSchema.parse(payload.thread);
-  const pendingBackgroundTasks = parsePendingBackgroundTasks(thread.pendingBackgroundTasks ?? payload.pendingBackgroundTasks);
-  const recentRuns = z.array(z.object({ status: z.string().optional(), state: z.string().optional() }))
-    .catch([]).parse(payload.recentRuns);
+  const pendingBackgroundTasks = parsePendingBackgroundTasks(
+    thread.pendingBackgroundTasks ?? payload.pendingBackgroundTasks,
+  );
+  const recentRuns = z
+    .array(z.object({ status: z.string().optional(), state: z.string().optional() }))
+    .catch([])
+    .parse(payload.recentRuns);
   const state = deriveLiveAgentRunState({ thread: { ...thread, pendingBackgroundTasks }, recentRuns });
   const latest = findLatestItem(payload.items);
   const background = findBackgroundCommand(pendingBackgroundTasks);
@@ -95,7 +106,7 @@ export function parseActivityReadout(payload: Record<string, unknown>, now: numb
     activity: {
       kind,
       label,
-      startedAt: background ? nowIso : createdAt ?? updatedAt,
+      startedAt: background ? nowIso : (createdAt ?? updatedAt),
       lastEventAt: pendingBackgroundTasks?.length ? nowIso : timestamp,
     },
   };
@@ -106,18 +117,23 @@ export async function readThreadActivity(
   threadId: string,
   signal: AbortSignal,
 ): Promise<ActivityReadout> {
-  return client.withSession(async (callTool) => {
-    const args = { threadId, view: "activity", runLimit: 1, maxCharsPerItem: ACTIVITY_TEXT_LIMIT };
-    const head = await callTool("t3_thread_read", { ...args, limit: 1 });
-    const thread = ThreadSchema.parse(head.thread);
-    const tail = (thread.itemCount ?? 0) > 1
-      ? await callTool("t3_thread_read", {
-          ...args, limit: ACTIVITY_TAIL_SIZE,
-          afterPosition: Math.max(0, (thread.itemCount ?? 0) - ACTIVITY_TAIL_SIZE - 1),
-        })
-      : head;
-    const readout = parseActivityReadout(tail, Date.now());
-    const events = await stuckEvents(streamItems(tail.items), thread.activeRunId ?? undefined);
-    return { ...readout, detection: { events, checklist: [], thresholds: DEFAULT_STUCK_THRESHOLDS } };
-  }, { signal, timeoutMs: ACTIVITY_TIMEOUT_MS });
+  return client.withSession(
+    async (callTool) => {
+      const args = { threadId, view: "activity", runLimit: 1, maxCharsPerItem: ACTIVITY_TEXT_LIMIT };
+      const head = await callTool("t3_thread_read", { ...args, limit: 1 });
+      const thread = ThreadSchema.parse(head.thread);
+      const tail =
+        (thread.itemCount ?? 0) > 1
+          ? await callTool("t3_thread_read", {
+              ...args,
+              limit: ACTIVITY_TAIL_SIZE,
+              afterPosition: Math.max(0, (thread.itemCount ?? 0) - ACTIVITY_TAIL_SIZE - 1),
+            })
+          : head;
+      const readout = parseActivityReadout(tail, Date.now());
+      const events = await stuckEvents(streamItems(tail.items), thread.activeRunId ?? undefined);
+      return { ...readout, detection: { events, checklist: [], thresholds: DEFAULT_STUCK_THRESHOLDS } };
+    },
+    { signal, timeoutMs: ACTIVITY_TIMEOUT_MS },
+  );
 }

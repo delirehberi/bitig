@@ -23,9 +23,7 @@ export const t3RunRequests = sqliteTable(
     attempted: integer("attempted").notNull().default(0),
     createdAt: integer("created_at").notNull(),
   },
-  (table) => [
-    index("t3_run_requests_pending_idx").on(table.orgId, table.taskId, table.state, table.sequence),
-  ],
+  (table) => [index("t3_run_requests_pending_idx").on(table.orgId, table.taskId, table.state, table.sequence)],
 );
 
 export type T3RunRequestRecord = typeof t3RunRequests.$inferSelect;

@@ -19,24 +19,16 @@ describe("pathsOverlap and glob matching", () => {
     // Disjoint package directories
     expect(pathsOverlap(["packages/core/**"], ["packages/storage-d1/**"])).toBe(false);
     // Single-segment wildcard intersection (`*.test.ts` vs `run-profile.*`)
-    expect(
-      pathsOverlap(["packages/core/src/domain/*.test.ts"], ["packages/core/src/domain/run-profile.*"]),
-    ).toBe(true);
+    expect(pathsOverlap(["packages/core/src/domain/*.test.ts"], ["packages/core/src/domain/run-profile.*"])).toBe(true);
     // Non-overlapping extensions in same folder
-    expect(
-      pathsOverlap(["packages/core/src/domain/*.test.ts"], ["packages/core/src/domain/*.schema.json"]),
-    ).toBe(false);
+    expect(pathsOverlap(["packages/core/src/domain/*.test.ts"], ["packages/core/src/domain/*.schema.json"])).toBe(
+      false,
+    );
     // Mid-path ** intersection (`**/migrations/*.sql` vs `packages/storage-d1/migrations/0012_init.sql`)
-    expect(
-      pathsOverlap(["**/migrations/*.sql"], ["packages/storage-d1/migrations/0012_init.sql"]),
-    ).toBe(true);
+    expect(pathsOverlap(["**/migrations/*.sql"], ["packages/storage-d1/migrations/0012_init.sql"])).toBe(true);
     // Brace expansion
-    expect(
-      pathsOverlap(["packages/{core,cli}/src/**"], ["packages/cli/src/commands/run.ts"]),
-    ).toBe(true);
-    expect(
-      pathsOverlap(["packages/{core,cli}/src/**"], ["apps/worker/src/index.ts"]),
-    ).toBe(false);
+    expect(pathsOverlap(["packages/{core,cli}/src/**"], ["packages/cli/src/commands/run.ts"])).toBe(true);
+    expect(pathsOverlap(["packages/{core,cli}/src/**"], ["apps/worker/src/index.ts"])).toBe(false);
   });
 
   it("returns false for empty or nullish glob lists and exposes overlapping pair via findOverlappingPaths", () => {
@@ -77,4 +69,3 @@ describe("findOutOfBoundsPaths (BIT-190)", () => {
     ).toEqual(["apps/worker/src/t3/service.ts", "packages/mcp-tools/src/register.ts"]);
   });
 });
-

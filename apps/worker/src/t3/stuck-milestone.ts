@@ -2,8 +2,11 @@ import type { AgentRun, RunMilestone, RunStuck } from "@bitig/core";
 import { D1Storage, T3D1Store } from "@bitig/storage-d1";
 
 export async function saveStuckMilestone(input: {
-  readonly env: Env; readonly orgId: string; readonly run: AgentRun;
-  readonly alert: RunStuck; readonly signal: AbortSignal;
+  readonly env: Env;
+  readonly orgId: string;
+  readonly run: AgentRun;
+  readonly alert: RunStuck;
+  readonly signal: AbortSignal;
 }): Promise<RunMilestone | undefined> {
   const { env, orgId, run, alert, signal } = input;
   const storage = new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId });

@@ -33,10 +33,7 @@ export function projectGuards(storage: StorageProvider, guard: StorageGuardOptio
   };
 }
 
-type TransferGuards = Pick<
-  StorageProvider,
-  "exportProject" | "importProject" | "exportAll" | "importBackup"
->;
+type TransferGuards = Pick<StorageProvider, "exportProject" | "importProject" | "exportAll" | "importBackup">;
 
 export function transferGuards(storage: StorageProvider, guard: StorageGuardOptions): TransferGuards {
   const { orgRole } = guard;

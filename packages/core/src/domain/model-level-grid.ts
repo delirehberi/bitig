@@ -34,10 +34,10 @@ export const SaveModelLevelGridInputSchema = z
     entries: z.array(ModelLevelGridEntryInputSchema).max(MODEL_LEVEL_GRID_MAX_ENTRIES),
     providerOrder: z.array(ProviderInstanceIdSchema).max(MODEL_LEVEL_GRID_MAX_PROVIDERS).exactOptional(),
   })
-  .refine(
-    (input) => new Set(input.entries.map((entry) => modelLevelEntryKey(entry))).size === input.entries.length,
-    { message: "Each model can map to one level only", path: ["entries"] },
-  )
+  .refine((input) => new Set(input.entries.map((entry) => modelLevelEntryKey(entry))).size === input.entries.length, {
+    message: "Each model can map to one level only",
+    path: ["entries"],
+  })
   .refine((input) => new Set(input.providerOrder ?? []).size === (input.providerOrder ?? []).length, {
     message: "Each provider can appear once in the provider order",
     path: ["providerOrder"],

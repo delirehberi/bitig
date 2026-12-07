@@ -1,4 +1,13 @@
-import type { AgentRun, Project, ProjectT3Thread, T3HostConnectionStatus, T3ProjectMapping, T3RunsLiveResponse, T3TaskRunLiveResponse, Task } from "@bitig/core";
+import type {
+  AgentRun,
+  Project,
+  ProjectT3Thread,
+  T3HostConnectionStatus,
+  T3ProjectMapping,
+  T3RunsLiveResponse,
+  T3TaskRunLiveResponse,
+  Task,
+} from "@bitig/core";
 import { T3D1Store } from "@bitig/storage-d1";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -93,10 +102,15 @@ describe("multi-host T3 persistence: mappings and routing", () => {
 
     // Active sessions must prevent host removal and project reattachment (#BIT-149).
     expect((await multiRequest(`/api/t3/hosts/${hostA.id}`, { method: "DELETE" })).status).toBe(409);
-    expect((await multiRequest(`/api/t3/mappings/${project.id}`, {
-      method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ hostId: hostB.id, t3ProjectId: "t3-proj-b", t3ProjectTitle: "Beta" }),
-    })).status).toBe(409);
+    expect(
+      (
+        await multiRequest(`/api/t3/mappings/${project.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hostId: hostB.id, t3ProjectId: "t3-proj-b", t3ProjectTitle: "Beta" }),
+        })
+      ).status,
+    ).toBe(409);
     const runStore = new T3D1Store(env.DB);
     await runStore.updateAgentRunState(task1.id, { state: "finished" });
     await runStore.updateProjectThreadState(project.id, pt1.threadId, { state: "finished", hostId: hostA.id });
@@ -144,14 +158,11 @@ describe("multi-host T3 persistence: mappings and routing", () => {
 
     // 2. Reading & messaging Project Thread 1 route to Host A (never Host B)
     hostAState.toolCalls.length = 0;
-    const msg1Res = await multiRequest(
-      `/api/t3/projects/${project.id}/threads/${pt1.threadId}/messages`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body: "Message on Host A thread" }),
-      },
-    );
+    const msg1Res = await multiRequest(`/api/t3/projects/${project.id}/threads/${pt1.threadId}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body: "Message on Host A thread" }),
+    });
     expect(msg1Res.status).toBe(201);
     expect(hostAState.toolCalls.some((c) => c.name === "t3_thread_send")).toBe(true);
     expect(hostBState.toolCalls).toHaveLength(0);
@@ -268,6 +279,8 @@ describe("multi-host T3 persistence: mappings and routing", () => {
     expect(await otherOrgStore.getConnection(hostA.id)).toBeUndefined();
     expect(await otherOrgStore.updateConnection(hostA.id, { label: "Hijacked" })).toBeUndefined();
     expect(await otherOrgStore.deleteConnection(hostA.id)).toBe(false);
-    expect((await otherOrgStore.getConnection(hostA.id)) ?? (await new T3D1Store(env.DB).getConnection(hostA.id))).toBeDefined();
+    expect(
+      (await otherOrgStore.getConnection(hostA.id)) ?? (await new T3D1Store(env.DB).getConnection(hostA.id)),
+    ).toBeDefined();
   });
 });

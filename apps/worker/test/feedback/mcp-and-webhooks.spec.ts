@@ -115,10 +115,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     // 1. MCP list_tasks without pendingApproval: true omits pending feedback task
     const listDefault = await mcpCall("list_tasks", { projectId: "MWH" });
     expect(listDefault.isError).toBe(false);
-    expect((listDefault.data as Task[]).map((t) => t.id)).toEqual([
-      approvedTask.id,
-      pendingAgentTask.id,
-    ]);
+    expect((listDefault.data as Task[]).map((t) => t.id)).toEqual([approvedTask.id, pendingAgentTask.id]);
 
     // 2. MCP list_tasks with pendingApproval: true includes pending feedback task
     const listPending = await mcpCall("list_tasks", {
@@ -126,10 +123,7 @@ describe("REST API: Feedback form management (BIT-176)", () => {
       pendingApproval: true,
     });
     expect(listPending.isError).toBe(false);
-    expect((listPending.data as Task[]).map((t) => t.id)).toEqual([
-      pendingAgentTask.id,
-      feedbackTaskId,
-    ]);
+    expect((listPending.data as Task[]).map((t) => t.id)).toEqual([pendingAgentTask.id, feedbackTaskId]);
 
     // 3. MCP next_task omits pending feedback task from both selection and counts
     const nextWork = await mcpCall("next_task", { projectId: "MWH" });

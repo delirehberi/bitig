@@ -21,15 +21,12 @@ describe("TaskDetailModal", () => {
     expect(screen.queryByRole("button", { name: "Archive" })).not.toBeInTheDocument();
   });
 
-  it.each(["todo", "in_progress", "done", "archived"] as const)(
-    "moves %s tasks to Backlog",
-    async (status) => {
-      const task = { ...TASK, status };
-      const handlers = renderModal(task);
-      await userEvent.click(screen.getByRole("button", { name: "Move to Backlog" }));
-      expect(handlers.onMoveToBacklog).toHaveBeenCalledWith(task);
-    },
-  );
+  it.each(["todo", "in_progress", "done", "archived"] as const)("moves %s tasks to Backlog", async (status) => {
+    const task = { ...TASK, status };
+    const handlers = renderModal(task);
+    await userEvent.click(screen.getByRole("button", { name: "Move to Backlog" }));
+    expect(handlers.onMoveToBacklog).toHaveBeenCalledWith(task);
+  });
 
   it("does not offer to move an existing Backlog task again", () => {
     renderModal({ ...TASK, status: "todo", pendingApproval: true });
@@ -191,9 +188,7 @@ describe("TaskDetailModal", () => {
       </FeatureFlagsProvider>,
     );
 
-    expect(screen.getByRole("note", { name: "Needs you" })).toHaveTextContent(
-      "Choose the API style",
-    );
+    expect(screen.getByRole("note", { name: "Needs you" })).toHaveTextContent("Choose the API style");
     await userEvent.setup().click(screen.getByRole("button", { name: "Mark answered" }));
     expect(onNeedsHumanResolve).toHaveBeenCalledWith(expect.objectContaining({ id: TASK.id }));
   });

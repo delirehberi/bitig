@@ -6,12 +6,7 @@ import { Link } from "../routing/Link";
 import { hrefFor } from "../routing/router";
 import { fetchWorkQueues, type WorkQueueView } from "../services/work-queue";
 import { DashboardConversations } from "./dashboard/DashboardConversations";
-import {
-  buildAttentionItems,
-  countNeedsYou,
-  findStalledTasks,
-  workingSessions,
-} from "./dashboard/dashboard-model";
+import { buildAttentionItems, countNeedsYou, findStalledTasks, workingSessions } from "./dashboard/dashboard-model";
 import { NeedsYou } from "./dashboard/NeedsYou";
 import { QueueSummary } from "./dashboard/QueueSummary";
 import { StatusChips } from "./dashboard/StatusChips";
@@ -171,15 +166,29 @@ export function Overview(props: OverviewProps) {
   const t3Available = mode === "cloudflare";
   const connection = useT3Connected(t3Available, t3Connected);
   const workQueues = useOverviewWorkQueues(t3Available, queues);
-  const data = useOverviewData({ t3Available, projects, tasks, agentRuns: props.agentRuns, activeSessions: props.activeSessions, now });
+  const data = useOverviewData({
+    t3Available,
+    projects,
+    tasks,
+    agentRuns: props.agentRuns,
+    activeSessions: props.activeSessions,
+    now,
+  });
   const actions = useDashboardRunActions({
-    mode, onStartT3Thread: props.onStartT3Thread, onDispatchQueuedRun: props.onDispatchQueuedRun,
-    onCancelQueuedRun: props.onCancelQueuedRun, onStopRun: props.onStopRun,
+    mode,
+    onStartT3Thread: props.onStartT3Thread,
+    onDispatchQueuedRun: props.onDispatchQueuedRun,
+    onCancelQueuedRun: props.onCancelQueuedRun,
+    onStopRun: props.onStopRun,
   });
 
   return (
     <div className="flex flex-col gap-8">
-      <OverviewHeader t3Available={t3Available} disconnected={connection === "disconnected"} hasProjects={projects.length > 0} />
+      <OverviewHeader
+        t3Available={t3Available}
+        disconnected={connection === "disconnected"}
+        hasProjects={projects.length > 0}
+      />
       {projects.length === 0 ? (
         <NoProjectsSection />
       ) : (
@@ -187,18 +196,40 @@ export function Overview(props: OverviewProps) {
           <StatusChips needsYou={data.needsYouCounts} working={data.working.length} queues={workQueues} />
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
             <div className="flex min-w-0 flex-col gap-8">
-              <NeedsYou items={data.attention} stalled={data.stalled} now={now} onArchiveTask={props.onArchiveTask} onApproveTask={props.onApproveTask} onStartT3Thread={actions.startT3Thread} />
+              <NeedsYou
+                items={data.attention}
+                stalled={data.stalled}
+                now={now}
+                onArchiveTask={props.onArchiveTask}
+                onApproveTask={props.onApproveTask}
+                onStartT3Thread={actions.startT3Thread}
+              />
             </div>
             {t3Available && (
               <div className="flex min-w-0 flex-col gap-8">
                 <WorkingNow
-                  sessions={data.working} projects={projects} tasks={tasks} now={now}
-                  isLoading={data.isLoading} error={data.error} hostErrors={data.hostErrors}
-                  onRetry={() => { void data.refreshRuns(); }}
-                  onDispatchQueuedRun={actions.dispatchQueuedRun} onCancelQueuedRun={actions.cancelQueuedRun} onStopRun={actions.stopRun}
+                  sessions={data.working}
+                  projects={projects}
+                  tasks={tasks}
+                  now={now}
+                  isLoading={data.isLoading}
+                  error={data.error}
+                  hostErrors={data.hostErrors}
+                  onRetry={() => {
+                    void data.refreshRuns();
+                  }}
+                  onDispatchQueuedRun={actions.dispatchQueuedRun}
+                  onCancelQueuedRun={actions.cancelQueuedRun}
+                  onStopRun={actions.stopRun}
                 />
                 <QueueSummary queues={workQueues} />
-                <DashboardConversations enabled={t3Available} projects={projects} t3Connected={t3Connected} threads={conversations} now={now} />
+                <DashboardConversations
+                  enabled={t3Available}
+                  projects={projects}
+                  t3Connected={t3Connected}
+                  threads={conversations}
+                  now={now}
+                />
               </div>
             )}
           </div>

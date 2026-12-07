@@ -1,10 +1,4 @@
-import {
-  NotFoundError,
-  StorageError,
-  ValidationError,
-  throwIfAborted,
-  type OperationOptions,
-} from "@bitig/core";
+import { NotFoundError, StorageError, ValidationError, throwIfAborted, type OperationOptions } from "@bitig/core";
 import { AuthError } from "./errors";
 import type { ApiStorageOptions, AuthConfig, OrgConfig } from "./types";
 

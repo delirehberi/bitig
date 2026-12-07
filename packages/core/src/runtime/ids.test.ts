@@ -30,4 +30,3 @@ describe("clock helpers", () => {
     expect(now).toBeLessThanOrEqual(Date.now());
   });
 });
-

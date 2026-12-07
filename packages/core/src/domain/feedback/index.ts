@@ -40,11 +40,7 @@ export {
   DEFAULT_FEEDBACK_FIELDS,
   FeedbackPublicIdSchema,
 } from "./field-schemas";
-export {
-  FeedbackFormSchema,
-  CreateFeedbackFormInputSchema,
-  UpdateFeedbackFormInputSchema,
-} from "./form-schemas";
+export { FeedbackFormSchema, CreateFeedbackFormInputSchema, UpdateFeedbackFormInputSchema } from "./form-schemas";
 export {
   FeedbackPageUrlSchema,
   FeedbackSubmissionInputSchema,
@@ -63,32 +59,9 @@ export type {
   FeedbackEntry,
   CreateFeedbackEntryInput,
 } from "./types";
-export {
-  countFeedbackLinks,
-  evaluateFeedbackSpam,
-  spamScore,
-  isHighSpamScore,
-} from "./spam";
-export {
-  validateFeedbackSubmissionForForm,
-  feedbackTaskActor,
-  taskFromFeedbackSubmission,
-} from "./submission";
-export {
-  generateFeedbackPublicId,
-  isFeedbackIpHashBlocked,
-  cloneFeedbackForm,
-  buildFeedbackForm,
-} from "./form";
-export {
-  applyFeedbackFormPatch,
-} from "./form-patch";
-export {
-  cloneFeedbackEntry,
-  buildFeedbackEntry,
-} from "./entry";
-export {
-  isPendingFeedbackTask,
-  shouldSkipWebhookForTask,
-  formatMergedFeedbackCommentBody,
-} from "./triage";
+export { countFeedbackLinks, evaluateFeedbackSpam, spamScore, isHighSpamScore } from "./spam";
+export { validateFeedbackSubmissionForForm, feedbackTaskActor, taskFromFeedbackSubmission } from "./submission";
+export { generateFeedbackPublicId, isFeedbackIpHashBlocked, cloneFeedbackForm, buildFeedbackForm } from "./form";
+export { applyFeedbackFormPatch } from "./form-patch";
+export { cloneFeedbackEntry, buildFeedbackEntry } from "./entry";
+export { isPendingFeedbackTask, shouldSkipWebhookForTask, formatMergedFeedbackCommentBody } from "./triage";

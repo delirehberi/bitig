@@ -272,10 +272,7 @@ export async function exchangeT3OAuthCode(input: {
   });
 
   if (!response.ok) {
-    throw new T3OAuthError(
-      "token_exchange_failed",
-      `OAuth token endpoint returned HTTP ${String(response.status)}`,
-    );
+    throw new T3OAuthError("token_exchange_failed", `OAuth token endpoint returned HTTP ${String(response.status)}`);
   }
 
   const json: unknown = await response.json().catch(() => null);

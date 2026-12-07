@@ -64,12 +64,7 @@ interface AttachmentPreviewBodyProps {
   readonly content: AttachmentContent | null;
 }
 
-function AttachmentPreviewBody({
-  attachment,
-  loadingPreview,
-  previewError,
-  content,
-}: AttachmentPreviewBodyProps) {
+function AttachmentPreviewBody({ attachment, loadingPreview, previewError, content }: AttachmentPreviewBodyProps) {
   const isImage = isImageAttachmentMimeType(attachment.mimeType);
   const isMarkdown = isMarkdownAttachment(attachment);
   const isText = isTextAttachmentMimeType(attachment.mimeType);
@@ -89,9 +84,7 @@ function AttachmentPreviewBody({
           className="max-h-72 max-w-full rounded border border-rule object-contain"
         />
       )}
-      {content && isMarkdown && (
-        <Markdown content={decodeUtf8(content.data)} className="text-sm text-ink" />
-      )}
+      {content && isMarkdown && <Markdown content={decodeUtf8(content.data)} className="text-sm text-ink" />}
       {content && !isMarkdown && isText && (
         <pre className="m-0 max-h-60 overflow-auto rounded border border-rule bg-paper p-2 font-mono text-xs text-ink">
           {decodeUtf8(content.data)}
@@ -108,12 +101,7 @@ interface AttachmentTitleControlProps {
   readonly onToggle: () => void;
 }
 
-function AttachmentTitleControl({
-  attachment,
-  canPreview,
-  expanded,
-  onToggle,
-}: AttachmentTitleControlProps) {
+function AttachmentTitleControl({ attachment, canPreview, expanded, onToggle }: AttachmentTitleControlProps) {
   if (!canPreview) {
     return (
       <span className="inline-flex items-center gap-1 font-semibold text-ink-2">
@@ -160,12 +148,7 @@ function AttachmentHeaderRow({
 }: AttachmentHeaderRowProps) {
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-2xs text-ink-3">
-      <AttachmentTitleControl
-        attachment={attachment}
-        canPreview={canPreview}
-        expanded={expanded}
-        onToggle={onToggle}
-      />
+      <AttachmentTitleControl attachment={attachment} canPreview={canPreview} expanded={expanded} onToggle={onToggle} />
       <span className="font-mono">({formatByteSize(attachment.size)})</span>
       {attachment.createdBy && (
         <span className="inline-flex items-center gap-0.5">

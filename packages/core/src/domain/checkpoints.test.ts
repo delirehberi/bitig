@@ -9,8 +9,15 @@ function setup() {
   const project = buildProject({ name: "Bitig" }, runtime, []);
   const task = buildTask({ input: { projectId: project.id, title: "Durable execution" }, deps: runtime, number: 1 });
   const input = {
-    taskId: task.id, stepIndex: 0, status: "COMPLETED" as const,
-    stateSnapshot: { summary: "Saved progress", modifiedArtifacts: [], decisionsMade: [], nextStepInstructions: "Run validation" },
+    taskId: task.id,
+    stepIndex: 0,
+    status: "COMPLETED" as const,
+    stateSnapshot: {
+      summary: "Saved progress",
+      modifiedArtifacts: [],
+      decisionsMade: [],
+      nextStepInstructions: "Run validation",
+    },
   };
   return { runtime, task, input };
 }
@@ -19,25 +26,37 @@ describe("checkpoint validation", () => {
   it("rejects unknown fields and invalid steps and statuses", () => {
     const { input } = setup();
     for (const value of [
-      { ...input, extra: true }, { ...input, stepIndex: -1 },
-      { ...input, stepIndex: 0.5 }, { ...input, stepIndex: Number.MAX_SAFE_INTEGER + 1 },
+      { ...input, extra: true },
+      { ...input, stepIndex: -1 },
+      { ...input, stepIndex: 0.5 },
+      { ...input, stepIndex: Number.MAX_SAFE_INTEGER + 1 },
       { ...input, status: "done" },
       { ...input, stateSnapshot: { ...input.stateSnapshot, extra: true } },
-    ]) expect(SaveCheckpointInputSchema.safeParse(value).success).toBe(false);
+    ])
+      expect(SaveCheckpointInputSchema.safeParse(value).success).toBe(false);
   });
 
   it("bounds snapshot text, lists, and telemetry", () => {
     const { input } = setup();
     for (const patch of [
-      { summary: "x".repeat(501) }, { summary: " " },
+      { summary: "x".repeat(501) },
+      { summary: " " },
       { nextStepInstructions: "x".repeat(4001) },
       { modifiedArtifacts: Array.from({ length: 21 }, () => "file") },
       { decisionsMade: ["x".repeat(501)] },
       { metadata: { nested: { unsafe: true } } },
       { metadata: { tokens: Number.POSITIVE_INFINITY } },
       { blockersOrErrors: "x".repeat(4001) },
-    ]) expect(SaveCheckpointInputSchema.safeParse({ ...input, stateSnapshot: { ...input.stateSnapshot, ...patch } }).success).toBe(false);
-    expect(SaveCheckpointInputSchema.parse({ ...input, stateSnapshot: { ...input.stateSnapshot, metadata: { tokens: 10, role: "builder" } } }).stateSnapshot.metadata).toEqual({ tokens: 10, role: "builder" });
+    ])
+      expect(
+        SaveCheckpointInputSchema.safeParse({ ...input, stateSnapshot: { ...input.stateSnapshot, ...patch } }).success,
+      ).toBe(false);
+    expect(
+      SaveCheckpointInputSchema.parse({
+        ...input,
+        stateSnapshot: { ...input.stateSnapshot, metadata: { tokens: 10, role: "builder" } },
+      }).stateSnapshot.metadata,
+    ).toEqual({ tokens: 10, role: "builder" });
   });
 });
 

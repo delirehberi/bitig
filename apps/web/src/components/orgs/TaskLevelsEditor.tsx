@@ -88,7 +88,10 @@ function useTaskLevelsEditor(orgSlug: string, onSaved: TaskLevelsEditorProps["on
     setNotice(null);
   };
   const add = () => {
-    data.setDrafts((prev) => [...(prev ?? []), { rowId: nextRowId(), key: undefined, label: NEW_LEVEL_LABEL, description: "" }]);
+    data.setDrafts((prev) => [
+      ...(prev ?? []),
+      { rowId: nextRowId(), key: undefined, label: NEW_LEVEL_LABEL, description: "" },
+    ]);
     setNotice(null);
   };
 
@@ -104,9 +107,10 @@ function useTaskLevelsEditor(orgSlug: string, onSaved: TaskLevelsEditorProps["on
       setNotice("Task levels saved.");
       onSaved?.(saved);
     } catch (err) {
-      const prompt = err instanceof RunOrchestrationApiError && err.needsReplacementLevel
-        ? buildReplacementPrompt(data.savedKeys, currentDrafts, replacementKeys)
-        : null;
+      const prompt =
+        err instanceof RunOrchestrationApiError && err.needsReplacementLevel
+          ? buildReplacementPrompt(data.savedKeys, currentDrafts, replacementKeys)
+          : null;
       if (prompt) setReplacement(prompt);
       else data.setError(err instanceof Error ? err.message : "Could not save task levels.");
     } finally {
@@ -114,7 +118,19 @@ function useTaskLevelsEditor(orgSlug: string, onSaved: TaskLevelsEditorProps["on
     }
   }
 
-  return { drafts: data.drafts, error: data.error, isSaving, notice, replacement, setReplacement, update, move, remove, add, save };
+  return {
+    drafts: data.drafts,
+    error: data.error,
+    isSaving,
+    notice,
+    replacement,
+    setReplacement,
+    update,
+    move,
+    remove,
+    add,
+    save,
+  };
 }
 
 function TaskLevelsLoading({ error }: { readonly error: string | null }) {
@@ -135,7 +151,10 @@ function TaskLevelsLoading({ error }: { readonly error: string | null }) {
 function TaskLevelsSectionHeader({ error, notice }: { readonly error: string | null; readonly notice: string | null }) {
   return (
     <>
-      <h2 id="org-task-levels-heading" className="m-0 mb-1 flex items-center gap-2 font-display text-base font-bold text-ink">
+      <h2
+        id="org-task-levels-heading"
+        className="m-0 mb-1 flex items-center gap-2 font-display text-base font-bold text-ink"
+      >
         <Gauge size={16} aria-hidden="true" className="text-accent-ink" />
         Task levels
       </h2>
@@ -145,7 +164,10 @@ function TaskLevelsSectionHeader({ error, notice }: { readonly error: string | n
         below.
       </p>
       {error && (
-        <div role="alert" className="mb-3 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+        <div
+          role="alert"
+          className="mb-3 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
+        >
           {error}
         </div>
       )}
@@ -206,7 +228,10 @@ export function TaskLevelsEditor({ orgSlug, onSaved }: TaskLevelsEditorProps) {
   });
 
   return (
-    <section aria-labelledby="org-task-levels-heading" className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs">
+    <section
+      aria-labelledby="org-task-levels-heading"
+      className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs"
+    >
       <TaskLevelsSectionHeader error={editor.error} notice={editor.notice} />
       <ol className="m-0 flex list-none flex-col gap-3 p-0">
         {currentDrafts.map((draft, index) => (
@@ -216,9 +241,15 @@ export function TaskLevelsEditor({ orgSlug, onSaved }: TaskLevelsEditorProps) {
             index={index}
             total={currentDrafts.length}
             isSaving={editor.isSaving}
-            onUpdate={(patch) => { editor.update(draft.rowId, patch); }}
-            onMove={(dir) => { editor.move(index, dir); }}
-            onRemove={() => { editor.remove(draft.rowId); }}
+            onUpdate={(patch) => {
+              editor.update(draft.rowId, patch);
+            }}
+            onMove={(dir) => {
+              editor.move(index, dir);
+            }}
+            onRemove={() => {
+              editor.remove(draft.rowId);
+            }}
           />
         ))}
       </ol>
@@ -229,7 +260,9 @@ export function TaskLevelsEditor({ orgSlug, onSaved }: TaskLevelsEditorProps) {
           isSaving={editor.isSaving}
           onChange={editor.setReplacement}
           onConfirm={(choices) => void editor.save(currentDrafts, choices)}
-          onCancel={() => { editor.setReplacement(null); }}
+          onCancel={() => {
+            editor.setReplacement(null);
+          }}
         />
       )}
       {validationError && <p className="m-0 mt-3 text-xs text-danger">{validationError}</p>}

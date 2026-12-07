@@ -56,9 +56,7 @@ describe("T3 Code integration: umbrella child sessions", () => {
       );
       expect(res.status).toBe(200);
       const raw = await res.text();
-      const dataLine = raw
-        .split("\n")
-        .find((line) => line.startsWith("data: "));
+      const dataLine = raw.split("\n").find((line) => line.startsWith("data: "));
       const payload = JSON.parse(dataLine ? dataLine.slice(6) : raw) as {
         result?: { isError?: boolean; content?: { text?: string }[] };
       };

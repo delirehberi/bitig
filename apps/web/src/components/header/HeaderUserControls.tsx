@@ -70,25 +70,73 @@ function UserDropdownMenu({
       {profile && (
         <div className="mb-2 border-b border-rule px-2.5 pb-2">
           <div className="truncate text-xs font-bold text-ink">{profile.displayName}</div>
-          <div className="truncate font-mono text-2xs text-ink-3">@{profile.username} · {profile.email}</div>
+          <div className="truncate font-mono text-2xs text-ink-3">
+            @{profile.username} · {profile.email}
+          </div>
         </div>
       )}
-      <MenuItemButton icon={User} label="Profile" onClick={() => { go(hrefFor({ name: "profile" })); }} />
-      <MenuItemButton icon={Settings} label="Edit profile & account" onClick={() => { go(hrefFor({ name: "settings_profile" })); }} />
-      <MenuItemButton icon={KeyRound} label="Sessions & API tokens" onClick={() => { go(hrefFor({ name: "settings_security" })); }} />
+      <MenuItemButton
+        icon={User}
+        label="Profile"
+        onClick={() => {
+          go(hrefFor({ name: "profile" }));
+        }}
+      />
+      <MenuItemButton
+        icon={Settings}
+        label="Edit profile & account"
+        onClick={() => {
+          go(hrefFor({ name: "settings_profile" }));
+        }}
+      />
+      <MenuItemButton
+        icon={KeyRound}
+        label="Sessions & API tokens"
+        onClick={() => {
+          go(hrefFor({ name: "settings_security" }));
+        }}
+      />
       {currentOrg && (
         <>
           <div className="my-1.5 border-t border-rule" />
-          <div className="px-2.5 py-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">{currentOrg.name}</div>
-          <MenuItemButton icon={Users} label="Organisation members" onClick={() => { go(hrefFor({ name: "org_members", slug: currentOrg.slug })); }} />
-          <MenuItemButton icon={Building2} label="Organisation settings" onClick={() => { go(hrefFor({ name: "org_settings", slug: currentOrg.slug })); }} />
+          <div className="px-2.5 py-1 text-2xs font-semibold uppercase tracking-wider text-ink-3">
+            {currentOrg.name}
+          </div>
+          <MenuItemButton
+            icon={Users}
+            label="Organisation members"
+            onClick={() => {
+              go(hrefFor({ name: "org_members", slug: currentOrg.slug }));
+            }}
+          />
+          <MenuItemButton
+            icon={Building2}
+            label="Organisation settings"
+            onClick={() => {
+              go(hrefFor({ name: "org_settings", slug: currentOrg.slug }));
+            }}
+          />
         </>
       )}
-      <MenuItemButton icon={Plus} label="New organisation" accent onClick={() => { onClose(); onOpenNewOrg(); }} />
+      <MenuItemButton
+        icon={Plus}
+        label="New organisation"
+        accent
+        onClick={() => {
+          onClose();
+          onOpenNewOrg();
+        }}
+      />
       {isAdmin && (
         <>
           <div className="my-1.5 border-t border-rule" />
-          <MenuItemButton icon={Shield} label="Platform admin: Users" onClick={() => { go(hrefFor({ name: "admin_users" })); }} />
+          <MenuItemButton
+            icon={Shield}
+            label="Platform admin: Users"
+            onClick={() => {
+              go(hrefFor({ name: "admin_users" }));
+            }}
+          />
         </>
       )}
     </div>
@@ -110,7 +158,9 @@ function OrgSwitcher({
 }) {
   return (
     <div className="flex items-center gap-1">
-      <label htmlFor="header-org-switcher" className="sr-only">Active organisation</label>
+      <label htmlFor="header-org-switcher" className="sr-only">
+        Active organisation
+      </label>
       <div className="inline-flex items-center gap-1.5 rounded-pill border border-rule bg-paper-2 px-2.5 py-1 text-xs font-medium text-ink">
         <Building2 size={14} aria-hidden="true" className="text-accent-ink" />
         <select
@@ -174,7 +224,9 @@ function UserMenuButton({
       )}
       <span>{user}</span>
       {isAdmin && (
-        <span className="rounded-pill bg-accent-soft px-1.5 py-0.5 text-2xs font-bold uppercase text-accent-ink">Admin</span>
+        <span className="rounded-pill bg-accent-soft px-1.5 py-0.5 text-2xs font-bold uppercase text-accent-ink">
+          Admin
+        </span>
       )}
       <ChevronDown size={12} aria-hidden="true" className="text-ink-3" />
     </button>
@@ -196,9 +248,23 @@ export function HeaderUserControls({
   return (
     <div className="relative flex items-center gap-2">
       {memberships.length > 0 && currentOrg && (
-        <OrgSwitcher memberships={memberships} currentOrgSlug={currentOrg.slug} currentRole={currentRole} selectOrg={selectOrg} onOpenNewOrg={onOpenNewOrg} />
+        <OrgSwitcher
+          memberships={memberships}
+          currentOrgSlug={currentOrg.slug}
+          currentRole={currentRole}
+          selectOrg={selectOrg}
+          onOpenNewOrg={onOpenNewOrg}
+        />
       )}
-      <UserMenuButton avatarUrl={profile?.avatarUrl} user={user} isAdmin={isAdmin} menuOpen={menuOpen} onToggle={() => { setMenuOpen((prev) => !prev); }} />
+      <UserMenuButton
+        avatarUrl={profile?.avatarUrl}
+        user={user}
+        isAdmin={isAdmin}
+        menuOpen={menuOpen}
+        onToggle={() => {
+          setMenuOpen((prev) => !prev);
+        }}
+      />
       <button
         type="button"
         onClick={() => void logout()}
@@ -209,7 +275,15 @@ export function HeaderUserControls({
         <LogOut size={ICON_SIZE} aria-hidden="true" />
       </button>
       {menuOpen && (
-        <UserDropdownMenu profile={profile} currentOrg={currentOrg} isAdmin={isAdmin} onClose={() => { setMenuOpen(false); }} onOpenNewOrg={onOpenNewOrg} />
+        <UserDropdownMenu
+          profile={profile}
+          currentOrg={currentOrg}
+          isAdmin={isAdmin}
+          onClose={() => {
+            setMenuOpen(false);
+          }}
+          onOpenNewOrg={onOpenNewOrg}
+        />
       )}
     </div>
   );

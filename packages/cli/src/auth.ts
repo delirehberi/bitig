@@ -78,10 +78,7 @@ export async function authenticateAndSave(
   const mcpUrl = resolveMcpUrl(options.urlFlag, env, saved?.url);
   const token = await resolveToken(options, { mcpUrl, token: saved?.token });
 
-  await validateWithSpinner(
-    { url: mcpUrl, token },
-    { fetchFn: options.fetchFn ?? fetch, quiet: Boolean(options.yes) },
-  );
+  await validateWithSpinner({ url: mcpUrl, token }, { fetchFn: options.fetchFn ?? fetch, quiet: Boolean(options.yes) });
 
   const credentials: BitigCredentials = { token, url: mcpUrl, updatedAt: new Date().toISOString() };
   const configPath = saveCredentials(credentials, homedir, env);

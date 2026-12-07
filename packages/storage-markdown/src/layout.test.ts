@@ -28,4 +28,3 @@ describe("layout", () => {
     expect(taskIdFromFileName(".md")).toBeNull();
   });
 });
-

@@ -1,5 +1,10 @@
 import { DEFAULT_ORGANISATION_ID } from "@bitig/core";
-import type { AgentRun, StopUmbrellaChildrenResponse, T3RunsLiveResponse, UmbrellaChildrenStatusResponse } from "@bitig/core";
+import type {
+  AgentRun,
+  StopUmbrellaChildrenResponse,
+  T3RunsLiveResponse,
+  UmbrellaChildrenStatusResponse,
+} from "@bitig/core";
 import { T3D1Store } from "@bitig/storage-d1";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -23,17 +28,8 @@ describe("umbrella status and stop-all (#BIT-151)", () => {
   });
 
   it("exposes umbrella children status, batch confirmation preview, start-ready, stop-all, and live umbrellaChildren with RBAC (#BIT-191)", async () => {
-    const {
-      viewerAuth,
-      editorAuth,
-      outsiderAuth,
-      umbrella,
-      childA,
-      childOverlap,
-      childB,
-      childCap,
-      childBlocked,
-    } = await setupUmbrellaStatusFixture(hostAState, { multiRequest, authorizeHost });
+    const { viewerAuth, editorAuth, outsiderAuth, umbrella, childA, childOverlap, childB, childCap, childBlocked } =
+      await setupUmbrellaStatusFixture(hostAState, { multiRequest, authorizeHost });
 
     // 1. RBAC: viewer can GET /:id/children (200), gets 403 on POST start-ready and stop; outsider gets 404
     const viewerGetRes = await multiRequest(`/api/tasks/${umbrella.id}/children`, {

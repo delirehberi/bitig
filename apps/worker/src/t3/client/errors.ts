@@ -21,7 +21,11 @@ export class T3McpError extends Error {
   /** The human-readable `message` from such a failure, without the JSON wrapper. */
   readonly t3Message: string | undefined;
 
-  constructor(code: string, message: string, details?: { t3Code?: string | undefined; t3Message?: string | undefined }) {
+  constructor(
+    code: string,
+    message: string,
+    details?: { t3Code?: string | undefined; t3Message?: string | undefined },
+  ) {
     super(message);
     this.code = code;
     this.t3Code = details?.t3Code;

@@ -9,12 +9,12 @@ automatically stopped or steered.
 
 Worker environment settings are validated at startup:
 
-| Setting | Default | Meaning |
-| --- | --- | --- |
-| `T3_STUCK_IDLE_MINUTES` | 10 | Time without T3 activity before an idle alert (positive minutes) |
-| `T3_STUCK_EDIT_LIMIT` | 5 | Allow this many successful edits to one file per started checklist step |
-| `T3_STUCK_STEP_MINUTES` | 10 | Minimum doing-step age before comparing with completed peers |
-| `T3_STUCK_STEP_MULTIPLIER` | 3 | Doing-step age must exceed this multiple of the completed-step median (at least 2) |
+| Setting                    | Default | Meaning                                                                            |
+| -------------------------- | ------- | ---------------------------------------------------------------------------------- |
+| `T3_STUCK_IDLE_MINUTES`    | 10      | Time without T3 activity before an idle alert (positive minutes)                   |
+| `T3_STUCK_EDIT_LIMIT`      | 5       | Allow this many successful edits to one file per started checklist step            |
+| `T3_STUCK_STEP_MINUTES`    | 10      | Minimum doing-step age before comparing with completed peers                       |
+| `T3_STUCK_STEP_MULTIPLIER` | 3       | Doing-step age must exceed this multiple of the completed-step median (at least 2) |
 
 Three consecutive failed executions of the same command trigger a command-loop
 alert. A successful execution, a different command, or an unreadable command

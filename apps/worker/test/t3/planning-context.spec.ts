@@ -1,5 +1,12 @@
 import { PROJECT_T3_CONTEXT_MAX_CHARS, extractProjectT3PlanningContext, stripProjectT3PromptHeader } from "@bitig/core";
-import type { Project, ProjectT3Thread, ProjectT3ThreadMessagesResponse, ProjectT3ThreadsResponse, T3HostConnectionStatus, Task } from "@bitig/core";
+import type {
+  Project,
+  ProjectT3Thread,
+  ProjectT3ThreadMessagesResponse,
+  ProjectT3ThreadsResponse,
+  T3HostConnectionStatus,
+  Task,
+} from "@bitig/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createT3TestContext } from "./helpers/context";
 import type { T3TestContext } from "./helpers/context";
@@ -119,11 +126,15 @@ describe("T3 Code integration: planning context and idea intake", () => {
     expect(injectedContext).toContain("- [repository] GitHub: https://github.com/workouse/bitig");
     expect(injectedContext).toContain("- [other] Production: https://bitig.workouse.com");
     expect(injectedContext).toContain("- [design] Figma: https://figma.com/file/bitig");
-    expect(injectedContext).toContain("### Open tasks (5 total — 1 in progress, 1 todo, 2 blocked, 1 pending approval)");
+    expect(injectedContext).toContain(
+      "### Open tasks (5 total — 1 in progress, 1 todo, 2 blocked, 1 pending approval)",
+    );
     expect(injectedContext).toContain("BIT-1: Implement planning mode");
     expect(injectedContext).toContain("BIT-2: Add keyboard shortcuts");
     expect(injectedContext).toContain("BIT-3: Build Conversations screen (blocked by BIT-1)");
-    expect(injectedContext).toContain("BIT-4: Configure OAuth app (needs human: Approve callback URL in Cloudflare Access)");
+    expect(injectedContext).toContain(
+      "BIT-4: Configure OAuth app (needs human: Approve callback URL in Cloudflare Access)",
+    );
     expect(injectedContext).toContain("BIT-5: Draft: Distill conversation summary");
     expect(injectedContext).toContain("BIT-1 (decision): Always run planning threads in root without a worktree.");
     expect(injectedContext).toContain("BIT-2 (comment by Emre): Match Cmd+Enter across composers.");
@@ -171,13 +182,24 @@ describe("T3 Code integration: planning context and idea intake", () => {
     const startRes = await startIdea("A habit tracker");
     expect(startRes.status).toBe(201);
     const idea = await startRes.json<ProjectT3Thread>();
-    expect(idea).toMatchObject({ threadId: "thread-idea-1", mode: "planning", workspaceStrategy: "root", state: "working" });
+    expect(idea).toMatchObject({
+      threadId: "thread-idea-1",
+      mode: "planning",
+      workspaceStrategy: "root",
+      state: "working",
+    });
     expect(idea.projectId).toBeUndefined();
     const launch = mockState.toolCalls.filter((c) => c.name === "t3_thread_launch").at(-1);
-    expect(launch?.arguments).toMatchObject({ projectId: "t3-ideas", interactionMode: "plan", clientRequestId: idea.id });
+    expect(launch?.arguments).toMatchObject({
+      projectId: "t3-ideas",
+      interactionMode: "plan",
+      clientRequestId: idea.id,
+    });
     expect(stripProjectT3PromptHeader(String(launch?.arguments.message))).toBe("A habit tracker");
 
-    const listed = await (await request("/api/t3/threads")).json<{ threads: ProjectT3Thread[]; projectIds: string[] }>();
+    const listed = await (
+      await request("/api/t3/threads")
+    ).json<{ threads: ProjectT3Thread[]; projectIds: string[] }>();
     expect(listed.threads.map((thread) => thread.id)).toEqual([idea.id]);
 
     // The agent's reply to the draft request becomes a proposal on the conversation
@@ -190,15 +212,25 @@ describe("T3 Code integration: planning context and idea intake", () => {
       key: "HAB",
       kind: "personal",
       description: "Track daily habits.",
-      tasks: [{ title: "Sketch the data model", description: "Habits and check-ins.", priority: "high" }, { title: "Build the daily view", description: "" }],
+      tasks: [
+        { title: "Sketch the data model", description: "Habits and check-ins.", priority: "high" },
+        { title: "Build the daily view", description: "" },
+      ],
     };
     mockState.threadStatus = "completed";
     mockState.activeRunId = null;
     mockState.recentRunStatus = "completed";
     mockState.threadItems = [
-      { position: 0, type: "assistant_message", text: `Here you go.\n\n\`\`\`json\n${JSON.stringify({ requestedAt, ...proposal })}\n\`\`\``, status: "completed" },
+      {
+        position: 0,
+        type: "assistant_message",
+        text: `Here you go.\n\n\`\`\`json\n${JSON.stringify({ requestedAt, ...proposal })}\n\`\`\``,
+        status: "completed",
+      },
     ];
-    const read = await (await request("/api/t3/threads/thread-idea-1/messages")).json<ProjectT3ThreadMessagesResponse>();
+    const read = await (
+      await request("/api/t3/threads/thread-idea-1/messages")
+    ).json<ProjectT3ThreadMessagesResponse>();
     expect(read.thread.projectProposal).toEqual(proposal);
     expect(read.thread.proposalRequestedAt).toBeUndefined();
 
@@ -218,10 +250,14 @@ describe("T3 Code integration: planning context and idea intake", () => {
     expect(tasks.map((task) => task.title)).toEqual(["Sketch the data model", "Build the daily view"]);
     expect(tasks.every((task) => task.pendingApproval === true && task.sourceThreadId === idea.id)).toBe(true);
 
-    const afterGlobal = await (await request("/api/t3/threads")).json<{ threads: ProjectT3Thread[]; projectIds: string[] }>();
+    const afterGlobal = await (
+      await request("/api/t3/threads")
+    ).json<{ threads: ProjectT3Thread[]; projectIds: string[] }>();
     expect(afterGlobal.threads).toEqual([]);
     expect(afterGlobal.projectIds).toEqual([created.project.id]);
-    const inProject = await (await request(`/api/t3/projects/${created.project.id}/threads`)).json<ProjectT3ThreadsResponse>();
+    const inProject = await (
+      await request(`/api/t3/projects/${created.project.id}/threads`)
+    ).json<ProjectT3ThreadsResponse>();
     expect(inProject.threads.map((thread) => thread.id)).toEqual([idea.id]);
 
     // The conversation is claimed once: a second confirmation leaves no extra project behind

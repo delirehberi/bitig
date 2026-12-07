@@ -43,11 +43,7 @@ export const PlainMultiLineSchema = (max: number, label: string) =>
     .transform(sanitizePlainText)
     .pipe(z.string().min(1, `${label} must not be empty`).max(max));
 
-const OptionalPlainMultiLineSchema = (max: number) =>
-  z
-    .string()
-    .transform(sanitizePlainText)
-    .pipe(z.string().max(max));
+const OptionalPlainMultiLineSchema = (max: number) => z.string().transform(sanitizePlainText).pipe(z.string().max(max));
 
 // ---------------------------------------------------------------------------
 // Form Field Toggles & Schemas
@@ -67,33 +63,27 @@ const FeedbackNameToggleInputSchema = z
   .union([z.boolean(), FeedbackNameModeSchema])
   .transform((val): boolean => (typeof val === "boolean" ? val : val !== "off"));
 
-export const FeedbackCategoryOptionSchema = PlainSingleLineSchema(
-  FEEDBACK_CATEGORY_MAX,
-  "Category option",
-);
+export const FeedbackCategoryOptionSchema = PlainSingleLineSchema(FEEDBACK_CATEGORY_MAX, "Category option");
 
 const FeedbackCategoriesSchema = z
   .array(FeedbackCategoryOptionSchema)
   .max(FEEDBACK_CATEGORIES_MAX_COUNT)
-  .refine(
-    (categories) => new Set(categories.map((c) => c.toLowerCase())).size === categories.length,
-    { message: "Category options must be unique" },
-  );
+  .refine((categories) => new Set(categories.map((c) => c.toLowerCase())).size === categories.length, {
+    message: "Category options must be unique",
+  });
 
-const FeedbackBannedWordSchema = PlainSingleLineSchema(
-  FEEDBACK_BANNED_WORD_MAX,
-  "Banned word",
-).transform((w) => w.toLowerCase());
+const FeedbackBannedWordSchema = PlainSingleLineSchema(FEEDBACK_BANNED_WORD_MAX, "Banned word").transform((w) =>
+  w.toLowerCase(),
+);
 
 export const FeedbackBannedWordsSchema = z
   .array(FeedbackBannedWordSchema)
   .max(FEEDBACK_BANNED_WORDS_MAX_COUNT)
   .transform((words) => [...new Set(words)]);
 
-export const FeedbackBlockedIpHashSchema = PlainSingleLineSchema(
-  FEEDBACK_HASH_MAX,
-  "Blocked IP hash",
-).transform((h) => h.toLowerCase());
+export const FeedbackBlockedIpHashSchema = PlainSingleLineSchema(FEEDBACK_HASH_MAX, "Blocked IP hash").transform((h) =>
+  h.toLowerCase(),
+);
 
 export const FeedbackBlockedIpHashesSchema = z
   .array(FeedbackBlockedIpHashSchema)
@@ -124,19 +114,17 @@ export const FeedbackPublicIdSchema = z
     "Feedback public ID must be 16-64 URL-safe characters (letters, digits, '-' or '_')",
   );
 
-const FeedbackAllowedOriginSchema = z
-  .string()
-  .transform((raw, ctx): string => {
-    const normalized = normalizeAllowedOrigin(raw);
-    if (normalized === null) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Allowed origin must be an http(s) origin such as https://example.com",
-      });
-      return z.NEVER;
-    }
-    return normalized;
-  });
+const FeedbackAllowedOriginSchema = z.string().transform((raw, ctx): string => {
+  const normalized = normalizeAllowedOrigin(raw);
+  if (normalized === null) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Allowed origin must be an http(s) origin such as https://example.com",
+    });
+    return z.NEVER;
+  }
+  return normalized;
+});
 
 export const FeedbackAllowedOriginsSchema = z
   .array(FeedbackAllowedOriginSchema)
@@ -149,21 +137,9 @@ export const FeedbackAccentColorSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(
-    FEEDBACK_ACCENT_COLOR_PATTERN,
-    "Accent colour must be a hex colour such as #2563eb or #fff",
-  );
+  .regex(FEEDBACK_ACCENT_COLOR_PATTERN, "Accent colour must be a hex colour such as #2563eb or #fff");
 
-export const FeedbackFormNameSchema = PlainSingleLineSchema(
-  FEEDBACK_FORM_NAME_MAX,
-  "Feedback form name",
-);
-export const FeedbackFormTitleSchema = PlainSingleLineSchema(
-  FEEDBACK_FORM_TITLE_MAX,
-  "Feedback form title",
-);
+export const FeedbackFormNameSchema = PlainSingleLineSchema(FEEDBACK_FORM_NAME_MAX, "Feedback form name");
+export const FeedbackFormTitleSchema = PlainSingleLineSchema(FEEDBACK_FORM_TITLE_MAX, "Feedback form title");
 export const FeedbackFormIntroSchema = OptionalPlainMultiLineSchema(FEEDBACK_FORM_INTRO_MAX);
-export const FeedbackThankYouTextSchema = PlainMultiLineSchema(
-  FEEDBACK_THANK_YOU_TEXT_MAX,
-  "Thank-you text",
-);
+export const FeedbackThankYouTextSchema = PlainMultiLineSchema(FEEDBACK_THANK_YOU_TEXT_MAX, "Thank-you text");

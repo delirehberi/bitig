@@ -14,15 +14,11 @@ interface BuildTaskOptions {
   readonly number: number;
   readonly actor?: string | undefined;
   readonly user?: ActorUserContext | undefined;
-  }
+}
 /** `number` comes from `nextTaskNumber` over the target project's tasks. */
-export function buildTask(
-  { input, deps, number, actor, user }: BuildTaskOptions,
-
-): Task {
+export function buildTask({ input, deps, number, actor, user }: BuildTaskOptions): Task {
   const parsed = parseOrThrow(CreateTaskInputSchema, input, "saveTask");
-  const validActor =
-    actor === undefined ? undefined : parseOrThrow(TaskActorSchema, actor, "saveTask actor");
+  const validActor = actor === undefined ? undefined : parseOrThrow(TaskActorSchema, actor, "saveTask actor");
   const now = toTimestamp(deps.clock());
   const isStarted = parsed.status === "in_progress" || parsed.status === "done";
   const isCompleted = parsed.status === "done";
@@ -65,7 +61,12 @@ export function buildTask(
   return parseOrThrow(TaskSchema, task, "saveTask result");
 }
 
-function creationActivity(actor: string | undefined, timestamp: string, toStatus: Task["status"], user?: ActorUserContext): TaskActivityEntry[] | undefined {
+function creationActivity(
+  actor: string | undefined,
+  timestamp: string,
+  toStatus: Task["status"],
+  user?: ActorUserContext,
+): TaskActivityEntry[] | undefined {
   if (actor === undefined) return undefined;
   return [withUserFields({ action: "created", actor, timestamp, toStatus }, user)];
 }

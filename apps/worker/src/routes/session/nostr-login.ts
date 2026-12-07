@@ -51,7 +51,11 @@ export async function issueLoginChallenge(c: Context<AppEnv>) {
       kind: LOGIN_EVENT_KIND,
       created_at: createdAt,
       content: LOGIN_EVENT_CONTENT,
-      tags: [["challenge", nonce], ["origin", origin], ["action", "login"]],
+      tags: [
+        ["challenge", nonce],
+        ["origin", origin],
+        ["action", "login"],
+      ],
     },
   });
 }

@@ -1,9 +1,4 @@
-import {
-  ValidationError,
-  defaultIdGenerator,
-  type OperationOptions,
-  type WorkQueueItem,
-} from "@bitig/core";
+import { ValidationError, defaultIdGenerator, type OperationOptions, type WorkQueueItem } from "@bitig/core";
 import type { WorkQueueActor, WorkQueueServiceDeps } from "./types";
 
 export function clock(deps: WorkQueueServiceDeps): number {

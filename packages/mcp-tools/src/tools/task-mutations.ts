@@ -77,7 +77,9 @@ async function addTask(context: ToolContext, args: ToolArgs<typeof addTaskInput>
   });
   const task = await storage.saveTask(parsed, opts);
   const savedProfile =
-    runProfile !== undefined ? await context.saveRunProfileForTask(task.id, runProfile, { actor, context: "add_task" }) : undefined;
+    runProfile !== undefined
+      ? await context.saveRunProfileForTask(task.id, runProfile, { actor, context: "add_task" })
+      : undefined;
   const coded = await withCode(task, opts);
   return formatSuccessResult(savedProfile !== undefined ? { ...coded, runProfile: savedProfile } : coded);
 }
@@ -186,7 +188,10 @@ async function runUpdateHooks(options: RegisterBitigToolsOptions | undefined, ch
 }
 
 /** Saves timeline milestones for checklist and needsHuman changes. */
-async function recordUpdateMilestones(options: RegisterBitigToolsOptions | undefined, change: TaskUpdate): Promise<void> {
+async function recordUpdateMilestones(
+  options: RegisterBitigToolsOptions | undefined,
+  change: TaskUpdate,
+): Promise<void> {
   const { task, before, patch } = change;
   const plan = patch.checklist !== undefined && before ? planMilestones(before.checklist, task.checklist) : [];
   const blocked = patch.needsHuman ? [{ kind: "blocked" as const, reason: patch.needsHuman }] : [];
@@ -237,7 +242,9 @@ async function updateTask(context: ToolContext, args: UpdateTaskArgs, extra: Too
   }
   const patch = await buildTaskPatch(context, { rest, parentId, dependsOn, projectRef }, opts);
   const before =
-    patch.checklist !== undefined || rest.needsHuman === null ? ((await storage.getTask(id, opts)) ?? undefined) : undefined;
+    patch.checklist !== undefined || rest.needsHuman === null
+      ? ((await storage.getTask(id, opts)) ?? undefined)
+      : undefined;
   const task = await applyTaskPatch(storage, { id, ref, profileOnlyAllowed: runProfile !== undefined }, patch, opts);
   const savedProfile =
     runProfile !== undefined

@@ -3,20 +3,23 @@ import type { Task } from "@bitig/core";
 
 const ICON_SIZE = 16;
 
-export function TasksErrorBanners(props: {
-  readonly error: string | null;
-  readonly feedbackError: string | null;
-}) {
+export function TasksErrorBanners(props: { readonly error: string | null; readonly feedbackError: string | null }) {
   if (!props.error && !props.feedbackError) return null;
   return (
     <>
       {props.error && (
-        <div role="alert" className="rounded-md border border-danger/30 bg-danger-soft p-4 text-sm font-medium text-danger">
+        <div
+          role="alert"
+          className="rounded-md border border-danger/30 bg-danger-soft p-4 text-sm font-medium text-danger"
+        >
           {props.error}
         </div>
       )}
       {props.feedbackError && (
-        <div role="alert" className="rounded-md border border-danger/30 bg-danger-soft p-4 text-sm font-medium text-danger">
+        <div
+          role="alert"
+          className="rounded-md border border-danger/30 bg-danger-soft p-4 text-sm font-medium text-danger"
+        >
           {props.feedbackError}
         </div>
       )}
@@ -63,10 +66,7 @@ export function BulkFeedbackActionsBar(props: {
   );
 }
 
-export function MissingTaskAlert(props: {
-  readonly viewTaskRef: string | undefined;
-  readonly onDismiss: () => void;
-}) {
+export function MissingTaskAlert(props: { readonly viewTaskRef: string | undefined; readonly onDismiss: () => void }) {
   return (
     <div
       role="alert"

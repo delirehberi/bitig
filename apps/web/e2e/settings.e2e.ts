@@ -189,7 +189,9 @@ test("manages multiple T3 hosts, creates host-bound projects with prefilled fold
   await expect(page.getByTestId("t3-host-card-host-server")).toBeVisible();
   await expect(page.getByText("2 hosts connected")).toBeVisible();
   await page.getByRole("button", { name: "Disconnect Build Server" }).click();
-  await expect(page.getByRole("alert")).toContainText("Cannot disconnect Build Server while 1 session is running on it.");
+  await expect(page.getByRole("alert")).toContainText(
+    "Cannot disconnect Build Server while 1 session is running on it.",
+  );
 
   // 2. Create a host-bound project with host selector and prefilled <projects root>/<slug>
   const projectName = `Host Bound ${crypto.randomUUID().slice(0, 8)}`;
@@ -199,9 +201,7 @@ test("manages multiple T3 hosts, creates host-bound projects with prefilled fold
   const folderInput = page.getByLabel("Folder on T3 host");
   await expect(folderInput).toBeVisible();
   await page.getByLabel("T3 host").selectOption("host-server");
-  await expect(folderInput).toHaveValue(
-    `/var/www/${projectName.toLowerCase().replace(/[^a-z0-9]+/gu, "-")}`,
-  );
+  await expect(folderInput).toHaveValue(`/var/www/${projectName.toLowerCase().replace(/[^a-z0-9]+/gu, "-")}`);
   await page.getByRole("button", { name: "Create Project" }).click();
   await expect(page.getByText(projectName)).toBeVisible();
 });

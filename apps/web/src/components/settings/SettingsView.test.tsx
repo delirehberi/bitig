@@ -61,12 +61,16 @@ function routeOwnerMultiHostFetch(input: RequestInfo | URL, init?: RequestInit):
 describe("Settings tabs", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/settings");
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
-      const url = settingsRequestUrl(input);
-      if (url.includes("/api/t3/connection")) return Promise.resolve(Response.json({ connected: false }));
-      if (url.includes("/api/mcp-tokens") && init?.method === "POST") return Promise.resolve(Response.json(CREATED_TOKEN));
-      return Promise.resolve(Response.json([]));
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((input, init) => {
+        const url = settingsRequestUrl(input);
+        if (url.includes("/api/t3/connection")) return Promise.resolve(Response.json({ connected: false }));
+        if (url.includes("/api/mcp-tokens") && init?.method === "POST")
+          return Promise.resolve(Response.json(CREATED_TOKEN));
+        return Promise.resolve(Response.json([]));
+      }),
+    );
   });
 
   it("preserves the T3 tab and supports keyboard tab navigation", async () => {
@@ -112,7 +116,9 @@ describe("Settings tabs", () => {
     window.history.replaceState(null, "", "/settings?t3=connected");
     render(<SettingsView mode="cloudflare" projects={[]} />);
     expect(await screen.findByText("Connected to T3 Code host.")).toBeInTheDocument();
-    await waitFor(() => { expect(screen.getByRole("tab", { name: "T3 Code" })).toHaveAttribute("aria-selected", "true"); });
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: "T3 Code" })).toHaveAttribute("aria-selected", "true");
+    });
   });
 
   it("explains unsupported local storage without requesting token data", async () => {
@@ -130,11 +136,14 @@ describe("T3 multi-host owner management (BIT-152)", () => {
   });
 
   it("shows empty state when no hosts are connected", async () => {
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => {
-      const url = settingsRequestUrl(input);
-      if (url.includes("/api/t3/connection")) return Promise.resolve(Response.json({ connected: false }));
-      return Promise.resolve(Response.json([]));
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((input) => {
+        const url = settingsRequestUrl(input);
+        if (url.includes("/api/t3/connection")) return Promise.resolve(Response.json({ connected: false }));
+        return Promise.resolve(Response.json([]));
+      }),
+    );
 
     render(<SettingsView mode="cloudflare" projects={SETTINGS_PROJECTS} role="owner" />);
     expect(await screen.findByText(/No T3 Code hosts connected yet/u)).toBeInTheDocument();
@@ -166,11 +175,15 @@ describe("T3 multi-host owner management (BIT-152)", () => {
     expect(await screen.findByText("~/code")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Disconnect Build Server" }));
-    expect(await screen.findByText(/Cannot disconnect Build Server while 1 session is running on it/u)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Cannot disconnect Build Server while 1 session is running on it/u),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("t3-host-card-host-server")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Reauthorise Build Server" }));
-    await waitFor(() => { expect(assignSpy).toHaveBeenCalledWith("https://auth.example.com/authorize"); });
+    await waitFor(() => {
+      expect(assignSpy).toHaveBeenCalledWith("https://auth.example.com/authorize");
+    });
     const oauthCall = fetchMock.mock.calls.find(([u]) => settingsRequestUrl(u).includes("/api/t3/oauth/start"));
     expect(parseJsonBody(oauthCall?.[1]?.body)).toEqual({
       mcpUrl: "https://server.example.com/mcp",
@@ -186,7 +199,8 @@ describe("T3 multi-host owner management (BIT-152)", () => {
     Object.defineProperty(window, "location", { configurable: true, value: { search: "", assign: assignSpy } });
     const fetchMock = vi.fn<typeof fetch>((input) => {
       const url = settingsRequestUrl(input);
-      if (url.includes("/api/t3/oauth/start")) return Promise.resolve(Response.json({ authorizationUrl: "https://auth.example.com/new" }));
+      if (url.includes("/api/t3/oauth/start"))
+        return Promise.resolve(Response.json({ authorizationUrl: "https://auth.example.com/new" }));
       if (url.includes("/api/t3/connection")) return Promise.resolve(Response.json({ connected: false }));
       return Promise.resolve(Response.json([]));
     });
@@ -205,7 +219,9 @@ describe("T3 multi-host owner management (BIT-152)", () => {
     await user.type(screen.getByLabelText(/Host label/u), "Staging Box");
     await user.click(screen.getByRole("button", { name: "Connect T3" }));
 
-    await waitFor(() => { expect(assignSpy).toHaveBeenCalledWith("https://auth.example.com/new"); });
+    await waitFor(() => {
+      expect(assignSpy).toHaveBeenCalledWith("https://auth.example.com/new");
+    });
     const oauthCall = fetchMock.mock.calls.find(([u]) => settingsRequestUrl(u).includes("/api/t3/oauth/start"));
     expect(parseJsonBody(oauthCall?.[1]?.body)).toEqual({
       mcpUrl: "https://new-host.example.com/mcp",

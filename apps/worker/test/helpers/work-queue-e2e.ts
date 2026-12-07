@@ -111,7 +111,10 @@ export function postJson(path: string, body?: unknown): Promise<Response> {
   });
 }
 
-export async function callMcp(name: string, args: Record<string, unknown>): Promise<{ isError?: boolean; text: string }> {
+export async function callMcp(
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{ isError?: boolean; text: string }> {
   const response = await app.request(
     `${BASE_URL}/mcp`,
     {
@@ -275,4 +278,3 @@ export const EXPECTED_LANES: unknown[] = [
     waves: [expect.objectContaining({ number: 1, codes: ["WOR-1"] })],
   }),
 ];
-

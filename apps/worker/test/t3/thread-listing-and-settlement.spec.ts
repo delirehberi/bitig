@@ -16,7 +16,8 @@ describe("T3 Code integration: thread listing and project thread settlement", ()
   let setupProjectSettlement: T3TestContext["setupProjectSettlement"];
 
   beforeEach(async () => {
-    ({ mockState, request, connectT3Host, createMappedBitigProject, setupProjectSettlement } = await createT3TestContext());
+    ({ mockState, request, connectT3Host, createMappedBitigProject, setupProjectSettlement } =
+      await createT3TestContext());
   });
 
   it("lists active threads by status, so a quiet active thread beyond the newest page stays visible (BIT-218)", async () => {
@@ -92,9 +93,9 @@ describe("T3 Code integration: thread listing and project thread settlement", ()
     ];
     mockState.toolCalls = [];
     const fromList = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
-    expect(mockState.toolCalls.some((c) => c.name === "t3_thread_read" && c.arguments.threadId === "thread-abc-123")).toBe(
-      false,
-    );
+    expect(
+      mockState.toolCalls.some((c) => c.name === "t3_thread_read" && c.arguments.threadId === "thread-abc-123"),
+    ).toBe(false);
     expect(fromList.runs).toEqual([
       expect.objectContaining({ taskId: task.id, threadId: "thread-abc-123", state: "waiting_for_approval" }),
     ]);
@@ -117,12 +118,10 @@ describe("T3 Code integration: thread listing and project thread settlement", ()
     mockState.pendingRequestCount = 1;
     mockState.toolCalls = [];
     const fromRead = await (await request("/api/t3/runs")).json<T3RunsLiveResponse>();
-    expect(mockState.toolCalls.some((c) => c.name === "t3_thread_read" && c.arguments.threadId === "thread-abc-123")).toBe(
-      true,
-    );
-    expect(fromRead.runs).toEqual([
-      expect.objectContaining({ taskId: task.id, state: "waiting_for_approval" }),
-    ]);
+    expect(
+      mockState.toolCalls.some((c) => c.name === "t3_thread_read" && c.arguments.threadId === "thread-abc-123"),
+    ).toBe(true);
+    expect(fromRead.runs).toEqual([expect.objectContaining({ taskId: task.id, state: "waiting_for_approval" })]);
     mockState.pendingRequestCount = 0;
   });
 
@@ -152,7 +151,7 @@ describe("T3 Code integration: thread listing and project thread settlement", ()
       runs: 1,
       items: [
         { position: 0, type: "user_message", text: "Start the task" },
-        { position: 1, type: "assistant_message", text: "Handled \"Requested entity was not found.\" and added tests." },
+        { position: 1, type: "assistant_message", text: 'Handled "Requested entity was not found." and added tests.' },
       ],
       expected: { status: "completed", stopReason: undefined, failedOnResume: undefined },
     },
@@ -185,10 +184,13 @@ describe("T3 Code integration: thread listing and project thread settlement", ()
     const response = await request(`/api/t3/projects/${project.id}/threads/settle-thread/settle`, { method: "POST" });
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
-    const actions = mockState.toolCalls.filter((call) =>
-      call.name === "t3_thread_interrupt" || call.name === "t3_thread_organize");
+    const actions = mockState.toolCalls.filter(
+      (call) => call.name === "t3_thread_interrupt" || call.name === "t3_thread_organize",
+    );
     expect(actions).toEqual([
-      ...(status === "idle" ? [] : [{ name: "t3_thread_interrupt", arguments: { threadId: "settle-thread", stop: true } }]),
+      ...(status === "idle"
+        ? []
+        : [{ name: "t3_thread_interrupt", arguments: { threadId: "settle-thread", stop: true } }]),
       { name: "t3_thread_organize", arguments: { action: "settle", threadId: "settle-thread" } },
     ]);
     expect(await store.getProjectThread(project.id, "settle-thread")).toBeUndefined();
@@ -199,13 +201,16 @@ describe("T3 Code integration: thread listing and project thread settlement", ()
   it("rejects missing and other-project threads before contacting T3 (BIT-142)", async () => {
     const { project, store } = await setupProjectSettlement();
     const otherResponse = await request("/api/projects", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: "Other", key: "OTH" }),
     });
     const other = await otherResponse.json<Project>();
     mockState.toolCalls = [];
     for (const [projectId, threadId] of [
-      [project.id, "missing"], [other.id, "settle-thread"], [defaultIdGenerator(), "settle-thread"],
+      [project.id, "missing"],
+      [other.id, "settle-thread"],
+      [defaultIdGenerator(), "settle-thread"],
     ] as const) {
       const response = await request(`/api/t3/projects/${projectId}/threads/${threadId}/settle`, { method: "POST" });
       expect(response.status).toBe(404);
@@ -214,22 +219,30 @@ describe("T3 Code integration: thread listing and project thread settlement", ()
     expect(await store.getProjectThread(project.id, "settle-thread")).toBeDefined();
   });
 
-  it.each(["Thread is not running", "No active run"])("settles after a benign interruption race: %s", async (message) => {
-    const { project } = await setupProjectSettlement();
-    mockState.toolErrors = { t3_thread_interrupt: message };
-    expect((await request(`/api/t3/projects/${project.id}/threads/settle-thread/settle`, { method: "POST" })).status).toBe(204);
-    expect(mockState.toolCalls.some((call) => call.name === "t3_thread_organize")).toBe(true);
-  });
+  it.each(["Thread is not running", "No active run"])(
+    "settles after a benign interruption race: %s",
+    async (message) => {
+      const { project } = await setupProjectSettlement();
+      mockState.toolErrors = { t3_thread_interrupt: message };
+      expect(
+        (await request(`/api/t3/projects/${project.id}/threads/settle-thread/settle`, { method: "POST" })).status,
+      ).toBe(204);
+      expect(mockState.toolCalls.some((call) => call.name === "t3_thread_organize")).toBe(true);
+    },
+  );
 
-  it.each(["t3_thread_read", "t3_thread_interrupt", "t3_thread_organize"])("preserves the project thread when %s fails", async (toolName) => {
-    const { project, store } = await setupProjectSettlement();
-    mockState.toolErrors = { [toolName]: "Permission denied" };
-    const response = await request(`/api/t3/projects/${project.id}/threads/settle-thread/settle`, { method: "POST" });
-    expect(response.status).toBe(502);
-    expect(await response.json()).toMatchObject({ error: "tool_error", message: "Permission denied" });
-    expect(await store.getProjectThread(project.id, "settle-thread")).toBeDefined();
-    if (toolName !== "t3_thread_organize") {
-      expect(mockState.toolCalls.some((call) => call.name === "t3_thread_organize")).toBe(false);
-    }
-  });
+  it.each(["t3_thread_read", "t3_thread_interrupt", "t3_thread_organize"])(
+    "preserves the project thread when %s fails",
+    async (toolName) => {
+      const { project, store } = await setupProjectSettlement();
+      mockState.toolErrors = { [toolName]: "Permission denied" };
+      const response = await request(`/api/t3/projects/${project.id}/threads/settle-thread/settle`, { method: "POST" });
+      expect(response.status).toBe(502);
+      expect(await response.json()).toMatchObject({ error: "tool_error", message: "Permission denied" });
+      expect(await store.getProjectThread(project.id, "settle-thread")).toBeDefined();
+      if (toolName !== "t3_thread_organize") {
+        expect(mockState.toolCalls.some((call) => call.name === "t3_thread_organize")).toBe(false);
+      }
+    },
+  );
 });

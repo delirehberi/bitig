@@ -38,7 +38,10 @@ export function LegacyHierarchyHeader({ inventory, canImport, effectiveRole }: H
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <h2 id="legacy-hierarchy-heading" className="m-0 flex items-center gap-2 font-display text-lg font-bold text-ink">
+        <h2
+          id="legacy-hierarchy-heading"
+          className="m-0 flex items-center gap-2 font-display text-lg font-bold text-ink"
+        >
           <GitBranch size={18} aria-hidden="true" className="text-accent-ink" />
           Explicit Task Hierarchy &amp; Legacy Import
         </h2>
@@ -176,7 +179,10 @@ function CandidateBadges({ candidate }: CandidateBadgesProps) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {candidate.provenance.map((source) => (
-        <span key={source} className="rounded-pill border border-rule bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-2">
+        <span
+          key={source}
+          className="rounded-pill border border-rule bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-2"
+        >
           {PROVENANCE_LABELS[source]}
         </span>
       ))}
@@ -184,7 +190,8 @@ function CandidateBadges({ candidate }: CandidateBadgesProps) {
         const tone = HARD_CONFLICTS.has(conflict)
           ? "border-danger/30 bg-danger-soft text-danger"
           : "border-accent/30 bg-accent-soft text-accent-ink";
-        const suffix = conflict === "already_parented" && candidate.currentParentCode ? ` (${candidate.currentParentCode})` : "";
+        const suffix =
+          conflict === "already_parented" && candidate.currentParentCode ? ` (${candidate.currentParentCode})` : "";
         return (
           <span key={conflict} className={`rounded-pill border px-2 py-0.5 text-2xs font-semibold ${tone}`}>
             {CONFLICT_LABELS[conflict]}

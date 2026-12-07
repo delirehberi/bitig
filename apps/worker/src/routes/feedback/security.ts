@@ -25,8 +25,7 @@ function normalizeOriginList(origins: readonly string[]): string[] {
  */
 function buildPublicFeedbackCsp(allowedOrigins?: readonly string[]): string {
   const normalizedOrigins = normalizeOriginList(allowedOrigins ?? []);
-  const frameAncestors =
-    normalizedOrigins.length > 0 ? normalizedOrigins.join(" ") : "'none'";
+  const frameAncestors = normalizedOrigins.length > 0 ? normalizedOrigins.join(" ") : "'none'";
 
   return [
     "default-src 'self'",
@@ -43,9 +42,7 @@ function buildPublicFeedbackCsp(allowedOrigins?: readonly string[]): string {
  * Replaces the global `X-Frame-Options: DENY` and `frame-ancestors 'none'` on
  * `/f/*` responses with the form-specific `Content-Security-Policy`.
  */
-export function applyPublicFeedbackSecurityHeaders(
-  c: Pick<Context<AppEnv>, "res" | "get">,
-): void {
+export function applyPublicFeedbackSecurityHeaders(c: Pick<Context<AppEnv>, "res" | "get">): void {
   c.res.headers.delete("X-Frame-Options");
   const allowedOrigins = c.get("feedbackAllowedOrigins");
   c.res.headers.set("Content-Security-Policy", buildPublicFeedbackCsp(allowedOrigins));
@@ -74,11 +71,7 @@ function extractRequestSourceOrigin(c: Context<AppEnv>): string | null {
   return normalizeHeaderOrigin(c.req.header("referer"));
 }
 
-function isEmbedOriginAllowed(
-  form: FeedbackForm,
-  sourceOrigin: string | null,
-  hostOrigin: string | null,
-): boolean {
+function isEmbedOriginAllowed(form: FeedbackForm, sourceOrigin: string | null, hostOrigin: string | null): boolean {
   if (sourceOrigin === null || sourceOrigin === "null" || sourceOrigin === "invalid") {
     return false;
   }
@@ -88,11 +81,7 @@ function isEmbedOriginAllowed(
   return new Set(normalizeOriginList(form.allowedOrigins)).has(sourceOrigin);
 }
 
-function isDirectOriginAllowed(
-  c: Context<AppEnv>,
-  sourceOrigin: string | null,
-  hostOrigin: string | null,
-): boolean {
+function isDirectOriginAllowed(c: Context<AppEnv>, sourceOrigin: string | null, hostOrigin: string | null): boolean {
   if (sourceOrigin !== null) {
     return hostOrigin !== null && sourceOrigin === hostOrigin;
   }
@@ -111,11 +100,7 @@ function isDirectOriginAllowed(
  *   `Origin`) is still refused.
  * - Direct posts (`embed === false`) must come from the Bitig host.
  */
-export function checkFeedbackOrigin(
-  c: Context<AppEnv>,
-  form: FeedbackForm,
-  embed: boolean,
-): boolean {
+export function checkFeedbackOrigin(c: Context<AppEnv>, form: FeedbackForm, embed: boolean): boolean {
   const sourceOrigin = extractRequestSourceOrigin(c);
   const hostOrigin = normalizeAllowedOrigin(new URL(c.req.url).origin);
   if (embed) {

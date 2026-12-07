@@ -104,8 +104,6 @@ export const ROADMAP_MILESTONES: readonly RoadmapMilestone[] = [
   },
 ];
 
-export function sortRoadmapMilestones(
-  milestones: readonly RoadmapMilestone[],
-): readonly RoadmapMilestone[] {
+export function sortRoadmapMilestones(milestones: readonly RoadmapMilestone[]): readonly RoadmapMilestone[] {
   return [...milestones].sort((left, right) => left.order - right.order);
 }

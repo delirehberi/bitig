@@ -171,7 +171,11 @@ describe("manual Resume now, Continue on, and provider health endpoints (#BIT-30
       let payload: Record<string, unknown> = { ok: true };
       if (toolName === "t3_thread_read") {
         payload = {
-          thread: { id: "thread-route-1", status: "failed", modelSelection: { instanceId: "claudeAgent", model: "claude-opus" } },
+          thread: {
+            id: "thread-route-1",
+            status: "failed",
+            modelSelection: { instanceId: "claudeAgent", model: "claude-opus" },
+          },
           recentRuns: [{ id: "r1", status: "failed" }],
           pendingRequestIds: [],
         };
@@ -206,12 +210,12 @@ describe("manual Resume now, Continue on, and provider health endpoints (#BIT-30
     const healthBody = await healthRes.json<T3ProviderHealthResponse>();
     expect(healthBody.entries).toHaveLength(2);
 
-    expect(
-      (await req(`/api/t3/hosts/${host.id}/provider-health/codex`, { method: "DELETE" }, editorAuth)).status,
-    ).toBe(403);
-    expect(
-      (await req(`/api/t3/hosts/${host.id}/provider-health/codex`, { method: "DELETE" }, viewerAuth)).status,
-    ).toBe(403);
+    expect((await req(`/api/t3/hosts/${host.id}/provider-health/codex`, { method: "DELETE" }, editorAuth)).status).toBe(
+      403,
+    );
+    expect((await req(`/api/t3/hosts/${host.id}/provider-health/codex`, { method: "DELETE" }, viewerAuth)).status).toBe(
+      403,
+    );
 
     // Live run status includes continueOptions for paused runs.
     const liveRes = await req(`/api/tasks/${created.id}/t3-run`);

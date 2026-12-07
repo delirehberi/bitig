@@ -34,7 +34,9 @@ function ProjectSection({ project }: { readonly project: Project | undefined }) 
           {project.description && <p className="m-0 text-xs text-ink-3">{project.description}</p>}
         </>
       ) : (
-        <p className="m-0 text-xs text-ink-3">No project yet. Draft one from this conversation when the idea is ready.</p>
+        <p className="m-0 text-xs text-ink-3">
+          No project yet. Draft one from this conversation when the idea is ready.
+        </p>
       )}
     </section>
   );

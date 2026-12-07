@@ -13,13 +13,7 @@ const appsImportRestriction = {
 
 export default tseslint.config(
   {
-    ignores: [
-      "**/node_modules/**",
-      "**/dist/**",
-      "**/.tsbuild/**",
-      "**/.wrangler/**",
-      "**/worker-configuration.d.ts",
-    ],
+    ignores: ["**/node_modules/**", "**/dist/**", "**/.tsbuild/**", "**/.wrangler/**", "**/worker-configuration.d.ts"],
   },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
@@ -157,4 +151,3 @@ export default tseslint.config(
     },
   },
 );
-

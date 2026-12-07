@@ -110,7 +110,6 @@ export function taskFilePath(projectId: string, taskId: string): string {
   return `${projectDirPath(projectId)}${PATH_SEPARATOR}${taskId}${TASK_FILE_EXTENSION}`;
 }
 
-
 export function commentsDirPath(projectId: string, taskId: string): string {
   assertEntityId(taskId);
   return `${projectDirPath(projectId)}${PATH_SEPARATOR}${taskId}${COMMENTS_DIR_SUFFIX}`;

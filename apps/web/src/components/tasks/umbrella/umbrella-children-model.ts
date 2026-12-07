@@ -42,11 +42,7 @@ function describeRunningChildState(runState: UmbrellaChildItem["runState"]): Chi
 }
 
 export function isChildFinished(child: UmbrellaChildItem): boolean {
-  return (
-    child.taskStatus === "done" ||
-    child.taskStatus === "archived" ||
-    child.childState === "done"
-  );
+  return child.taskStatus === "done" || child.taskStatus === "archived" || child.childState === "done";
 }
 
 export function describeChildState(child: UmbrellaChildItem): ChildStateDisplay {
@@ -78,10 +74,7 @@ export function formatTierAndModel(item: {
 }): { readonly tier?: string | undefined; readonly modelSummary?: string | undefined } {
   const tier = item.levelLabel ?? item.levelKey;
   const primaryModel = item.model ?? item.providerInstanceId;
-  const modelParts = [
-    ...(primaryModel ? [primaryModel] : []),
-    ...(item.effort ? [item.effort] : []),
-  ];
+  const modelParts = [...(primaryModel ? [primaryModel] : []), ...(item.effort ? [item.effort] : [])];
   const modelSummary = modelParts.length > 0 ? modelParts.join(" · ") : undefined;
   return {
     ...(tier ? { tier } : {}),
@@ -176,12 +169,7 @@ function hasKnownChild(status: UmbrellaChildrenStatusResponse | null, candidateI
   return Boolean(status?.children.some((c) => c.taskId === candidateId));
 }
 
-const BROAD_REFRESH_EVENTS = new Set<RealtimeEvent["type"]>([
-  "task.updated",
-  "task.created",
-  "task.deleted",
-  "sync",
-]);
+const BROAD_REFRESH_EVENTS = new Set<RealtimeEvent["type"]>(["task.updated", "task.created", "task.deleted", "sync"]);
 
 export function classifyUmbrellaRealtimeEvent(
   event: RealtimeEvent,
@@ -194,9 +182,7 @@ export function classifyUmbrellaRealtimeEvent(
   }
   if (event.type === "agent_run.updated") {
     const relevant =
-      event.run.taskId === taskId ||
-      event.run.parentTaskId === taskId ||
-      hasKnownChild(status, event.run.taskId);
+      event.run.taskId === taskId || event.run.parentTaskId === taskId || hasKnownChild(status, event.run.taskId);
     return { reload: relevant };
   }
   if (event.type === "task_run_profile.updated") {

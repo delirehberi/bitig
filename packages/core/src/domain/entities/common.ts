@@ -1,6 +1,9 @@
 import { toTimestamp } from "../../runtime/ids";
 
-export function resolveEnabledFlag<Value extends boolean>(current: Value | undefined, patch: boolean | null | undefined): Value | true | undefined {
+export function resolveEnabledFlag<Value extends boolean>(
+  current: Value | undefined,
+  patch: boolean | null | undefined,
+): Value | true | undefined {
   if (patch === undefined) return current;
   return patch === true ? true : undefined;
 }

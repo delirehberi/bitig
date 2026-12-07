@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { PROJECT_T3_THREAD_TITLE_MAX, ProjectT3ThreadSchema, SendProjectT3MessageInputSchema, StartProjectT3ThreadInputSchema, buildProjectT3LaunchPrompt, buildProjectT3ModelSwitchNotice, buildProjectT3ThreadTitle, stripProjectT3PromptHeader, PROJECT_T3_CONTEXT_MAX_CHARS, buildProjectT3PlanningContext, extractProjectT3PlanningContext } from "./t3";
+import {
+  PROJECT_T3_THREAD_TITLE_MAX,
+  ProjectT3ThreadSchema,
+  SendProjectT3MessageInputSchema,
+  StartProjectT3ThreadInputSchema,
+  buildProjectT3LaunchPrompt,
+  buildProjectT3ModelSwitchNotice,
+  buildProjectT3ThreadTitle,
+  stripProjectT3PromptHeader,
+  PROJECT_T3_CONTEXT_MAX_CHARS,
+  buildProjectT3PlanningContext,
+  extractProjectT3PlanningContext,
+} from "./t3";
 import type { Project, Task } from "./types";
 
 describe("project-level T3 threads (BIT-127)", () => {
@@ -18,9 +30,9 @@ describe("project-level T3 threads (BIT-127)", () => {
   it("validates follow-up input", () => {
     expect(SendProjectT3MessageInputSchema.safeParse({ body: "ok" }).success).toBe(true);
     expect(SendProjectT3MessageInputSchema.safeParse({ body: "" }).success).toBe(false);
-    expect(
-      SendProjectT3MessageInputSchema.safeParse({ body: "ok", modelSelection: { model: "m" } }).success,
-    ).toBe(false);
+    expect(SendProjectT3MessageInputSchema.safeParse({ body: "ok", modelSelection: { model: "m" } }).success).toBe(
+      false,
+    );
   });
 
   it("requires a workspace strategy on a stored thread", () => {
@@ -211,9 +223,7 @@ describe("project-level T3 threads (BIT-127)", () => {
       tasks: allTasks,
       allProjects: [project, otherProject],
       allTasks,
-      knowledgeEntries: [
-        { title: "Billing rule", content: "Subscriptions only through T3; no direct LLM API calls." },
-      ],
+      knowledgeEntries: [{ title: "Billing rule", content: "Subscriptions only through T3; no direct LLM API calls." }],
       totalKnowledgeCount: 3,
       recentNotes: [
         {
@@ -264,9 +274,7 @@ describe("project-level T3 threads (BIT-127)", () => {
       context,
     });
     expect(extractProjectT3PlanningContext(launchPrompt)).toBe(context);
-    expect(stripProjectT3PromptHeader(launchPrompt)).toBe(
-      "What is open in this project and what is blocked?",
-    );
+    expect(stripProjectT3PromptHeader(launchPrompt)).toBe("What is open in this project and what is blocked?");
 
     // Non-planning or plain user messages do not extract/strip user-written tags
     const workModePrompt = buildProjectT3LaunchPrompt({ project, prompt: "npm test", mode: "work" });

@@ -1,10 +1,5 @@
 import { Hono } from "hono";
-import {
-  NotFoundError,
-  PlatformRoleSchema,
-  UserStatusSchema,
-  UsernameSchema,
-} from "@bitig/core";
+import { NotFoundError, PlatformRoleSchema, UserStatusSchema, UsernameSchema } from "@bitig/core";
 import {
   D1AccessTokenStore,
   D1AuthCodeStore,

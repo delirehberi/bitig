@@ -87,7 +87,10 @@ describe("NIP-07 dashboard login", () => {
     }>();
     expect(body.user.platformRole).toBe("admin");
     expect(body.memberships).toContainEqual(
-      expect.objectContaining({ organisation: expect.objectContaining({ id: DEFAULT_ORGANISATION_ID }) as unknown, role: "owner" }),
+      expect.objectContaining({
+        organisation: expect.objectContaining({ id: DEFAULT_ORGANISATION_ID }) as unknown,
+        role: "owner",
+      }),
     );
     expect(body.needsOnboarding).toBe(false);
   });

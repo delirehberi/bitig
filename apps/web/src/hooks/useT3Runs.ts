@@ -60,8 +60,10 @@ export function keepLastKnownSessions(
   const previousByKey = new Map(previous.map((session) => [sessionKey(session), session]));
   const current = next.map((session) => {
     const lastKnown = previousByKey.get(sessionKey(session));
-    return lastKnown?.updatedAt && (!session.updatedAt || Date.parse(lastKnown.updatedAt) > Date.parse(session.updatedAt))
-      ? { ...session, updatedAt: lastKnown.updatedAt } : session;
+    return lastKnown?.updatedAt &&
+      (!session.updatedAt || Date.parse(lastKnown.updatedAt) > Date.parse(session.updatedAt))
+      ? { ...session, updatedAt: lastKnown.updatedAt }
+      : session;
   });
   if (hostErrors.length === 0) return current;
   const failedHostIds = new Set(hostErrors.map((hostError) => hostError.hostId));
@@ -86,8 +88,7 @@ function upsertRun(runs: readonly AgentRun[], run: AgentRun): AgentRun[] {
 
 function upsertRunChild(children: readonly AgentRunChild[], child: AgentRunChild): AgentRunChild[] {
   const index = children.findIndex(
-    (existing) =>
-      existing.parentTaskId === child.parentTaskId && existing.childTaskId === child.childTaskId,
+    (existing) => existing.parentTaskId === child.parentTaskId && existing.childTaskId === child.childTaskId,
   );
   if (index === -1) return [...children, child];
   const next = [...children];
@@ -144,7 +145,9 @@ function useT3RunsPolling(enabled: boolean, pollIntervalMs: number | undefined, 
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       void load();
     }, pollIntervalMs);
-    return () => { clearInterval(timer); };
+    return () => {
+      clearInterval(timer);
+    };
   }, [enabled, pollIntervalMs, load]);
 }
 
@@ -214,7 +217,9 @@ function useT3RunsLoader(enabled: boolean, store: ReturnType<typeof useT3RunsSto
   useEffect(() => {
     if (!enabled) return;
     void load();
-    return () => { controllerRef.current?.abort(); };
+    return () => {
+      controllerRef.current?.abort();
+    };
   }, [enabled, load]);
 
   return { isLoading, isRefreshing, error, load, refresh };

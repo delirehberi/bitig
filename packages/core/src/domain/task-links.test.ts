@@ -3,7 +3,15 @@ import { buildMentionIndex, dependencyLinks, hierarchyLinks, resolveParentLink }
 import type { Project, Task } from "./types";
 
 const NOW = "2026-10-21T12:00:00.000Z";
-const BIT: Project = { id: "p1", name: "Bitig", key: "BIT", description: "", kind: "hobby", createdAt: NOW, updatedAt: NOW };
+const BIT: Project = {
+  id: "p1",
+  name: "Bitig",
+  key: "BIT",
+  description: "",
+  kind: "hobby",
+  createdAt: NOW,
+  updatedAt: NOW,
+};
 const OPS: Project = { ...BIT, id: "p2", name: "Ops", key: "OPS" };
 
 function task(id: string, project: Project, number: number | undefined, fields: Partial<Task> = {}): Task {

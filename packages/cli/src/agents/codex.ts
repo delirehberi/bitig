@@ -3,7 +3,13 @@ import * as path from "node:path";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 import { asObject, backupFileIfExists } from "./files";
 import { isAgentPresent } from "./json-adapter";
-import type { AgentAdapter, AgentConfigureResult, AgentConnectionConfig, AgentContext, AgentDisconnectResult } from "./types";
+import type {
+  AgentAdapter,
+  AgentConfigureResult,
+  AgentConnectionConfig,
+  AgentContext,
+  AgentDisconnectResult,
+} from "./types";
 
 function readTomlOrEmpty(configPath: string): Record<string, unknown> {
   if (!existsSync(configPath)) return {};

@@ -2,12 +2,7 @@ import type { AgentRun, AgentRunState } from "@bitig/core";
 import { currentTime, isPlaced, requireHuman, type FailoverDeps, type PlacedRun } from "./deps";
 import { leaveProvider } from "./leave-provider";
 import { classifyStop, isFailoverClass } from "./stop";
-import {
-  readStoppedVisit,
-  restartSession,
-  scheduleRetry,
-  type Stopped,
-} from "./stopped-run";
+import { readStoppedVisit, restartSession, scheduleRetry, type Stopped } from "./stopped-run";
 
 const STOPPED_STATES: ReadonlySet<AgentRunState> = new Set(["failed", "stopped"]);
 

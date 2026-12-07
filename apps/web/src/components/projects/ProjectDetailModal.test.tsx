@@ -142,14 +142,10 @@ describe("ProjectDetailModal", () => {
     );
 
     expect(
-      screen.getByText(
-        (_, node) => node?.tagName === "SPAN" && node.textContent === "2 / 3 tasks",
-      ),
+      screen.getByText((_, node) => node?.tagName === "SPAN" && node.textContent === "2 / 3 tasks"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
-        (_, node) => node?.tagName === "SPAN" && node.textContent === "2 / 3 done (1 open)",
-      ),
+      screen.getByText((_, node) => node?.tagName === "SPAN" && node.textContent === "2 / 3 done (1 open)"),
     ).toBeInTheDocument();
   });
 
@@ -230,4 +226,3 @@ describe("ProjectDetailModal", () => {
     expect(screen.queryByRole("link", { name: "Discuss" })).not.toBeInTheDocument();
   });
 });
-

@@ -1,10 +1,4 @@
-import {
-  compareTasks,
-  isHiddenUnderUmbrella,
-  type HierarchyMode,
-  type Task,
-  type TaskPriority,
-} from "@bitig/core";
+import { compareTasks, isHiddenUnderUmbrella, type HierarchyMode, type Task, type TaskPriority } from "@bitig/core";
 import { isFeedbackTask } from "../../../domain/feedback-tasks";
 
 export const SHOW_SUBTASKS_STORAGE_KEY = "bitig:show-subtasks";
@@ -13,9 +7,7 @@ function localStorageOrNull(): Storage | null {
   if (typeof window === "undefined") return null;
   try {
     const storage = window.localStorage as Storage | undefined;
-    return typeof storage?.getItem === "function" && typeof storage.setItem === "function"
-      ? storage
-      : null;
+    return typeof storage?.getItem === "function" && typeof storage.setItem === "function" ? storage : null;
   } catch {
     return null;
   }
@@ -110,8 +102,7 @@ export function filterAndSortTasks(opts: FilterTasksOptions): Task[] {
     opts.needsHumanOnly ||
     opts.blockedOnly ||
     opts.awaitingApprovalOnly;
-  const hideUmbrellaChildren =
-    opts.effectiveHierarchyMode === "explicit" && !opts.showSubtasks && !hasActiveFilter;
+  const hideUmbrellaChildren = opts.effectiveHierarchyMode === "explicit" && !opts.showSubtasks && !hasActiveFilter;
 
   return opts.tasks
     .filter((task) => {

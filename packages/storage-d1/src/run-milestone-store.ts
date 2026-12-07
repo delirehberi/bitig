@@ -53,15 +53,27 @@ export class D1RunMilestoneStore {
 
   async getControl(taskId: string, runId: string, requestId: string): Promise<RunMilestone | undefined> {
     const keys = ["steered", "pause_requested", "resumed", "stopped"].map((kind) => `${kind}:${requestId}`);
-    const row = await this.db.select().from(runMilestones)
-      .where(and(eq(runMilestones.taskId, taskId), eq(runMilestones.runId, runId), inArray(runMilestones.key, keys))).get();
+    const row = await this.db
+      .select()
+      .from(runMilestones)
+      .where(and(eq(runMilestones.taskId, taskId), eq(runMilestones.runId, runId), inArray(runMilestones.key, keys)))
+      .get();
     return row ? toRunMilestone(row) : undefined;
   }
 
   /** The `blocked` milestone of an approval the run asked for (#BIT-288). */
   async getApproval(taskId: string, runId: string, approvalId: string): Promise<RunMilestone | undefined> {
-    const row = await this.db.select().from(runMilestones)
-      .where(and(eq(runMilestones.taskId, taskId), eq(runMilestones.runId, runId), eq(runMilestones.key, approvalMilestoneKey(approvalId)))).get();
+    const row = await this.db
+      .select()
+      .from(runMilestones)
+      .where(
+        and(
+          eq(runMilestones.taskId, taskId),
+          eq(runMilestones.runId, runId),
+          eq(runMilestones.key, approvalMilestoneKey(approvalId)),
+        ),
+      )
+      .get();
     return row ? toRunMilestone(row) : undefined;
   }
 
@@ -90,17 +102,29 @@ export class D1RunMilestoneStore {
   async saveStuck({ run, detail, now }: SaveRunMilestoneInput): Promise<RunMilestone | undefined> {
     const parsed = RunMilestoneDetailSchema.parse(detail);
     if (parsed.kind !== "stuck") throw new Error("saveStuck requires a stuck milestone");
-    const [row] = await this.db.insert(runMilestones).values({
-      id: defaultIdGenerator(), taskId: run.taskId, runId: run.id, key: runMilestoneKey(parsed),
-      runStartedAt: Date.parse(run.startedAt), runModel: run.model ?? null,
-      detail: parsed, createdAt: now, updatedAt: now,
-    }).onConflictDoNothing({ target: [runMilestones.runId, runMilestones.key] }).returning();
+    const [row] = await this.db
+      .insert(runMilestones)
+      .values({
+        id: defaultIdGenerator(),
+        taskId: run.taskId,
+        runId: run.id,
+        key: runMilestoneKey(parsed),
+        runStartedAt: Date.parse(run.startedAt),
+        runModel: run.model ?? null,
+        detail: parsed,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing({ target: [runMilestones.runId, runMilestones.key] })
+      .returning();
     return row ? toRunMilestone(row) : undefined;
   }
 
   async listStuck(taskId: string, runId: string): Promise<RunMilestone[]> {
     const keys = ["idle", "command_loop", "edit_loop", "slow_step"].map((reason) => `stuck:${reason}`);
-    const rows = await this.db.select().from(runMilestones)
+    const rows = await this.db
+      .select()
+      .from(runMilestones)
       .where(and(eq(runMilestones.taskId, taskId), eq(runMilestones.runId, runId), inArray(runMilestones.key, keys)))
       .orderBy(asc(runMilestones.createdAt));
     return rows.map(toRunMilestone);

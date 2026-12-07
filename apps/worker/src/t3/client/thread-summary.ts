@@ -5,14 +5,7 @@ import {
   type T3RunUsageReadout,
   type T3ThreadSummary,
 } from "@bitig/core";
-import {
-  firstTextField,
-  isRecord,
-  omitUndefined,
-  parseItems,
-  positionOrUndefined,
-  runIdOrUndefined,
-} from "../records";
+import { firstTextField, isRecord, omitUndefined, parseItems, positionOrUndefined, runIdOrUndefined } from "../records";
 
 function parsePendingBackgroundTask(item: unknown): T3PendingBackgroundTask | undefined {
   const record = typeof item === "string" ? { taskId: item } : item;

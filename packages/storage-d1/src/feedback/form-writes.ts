@@ -59,12 +59,8 @@ function buildNewForm(
     {
       ...input,
       orgId: targetOrgId,
-      ...(input.publicId !== undefined
-        ? {}
-        : { publicId: generateDistinctPublicId(ctx.deps) }),
-      ...(opts?.actor !== undefined && input.createdBy === undefined
-        ? { createdBy: opts.actor }
-        : {}),
+      ...(input.publicId !== undefined ? {} : { publicId: generateDistinctPublicId(ctx.deps) }),
+      ...(opts?.actor !== undefined && input.createdBy === undefined ? { createdBy: opts.actor } : {}),
     },
     targetOrgId,
     ctx.deps,
@@ -90,12 +86,7 @@ async function insertFormWithRetry(
     } catch (err) {
       if (!isPublicIdConflict(err)) throw err;
       if (retry.explicitPublicId || attempt >= PUBLIC_ID_COLLISION_MAX_RETRIES) {
-        throwCustomValidation(
-          "createFeedbackForm",
-          "publicId",
-          "publicId is already in use",
-          form.publicId,
-        );
+        throwCustomValidation("createFeedbackForm", "publicId", "publicId is already in use", form.publicId);
       }
       form = {
         ...form,
@@ -114,12 +105,7 @@ export async function createForm(
   throwIfAborted(opts?.signal);
   const targetOrgId = resolveOrgId(ctx, args.value ?? input.orgId, "createFeedbackForm orgId");
   if (input.orgId !== undefined && input.orgId !== targetOrgId) {
-    throwCustomValidation(
-      "createFeedbackForm",
-      "orgId",
-      "input.orgId does not match target organisation",
-      input.orgId,
-    );
+    throwCustomValidation("createFeedbackForm", "orgId", "input.orgId does not match target organisation", input.orgId);
   }
   await assertProjectInOrg(ctx.db, input.projectId, targetOrgId, opts?.signal);
   const form = buildNewForm(ctx, input, targetOrgId, opts);
@@ -142,19 +128,12 @@ export async function updateForm(
   const existingRow = await requireFormRow(ctx.db, validId, targetOrgId, signal);
   const existing = recordToFeedbackForm(existingRow);
   const next = applyFeedbackFormPatch(existing, patch, ctx.deps.clock());
-  await ctx.db
-    .update(feedbackForms)
-    .set(feedbackFormToRecord(next))
-    .where(formScope(validId, targetOrgId));
+  await ctx.db.update(feedbackForms).set(feedbackFormToRecord(next)).where(formScope(validId, targetOrgId));
   throwIfAborted(signal);
   return cloneFeedbackForm(next);
 }
 
-export async function deleteForm(
-  ctx: FeedbackStoreContext,
-  id: string,
-  args: StringOrOptsArgs,
-): Promise<void> {
+export async function deleteForm(ctx: FeedbackStoreContext, id: string, args: StringOrOptsArgs): Promise<void> {
   const signal = args.opts?.signal;
   throwIfAborted(signal);
   const targetOrgId = resolveOrgId(ctx, args.value, "deleteFeedbackForm orgId");
@@ -170,9 +149,7 @@ export async function deleteForm(
   }
   await ctx.db
     .delete(feedbackEntries)
-    .where(
-      and(eq(feedbackEntries.formId, validId), eq(feedbackEntries.orgId, targetOrgId)),
-    );
+    .where(and(eq(feedbackEntries.formId, validId), eq(feedbackEntries.orgId, targetOrgId)));
   await ctx.db.delete(feedbackForms).where(formScope(validId, targetOrgId));
   throwIfAborted(signal);
 }
@@ -190,11 +167,7 @@ function buildRotationCandidate(
 ): { readonly publicId: string; readonly form: FeedbackForm } {
   const publicId =
     options.explicitPublicId !== undefined
-      ? parseOrThrow(
-          FeedbackPublicIdSchema,
-          options.explicitPublicId,
-          "rotateFeedbackFormPublicId publicId",
-        )
+      ? parseOrThrow(FeedbackPublicIdSchema, options.explicitPublicId, "rotateFeedbackFormPublicId publicId")
       : generateDistinctPublicId(ctx.deps, existing.publicId, options.attempt);
   const form: FeedbackForm = parseOrThrow(
     FeedbackFormSchema,
@@ -218,9 +191,7 @@ export async function rotatePublicId(
   const signal = args.opts?.signal;
   throwIfAborted(signal);
   const validId = parseOrThrow(IdSchema, id, "rotateFeedbackFormPublicId");
-  const existing = recordToFeedbackForm(
-    await requireFormRow(ctx.db, validId, ctx.orgId, signal),
-  );
+  const existing = recordToFeedbackForm(await requireFormRow(ctx.db, validId, ctx.orgId, signal));
   const updatedAt = nonDecreasingTimestamp(ctx, existing.updatedAt);
   for (let attempt = 0; ; attempt++) {
     const candidate = buildRotationCandidate(ctx, existing, {

@@ -5,12 +5,7 @@ import { RunProfileTouchesSchema } from "./profile";
 
 export const DEFAULT_MAX_PARALLEL_CHILDREN = 3;
 /** `cloudflare-clef` targets Clef decision models (`@cf/cloudflare/clef`), which take typed questions rather than chat messages (#BIT-210). */
-export const AI_ROUTER_API_STYLES = [
-  "cloudflare-run",
-  "cloudflare-clef",
-  "openai",
-  "openai-chat",
-] as const;
+export const AI_ROUTER_API_STYLES = ["cloudflare-run", "cloudflare-clef", "openai", "openai-chat"] as const;
 export type AiRouterApiStyle = (typeof AI_ROUTER_API_STYLES)[number];
 export const AiRouterApiStyleSchema = z.enum(AI_ROUTER_API_STYLES);
 
@@ -53,23 +48,12 @@ export type ProjectRunSettings = z.output<typeof ProjectRunSettingsSchema>;
 export const UpsertProjectRunSettingsInputSchema = z.strictObject({
   defaultRunLevel: RunLevelKeySchema.nullable().exactOptional(),
   serialPaths: RunProfileTouchesSchema.exactOptional(),
-  maxParallelChildren: z
-    .number()
-    .int()
-    .min(MAX_PARALLEL_CHILDREN_MIN)
-    .max(MAX_PARALLEL_CHILDREN_MAX)
-    .exactOptional(),
+  maxParallelChildren: z.number().int().min(MAX_PARALLEL_CHILDREN_MIN).max(MAX_PARALLEL_CHILDREN_MAX).exactOptional(),
 });
 
 export type UpsertProjectRunSettingsInput = z.input<typeof UpsertProjectRunSettingsInputSchema>;
 
-const AGENT_RUN_CHILD_STATES = [
-  "running",
-  "done",
-  "failed",
-  "needs_human",
-  "stopped",
-] as const;
+const AGENT_RUN_CHILD_STATES = ["running", "done", "failed", "needs_human", "stopped"] as const;
 
 export type AgentRunChildState = (typeof AGENT_RUN_CHILD_STATES)[number];
 export const AgentRunChildStateSchema = z.enum(AGENT_RUN_CHILD_STATES);
@@ -79,9 +63,15 @@ export const AgentRunChildSchema = z.strictObject({
   childTaskId: z.string().trim().min(1),
   state: AgentRunChildStateSchema,
   branch: z.string().trim().min(1).max(256).exactOptional(),
-  headSha: z.string().regex(/^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$/).exactOptional(),
+  headSha: z
+    .string()
+    .regex(/^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$/)
+    .exactOptional(),
   mergedAt: z.string().trim().min(1).exactOptional(),
-  mergedSha: z.string().regex(/^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$/).exactOptional(),
+  mergedSha: z
+    .string()
+    .regex(/^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$/)
+    .exactOptional(),
   startedAt: z.string().trim().min(1),
   finishedAt: z.string().trim().min(1).exactOptional(),
 });
@@ -96,4 +86,3 @@ export const RunLevelModelBindingSchema = z.strictObject({
 });
 
 export type RunLevelModelBinding = z.output<typeof RunLevelModelBindingSchema>;
-

@@ -15,16 +15,20 @@ function invalidField(c: Context<AppEnv>, path: string[], message: string) {
 
 async function saveUpload(c: Context<AppEnv>, taskId: string, { name, mimeType, data }: Upload) {
   const actor = headerActor(c);
-  const attachment = await c.get("storage").addAttachment(
-    { taskId, name, ...(mimeType !== undefined ? { mimeType } : {}), data },
-    actor ? { actor } : undefined,
-  );
+  const attachment = await c
+    .get("storage")
+    .addAttachment(
+      { taskId, name, ...(mimeType !== undefined ? { mimeType } : {}), data },
+      actor ? { actor } : undefined,
+    );
   return c.json(attachment, HTTP_CREATED);
 }
 
 async function uploadMultipart(c: Context<AppEnv>, taskId: string) {
   const formData = await c.req.formData().catch((err: unknown) => {
-    throw new ValidationError("addAttachment", [{ code: "custom", path: ["file"], message: "Invalid multipart form data", input: String(err) }]);
+    throw new ValidationError("addAttachment", [
+      { code: "custom", path: ["file"], message: "Invalid multipart form data", input: String(err) },
+    ]);
   });
   const fileEntry = formData.get("file");
   if (!(fileEntry instanceof File)) return invalidField(c, ["file"], "Expected a file field");
@@ -35,9 +39,12 @@ async function uploadMultipart(c: Context<AppEnv>, taskId: string) {
 }
 
 async function uploadJson(c: Context<AppEnv>, taskId: string) {
-  const body = (await c.req.json().catch(() => null)) as
-    | { name?: unknown; mimeType?: unknown; data?: unknown; content?: unknown }
-    | null;
+  const body = (await c.req.json().catch(() => null)) as {
+    name?: unknown;
+    mimeType?: unknown;
+    data?: unknown;
+    content?: unknown;
+  } | null;
   if (!body || typeof body !== "object") return invalidField(c, [], "Expected JSON object");
   const name = typeof body.name === "string" ? body.name : "";
   const mimeType = typeof body.mimeType === "string" ? body.mimeType : undefined;

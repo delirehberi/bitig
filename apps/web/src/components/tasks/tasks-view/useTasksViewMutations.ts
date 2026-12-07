@@ -76,9 +76,7 @@ function createBoardMutationCallbacks(args: {
       args.confirmIfBlocked(task, status, (c) => args.onUpdateTask(task.id, { status }, c)),
     handleMove: async (moves: readonly TaskMove[]) => {
       for (const { task, patch } of moves) {
-        await args.confirmIfBlocked(task, patch.status ?? task.status, (c) =>
-          args.onUpdateTask(task.id, patch, c),
-        );
+        await args.confirmIfBlocked(task, patch.status ?? task.status, (c) => args.onUpdateTask(task.id, patch, c));
       }
     },
   };
@@ -112,9 +110,7 @@ export function useTasksViewMutations(args: {
     if (args.editingTask) {
       const editing = args.editingTask;
       const patch = buildEditTaskPatch(input);
-      await confirmIfBlocked(editing, input.status ?? editing.status, (c) =>
-        args.onUpdateTask(editing.id, patch, c),
-      );
+      await confirmIfBlocked(editing, input.status ?? editing.status, (c) => args.onUpdateTask(editing.id, patch, c));
       await uploadStagedAttachments(args.storage, editing.id, attachments);
       return;
     }

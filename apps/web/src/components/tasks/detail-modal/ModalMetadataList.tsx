@@ -1,13 +1,5 @@
 import { formatDuration, type Task, type getTaskTiming } from "@bitig/core";
-import {
-  Bot,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  PlayCircle,
-  Tag,
-  type LucideIcon,
-} from "lucide-react";
+import { Bot, Calendar, CheckCircle2, Clock, PlayCircle, Tag, type LucideIcon } from "lucide-react";
 import { formatFullTimestamp, formatTimeAgo } from "../../../domain/time-ago";
 
 interface FieldProps {
@@ -58,10 +50,7 @@ function LabelsValue({ labels }: { readonly labels: readonly string[] | undefine
   return (
     <span className="flex flex-wrap gap-1">
       {labels.map((label) => (
-        <span
-          key={label}
-          className="rounded-pill bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-2"
-        >
+        <span key={label} className="rounded-pill bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-2">
           #{label}
         </span>
       ))}
@@ -92,9 +81,7 @@ function getStartedNote(timing: ReturnType<typeof getTaskTiming>): string | unde
 }
 
 function getCompletedNote(timing: ReturnType<typeof getTaskTiming>): string | undefined {
-  return timing.spentMs !== undefined
-    ? `Completed in ${formatDuration(timing.spentMs)}`
-    : undefined;
+  return timing.spentMs !== undefined ? `Completed in ${formatDuration(timing.spentMs)}` : undefined;
 }
 
 interface ModalMetadataListProps {
@@ -120,22 +107,14 @@ export function ModalMetadataList({ task, timing, spentMs }: ModalMetadataListPr
       </Field>
       <Field label="Started" icon={PlayCircle}>
         {task.startedAt ? (
-          <TimestampDetail
-            iso={task.startedAt}
-            actor={task.startedBy}
-            note={getStartedNote(timing)}
-          />
+          <TimestampDetail iso={task.startedAt} actor={task.startedBy} note={getStartedNote(timing)} />
         ) : (
           "\u2014"
         )}
       </Field>
       <Field label="Completed" icon={CheckCircle2}>
         {task.completedAt ? (
-          <TimestampDetail
-            iso={task.completedAt}
-            actor={task.completedBy}
-            note={getCompletedNote(timing)}
-          />
+          <TimestampDetail iso={task.completedAt} actor={task.completedBy} note={getCompletedNote(timing)} />
         ) : (
           "\u2014"
         )}

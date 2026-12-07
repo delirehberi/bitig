@@ -19,7 +19,10 @@ const SuggestBodySchema = z.strictObject({ hostId: HostIdSchema.nullable() });
 export const modelLevelsRouter = new Hono<AppEnv>();
 
 /** Every connected host's catalog, without repeats, for the default scope that applies to all hosts. */
-async function loadAllHostsCatalog(deps: Parameters<typeof listT3ModelCapabilities>[0], cache: Cache): Promise<RuntimeModel[]> {
+async function loadAllHostsCatalog(
+  deps: Parameters<typeof listT3ModelCapabilities>[0],
+  cache: Cache,
+): Promise<RuntimeModel[]> {
   const connections = await deps.store.listConnections();
   if (connections.length === 0) return listT3ModelCapabilities(deps, cache);
   const results = await Promise.allSettled(
@@ -35,7 +38,11 @@ async function loadAllHostsCatalog(deps: Parameters<typeof listT3ModelCapabiliti
   return [...byKey.values()];
 }
 
-async function gridDeps(c: Context<AppEnv>, orgId: string, hostId: string | null): Promise<ModelLevelGridDeps & { store: T3D1Store }> {
+async function gridDeps(
+  c: Context<AppEnv>,
+  orgId: string,
+  hostId: string | null,
+): Promise<ModelLevelGridDeps & { store: T3D1Store }> {
   const store = new T3D1Store(c.env.DB, orgId);
   if (hostId && !(await store.getConnection(hostId))) {
     throw new NotFoundError("t3_host", hostId);
@@ -46,7 +53,9 @@ async function gridDeps(c: Context<AppEnv>, orgId: string, hostId: string | null
     store,
     failover: new D1ProviderFailoverStore(c.env.DB, orgId),
     loadCatalog: (scope) =>
-      scope ? listT3ModelCapabilities({ ...catalogDeps, hostId: scope }, caches.default) : loadAllHostsCatalog(catalogDeps, caches.default),
+      scope
+        ? listT3ModelCapabilities({ ...catalogDeps, hostId: scope }, caches.default)
+        : loadAllHostsCatalog(catalogDeps, caches.default),
     routerEnabled: routerSettings?.enabled === true && Boolean(routerSettings.encryptedApiToken),
     now: () => Date.now(),
   };

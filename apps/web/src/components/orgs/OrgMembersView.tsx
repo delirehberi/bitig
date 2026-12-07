@@ -163,25 +163,37 @@ export function OrgMembersView({ slug }: OrgMembersViewProps) {
     <div className="mx-auto max-w-3xl">
       <OrgMembersHeader slug={slug} />
       {data.error && (
-        <div role="alert" className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
+        >
           {data.error}
         </div>
       )}
       {canManage && (
         <InviteMemberSection
-          email={invite.inviteEmail} role={invite.inviteRole} inviting={invite.inviting}
+          email={invite.inviteEmail}
+          role={invite.inviteRole}
+          inviting={invite.inviting}
           latestInviteUrl={invite.latestInviteUrl}
-          onEmailChange={invite.setInviteEmail} onRoleChange={invite.setInviteRole}
+          onEmailChange={invite.setInviteEmail}
+          onRoleChange={invite.setInviteRole}
           onSubmit={(e) => void invite.handleInvite(e)}
         />
       )}
       <MembersListSection
-        members={data.members} loading={data.loading} currentUserId={profile?.id} canManage={canManage}
+        members={data.members}
+        loading={data.loading}
+        currentUserId={profile?.id}
+        canManage={canManage}
         onRoleChange={(userId, role) => void mutations.handleRoleChange(userId, role)}
         onRemove={(userId) => void mutations.handleRemoveMember(userId)}
       />
       {canManage && data.invitations.length > 0 && (
-        <PendingInvitationsSection invitations={data.invitations} onRevoke={(id) => void mutations.handleRevokeInvite(id)} />
+        <PendingInvitationsSection
+          invitations={data.invitations}
+          onRevoke={(id) => void mutations.handleRevokeInvite(id)}
+        />
       )}
     </div>
   );

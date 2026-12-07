@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { isActiveAgentRunState, AgentRunSchema, T3_HANDBACK_CHECKLIST_MAX, buildT3SubagentBatchHandbackComment, buildT3SubagentBatchHandbackPrompt, buildT3SubagentCompletedComment, buildT3SubagentCompletedPrompt, buildT3SubagentEndedComment, buildT3SubagentEndedPrompt, buildT3SubagentStartedComment } from "./t3";
+import {
+  isActiveAgentRunState,
+  AgentRunSchema,
+  T3_HANDBACK_CHECKLIST_MAX,
+  buildT3SubagentBatchHandbackComment,
+  buildT3SubagentBatchHandbackPrompt,
+  buildT3SubagentCompletedComment,
+  buildT3SubagentCompletedPrompt,
+  buildT3SubagentEndedComment,
+  buildT3SubagentEndedPrompt,
+  buildT3SubagentStartedComment,
+} from "./t3";
 import type { Checkpoint, Comment, Task } from "./types";
 
 describe("T3 subagent handback (BIT-141, BIT-189)", () => {
@@ -85,8 +96,15 @@ describe("T3 subagent handback (BIT-141, BIT-189)", () => {
   });
 
   it("omits missing checkpoint and comment, and bounds long checklists", () => {
-    const many = Array.from({ length: T3_HANDBACK_CHECKLIST_MAX + 5 }, (_, i) => ({ text: `Item ${String(i)}`, done: true }));
-    const prompt = buildT3SubagentCompletedPrompt({ parentLabel: "BIT-100", childLabel: "BIT-108", child: { ...child, checklist: many } });
+    const many = Array.from({ length: T3_HANDBACK_CHECKLIST_MAX + 5 }, (_, i) => ({
+      text: `Item ${String(i)}`,
+      done: true,
+    }));
+    const prompt = buildT3SubagentCompletedPrompt({
+      parentLabel: "BIT-100",
+      childLabel: "BIT-108",
+      child: { ...child, checklist: many },
+    });
     expect(prompt).not.toContain("Latest checkpoint");
     expect(prompt).not.toContain("Final comment");
     expect(prompt).toContain("…and 5 more");
@@ -94,7 +112,12 @@ describe("T3 subagent handback (BIT-141, BIT-189)", () => {
   });
 
   it("tells the umbrella session when a child session fails, stops, or sets needsHuman", () => {
-    const ended = { ...input, child: { ...child, status: "in_progress" as const }, state: "failed" as const, stopReason: "Usage limit" };
+    const ended = {
+      ...input,
+      child: { ...child, status: "in_progress" as const },
+      state: "failed" as const,
+      stopReason: "Usage limit",
+    };
     expect(buildT3SubagentEndedComment(ended)).toContain(
       "The T3 session of child task #BIT-108 failed before the task was done. Reason: Usage limit",
     );
@@ -165,7 +188,9 @@ describe("T3 subagent handback (BIT-141, BIT-189)", () => {
       expect(text).toContain(`- Head commit: \`${shaB}\``);
       expect(text).toContain("- Diff stat: 1 files changed (+20 / -0)");
     }
-    expect(batchPrompt).toContain("All 2 child tasks in the batch you started from BIT-100 have ended: BIT-108 (done), BIT-109 (needs_human).");
+    expect(batchPrompt).toContain(
+      "All 2 child tasks in the batch you started from BIT-100 have ended: BIT-108 (done), BIT-109 (needs_human).",
+    );
     expect(batchPrompt).toContain('start_ready_children({ parentTaskId: "BIT-100" })');
 
     // Single-child batch delegates to the single-child builders unchanged

@@ -52,8 +52,7 @@ export async function respondToTaskT3Request(
   const mcpClient = await connectT3Host(deps, requireRecordedHostId(existingRun.hostId), now);
   await mcpClient.respondToPendingRequest({ threadId: existingRun.threadId, requestId, answers });
 
-  const updatedRun =
-    (await deps.store.updateAgentRunState(taskId, { state: "working", now })) ?? existingRun;
+  const updatedRun = (await deps.store.updateAgentRunState(taskId, { state: "working", now })) ?? existingRun;
   await publishRun(deps, updatedRun);
 
   const updatedTask = await clearNeedsHuman(deps, taskId, actor);

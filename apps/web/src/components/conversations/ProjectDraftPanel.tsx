@@ -99,14 +99,20 @@ export function ProjectDraftPanel(props: ProjectDraftPanelProps) {
           key={thread.updatedAt}
           proposal={thread.projectProposal}
           isBusy={actions.isBusy}
-          onSubmit={(proposal) => { void actions.create(proposal); }}
-          onRedraft={() => { void actions.askForDraft(); }}
+          onSubmit={(proposal) => {
+            void actions.create(proposal);
+          }}
+          onRedraft={() => {
+            void actions.askForDraft();
+          }}
         />
       ) : (
         <DraftPromptBar
           isDrafting={thread.proposalRequestedAt !== undefined}
           canAsk={canRequestDraft(thread, actions.isBusy)}
-          onAsk={() => { void actions.askForDraft(); }}
+          onAsk={() => {
+            void actions.askForDraft();
+          }}
         />
       )}
       {actions.error && (

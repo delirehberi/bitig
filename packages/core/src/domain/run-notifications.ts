@@ -44,10 +44,7 @@ export function resolveRunNotificationLevel(
  *   `stuck`, and `run_summary` with `state === "failed"`.
  * - `milestones`: every milestone event.
  */
-export function shouldNotifyRunMilestone(
-  level: RunNotificationLevel,
-  detail: RunMilestoneDetail,
-): boolean {
+export function shouldNotifyRunMilestone(level: RunNotificationLevel, detail: RunMilestoneDetail): boolean {
   if (level === "silent") return false;
   if (level === "milestones") return true;
 
@@ -71,20 +68,12 @@ export function shouldNotifyRunMilestone(
  * - `blocked_only`: `waiting_for_approval` and `failed`.
  * - `milestones`: `waiting_for_approval`, `finished`, `failed`, and `stopped`.
  */
-export function shouldNotifyRunState(
-  level: RunNotificationLevel,
-  state: AgentRunState,
-): boolean {
+export function shouldNotifyRunState(level: RunNotificationLevel, state: AgentRunState): boolean {
   if (level === "silent") return false;
   if (level === "blocked_only") {
     return state === "waiting_for_approval" || state === "failed";
   }
-  return (
-    state === "waiting_for_approval" ||
-    state === "finished" ||
-    state === "failed" ||
-    state === "stopped"
-  );
+  return state === "waiting_for_approval" || state === "finished" || state === "failed" || state === "stopped";
 }
 
 /** Whether an umbrella child batch completion (`agent_run_child.updated`) should notify at `level`. */
@@ -142,7 +131,9 @@ function describeStepDone(detail: Extract<RunMilestoneDetail, { kind: "step_done
   };
 }
 
-function describeProgressMilestone(detail: Exclude<RunMilestoneDetail, { kind: "stuck" | "blocked" | "question" | "run_summary" }>): RunMilestoneNotificationCopy {
+function describeProgressMilestone(
+  detail: Exclude<RunMilestoneDetail, { kind: "stuck" | "blocked" | "question" | "run_summary" }>,
+): RunMilestoneNotificationCopy {
   switch (detail.kind) {
     case "plan_set":
       return { titleSuffix: "Plan created", body: stepCount(detail.steps) };
@@ -165,7 +156,9 @@ function describeProgressMilestone(detail: Exclude<RunMilestoneDetail, { kind: "
   }
 }
 
-function describeRequestMilestone(detail: Extract<RunMilestoneDetail, { kind: "steered" | "pause_requested" | "resumed" | "stopped" }>): RunMilestoneNotificationCopy {
+function describeRequestMilestone(
+  detail: Extract<RunMilestoneDetail, { kind: "steered" | "pause_requested" | "resumed" | "stopped" }>,
+): RunMilestoneNotificationCopy {
   switch (detail.kind) {
     case "steered":
       return { titleSuffix: "Run steered", body: detail.text };
@@ -178,9 +171,7 @@ function describeRequestMilestone(detail: Extract<RunMilestoneDetail, { kind: "s
   }
 }
 
-function formatRunSummaryBody(
-  detail: Extract<RunMilestoneDetail, { kind: "run_summary" }>,
-): string {
+function formatRunSummaryBody(detail: Extract<RunMilestoneDetail, { kind: "run_summary" }>): string {
   const parts: string[] = [];
   if (detail.diffStat) {
     const files = detail.diffStat.filesChanged;

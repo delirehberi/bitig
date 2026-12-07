@@ -32,7 +32,9 @@ function SessionRow({
       {!session.current && (
         <button
           type="button"
-          onClick={() => { onRevoke(session.id); }}
+          onClick={() => {
+            onRevoke(session.id);
+          }}
           className="rounded-md border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger-soft"
         >
           Revoke
@@ -54,10 +56,16 @@ export function ActiveSessionsSection({
   readonly onRevokeOtherSessions: () => void;
 }) {
   return (
-    <section aria-labelledby="security-sessions-heading" className="rounded-lg border border-rule bg-paper p-6 shadow-xs">
+    <section
+      aria-labelledby="security-sessions-heading"
+      className="rounded-lg border border-rule bg-paper p-6 shadow-xs"
+    >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="security-sessions-heading" className="m-0 flex items-center gap-2 font-display text-base font-bold text-ink">
+          <h2
+            id="security-sessions-heading"
+            className="m-0 flex items-center gap-2 font-display text-base font-bold text-ink"
+          >
             <Laptop size={16} aria-hidden="true" className="text-accent-ink" />
             Active Sessions ({String(sessions.length)})
           </h2>

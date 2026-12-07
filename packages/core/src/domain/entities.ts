@@ -6,7 +6,19 @@
 export { buildTask } from "./entities/task-create";
 export { applyTaskPatch } from "./entities/task-update";
 export { touchTaskEntity, renumberTask, completeTaskEntity } from "./entities/task-state";
-export { buildProject, applyProjectPatch, cloneProject, compareProjects, sortProjectsByActivity } from "./entities/projects";
+export {
+  buildProject,
+  applyProjectPatch,
+  cloneProject,
+  compareProjects,
+  sortProjectsByActivity,
+} from "./entities/projects";
 export { buildComment, cloneComment, compareComments } from "./entities/comments";
 export { cloneTask, withTaskCommentCount, withTaskAttachmentCount, compareTasks } from "./entities/task-copies";
-export { buildWebhook, applyWebhookPatch, recordWebhookTriggerEntity, cloneWebhook, compareWebhooks } from "./entities/webhooks";
+export {
+  buildWebhook,
+  applyWebhookPatch,
+  recordWebhookTriggerEntity,
+  cloneWebhook,
+  compareWebhooks,
+} from "./entities/webhooks";

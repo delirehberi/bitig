@@ -13,8 +13,23 @@ import {
 
 const LEVEL_KEYS = ["cheap", "strong"];
 
-function gridEntry(providerInstanceId: string, model: string, levelKey: string, overrides: Partial<ModelLevelGridEntry> = {}): ModelLevelGridEntry {
-  return { providerInstanceId, model, options: null, levelKey, rank: 0, status: "confirmed", source: "manual", inherited: false, ...overrides };
+function gridEntry(
+  providerInstanceId: string,
+  model: string,
+  levelKey: string,
+  overrides: Partial<ModelLevelGridEntry> = {},
+): ModelLevelGridEntry {
+  return {
+    providerInstanceId,
+    model,
+    options: null,
+    levelKey,
+    rank: 0,
+    status: "confirmed",
+    source: "manual",
+    inherited: false,
+    ...overrides,
+  };
 }
 
 function grid(overrides: Partial<ModelLevelGrid> = {}): ModelLevelGrid {
@@ -71,11 +86,18 @@ describe("model level draft (BIT-296)", () => {
     ]);
 
     draft = placeModel(draft, { providerInstanceId: "codex", model: "gpt-mini" }, { levelKey: "strong", index: 0 });
-    expect(draft.entries.find((entry) => entry.model === "gpt-mini")).toMatchObject({ levelKey: "strong", status: "confirmed" });
+    expect(draft.entries.find((entry) => entry.model === "gpt-mini")).toMatchObject({
+      levelKey: "strong",
+      status: "confirmed",
+    });
   });
 
   it("makes an edited cell the host's own so inherited and own ranks never mix", () => {
-    const draft = placeModel(draftFromGrid(grid()), { providerInstanceId: "claudeAgent", model: "claude-opus-fast" }, { levelKey: "strong", index: 0 });
+    const draft = placeModel(
+      draftFromGrid(grid()),
+      { providerInstanceId: "claudeAgent", model: "claude-opus-fast" },
+      { levelKey: "strong", index: 0 },
+    );
 
     expect(toSaveInput(draft, LEVEL_KEYS).entries).toEqual([
       { providerInstanceId: "codex", model: "gpt-mini", levelKey: "cheap", status: "suggested" },

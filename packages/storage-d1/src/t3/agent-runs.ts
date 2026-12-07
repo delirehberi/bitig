@@ -53,7 +53,10 @@ export interface UpdateAgentRunStateInput {
 /** The columns a launch writes. A relaunch overwrites all of them, so nothing of the old run is left. */
 function launchColumns(input: SaveAgentRunInput, hostId: string | undefined): Omit<AgentRunRecord, "taskId"> {
   return {
-    pauseRequested: false, controlRequestId: null, controlLockedUntil: 0, awaitingApproval: null,
+    pauseRequested: false,
+    controlRequestId: null,
+    controlLockedUntil: 0,
+    awaitingApproval: null,
     branch: null,
     headSha: null,
     diffStat: null,
@@ -99,20 +102,13 @@ export class AgentRunStore {
       const rows = await this.scope.db.select().from(agentRuns);
       return rows.map(toAgentRun);
     }
-    const rows = await this.scope.db
-      .select()
-      .from(agentRuns)
-      .where(inArray(agentRuns.taskId, this.scope.orgTaskIds()));
+    const rows = await this.scope.db.select().from(agentRuns).where(inArray(agentRuns.taskId, this.scope.orgTaskIds()));
     return rows.map(toAgentRun);
   }
 
   async getAgentRunByTaskId(taskId: string): Promise<AgentRun | undefined> {
     if (!(await this.scope.canAccessTask(taskId))) return undefined;
-    const rows = await this.scope.db
-      .select()
-      .from(agentRuns)
-      .where(eq(agentRuns.taskId, taskId))
-      .limit(1);
+    const rows = await this.scope.db.select().from(agentRuns).where(eq(agentRuns.taskId, taskId)).limit(1);
     const row = rows[0];
     return row ? toAgentRun(row) : undefined;
   }
@@ -122,10 +118,7 @@ export class AgentRunStore {
     const hostId = input.hostId ?? (await this.connections.getConnection())?.id;
     const columns = launchColumns(input, hostId);
     const record: AgentRunRecord = { taskId: input.taskId, ...columns };
-    await this.scope.db
-      .insert(agentRuns)
-      .values(record)
-      .onConflictDoUpdate({ target: agentRuns.taskId, set: columns });
+    await this.scope.db.insert(agentRuns).values(record).onConflictDoUpdate({ target: agentRuns.taskId, set: columns });
     return toAgentRun(record);
   }
 
@@ -148,10 +141,7 @@ export class AgentRunStore {
     return rows[0] ? toAgentRun(rows[0]) : undefined;
   }
 
-  async updateAgentRunState(
-    taskId: string,
-    patch: UpdateAgentRunStateInput,
-  ): Promise<AgentRun | undefined> {
+  async updateAgentRunState(taskId: string, patch: UpdateAgentRunStateInput): Promise<AgentRun | undefined> {
     const existing = await this.getAgentRunByTaskId(taskId);
     if (!existing) {
       return undefined;

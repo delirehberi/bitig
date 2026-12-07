@@ -5,13 +5,7 @@ import {
   listWorkQueues,
   planWorkQueuePrompt,
 } from "../../work-queue/service";
-import {
-  personQueueContext,
-  requireOrganisation,
-  requireRole,
-  type McpRequest,
-  type ToolHooks,
-} from "./context";
+import { personQueueContext, requireOrganisation, requireRole, type McpRequest, type ToolHooks } from "./context";
 
 /** `queue_tasks` result reason when no listed task can be queued (#BIT-204). */
 const NOTHING_TO_QUEUE_REASON = "nothing_to_queue";

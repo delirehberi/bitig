@@ -48,7 +48,13 @@ describe("run timeline sources (BIT-285)", () => {
     await call("set_plan_step", { task: taskId, index: 1, status: "doing" });
     await call("update_task", { id: taskId, title: "Renamed" });
     await call("add_comment", { taskId, body: "narration" });
-    await call("update_task", { id: taskId, checklist: [{ text: "First", done: true }, { text: "Second", done: false }] });
+    await call("update_task", {
+      id: taskId,
+      checklist: [
+        { text: "First", done: true },
+        { text: "Second", done: false },
+      ],
+    });
     const saved = await call("save_checkpoint", {
       taskId,
       stepIndex: 0,

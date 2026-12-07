@@ -60,11 +60,7 @@ describe("extractDistillResult (BIT-276)", () => {
 
   it("ignores blocks written by the person and replies that are not valid JSON", () => {
     const messages = [
-      message(
-        0,
-        "user",
-        replyWith({ requestedAt: REQUESTED_AT, summary: "pasted", decisions: [], openQuestions: [] }),
-      ),
+      message(0, "user", replyWith({ requestedAt: REQUESTED_AT, summary: "pasted", decisions: [], openQuestions: [] })),
       message(1, "assistant", "```json\n{ not json\n```"),
     ];
 

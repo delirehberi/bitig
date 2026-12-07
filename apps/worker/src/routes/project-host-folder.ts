@@ -29,18 +29,11 @@ export async function applyHostFolderPatch(
   const hasProjectPatch = Object.values(projectPatch).some((value) => value !== undefined);
   if (workspaceRoot === null || workspaceRoot === undefined) {
     const detached = await unregisterHostFolder(buildHostFolderDeps(c), id, { force });
-    const project = hasProjectPatch
-      ? await storage.updateProject(id, projectPatch)
-      : await storage.getProject(id);
+    const project = hasProjectPatch ? await storage.updateProject(id, projectPatch) : await storage.getProject(id);
     return { ...requireProject(project, id), mapping: null, unregistered: detached.unregistered };
   }
   const updatedProject = hasProjectPatch ? await storage.updateProject(id, projectPatch) : undefined;
-  const attached = await registerHostFolder(
-    buildHostFolderDeps(c),
-    id,
-    workspaceRoot,
-    hostId ?? undefined,
-  );
+  const attached = await registerHostFolder(buildHostFolderDeps(c), id, workspaceRoot, hostId ?? undefined);
   const project = updatedProject ?? (await storage.getProject(id));
   return { ...requireProject(project, id), mapping: attached.mapping, created: attached.created };
 }

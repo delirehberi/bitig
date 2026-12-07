@@ -63,10 +63,7 @@ export async function createEntry(
     );
   }
   await assertTaskInProject(ctx.db, input.taskId, formRow.projectId, signal);
-  const entry = buildFeedbackEntry(
-    { ...input, orgId: targetOrgId, projectId: formRow.projectId },
-    ctx.deps,
-  );
+  const entry = buildFeedbackEntry({ ...input, orgId: targetOrgId, projectId: formRow.projectId }, ctx.deps);
   await ctx.db.insert(feedbackEntries).values(feedbackEntryToRecord(entry));
   throwIfAborted(signal);
   return cloneFeedbackEntry(entry);
@@ -84,10 +81,7 @@ export async function purgeExpiredEntries(
   throwIfAborted(options?.signal);
   const nowMs = resolveNowMs(ctx.deps, options?.now);
   const cutoffMs = nowMs - (options?.retentionMs ?? FEEDBACK_PURGE_RETENTION_MS);
-  const conditions = [
-    inArray(feedbackEntries.outcome, ["rejected", "spam"]),
-    lt(feedbackEntries.createdAt, cutoffMs),
-  ];
+  const conditions = [inArray(feedbackEntries.outcome, ["rejected", "spam"]), lt(feedbackEntries.createdAt, cutoffMs)];
   if (options?.allOrganisations === false) {
     conditions.push(eq(feedbackEntries.orgId, ctx.orgId));
   }

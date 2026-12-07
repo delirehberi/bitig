@@ -56,11 +56,7 @@ function toGroup(milestones: readonly RunMilestone[], first: RunMilestone, run: 
   };
 }
 
-export function groupRunMilestones(
-  milestones: readonly RunMilestone[],
-  run: AgentRun | null,
-  now: Date,
-): RunGroup[] {
+export function groupRunMilestones(milestones: readonly RunMilestone[], run: AgentRun | null, now: Date): RunGroup[] {
   const byRun = new Map<string, [RunMilestone, ...RunMilestone[]]>();
   for (const milestone of milestones) {
     const existing = byRun.get(milestone.runId);

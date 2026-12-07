@@ -23,7 +23,10 @@ describe("loadModelLevelGrid", () => {
   });
 
   it("still shows saved mappings when the host's catalog cannot be loaded", async () => {
-    const { deps } = fakeGridDeps({ rows: [entry(CODEX, "gpt-5-codex", "standard")], catalog: new Error("host offline") });
+    const { deps } = fakeGridDeps({
+      rows: [entry(CODEX, "gpt-5-codex", "standard")],
+      catalog: new Error("host offline"),
+    });
 
     const grid = await loadModelLevelGrid(deps, HOST_ID);
 
@@ -53,14 +56,20 @@ describe("topConfirmedModels", () => {
       [CLAUDE, CODEX],
     );
 
-    expect(top.get("strong")).toEqual({ providerInstanceId: CODEX, model: "gpt-5-codex-pro", options: [{ id: "reasoningEffort", value: "high" }] });
+    expect(top.get("strong")).toEqual({
+      providerInstanceId: CODEX,
+      model: "gpt-5-codex-pro",
+      options: [{ id: "reasoningEffort", value: "high" }],
+    });
     expect(top.has("cheap")).toBe(false);
   });
 });
 
 describe("saveModelLevelGrid", () => {
   it("ranks models by their position in each level and keeps a confirmed suggestion's source", async () => {
-    const fake = fakeGridDeps({ rows: [entry(CODEX, "gpt-5-codex", "standard", { status: "suggested", source: "rule" })] });
+    const fake = fakeGridDeps({
+      rows: [entry(CODEX, "gpt-5-codex", "standard", { status: "suggested", source: "rule" })],
+    });
 
     await saveModelLevelGrid(fake.deps, {
       hostId: HOST_ID,
@@ -107,7 +116,9 @@ describe("saveModelLevelGrid", () => {
         entries: [{ providerInstanceId: CLAUDE, model: "claude-opus-5-5", levelKey: "galaxy", status: "confirmed" }],
       }),
     ).rejects.toBeInstanceOf(ValidationError);
-    await expect(saveModelLevelGrid(fake.deps, { hostId: "other-host", entries: [] })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(saveModelLevelGrid(fake.deps, { hostId: "other-host", entries: [] })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
     expect(fake.rows()).toHaveLength(1);
   });
 });

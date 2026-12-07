@@ -21,14 +21,7 @@ import {
   type WorkQueueState,
 } from "@bitig/core";
 import * as schema from "./schema";
-import {
-  t3Connections,
-  tasks,
-  projects,
-  workQueueItems,
-  workQueues,
-  type WorkQueueItemRecord,
-} from "./schema";
+import { t3Connections, tasks, projects, workQueueItems, workQueues, type WorkQueueItemRecord } from "./schema";
 import { isoAt, toWorkQueue, toWorkQueueEntry } from "./work-queue-records";
 
 export interface CreateWorkQueueInput {
@@ -223,7 +216,11 @@ export class D1WorkQueueStore {
   }
 
   async transitionEntry(id: string, input: TransitionWorkQueueEntryInput): Promise<WorkQueueEntry> {
-    const waitingReason = parseOrThrow(WorkQueueEntrySchema.shape.waitingReason, input.waitingReason ?? null, "work queue entry waiting reason");
+    const waitingReason = parseOrThrow(
+      WorkQueueEntrySchema.shape.waitingReason,
+      input.waitingReason ?? null,
+      "work queue entry waiting reason",
+    );
     const current = await this.getEntryRecord(id);
     if (!current) throw new NotFoundError("work_queue_entry", id);
     if (!canTransitionWorkQueueEntry(current.state, input.to)) {

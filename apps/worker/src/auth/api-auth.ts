@@ -38,11 +38,7 @@ async function enterWorkspace(c: Context<AppEnv>, next: Next, workspace: Workspa
 }
 
 /** A token is bound to one organisation; naming another one answers 404. */
-async function enterTokenWorkspace(
-  c: Context<AppEnv>,
-  next: Next,
-  { user, token }: { user: User; token: TokenScope },
-) {
+async function enterTokenWorkspace(c: Context<AppEnv>, next: Next, { user, token }: { user: User; token: TokenScope }) {
   const requested = requestedOrganisation(c);
   if (requested) {
     const org = await new D1OrganisationStore(c.env.DB).getById(token.orgId);
@@ -50,8 +46,7 @@ async function enterTokenWorkspace(
       return c.json({ error: "not_found" }, HTTP_NOT_FOUND);
     }
   }
-  const strictHumanAttribution =
-    !c.get("customStorageFactory") && token.tokenId !== TEST_BOOTSTRAP_TOKEN_ID;
+  const strictHumanAttribution = !c.get("customStorageFactory") && token.tokenId !== TEST_BOOTSTRAP_TOKEN_ID;
   return enterWorkspace(c, next, { user, orgId: token.orgId, role: token.role, strictHumanAttribution });
 }
 
@@ -79,8 +74,7 @@ async function enterRequestedWorkspace(
 /** Without a named organisation: the default one if the user belongs to it, else their first. */
 async function enterPreferredWorkspace(c: Context<AppEnv>, next: Next, user: User) {
   const memberships = await new D1OrganisationStore(c.env.DB).listForUser(user.id);
-  const preferred =
-    memberships.find((m) => m.organisation.id === DEFAULT_ORGANISATION_ID) ?? memberships[0];
+  const preferred = memberships.find((m) => m.organisation.id === DEFAULT_ORGANISATION_ID) ?? memberships[0];
   if (preferred) {
     return enterWorkspace(c, next, {
       user,

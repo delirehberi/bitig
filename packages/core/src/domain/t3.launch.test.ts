@@ -120,7 +120,7 @@ describe("buildT3LaunchPrompt", () => {
       ],
     });
     expect(built.prompt).toContain("## Attachments");
-    expect(built.prompt).toContain('### `plan.md` (`text/markdown`, 31 bytes, id: `att-plan-1`)');
+    expect(built.prompt).toContain("### `plan.md` (`text/markdown`, 31 bytes, id: `att-plan-1`)");
     expect(built.prompt).toContain("```markdown\n# Plan\nShip task attachments.\n```");
     expect(built.prompt).toContain(
       '- `wireframe.png` (id: `att-img-1`, image/png, 4096 bytes) — inspect with `get_attachment({ id: "att-img-1" })`',
@@ -225,7 +225,9 @@ describe("buildT3LaunchPrompt", () => {
     expect(built.prompt).toContain("## Latest Checkpoint (from prior session)");
     expect(built.prompt).toContain("- **Step:** 3 (IN_PROGRESS)");
     expect(built.prompt).toContain("- **Summary:** Implemented OAuth client and encrypted storage.");
-    expect(built.prompt).toContain("- **Modified Artifacts:** apps/worker/src/t3/client.ts, packages/storage-d1/src/t3-store.ts");
+    expect(built.prompt).toContain(
+      "- **Modified Artifacts:** apps/worker/src/t3/client.ts, packages/storage-d1/src/t3-store.ts",
+    );
     expect(built.prompt).toContain("- **Decisions Made:** Used PKCE S256; AES-256-GCM encryption");
     expect(built.prompt).toContain("- **Next Step Instructions:** Add Worker route tests for token refresh.");
     expect(built.prompt).toContain(

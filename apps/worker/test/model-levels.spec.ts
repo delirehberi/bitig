@@ -1,11 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  DEFAULT_ORGANISATION_ID,
-  defaultIdGenerator,
-  type ModelLevelGrid,
-  type OrganisationRole,
-} from "@bitig/core";
+import { DEFAULT_ORGANISATION_ID, defaultIdGenerator, type ModelLevelGrid, type OrganisationRole } from "@bitig/core";
 import { D1AccessTokenStore, D1OrganisationStore, D1UserStore, T3D1Store } from "@bitig/storage-d1";
 import { sha256Hex } from "../src/auth-crypto";
 import { createApp } from "../src/index";
@@ -18,7 +13,11 @@ const GRID_PATH = `/api/orgs/${DEFAULT_ORGANISATION_ID}/model-levels`;
 const app = createApp();
 
 function request(path: string, init: { method?: string; auth?: string; body?: unknown } = {}): Promise<Response> {
-  const headers = new Headers({ Authorization: init.auth ?? TEST_AUTH_HEADER, Origin: BASE_URL, "X-Bitig-Request": "true" });
+  const headers = new Headers({
+    Authorization: init.auth ?? TEST_AUTH_HEADER,
+    Origin: BASE_URL,
+    "X-Bitig-Request": "true",
+  });
   if (init.body !== undefined) headers.set("Content-Type", "application/json");
   return Promise.resolve(
     app.fetch(
@@ -65,7 +64,9 @@ describe("model level grid routes (BIT-296)", () => {
       const auth = await memberToken(role);
       expect((await request(GRID_PATH, { auth })).status).toBe(403);
       expect((await request(GRID_PATH, { method: "PUT", auth, body: { hostId: null, entries: [] } })).status).toBe(403);
-      expect((await request(`${GRID_PATH}/suggest`, { method: "POST", auth, body: { hostId: null } })).status).toBe(403);
+      expect((await request(`${GRID_PATH}/suggest`, { method: "POST", auth, body: { hostId: null } })).status).toBe(
+        403,
+      );
     }
   });
 
@@ -76,7 +77,13 @@ describe("model level grid routes (BIT-296)", () => {
         hostId: null,
         entries: [
           { providerInstanceId: "claudeAgent", model: "claude-haiku", levelKey: "cheap", status: "suggested" },
-          { providerInstanceId: "claudeAgent", model: "claude-opus", levelKey: "strong", status: "confirmed", options: [{ id: "effort", value: "high" }] },
+          {
+            providerInstanceId: "claudeAgent",
+            model: "claude-opus",
+            levelKey: "strong",
+            status: "confirmed",
+            options: [{ id: "effort", value: "high" }],
+          },
           { providerInstanceId: "claudeAgent", model: "claude-opus-old", levelKey: "strong", status: "confirmed" },
         ],
       },
@@ -91,14 +98,21 @@ describe("model level grid routes (BIT-296)", () => {
     ]);
     expect(grid.catalogError).toBeDefined();
     const bindings = await new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID).listRunLevelModels();
-    expect(bindings.map((binding) => [binding.levelKey, binding.hostId, binding.selection.model])).toEqual([["strong", null, "claude-opus"]]);
+    expect(bindings.map((binding) => [binding.levelKey, binding.hostId, binding.selection.model])).toEqual([
+      ["strong", null, "claude-opus"],
+    ]);
   });
 
   it("refuses an unknown level, a model mapped twice and an unknown host", async () => {
     const entry = { providerInstanceId: "claudeAgent", model: "claude-opus", levelKey: "strong", status: "confirmed" };
 
-    expect((await request(GRID_PATH, { method: "PUT", body: { hostId: null, entries: [{ ...entry, levelKey: "galaxy" }] } })).status).toBe(400);
-    expect((await request(GRID_PATH, { method: "PUT", body: { hostId: null, entries: [entry, entry] } })).status).toBe(400);
+    expect(
+      (await request(GRID_PATH, { method: "PUT", body: { hostId: null, entries: [{ ...entry, levelKey: "galaxy" }] } }))
+        .status,
+    ).toBe(400);
+    expect((await request(GRID_PATH, { method: "PUT", body: { hostId: null, entries: [entry, entry] } })).status).toBe(
+      400,
+    );
     expect((await request(`${GRID_PATH}?hostId=missing-host`)).status).toBe(404);
   });
 });

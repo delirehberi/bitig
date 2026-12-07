@@ -177,13 +177,10 @@ describe("REST API: Feedback form management (BIT-176)", () => {
     const approvedTask = await approveRes.json<Task>();
     expect(approvedTask.pendingApproval).toBeUndefined();
 
-    const afterApproveFeedbackRes = await req(
-      `/api/tasks/${submitted.taskId}/feedback`,
-      {
-        cookie: viewer.cookie,
-        org: org.slug,
-      },
-    );
+    const afterApproveFeedbackRes = await req(`/api/tasks/${submitted.taskId}/feedback`, {
+      cookie: viewer.cookie,
+      org: org.slug,
+    });
     expect(afterApproveFeedbackRes.status).toBe(200);
     const approvedEntry = await afterApproveFeedbackRes.json<TaskFeedbackEntryResponse>();
     expect(approvedEntry.outcome).toBe("approved");

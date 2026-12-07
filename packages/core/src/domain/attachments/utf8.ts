@@ -1,5 +1,3 @@
-
-
 /** Pure ES2023 UTF-8 encoder (keeps `@bitig/core` independent of DOM/Node globals). */
 export function encodeUtf8(text: string): Uint8Array {
   const bytes: number[] = [];
@@ -19,12 +17,7 @@ export function encodeUtf8(text: string): Uint8Array {
     } else if (code <= 0xffff) {
       bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
     } else {
-      bytes.push(
-        0xf0 | (code >> 18),
-        0x80 | ((code >> 12) & 0x3f),
-        0x80 | ((code >> 6) & 0x3f),
-        0x80 | (code & 0x3f),
-      );
+      bytes.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 0x3f), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
     }
   }
   return new Uint8Array(bytes);

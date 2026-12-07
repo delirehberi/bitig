@@ -46,11 +46,7 @@ interface TaskListProps {
 
 const SORT_ICON_SIZE = 12;
 
-function compareOptionalStrings(
-  a: string | undefined,
-  b: string | undefined,
-  direction: SortDirection,
-): number {
+function compareOptionalStrings(a: string | undefined, b: string | undefined, direction: SortDirection): number {
   if (a === b) return 0;
   if (a === undefined) return 1;
   if (b === undefined) return -1;
@@ -58,11 +54,7 @@ function compareOptionalStrings(
   return direction === "asc" ? cmp : -cmp;
 }
 
-function compareOptionalNumbers(
-  a: number | undefined,
-  b: number | undefined,
-  direction: SortDirection,
-): number {
+function compareOptionalNumbers(a: number | undefined, b: number | undefined, direction: SortDirection): number {
   if (a === b) return 0;
   if (a === undefined) return 1;
   if (b === undefined) return -1;
@@ -74,12 +66,7 @@ function priorityIndex(task: Task): number | undefined {
   return task.priority !== undefined ? TASK_PRIORITIES.indexOf(task.priority) : undefined;
 }
 
-function compareByColumn(
-  a: Task,
-  b: Task,
-  sort: SortState,
-  projectsById: ReadonlyMap<string, Project>,
-): number {
+function compareByColumn(a: Task, b: Task, sort: SortState, projectsById: ReadonlyMap<string, Project>): number {
   const { column, direction } = sort;
   const mult = direction === "asc" ? 1 : -1;
   if (column === "title") {
@@ -124,8 +111,7 @@ function SortHeaderCell({
   readonly onSort: (column: SortColumn) => void;
 }) {
   const activeDirection = sort?.column === column ? sort.direction : null;
-  const ariaSort =
-    activeDirection === "asc" ? "ascending" : activeDirection === "desc" ? "descending" : "none";
+  const ariaSort = activeDirection === "asc" ? "ascending" : activeDirection === "desc" ? "descending" : "none";
 
   return (
     <th scope="col" aria-sort={ariaSort} className="py-3 px-3">
@@ -220,7 +206,13 @@ export function TaskList(props: TaskListProps) {
   return (
     <div className="overflow-x-auto rounded-lg border border-rule bg-paper shadow-xs">
       <table className="w-full text-left text-xs">
-        <TaskListHead sort={sort} showProject={showProject} onSort={(column) => { setSort((prev) => nextSortState(prev, column)); }} />
+        <TaskListHead
+          sort={sort}
+          showProject={showProject}
+          onSort={(column) => {
+            setSort((prev) => nextSortState(prev, column));
+          }}
+        />
         <tbody className="divide-y divide-rule font-body">
           {sortedTasks.map((task) => (
             <TaskListRow

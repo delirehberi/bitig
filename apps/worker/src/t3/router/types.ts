@@ -69,10 +69,7 @@ export type RunProfileSuggestionOutcome =
  * Another decider (e.g. an ACP decision model reached through T3) can replace the HTTP router later.
  */
 export interface RunProfileRouter {
-  suggest(
-    task: RunProfileRouterTaskInput,
-    context: RunProfileRouterContext,
-  ): Promise<RunProfileSuggestionOutcome>;
+  suggest(task: RunProfileRouterTaskInput, context: RunProfileRouterContext): Promise<RunProfileSuggestionOutcome>;
   /** Suggests a run level for catalog models no family rule knows (BIT-296). */
   suggestModelLevels?(
     models: readonly ModelLevelRouterModel[],

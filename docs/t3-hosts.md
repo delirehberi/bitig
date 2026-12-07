@@ -22,6 +22,7 @@ The operator prepares the host before the owner connects it:
    - `~/www` on user-owned hosts (`kind: "user"`)
 
    The UI suggests `<projects root>/<project name>`, and the owner may customise `projectsRoot` per host or enter any absolute or `~/` path.
+
 3. **Worktrees are configured** under `<projects root>/.worktree`. This is set in T3 on the host, not in Bitig.
 4. **Repositories are already cloned.** Bitig registers existing folders only; cloning through Bitig is planned in #BIT-150. Until then, the host owner clones each repository into its folder on the host.
 5. **The connection may change projects.** T3 rejects `t3_project_create` and `t3_project_delete` with `capability_denied` unless the caller has full access. When connecting, Bitig requests every scope the host advertises in `scopes_supported`. It reads the protected-resource metadata first, then the authorization server's, and requests `mcp:tools` only if neither lists any. Grant full access on T3's consent screen. A connection made before this change only has `mcp:tools`. If registering fails with "Reconnect the T3 host with full access", disconnect and connect again in Settings.
@@ -31,8 +32,8 @@ The operator prepares the host before the owner connects it:
 
 There are two places to register a folder. Both are shown only to the organisation owner, and only while a host is connected.
 
-- **New Project dialog:** the optional *Folder on T3 host* field. The project is created first, then the folder is registered. If registering fails, the project is kept and a notice explains why; retry from the project's T3 panel.
-- **Project details → T3 panel:** *Folder on T3 host* → **Register**. For a project that is already linked, use **Unregister folder**.
+- **New Project dialog:** the optional _Folder on T3 host_ field. The project is created first, then the folder is registered. If registering fails, the project is kept and a notice explains why; retry from the project's T3 panel.
+- **Project details → T3 panel:** _Folder on T3 host_ → **Register**. For a project that is already linked, use **Unregister folder**.
 
 What happens when you register:
 
@@ -51,54 +52,54 @@ Paths are compared exactly as written. Bitig can't know the host user's home dir
 - the project still has active T3 sessions (stop them first), or
 - another Bitig project links the same T3 project on the same host (unlink that project in Settings instead).
 
-T3 also refuses to delete a project that still has threads, unless *Also remove it if it still has T3 threads* is ticked.
+T3 also refuses to delete a project that still has threads, unless _Also remove it if it still has T3 threads_ is ticked.
 
 ## API
 
 ### Host and mapping management (writes require organisation `owner`; `editor` and `viewer` get `403`)
 
-| Route | Body / query | Result |
-| --- | --- | --- |
-| `GET /api/t3/hosts` | — | `{ hosts: T3HostConnectionStatus[] }` |
-| `GET /api/t3/hosts/:hostId` | — | `T3HostConnectionStatus` |
-| `PATCH /api/t3/hosts/:hostId` | `{ label?, kind?, projectsRoot? }` | `T3HostConnectionStatus` |
-| `DELETE /api/t3/hosts/:hostId` | — | `204`, or `409 { error: "host_busy" }` if the host has active/offline sessions |
-| `GET /api/t3/connection` | `?hostId=<id>`, `?projectId=<id>`, or `?taskId=<id>` | `T3ConnectionStatus` for the resolved host |
-| `DELETE /api/t3/connection` | `?hostId=<id>` (required when multiple hosts exist) | `204`, or `409 { error: "host_busy" }` if the host has active/offline sessions |
-| `POST /api/t3/oauth/start` | `{ mcpUrl, hostId?, label?, kind?, projectsRoot? }` | `{ authorizationUrl, state }` |
-| `GET /api/t3/projects` | `?hostId=<id>` (required when multiple hosts exist) | `{ projects: T3RemoteProject[] }` |
-| `GET /api/t3/capabilities` | `?hostId=<id>`, `?projectId=<id>`, or `?taskId=<id>` | `{ capabilities: T3ModelCapability[] }` |
-| `PUT /api/t3/mappings/:projectId` | `{ hostId?, t3ProjectId, t3ProjectTitle }` | `T3ProjectMapping` (`409 project_busy` when reattaching with active/offline sessions) |
-| `DELETE /api/t3/mappings/:projectId` | — | `204` (`409 project_busy` when active/offline sessions exist) |
-| `GET /api/t3/projects/:projectId/threads/:threadId/messages` | `?hostId=<id>&after=<pos>` | `ProjectT3ThreadMessagesResponse` (`400` if `threadId` exists on multiple hosts and `hostId` is omitted) |
-| `POST /api/t3/projects/:projectId/threads/:threadId/messages` | `?hostId=<id>`, `{ body, modelSelection? }` | `201 ProjectT3Thread` |
-| `POST /api/t3/projects/:projectId/threads/:threadId/settle` | `?hostId=<id>` | `204` |
+| Route                                                         | Body / query                                         | Result                                                                                                   |
+| ------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `GET /api/t3/hosts`                                           | —                                                    | `{ hosts: T3HostConnectionStatus[] }`                                                                    |
+| `GET /api/t3/hosts/:hostId`                                   | —                                                    | `T3HostConnectionStatus`                                                                                 |
+| `PATCH /api/t3/hosts/:hostId`                                 | `{ label?, kind?, projectsRoot? }`                   | `T3HostConnectionStatus`                                                                                 |
+| `DELETE /api/t3/hosts/:hostId`                                | —                                                    | `204`, or `409 { error: "host_busy" }` if the host has active/offline sessions                           |
+| `GET /api/t3/connection`                                      | `?hostId=<id>`, `?projectId=<id>`, or `?taskId=<id>` | `T3ConnectionStatus` for the resolved host                                                               |
+| `DELETE /api/t3/connection`                                   | `?hostId=<id>` (required when multiple hosts exist)  | `204`, or `409 { error: "host_busy" }` if the host has active/offline sessions                           |
+| `POST /api/t3/oauth/start`                                    | `{ mcpUrl, hostId?, label?, kind?, projectsRoot? }`  | `{ authorizationUrl, state }`                                                                            |
+| `GET /api/t3/projects`                                        | `?hostId=<id>` (required when multiple hosts exist)  | `{ projects: T3RemoteProject[] }`                                                                        |
+| `GET /api/t3/capabilities`                                    | `?hostId=<id>`, `?projectId=<id>`, or `?taskId=<id>` | `{ capabilities: T3ModelCapability[] }`                                                                  |
+| `PUT /api/t3/mappings/:projectId`                             | `{ hostId?, t3ProjectId, t3ProjectTitle }`           | `T3ProjectMapping` (`409 project_busy` when reattaching with active/offline sessions)                    |
+| `DELETE /api/t3/mappings/:projectId`                          | —                                                    | `204` (`409 project_busy` when active/offline sessions exist)                                            |
+| `GET /api/t3/projects/:projectId/threads/:threadId/messages`  | `?hostId=<id>&after=<pos>`                           | `ProjectT3ThreadMessagesResponse` (`400` if `threadId` exists on multiple hosts and `hostId` is omitted) |
+| `POST /api/t3/projects/:projectId/threads/:threadId/messages` | `?hostId=<id>`, `{ body, modelSelection? }`          | `201 ProjectT3Thread`                                                                                    |
+| `POST /api/t3/projects/:projectId/threads/:threadId/settle`   | `?hostId=<id>`                                       | `204`                                                                                                    |
 
 ### Host folder registration and host-bound project lifecycle (owner-only; editors and viewers get `403`)
 
-| Route / MCP tool | Body / arguments | Result |
-| --- | --- | --- |
-| `POST /api/projects` | `{ name, key?, description?, kind?, resources?, workspaceRoot?, hostId? }` | `201 Project` (or `201 { ...project, mapping, created }` when `workspaceRoot` is given; rolls back project if registration fails) |
-| `PATCH /api/projects/:id` | `{ ..., workspaceRoot, hostId? }` to attach/reattach, or `{ ..., workspaceRoot: null, force? }` to detach | `200 { ...project, mapping, created }` or `200 { ...project, mapping: null, unregistered }` |
-| `DELETE /api/projects/:id` | — | `204` (`409 project_busy` when sessions run; deletes Bitig project and mapping without touching host files) |
-| `POST /api/t3/host-folders/check` | `{ "workspaceRoot": "~/www/app", "hostId"?: "..." }` | `{ hostId?, workspaceRoot, t3Project?, mappedProjectId? }` |
-| `PUT /api/t3/projects/:projectId/host-folder` | `{ "workspaceRoot": "/var/www/app", "hostId"?: "..." }` | `201 { mapping, created: true }`, or `200 { mapping, created: false }` when an existing registration was linked |
-| `DELETE /api/t3/projects/:projectId/host-folder` | `?force=true` (optional) | `{ unregistered: true }`, or `{ unregistered: false }` when the project had no link |
-| MCP `create_project` | `{ name, key?, description?, kind?, resources?, workspaceRoot?, hostId? }` | Project details + `.bitig` link content (+ `{ mapping, created }` when `workspaceRoot` is provided) |
-| MCP `update_project` | `{ id, ..., workspaceRoot?, hostId?, force? }` (`workspaceRoot: null` detaches) | Updated project (+ `{ mapping, created }` or `{ mapping: null, unregistered }` when host folder fields are provided) |
-| MCP `delete_project` | `{ id }` | `{ success: true, deletedProjectId }` (refused while sessions run; never touches host files) |
+| Route / MCP tool                                 | Body / arguments                                                                                          | Result                                                                                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/projects`                             | `{ name, key?, description?, kind?, resources?, workspaceRoot?, hostId? }`                                | `201 Project` (or `201 { ...project, mapping, created }` when `workspaceRoot` is given; rolls back project if registration fails) |
+| `PATCH /api/projects/:id`                        | `{ ..., workspaceRoot, hostId? }` to attach/reattach, or `{ ..., workspaceRoot: null, force? }` to detach | `200 { ...project, mapping, created }` or `200 { ...project, mapping: null, unregistered }`                                       |
+| `DELETE /api/projects/:id`                       | —                                                                                                         | `204` (`409 project_busy` when sessions run; deletes Bitig project and mapping without touching host files)                       |
+| `POST /api/t3/host-folders/check`                | `{ "workspaceRoot": "~/www/app", "hostId"?: "..." }`                                                      | `{ hostId?, workspaceRoot, t3Project?, mappedProjectId? }`                                                                        |
+| `PUT /api/t3/projects/:projectId/host-folder`    | `{ "workspaceRoot": "/var/www/app", "hostId"?: "..." }`                                                   | `201 { mapping, created: true }`, or `200 { mapping, created: false }` when an existing registration was linked                   |
+| `DELETE /api/t3/projects/:projectId/host-folder` | `?force=true` (optional)                                                                                  | `{ unregistered: true }`, or `{ unregistered: false }` when the project had no link                                               |
+| MCP `create_project`                             | `{ name, key?, description?, kind?, resources?, workspaceRoot?, hostId? }`                                | Project details + `.bitig` link content (+ `{ mapping, created }` when `workspaceRoot` is provided)                               |
+| MCP `update_project`                             | `{ id, ..., workspaceRoot?, hostId?, force? }` (`workspaceRoot: null` detaches)                           | Updated project (+ `{ mapping, created }` or `{ mapping: null, unregistered }` when host folder fields are provided)              |
+| MCP `delete_project`                             | `{ id }`                                                                                                  | `{ success: true, deletedProjectId }` (refused while sessions run; never touches host files)                                      |
 
 Errors use `{ error, message }`. The `message` says what to do next.
 
-| `error` | Status | Meaning |
-| --- | --- | --- |
-| `validation_error` | 400 | Invalid path, or no host connected / token expired |
-| `project_already_mapped` | 409 | The project already links another T3 project or host |
-| `folder_mapped_to_other_project` | 409 | The folder belongs to another Bitig project on that host |
-| `project_busy` | 409 | Active sessions block unregistering |
-| `host_busy` | 409 | Active sessions on the host block deleting the host |
-| `t3_project_shared` | 409 | Another Bitig project links the same T3 project on that host |
-| `t3_rejected` | 422 | T3 refused, e.g. the folder is missing |
-| `t3_access_denied` | 502 | The connection lacks full access |
-| `host_offline` | 503 | The host is unreachable |
-| `host_timeout` | 504 | The host did not answer within 20 s |
+| `error`                          | Status | Meaning                                                      |
+| -------------------------------- | ------ | ------------------------------------------------------------ |
+| `validation_error`               | 400    | Invalid path, or no host connected / token expired           |
+| `project_already_mapped`         | 409    | The project already links another T3 project or host         |
+| `folder_mapped_to_other_project` | 409    | The folder belongs to another Bitig project on that host     |
+| `project_busy`                   | 409    | Active sessions block unregistering                          |
+| `host_busy`                      | 409    | Active sessions on the host block deleting the host          |
+| `t3_project_shared`              | 409    | Another Bitig project links the same T3 project on that host |
+| `t3_rejected`                    | 422    | T3 refused, e.g. the folder is missing                       |
+| `t3_access_denied`               | 502    | The connection lacks full access                             |
+| `host_offline`                   | 503    | The host is unreachable                                      |
+| `host_timeout`                   | 504    | The host did not answer within 20 s                          |

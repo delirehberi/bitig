@@ -1,10 +1,5 @@
 import { normalizeEmail, type User } from "@bitig/core";
-import {
-  D1AuthCodeStore,
-  D1InvitationStore,
-  D1OrganisationStore,
-  D1UserStore,
-} from "@bitig/storage-d1";
+import { D1AuthCodeStore, D1InvitationStore, D1OrganisationStore, D1UserStore } from "@bitig/storage-d1";
 import type { Context } from "hono";
 import type { z } from "zod";
 import { sha256Hex } from "../../auth-crypto";

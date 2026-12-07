@@ -69,7 +69,5 @@ export async function launchTaskInT3(
   }
 
   const plan = planLaunch(target, options, { promptContext, selection, reservation });
-  return requireActiveConnection && mcpClient
-    ? launchNow(deps, mcpClient, plan)
-    : queueLaunch(deps, mcpClient, plan);
+  return requireActiveConnection && mcpClient ? launchNow(deps, mcpClient, plan) : queueLaunch(deps, mcpClient, plan);
 }

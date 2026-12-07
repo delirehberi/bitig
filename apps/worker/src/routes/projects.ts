@@ -10,12 +10,7 @@ import { T3D1Store } from "@bitig/storage-d1";
 import type { AppEnv } from "../index";
 import { createProjectFromHostFolder } from "../t3/host-folders";
 import { applyHostFolderPatch } from "./project-host-folder";
-import {
-  PutProjectRunSettingsBodySchema,
-  buildHostFolderDeps,
-  hostFolderErrorResponse,
-  requireOrgOwner,
-} from "./t3";
+import { PutProjectRunSettingsBodySchema, buildHostFolderDeps, hostFolderErrorResponse, requireOrgOwner } from "./t3";
 
 const HTTP_CREATED = 201;
 const HTTP_NO_CONTENT = 204;
@@ -159,9 +154,7 @@ export const projectsRouter = new Hono<AppEnv>()
             ? { defaultRunLevel: body.defaultLevel }
             : {}),
         ...(body.serialPaths !== undefined ? { serialPaths: body.serialPaths } : {}),
-        ...(body.maxParallelChildren !== undefined
-          ? { maxParallelChildren: body.maxParallelChildren }
-          : {}),
+        ...(body.maxParallelChildren !== undefined ? { maxParallelChildren: body.maxParallelChildren } : {}),
       });
       return c.json(settings);
     },
@@ -190,9 +183,7 @@ export const projectsRouter = new Hono<AppEnv>()
             ? { defaultRunLevel: body.defaultLevel }
             : {}),
         ...(body.serialPaths !== undefined ? { serialPaths: body.serialPaths } : {}),
-        ...(body.maxParallelChildren !== undefined
-          ? { maxParallelChildren: body.maxParallelChildren }
-          : {}),
+        ...(body.maxParallelChildren !== undefined ? { maxParallelChildren: body.maxParallelChildren } : {}),
       });
       return c.json(settings);
     },

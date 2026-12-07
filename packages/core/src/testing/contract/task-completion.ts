@@ -91,11 +91,7 @@ export function registerTaskCompletionContract(ctx: ContractContext): void {
         },
       ]);
 
-      const started = await ctx.storage.updateTask(
-        created.id,
-        { status: "in_progress" },
-        { actor: "antigravity" },
-      );
+      const started = await ctx.storage.updateTask(created.id, { status: "in_progress" }, { actor: "antigravity" });
       expect(started.createdBy).toBe("claude");
       expect(started.startedBy).toBe("antigravity");
       expect(started.updatedBy).toBe("antigravity");

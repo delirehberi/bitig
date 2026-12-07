@@ -2,20 +2,27 @@ import type { Project, Task } from "@bitig/core";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { DEFAULT_NOTIFICATION_PREFERENCES, saveNotificationPreferences } from "../services/notifications";
-import { FakeNotification, MemoryStorage, NOTIFY_PROJECT, notifyMilestone, notifyRun, notifyTask } from "../test/notification-fixtures";
+import {
+  FakeNotification,
+  MemoryStorage,
+  NOTIFY_PROJECT,
+  notifyMilestone,
+  notifyRun,
+  notifyTask,
+} from "../test/notification-fixtures";
 import { useNotificationDispatcher, useNotificationSettings } from "./useBrowserNotifications";
 import { dispatchRealtimeEvent } from "./useRealtime";
 
 const OPEN = notifyTask(1, { title: "Ship it" });
 
 function enable(triggers: Partial<typeof DEFAULT_NOTIFICATION_PREFERENCES.triggers> = {}) {
-  saveNotificationPreferences({ enabled: true, triggers: { ...DEFAULT_NOTIFICATION_PREFERENCES.triggers, ...triggers } });
+  saveNotificationPreferences({
+    enabled: true,
+    triggers: { ...DEFAULT_NOTIFICATION_PREFERENCES.triggers, ...triggers },
+  });
 }
 
-function renderDispatcher(
-  tasks: readonly Task[] = [OPEN],
-  projects: readonly Project[] = [NOTIFY_PROJECT],
-) {
+function renderDispatcher(tasks: readonly Task[] = [OPEN], projects: readonly Project[] = [NOTIFY_PROJECT]) {
   return renderHook(
     ({ p, t }) => {
       useNotificationDispatcher({ projects: p, tasks: t });
@@ -46,7 +53,10 @@ describe("useNotificationDispatcher", () => {
     emit({ ...OPEN, status: "done" });
     expect(FakeNotification.instances).toHaveLength(1);
     expect(FakeNotification.instances[0]?.title).toBe("ALP-1 · Ship it");
-    expect(FakeNotification.instances[0]?.options).toMatchObject({ body: "Task completed", tag: `bitig:task:${OPEN.id}:done` });
+    expect(FakeNotification.instances[0]?.options).toMatchObject({
+      body: "Task completed",
+      tag: `bitig:task:${OPEN.id}:done`,
+    });
     // The server echoing the same state does not notify twice.
     emit({ ...OPEN, status: "done" });
     expect(FakeNotification.instances).toHaveLength(1);
@@ -89,12 +99,16 @@ describe("useNotificationDispatcher", () => {
     emit({ ...OPEN, status: "done" });
     expect(FakeNotification.instances).toHaveLength(0);
 
-    act(() => { enable({ needsHuman: false }); });
+    act(() => {
+      enable({ needsHuman: false });
+    });
     emit({ ...OPEN, needsHuman: "Pick one" });
     expect(FakeNotification.instances).toHaveLength(0);
 
     FakeNotification.permission = "denied";
-    act(() => { window.dispatchEvent(new Event("focus")); });
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
     emit({ ...OPEN, pendingApproval: true });
     expect(FakeNotification.instances).toHaveLength(0);
   });
@@ -125,7 +139,11 @@ describe("useNotificationDispatcher", () => {
       // `silent` override suppresses even stuck/blocked/failed milestones.
       dispatchRealtimeEvent({
         type: "run_milestone.saved",
-        milestone: notifyMilestone(silentOverrideTask, { kind: "stuck", reason: "idle", summary: "Stalled", lines: [] }, 2),
+        milestone: notifyMilestone(
+          silentOverrideTask,
+          { kind: "stuck", reason: "idle", summary: "Stalled", lines: [] },
+          2,
+        ),
       });
       // `blocked_only` override suppresses step_done but alerts on question.
       dispatchRealtimeEvent({

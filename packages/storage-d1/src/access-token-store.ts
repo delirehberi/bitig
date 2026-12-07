@@ -9,14 +9,7 @@ import {
   type User,
 } from "@bitig/core";
 import * as schema from "./schema";
-import {
-  accessTokens,
-  memberships,
-  organisations,
-  users,
-  type AccessTokenRecord,
-  type UserRecord,
-} from "./schema";
+import { accessTokens, memberships, organisations, users, type AccessTokenRecord, type UserRecord } from "./schema";
 
 export interface AccessTokenInfo {
   id: string;
@@ -164,10 +157,7 @@ export class D1AccessTokenStore {
     if (!row) return null;
     if (row.user.status !== "active" || row.user.deletedAt !== null) return null;
 
-    await this.#db
-      .update(accessTokens)
-      .set({ lastUsedAt: nowMs })
-      .where(eq(accessTokens.id, row.token.id));
+    await this.#db.update(accessTokens).set({ lastUsedAt: nowMs }).where(eq(accessTokens.id, row.token.id));
 
     return {
       token: recordToAccessToken({ ...row.token, lastUsedAt: nowMs }),
@@ -226,9 +216,7 @@ export class D1AccessTokenStore {
     const updated = await this.#db
       .update(accessTokens)
       .set({ revokedAt: nowMs })
-      .where(
-        and(eq(accessTokens.userId, userId), eq(accessTokens.orgId, orgId), isNull(accessTokens.revokedAt)),
-      )
+      .where(and(eq(accessTokens.userId, userId), eq(accessTokens.orgId, orgId), isNull(accessTokens.revokedAt)))
       .returning({ id: accessTokens.id });
     return updated.length;
   }

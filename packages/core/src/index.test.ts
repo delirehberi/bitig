@@ -146,5 +146,3 @@ describe("extractTaskFromWebhookPayload", () => {
     expect(() => extractTaskFromWebhookPayload(webhook, null)).toThrow(ValidationError);
   });
 });
-
-

@@ -178,23 +178,14 @@ function StagedAttachmentsHeader({ countSuffix, busy, disabled, onSelectFiles }:
         <Paperclip size={ICON_SIZE} aria-hidden="true" />
         Attachments{countSuffix}
       </h3>
-      <AttachmentUploadControl
-        busy={busy}
-        disabled={disabled}
-        busyLabel={"Attaching…"}
-        onSelectFiles={onSelectFiles}
-      />
+      <AttachmentUploadControl busy={busy} disabled={disabled} busyLabel={"Attaching…"} onSelectFiles={onSelectFiles} />
     </div>
   );
 }
 
 export function StagedTaskAttachments({ items, onChange, disabled = false }: StagedTaskAttachmentsProps) {
   const [isDragging, setIsDragging] = useState(false);
-  const { isReading, actionError, setActionError, stageFiles } = useStagedAttachmentFiles(
-    items,
-    disabled,
-    onChange,
-  );
+  const { isReading, actionError, setActionError, stageFiles } = useStagedAttachmentFiles(items, disabled, onChange);
   const countSuffix = items.length > 0 ? ` (${String(items.length)})` : "";
   const dragClass = isDragging ? "border border-dashed border-accent bg-accent-soft/20 p-2" : "";
 

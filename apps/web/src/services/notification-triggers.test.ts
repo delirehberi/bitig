@@ -15,7 +15,13 @@ describe("NotificationTracker", () => {
     tracker.observeTasks([open]);
     const done = notifyTask(1, { status: "done" });
     expect(tracker.handleEvent({ type: "task.updated", task: done }, LABELS)).toEqual([
-      { tag: `bitig:task:${open.id}:done`, trigger: "taskCompleted", title: "ALP-1 · Task 1", body: "Task completed", taskRef: "ALP-1" },
+      {
+        tag: `bitig:task:${open.id}:done`,
+        trigger: "taskCompleted",
+        title: "ALP-1 · Task 1",
+        body: "Task completed",
+        taskRef: "ALP-1",
+      },
     ]);
     // An echo of the same change, or an unrelated edit to the done task, stays quiet.
     expect(tracker.handleEvent({ type: "task.updated", task: done }, LABELS)).toEqual([]);
@@ -40,11 +46,18 @@ describe("NotificationTracker", () => {
   it("announces needsHuman when set, not when reworded, and again after it clears", () => {
     const tracker = new NotificationTracker();
     tracker.observeTasks([notifyTask(1)]);
-    const [first] = tracker.handleEvent({ type: "task.updated", task: notifyTask(1, { needsHuman: "Postgres or SQLite?" }) }, LABELS);
+    const [first] = tracker.handleEvent(
+      { type: "task.updated", task: notifyTask(1, { needsHuman: "Postgres or SQLite?" }) },
+      LABELS,
+    );
     expect(first).toMatchObject({ trigger: "needsHuman", body: "Needs your input: Postgres or SQLite?" });
-    expect(tracker.handleEvent({ type: "task.updated", task: notifyTask(1, { needsHuman: "Postgres?" }) }, LABELS)).toEqual([]);
+    expect(
+      tracker.handleEvent({ type: "task.updated", task: notifyTask(1, { needsHuman: "Postgres?" }) }, LABELS),
+    ).toEqual([]);
     expect(tracker.handleEvent({ type: "task.updated", task: notifyTask(1) }, LABELS)).toEqual([]);
-    expect(tracker.handleEvent({ type: "task.updated", task: notifyTask(1, { needsHuman: "Again?" }) }, LABELS)).toHaveLength(1);
+    expect(
+      tracker.handleEvent({ type: "task.updated", task: notifyTask(1, { needsHuman: "Again?" }) }, LABELS),
+    ).toHaveLength(1);
   });
 
   it("announces a new feedback task with the feedback variant of the approval notification", () => {
@@ -67,7 +80,11 @@ describe("NotificationTracker", () => {
     const tracker = new NotificationTracker();
     const proposed = notifyTask(2, { status: "todo", pendingApproval: true });
     expect(tracker.handleEvent({ type: "task.created", task: proposed }, LABELS)).toEqual([
-      expect.objectContaining({ trigger: "awaitingApproval", taskRef: "ALP-2", body: "Task is awaiting your approval" }),
+      expect.objectContaining({
+        trigger: "awaitingApproval",
+        taskRef: "ALP-2",
+        body: "Task is awaiting your approval",
+      }),
     ]);
     expect(tracker.handleEvent({ type: "task.created", task: notifyTask(3, { status: "done" }) }, LABELS)).toEqual([]);
     // The done state was recorded, so a later update does not announce it either.
@@ -79,7 +96,9 @@ describe("NotificationTracker", () => {
     const done = notifyTask(1, { status: "done" });
     tracker.observeTasks([done]);
     expect(tracker.handleEvent({ type: "task.deleted", id: done.id }, LABELS)).toEqual([]);
-    expect(tracker.handleEvent({ type: "task.created", task: notifyTask(1, { needsHuman: "Hi" }) }, LABELS)).toHaveLength(1);
+    expect(
+      tracker.handleEvent({ type: "task.created", task: notifyTask(1, { needsHuman: "Hi" }) }, LABELS),
+    ).toHaveLength(1);
   });
 
   it("announces agent runs entering states that need a person", () => {
@@ -87,10 +106,18 @@ describe("NotificationTracker", () => {
     const task = notifyTask(1);
     tracker.observeRuns([notifyRun(task, "working")]);
     expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "queued") }, LABELS)).toEqual([]);
-    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "waiting_for_approval") }, LABELS)).toEqual([
-      expect.objectContaining({ trigger: "agentRun", title: "ALP-1 · Task 1", body: "Agent is waiting for your approval" }),
+    expect(
+      tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "waiting_for_approval") }, LABELS),
+    ).toEqual([
+      expect.objectContaining({
+        trigger: "agentRun",
+        title: "ALP-1 · Task 1",
+        body: "Agent is waiting for your approval",
+      }),
     ]);
-    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "waiting_for_approval") }, LABELS)).toEqual([]);
+    expect(
+      tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(task, "waiting_for_approval") }, LABELS),
+    ).toEqual([]);
     for (const [state, body] of [
       ["finished", "Agent run finished"],
       ["failed", "Agent run failed"],
@@ -172,12 +199,7 @@ describe("NotificationTracker", () => {
     ]);
 
     // Umbrella resuming from waiting_subagent -> working right afterward stays deduplicated
-    expect(
-      tracker.handleEvent(
-        { type: "agent_run.updated", run: notifyRun(umbrella, "working") },
-        LABELS,
-      ),
-    ).toEqual([]);
+    expect(tracker.handleEvent({ type: "agent_run.updated", run: notifyRun(umbrella, "working") }, LABELS)).toEqual([]);
 
     // Merge conflict setting needsHuman on the umbrella notifies via existing needsHuman trigger
     expect(

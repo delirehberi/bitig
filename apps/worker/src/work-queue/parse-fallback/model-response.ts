@@ -23,16 +23,15 @@ export const WorkQueueModelResponseSchema = z.object({
 export type WorkQueueModelResponse = z.output<typeof WorkQueueModelResponseSchema>;
 
 export type FallbackFailureReason =
-  | "timeout"
-  | "aborted"
-  | "network_error"
-  | "http_error"
-  | "invalid_json"
-  | "invalid_shape";
+  "timeout" | "aborted" | "network_error" | "http_error" | "invalid_json" | "invalid_shape";
 
 export type ModelCallOutcome =
   | { readonly ok: true; readonly response: WorkQueueModelResponse }
-  | { readonly ok: false; readonly reason: FallbackFailureReason | "invalid_endpoint" | "unsupported_api_style"; readonly status?: number };
+  | {
+      readonly ok: false;
+      readonly reason: FallbackFailureReason | "invalid_endpoint" | "unsupported_api_style";
+      readonly status?: number;
+    };
 
 /** Accepts the Workers AI wrapper and OpenAI chat-completions shapes, then validates the payload. */
 export function parseModelPayload(body: unknown): ModelCallOutcome {

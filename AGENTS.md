@@ -46,9 +46,11 @@ Dependency direction: `core` ← storage adapters / `api-client` / `mcp-tools` /
 - `apps/web` — React 19 + Vite + Tailwind 4 dashboard using Hallmark design tokens; URL routing via a small History API router in `src/routing/` (`/`, `/app`, `/projects`, `/tasks?project=`, `/queue`, `/conversations`, `/login`, `/register`, `/f/:slug`); uses `ApiStorage` (Cloudflare mode) or `InMemoryStorage`.
 
 ### Contract tests
+
 Every adapter must pass `runStorageContractSuite(name, factory)` from `@bitig/core/testing` (see `*.contract.test.ts` / `*.contract.spec.ts`). The factory receives a `TestRuntime` (deterministic clock + ID generator) that the adapter must use. Adapter-specific behavior goes in `*.extra.test.ts`. A change to `StorageProvider` semantics means updating the contract suite and all adapters (memory, markdown, d1, api-client).
 
 ## TypeScript conventions
+
 `tsconfig.base.json` enables `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, and `allowImportingTsExtensions`. Use `import type` for types (lint-enforced). Library packages export `src/*.ts` directly (no build step); only `apps/cli`, `packages/cli`, `apps/web`, and `apps/worker` produce bundles.
 
 ## Code size and structure

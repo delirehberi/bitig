@@ -12,13 +12,18 @@ export function useRunControl(taskId: string, run: AgentRun | undefined) {
   const [error, setError] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   const retry = useRef<{ key: string; input: RunControlInput } | null>(null);
-  useEffect(() => () => { controller.current?.abort(); }, [taskId, run?.id]);
+  useEffect(
+    () => () => {
+      controller.current?.abort();
+    },
+    [taskId, run?.id],
+  );
 
   async function control(action: ControlAction): Promise<void> {
     if (!run || controller.current) return;
     const key = JSON.stringify({ ...action, runId: run.id });
-    const input: RunControlInput = retry.current?.key === key ? retry.current.input
-      : { ...action, runId: run.id, requestId: crypto.randomUUID() };
+    const input: RunControlInput =
+      retry.current?.key === key ? retry.current.input : { ...action, runId: run.id, requestId: crypto.randomUUID() };
     retry.current = { key, input };
     const abort = new AbortController();
     controller.current = abort;

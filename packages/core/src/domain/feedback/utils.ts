@@ -4,11 +4,7 @@
  */
 
 /** Assigns `value` to `target[key]` only when it is not `undefined`. */
-export function setIfDefined<T extends object, K extends keyof T>(
-  target: T,
-  key: K,
-  value: T[K] | undefined,
-): void {
+export function setIfDefined<T extends object, K extends keyof T>(target: T, key: K, value: T[K] | undefined): void {
   if (value !== undefined) target[key] = value;
 }
 

@@ -114,7 +114,13 @@ function attachmentMethods(storage: StorageProvider, notify: Notify): Attachment
 
 type WebhookMethods = Pick<
   StorageProvider,
-  "getWebhooks" | "getWebhook" | "getWebhookByToken" | "createWebhook" | "updateWebhook" | "deleteWebhook" | "recordWebhookTrigger"
+  | "getWebhooks"
+  | "getWebhook"
+  | "getWebhookByToken"
+  | "createWebhook"
+  | "updateWebhook"
+  | "deleteWebhook"
+  | "recordWebhookTrigger"
 >;
 
 function webhookMethods(storage: StorageProvider, notify: Notify): WebhookMethods {
@@ -144,10 +150,7 @@ function webhookMethods(storage: StorageProvider, notify: Notify): WebhookMethod
   };
 }
 
-type TransferMethods = Pick<
-  StorageProvider,
-  "exportProject" | "importProject" | "exportAll" | "importBackup"
->;
+type TransferMethods = Pick<StorageProvider, "exportProject" | "importProject" | "exportAll" | "importBackup">;
 
 function transferMethods(storage: StorageProvider, notify: Notify): TransferMethods {
   return {

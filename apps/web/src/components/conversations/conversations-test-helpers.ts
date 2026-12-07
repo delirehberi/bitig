@@ -1,10 +1,5 @@
 import { createElement } from "react";
-import type {
-  Project,
-  ProjectT3Thread,
-  T3ConnectionStatus,
-  T3ModelCapability,
-} from "@bitig/core";
+import type { Project, ProjectT3Thread, T3ConnectionStatus, T3ModelCapability } from "@bitig/core";
 import { render, type RenderResult } from "@testing-library/react";
 import { vi } from "vitest";
 import type { ConversationsRoute } from "../../routing/router";

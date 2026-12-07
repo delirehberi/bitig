@@ -26,8 +26,10 @@ export class MemoryTaskContent extends MemoryWebhooks {
   getCheckpoints(taskId: string, opts?: OperationOptions): Promise<Checkpoint[]> {
     return run(opts?.signal, () => {
       const id = parseId(taskId, "getCheckpoints");
-      return [...this.checkpoints.values()].filter((checkpoint) => checkpoint.taskId === id)
-        .sort(compareCheckpoints).map((checkpoint) => CheckpointSchema.parse(checkpoint));
+      return [...this.checkpoints.values()]
+        .filter((checkpoint) => checkpoint.taskId === id)
+        .sort(compareCheckpoints)
+        .map((checkpoint) => CheckpointSchema.parse(checkpoint));
     });
   }
 

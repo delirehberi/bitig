@@ -38,9 +38,7 @@ export function buildProjectT3LaunchPrompt(input: {
       `Planning conversation for Bitig project ${formatProjectT3Label(input.project)}.`,
       PROJECT_PLANNING_INSTRUCTIONS,
       ...(input.conversationId ? [planningConversationLine(input.conversationId)] : []),
-      ...(sanitizedContext
-        ? ["", PROJECT_T3_CONTEXT_OPEN_TAG, sanitizedContext, PROJECT_T3_CONTEXT_CLOSE_TAG]
-        : []),
+      ...(sanitizedContext ? ["", PROJECT_T3_CONTEXT_OPEN_TAG, sanitizedContext, PROJECT_T3_CONTEXT_CLOSE_TAG] : []),
       "",
       input.prompt.trim(),
     ].join("\n");
@@ -84,8 +82,7 @@ const PROJECT_LAUNCH_PROMPT_HEADER_PATTERN =
 const PROJECT_PLANNING_LAUNCH_PROMPT_HEADER_PATTERN =
   /^Planning conversation for Bitig project [^\n]+\nAnswer as a planning partner: read the code and docs freely, never edit files or run destructive commands, and use Bitig MCP to read tasks \(`list_tasks`, `get_task`, `list_comments`\) and to draft tasks with `add_task` \(drafted tasks stay pending approval — do not start, complete, or delete tasks\)\.\n(?:This Bitig conversation id is [^\n]+\n)?\n/;
 
-const PROJECT_PLANNING_CONTEXT_BLOCK_PATTERN =
-  /^<bitig-project-context>\n([\s\S]*?)\n<\/bitig-project-context>\n\n/;
+const PROJECT_PLANNING_CONTEXT_BLOCK_PATTERN = /^<bitig-project-context>\n([\s\S]*?)\n<\/bitig-project-context>\n\n/;
 
 const PROJECT_MODEL_SWITCH_NOTICE_PATTERN =
   /^The thread switched to [^\n]+\. Continue from the conversation so far\.\n\n/;

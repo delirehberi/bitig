@@ -12,13 +12,7 @@ import { StorageError, throwIfAborted } from "@bitig/core";
 import { randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
-import {
-  MAX_READ_BYTES,
-  type DirEntry,
-  type DirEntryKind,
-  type FileSystemPort,
-  type FsOptions,
-} from "../fs/port";
+import { MAX_READ_BYTES, type DirEntry, type DirEntryKind, type FileSystemPort, type FsOptions } from "../fs/port";
 
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
@@ -220,4 +214,3 @@ export class NodeFileSystem implements FileSystemPort {
     }
   }
 }
-

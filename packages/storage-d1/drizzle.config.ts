@@ -5,4 +5,3 @@ export default defineConfig({
   out: "./migrations",
   dialect: "sqlite",
 });
-

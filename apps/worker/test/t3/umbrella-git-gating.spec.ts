@@ -49,7 +49,10 @@ describe("T3 Code integration: umbrella git gating of child launches", () => {
     });
     mcpApp.route("/mcp", mcpRouter);
 
-    async function callMcpTool(name: string, args: Record<string, unknown>): Promise<{ isError?: boolean; text: string }> {
+    async function callMcpTool(
+      name: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError?: boolean; text: string }> {
       const res = await mcpApp.request(
         `${BASE_URL}/mcp`,
         {
@@ -70,9 +73,7 @@ describe("T3 Code integration: umbrella git gating of child launches", () => {
       );
       expect(res.status).toBe(200);
       const raw = await res.text();
-      const dataLine = raw
-        .split("\n")
-        .find((line) => line.startsWith("data: "));
+      const dataLine = raw.split("\n").find((line) => line.startsWith("data: "));
       const payload = JSON.parse(dataLine ? dataLine.slice(6) : raw) as {
         result?: { isError?: boolean; content?: { text?: string }[] };
       };
@@ -284,8 +285,12 @@ describe("T3 Code integration: umbrella git gating of child launches", () => {
     const idxBit2 = resumeMessage.indexOf("### #BIT-2:");
     expect(idxBit3).toBeGreaterThan(-1);
     expect(idxBit2).toBeGreaterThan(idxBit3);
-    expect(resumeMessage).toContain("- Warning — left declared paths (declared touches: `packages/core/src/**`): `apps/worker/src/index.ts` — merge with care");
-    expect(resumeMessage).toContain('report_child_merge({ parentTaskId: "BIT-1", childTaskId: "<child-code>", mergedSha: "<sha>" })');
+    expect(resumeMessage).toContain(
+      "- Warning — left declared paths (declared touches: `packages/core/src/**`): `apps/worker/src/index.ts` — merge with care",
+    );
+    expect(resumeMessage).toContain(
+      'report_child_merge({ parentTaskId: "BIT-1", childTaskId: "<child-code>", mergedSha: "<sha>" })',
+    );
     expect(resumeMessage).toContain("removing that child's worktree and branch");
 
     // 8. Umbrella merges BIT-3 and BIT-2 in order and calls report_child_merge

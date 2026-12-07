@@ -69,9 +69,7 @@ describe("loadProjectPlanningContext (BIT-271)", () => {
     });
 
     const getTopEntries = vi.fn<ProjectKnowledgeProvider["getTopEntries"]>().mockResolvedValue({
-      entries: [
-        { title: "Architecture", content: "Threads are for thinking; tasks are for doing." },
-      ],
+      entries: [{ title: "Architecture", content: "Threads are for thinking; tasks are for doing." }],
       totalCount: 4,
     });
 

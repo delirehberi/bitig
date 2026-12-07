@@ -1,6 +1,10 @@
 import type { RunLevel } from "@bitig/core";
 import { describe, expect, it, vi } from "vitest";
-import { MODEL_LEVEL_ROUTER_MAX_MODELS, prepareModelLevelRequest, type ModelLevelRouterModel } from "./model-level-router";
+import {
+  MODEL_LEVEL_ROUTER_MAX_MODELS,
+  prepareModelLevelRequest,
+  type ModelLevelRouterModel,
+} from "./model-level-router";
 import { HttpRunProfileRouter } from "./router";
 
 const LEVELS: RunLevel[] = [
@@ -53,7 +57,9 @@ describe("prepareModelLevelRequest (chat styles)", () => {
 
     expect(outcome).toEqual({
       ok: true,
-      suggestions: [{ providerInstanceId: "antigravity", model: "gemini-4-hydrogen", levelKey: "cheap", confidence: 0.9 }],
+      suggestions: [
+        { providerInstanceId: "antigravity", model: "gemini-4-hydrogen", levelKey: "cheap", confidence: 0.9 },
+      ],
     });
   });
 
@@ -69,7 +75,12 @@ describe("prepareModelLevelRequest (chat styles)", () => {
       providerInstanceId: "codex",
       model: `model-${String(index)}`,
     }));
-    const prepared = prepareModelLevelRequest({ apiStyle: "openai", model: "gpt-router", models: many, levels: LEVELS });
+    const prepared = prepareModelLevelRequest({
+      apiStyle: "openai",
+      model: "gpt-router",
+      models: many,
+      levels: LEVELS,
+    });
     if (!prepared.ok) throw new Error("prepare failed");
     const user = (prepared.request.body as { messages: { content: string }[] }).messages[1]?.content ?? "{}";
 
@@ -108,12 +119,21 @@ describe("prepareModelLevelRequest (Clef)", () => {
 
     expect(outcome).toEqual({
       ok: true,
-      suggestions: [{ providerInstanceId: "antigravity", model: "gemini-4-hydrogen", levelKey: "standard", confidence: 0.8 }],
+      suggestions: [
+        { providerInstanceId: "antigravity", model: "gemini-4-hydrogen", levelKey: "standard", confidence: 0.8 },
+      ],
     });
   });
 
   it("refuses a router model that is not a Clef selector", () => {
-    expect(prepareModelLevelRequest({ apiStyle: "cloudflare-clef", model: "@cf/meta/llama", models: MODELS, levels: LEVELS })).toEqual({
+    expect(
+      prepareModelLevelRequest({
+        apiStyle: "cloudflare-clef",
+        model: "@cf/meta/llama",
+        models: MODELS,
+        levels: LEVELS,
+      }),
+    ).toEqual({
       ok: false,
       failure: { reason: "invalid_endpoint" },
     });
@@ -122,9 +142,14 @@ describe("prepareModelLevelRequest (Clef)", () => {
 
 describe("HttpRunProfileRouter.suggestModelLevels", () => {
   it("posts the request with the token and returns the parsed suggestions", async () => {
-    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
-      Response.json({ success: true, result: { response: JSON.stringify({ assignments: [{ ref: "m2", level: "strong", confidence: 0.7 }] }) } }),
-    );
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json({
+          success: true,
+          result: { response: JSON.stringify({ assignments: [{ ref: "m2", level: "strong", confidence: 0.7 }] }) },
+        }),
+      );
     const router = new HttpRunProfileRouter({ baseUrl: CF_BASE, model: "@cf/meta/llama", apiToken: TOKEN, fetchFn });
 
     const outcome = await router.suggestModelLevels(MODELS, { levels: LEVELS });
@@ -139,13 +164,22 @@ describe("HttpRunProfileRouter.suggestModelLevels", () => {
   it("redacts the token from an HTTP error and makes no request while disabled", async () => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response(`bad token ${TOKEN}`, { status: 401 }));
     const router = new HttpRunProfileRouter({ baseUrl: CF_BASE, model: "@cf/meta/llama", apiToken: TOKEN, fetchFn });
-    const disabled = new HttpRunProfileRouter({ baseUrl: CF_BASE, model: "@cf/meta/llama", apiToken: TOKEN, fetchFn, enabled: false });
+    const disabled = new HttpRunProfileRouter({
+      baseUrl: CF_BASE,
+      model: "@cf/meta/llama",
+      apiToken: TOKEN,
+      fetchFn,
+      enabled: false,
+    });
 
     const outcome = await router.suggestModelLevels(MODELS, { levels: LEVELS });
 
     expect(outcome.ok).toBe(false);
     expect(JSON.stringify(outcome)).not.toContain(TOKEN);
-    expect(await disabled.suggestModelLevels(MODELS, { levels: LEVELS })).toEqual({ ok: false, failure: { reason: "router_disabled" } });
+    expect(await disabled.suggestModelLevels(MODELS, { levels: LEVELS })).toEqual({
+      ok: false,
+      failure: { reason: "router_disabled" },
+    });
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 });

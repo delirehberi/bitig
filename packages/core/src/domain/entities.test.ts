@@ -100,28 +100,52 @@ describe("buildTask", () => {
     const runtime = createTestRuntime();
     const project = buildProject({ name: "p" }, runtime, []);
     const labels = ["a", "b"];
-    const task = buildTask({ input: { projectId: project.id, title: "t", dueDate: "2026-12-31", priority: "urgent", labels, order: 2 }, deps: runtime, number: 1 });
+    const task = buildTask({
+      input: { projectId: project.id, title: "t", dueDate: "2026-12-31", priority: "urgent", labels, order: 2 },
+      deps: runtime,
+      number: 1,
+    });
     expect(task).toMatchObject({ dueDate: "2026-12-31", priority: "urgent", labels, order: 2 });
     expect(task.labels).not.toBe(labels);
   });
 });
 
 describe("applyTaskPatch", () => {
-  it.each(["todo", "in_progress", "done", "archived"] as const)("returns %s to Backlog and clears work metadata", (status) => {
-    const { task, runtime } = setup();
-    const existing = applyTaskPatch({ task: task, patch: { status }, now: runtime.clock(), actor: "worker" });
-    const next = applyTaskPatch({ task: existing, patch: { pendingApproval: true, order: 3 }, now: runtime.clock(), actor: "reviewer" });
-    expect(next).toMatchObject({ id: task.id, status: "todo", pendingApproval: true, order: 3, updatedBy: "reviewer" });
-    expect(next).not.toHaveProperty("startedAt");
-    expect(next).not.toHaveProperty("completedAt");
-    expect(next).not.toHaveProperty("startedBy");
-    expect(next).not.toHaveProperty("completedBy");
-    expect(applyTaskPatch({ task: next, patch: { pendingApproval: null }, now: runtime.clock() })).not.toHaveProperty("pendingApproval");
-  });
+  it.each(["todo", "in_progress", "done", "archived"] as const)(
+    "returns %s to Backlog and clears work metadata",
+    (status) => {
+      const { task, runtime } = setup();
+      const existing = applyTaskPatch({ task: task, patch: { status }, now: runtime.clock(), actor: "worker" });
+      const next = applyTaskPatch({
+        task: existing,
+        patch: { pendingApproval: true, order: 3 },
+        now: runtime.clock(),
+        actor: "reviewer",
+      });
+      expect(next).toMatchObject({
+        id: task.id,
+        status: "todo",
+        pendingApproval: true,
+        order: 3,
+        updatedBy: "reviewer",
+      });
+      expect(next).not.toHaveProperty("startedAt");
+      expect(next).not.toHaveProperty("completedAt");
+      expect(next).not.toHaveProperty("startedBy");
+      expect(next).not.toHaveProperty("completedBy");
+      expect(applyTaskPatch({ task: next, patch: { pendingApproval: null }, now: runtime.clock() })).not.toHaveProperty(
+        "pendingApproval",
+      );
+    },
+  );
 
   it("sets, keeps and clears optional fields", () => {
     const { task, runtime } = setup();
-    const withFields = applyTaskPatch({ task: task, patch: { dueDate: "2026-12-31", priority: "low", labels: ["x"], order: 1 }, now: runtime.clock() });
+    const withFields = applyTaskPatch({
+      task: task,
+      patch: { dueDate: "2026-12-31", priority: "low", labels: ["x"], order: 1 },
+      now: runtime.clock(),
+    });
     const cleared = applyTaskPatch({ task: withFields, patch: { dueDate: null, order: null }, now: runtime.clock() });
     expect(cleared.priority).toBe("low");
     expect(cleared.labels).toEqual(["x"]);
@@ -131,7 +155,11 @@ describe("applyTaskPatch", () => {
 
   it("updates required fields and preserves id/createdAt", () => {
     const { task, runtime } = setup();
-    const next = applyTaskPatch({ task: task, patch: { title: "Renamed", status: "in_progress", isPublic: true, description: "d" }, now: runtime.clock() });
+    const next = applyTaskPatch({
+      task: task,
+      patch: { title: "Renamed", status: "in_progress", isPublic: true, description: "d" },
+      now: runtime.clock(),
+    });
     expect(next).toMatchObject({
       id: task.id,
       createdAt: task.createdAt,
@@ -167,7 +195,12 @@ describe("completeTaskEntity", () => {
 
   it("completes archived tasks", () => {
     const { task, runtime } = setup();
-    const archived = applyTaskPatch({ task: task, patch: { status: "archived" }, now: runtime.clock(), actor: "claude" });
+    const archived = applyTaskPatch({
+      task: task,
+      patch: { status: "archived" },
+      now: runtime.clock(),
+      actor: "claude",
+    });
     expect(archived.completedAt).toBe(archived.updatedAt);
     expect(archived.completedBy).toBe("claude");
     expect(completeTaskEntity({ task: archived, now: runtime.clock() }).status).toBe("done");
@@ -192,9 +225,7 @@ describe("compareTasks", () => {
     const unsetSameTimeLowerId = { ...base, id: "01940000-0000-7000-8000-000000000003" };
     const orderTwo = { ...base, order: 2 };
     const orderNegative = { ...base, order: -1 };
-    const sorted = [unsetLate, orderTwo, unsetSameTimeLowerId, unsetEarly, orderNegative].sort(
-      compareTasks,
-    );
+    const sorted = [unsetLate, orderTwo, unsetSameTimeLowerId, unsetEarly, orderNegative].sort(compareTasks);
     expect(sorted).toEqual([orderNegative, orderTwo, unsetEarly, unsetSameTimeLowerId, unsetLate]);
   });
 
@@ -213,7 +244,6 @@ describe("compareProjects", () => {
     expect(compareProjects(a, { ...a })).toBe(0);
   });
 });
-
 
 describe("sortProjectsByActivity", () => {
   const runtime = createTestRuntime();

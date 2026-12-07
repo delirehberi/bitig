@@ -33,10 +33,7 @@ function nonEmptyTrimmed(value: string | undefined): string | undefined {
  * Formats a provider instance + model into a concise display name for failover badges and history,
  * e.g. `"GPT Codex"`, `"Claude"`, `"Gemini"`, `"OpenAI"` (#BIT-301).
  */
-export function formatFailoverProviderName(
-  providerInstanceId?: string,
-  model?: string,
-): string {
+export function formatFailoverProviderName(providerInstanceId?: string, model?: string): string {
   const combined = `${providerInstanceId ?? ""} ${model ?? ""}`.toLowerCase();
   if (combined.includes("codex")) return "GPT Codex";
   const family = inferProviderFamily(providerInstanceId, model);
@@ -50,11 +47,7 @@ export function formatFailoverProviderName(
 }
 
 function sameLocalCalendarDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
 /**
@@ -74,9 +67,7 @@ export function formatLocalResetTime(iso: string, now: Date = new Date()): strin
   return `${day}, ${time}`;
 }
 
-function findLastFailoverDeparture(
-  history: readonly AgentRunProviderVisit[],
-): AgentRunProviderVisit | undefined {
+function findLastFailoverDeparture(history: readonly AgentRunProviderVisit[]): AgentRunProviderVisit | undefined {
   for (let index = history.length - 2; index >= 0; index -= 1) {
     const visit = history[index];
     if (visit?.leftReason !== undefined) return visit;
@@ -100,10 +91,7 @@ function continuedMessage(
   }
 }
 
-type FailoverRunInput = Pick<
-  AgentRun,
-  "state" | "providerInstanceId" | "model" | "resumeAt" | "providerHistory"
->;
+type FailoverRunInput = Pick<AgentRun, "state" | "providerInstanceId" | "model" | "resumeAt" | "providerHistory">;
 
 function describeLeasingFailover(last: AgentRunProviderVisit, resumeAt: string | undefined): RunFailoverSummary {
   const targetName = formatFailoverProviderName(last.providerInstanceId, last.model);
@@ -142,8 +130,7 @@ function describePausedLimit(
   resumeAt: string | undefined,
   now: Date,
 ): RunFailoverSummary {
-  const isErrorOnly =
-    last?.leftReason !== undefined && !history.some((visit) => visit.leftReason === "usage_limit");
+  const isErrorOnly = last?.leftReason !== undefined && !history.some((visit) => visit.leftReason === "usage_limit");
   const reasonPhrase = isErrorOnly ? "all providers unavailable" : "all providers at limit";
   const resumeTime = resumeAt ? formatLocalResetTime(resumeAt, now) : undefined;
   const label = resumeTime ? `Paused until ${resumeTime}, ${reasonPhrase}` : `Paused, ${reasonPhrase}`;

@@ -23,14 +23,13 @@ export function listContinueModelOptions(input: ListContinueModelOptionsInput): 
 
   const results: T3ContinueModelOption[] = [];
   for (const level of eligibleLevels) {
-    const candidates = confirmedLevelCandidates(input.modelLevels, level.key)
-      .sort(
-        (left, right) =>
-          providerRank(left.providerInstanceId) - providerRank(right.providerInstanceId) ||
-          left.providerInstanceId.localeCompare(right.providerInstanceId) ||
-          left.rank - right.rank ||
-          left.model.localeCompare(right.model),
-      );
+    const candidates = confirmedLevelCandidates(input.modelLevels, level.key).sort(
+      (left, right) =>
+        providerRank(left.providerInstanceId) - providerRank(right.providerInstanceId) ||
+        left.providerInstanceId.localeCompare(right.providerInstanceId) ||
+        left.rank - right.rank ||
+        left.model.localeCompare(right.model),
+    );
     for (const candidate of candidates) {
       const blocked = healthByProvider.get(candidate.providerInstanceId);
       results.push({

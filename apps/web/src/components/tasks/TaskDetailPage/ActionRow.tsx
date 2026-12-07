@@ -115,13 +115,7 @@ function DiscussLink({
   );
 }
 
-function CompleteButton({
-  task,
-  onComplete,
-}: {
-  readonly task: Task;
-  readonly onComplete: TaskActions["onComplete"];
-}) {
+function CompleteButton({ task, onComplete }: { readonly task: Task; readonly onComplete: TaskActions["onComplete"] }) {
   if (isClosedStatus(task.status)) return null;
   return (
     <SecondaryButton
@@ -149,10 +143,7 @@ export function ActionRow({
 }) {
   const { onStatusChange, onComplete, onEdit, onArchive } = actions;
   return (
-    <div
-      data-testid="task-action-row"
-      className="flex flex-wrap items-center gap-1.5 py-2.5"
-    >
+    <div data-testid="task-action-row" className="flex flex-wrap items-center gap-1.5 py-2.5">
       <StatusSelect task={task} onStatusChange={onStatusChange} />
 
       {task.pendingApproval === true && <ApprovalButtons task={task} actions={actions} />}
@@ -162,12 +153,12 @@ export function ActionRow({
       {project && !project.archived && <DiscussLink task={task} project={project} code={code} />}
 
       <SecondaryButton
-          icon={<Edit2 size={14} aria-hidden="true" />}
-          label="Edit"
-          onClick={() => {
-            onEdit(task);
-          }}
-        />
+        icon={<Edit2 size={14} aria-hidden="true" />}
+        label="Edit"
+        onClick={() => {
+          onEdit(task);
+        }}
+      />
 
       {task.status !== "archived" && onArchive && (
         <SecondaryButton

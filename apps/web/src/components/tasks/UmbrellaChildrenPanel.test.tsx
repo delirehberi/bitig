@@ -4,7 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchRealtimeEvent } from "../../hooks/useRealtime";
 import * as t3Service from "../../services/t3";
 import { UmbrellaChildrenPanel } from "./UmbrellaChildrenPanel";
-import { CHILD_190, CHILD_191, TIMESTAMP, UMBRELLA, makeChildrenStatus, makeTask } from "./UmbrellaChildrenPanel.fixtures";
+import {
+  CHILD_190,
+  CHILD_191,
+  TIMESTAMP,
+  UMBRELLA,
+  makeChildrenStatus,
+  makeTask,
+} from "./UmbrellaChildrenPanel.fixtures";
 
 describe("UmbrellaChildrenPanel & umbrella progress UI (#BIT-191)", () => {
   beforeEach(() => {
@@ -58,7 +65,8 @@ describe("UmbrellaChildrenPanel & umbrella progress UI (#BIT-191)", () => {
           merged: false,
           waitingReason: {
             reason: "touches_serial_path",
-            detail: 'Task BIT-196 touches serial path "packages/storage-d1/migrations/**" and cannot run alongside other tasks',
+            detail:
+              'Task BIT-196 touches serial path "packages/storage-d1/migrations/**" and cannot run alongside other tasks',
             overlappingPath: "packages/storage-d1/migrations/**",
           },
           inReadyBatch: false,
@@ -69,9 +77,7 @@ describe("UmbrellaChildrenPanel & umbrella progress UI (#BIT-191)", () => {
     render(<UmbrellaChildrenPanel task={UMBRELLA} />);
 
     const panel = await screen.findByTestId("umbrella-children-panel");
-    expect(within(panel).getByTestId("umbrella-progress-badge")).toHaveTextContent(
-      "2 of 5 running, 1 merged",
-    );
+    expect(within(panel).getByTestId("umbrella-progress-badge")).toHaveTextContent("2 of 5 running, 1 merged");
 
     // Child 189: Done, Standard, claude-opus-4-7 · medium, branch bitig/BIT-189, diffStat 4f +120 −18, Merged · 2222222
     const row189 = within(panel).getByTestId("umbrella-child-row-BIT-189");
@@ -110,15 +116,11 @@ describe("UmbrellaChildrenPanel & umbrella progress UI (#BIT-191)", () => {
 
   it("shows the ready batch for confirmation before calling startUmbrellaReadyChildren, and supports stopping one child or all", async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi
-      .spyOn(t3Service, "fetchUmbrellaChildren")
-      .mockResolvedValue(makeChildrenStatus());
+    const fetchSpy = vi.spyOn(t3Service, "fetchUmbrellaChildren").mockResolvedValue(makeChildrenStatus());
     const startBatchSpy = vi
       .spyOn(t3Service, "startUmbrellaReadyChildren")
       .mockResolvedValue({ started: [], skipped: [] });
-    const stopOneSpy = vi
-      .spyOn(t3Service, "stopTaskT3Run")
-      .mockResolvedValue({ run: null, pendingQuestions: [] });
+    const stopOneSpy = vi.spyOn(t3Service, "stopTaskT3Run").mockResolvedValue({ run: null, pendingQuestions: [] });
     const stopAllSpy = vi
       .spyOn(t3Service, "stopAllUmbrellaChildren")
       .mockResolvedValue({ stoppedTaskIds: [CHILD_190.id, CHILD_191.id] });
@@ -187,9 +189,7 @@ describe("UmbrellaChildrenPanel & umbrella progress UI (#BIT-191)", () => {
 
     render(<UmbrellaChildrenPanel task={UMBRELLA} />);
     const panel = await screen.findByTestId("umbrella-children-panel");
-    expect(within(panel).getByTestId("umbrella-progress-badge")).toHaveTextContent(
-      "2 of 5 running, 1 merged",
-    );
+    expect(within(panel).getByTestId("umbrella-progress-badge")).toHaveTextContent("2 of 5 running, 1 merged");
 
     act(() => {
       dispatchRealtimeEvent({
@@ -209,9 +209,7 @@ describe("UmbrellaChildrenPanel & umbrella progress UI (#BIT-191)", () => {
     });
 
     await waitFor(() => {
-      expect(within(panel).getByTestId("umbrella-progress-badge")).toHaveTextContent(
-        "1 of 5 running, 2 merged",
-      );
+      expect(within(panel).getByTestId("umbrella-progress-badge")).toHaveTextContent("1 of 5 running, 2 merged");
     });
     const row190 = within(panel).getByTestId("umbrella-child-row-BIT-190");
     expect(within(row190).getByText("Done")).toBeInTheDocument();

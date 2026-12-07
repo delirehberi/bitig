@@ -24,12 +24,7 @@ export const providerHealth = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
   },
   (table) => [
-    uniqueIndex("provider_health_scope_unique").on(
-      table.orgId,
-      table.hostId,
-      table.providerInstanceId,
-      table.pool,
-    ),
+    uniqueIndex("provider_health_scope_unique").on(table.orgId, table.hostId, table.providerInstanceId, table.pool),
     index("provider_health_org_host_until_idx").on(table.orgId, table.hostId, table.until),
   ],
 );

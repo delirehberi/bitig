@@ -7,20 +7,12 @@ import { RunNotificationLevelToggle } from "../RunNotificationLevelToggle";
 import { TaskCode } from "../TaskCode";
 import { ICON_SIZE, PRIORITY_BADGES, STATUS_LABELS } from "./helpers";
 
-function StatusAndPriorityChips({
-  task,
-  project,
-}: {
-  readonly task: Task;
-  readonly project: Project | undefined;
-}) {
+function StatusAndPriorityChips({ task, project }: { readonly task: Task; readonly project: Project | undefined }) {
   return (
     <>
       <TaskCode task={task} project={project} />
       {project && (
-        <span className="rounded-md bg-paper-2 px-2 py-0.5 text-2xs font-semibold text-ink-2">
-          {project.name}
-        </span>
+        <span className="rounded-md bg-paper-2 px-2 py-0.5 text-2xs font-semibold text-ink-2">{project.name}</span>
       )}
       <span className="rounded-pill border border-rule bg-paper-2 px-2 py-0.5 text-2xs font-semibold text-ink-2">
         {STATUS_LABELS[task.status]}
@@ -43,18 +35,10 @@ interface HeaderBadgesProps {
   readonly project: Project | undefined;
   readonly projects: Project[];
   readonly spentMs: number | undefined;
-  readonly onNotificationLevelChange:
-    | ((task: Task, level: RunNotificationLevel | null) => unknown)
-    | undefined;
+  readonly onNotificationLevelChange: ((task: Task, level: RunNotificationLevel | null) => unknown) | undefined;
 }
 
-function HeaderBadges({
-  task,
-  project,
-  projects,
-  spentMs,
-  onNotificationLevelChange,
-}: HeaderBadgesProps) {
+function HeaderBadges({ task, project, projects, spentMs, onNotificationLevelChange }: HeaderBadgesProps) {
   return (
     <div className="mb-2 flex flex-wrap items-center gap-1.5">
       <StatusAndPriorityChips task={task} project={project} />
@@ -92,9 +76,7 @@ interface ModalHeaderProps {
   readonly isDone: boolean;
   readonly spentMs: number | undefined;
   readonly onClose: () => void;
-  readonly onNotificationLevelChange:
-    | ((task: Task, level: RunNotificationLevel | null) => unknown)
-    | undefined;
+  readonly onNotificationLevelChange: ((task: Task, level: RunNotificationLevel | null) => unknown) | undefined;
 }
 
 export function ModalHeader({
@@ -127,9 +109,7 @@ export function ModalHeader({
         />
         <h2
           id="task-detail-title"
-          className={`m-0 font-display text-lg font-bold text-ink ${
-            isDone ? "line-through text-ink-3" : ""
-          }`}
+          className={`m-0 font-display text-lg font-bold text-ink ${isDone ? "line-through text-ink-3" : ""}`}
         >
           {task.title}
         </h2>

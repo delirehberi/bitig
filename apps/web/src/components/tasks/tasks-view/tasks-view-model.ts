@@ -76,7 +76,11 @@ interface TaskViewFilters {
   readonly priorityFilter: TaskPriority | "";
 }
 
-export function deriveFilteredView(props: TasksViewProps, idx: ReturnType<typeof useTasksViewIndexes>, filters: TaskViewFilters) {
+export function deriveFilteredView(
+  props: TasksViewProps,
+  idx: ReturnType<typeof useTasksViewIndexes>,
+  filters: TaskViewFilters,
+) {
   const isBlocked = (t: Task) => t.status !== "done" && t.status !== "archived" && idx.blockersOf(t).length > 0;
   const counts = computeTaskFilterCounts(props.tasks, props.selectedProjectId, isBlocked);
   const filteredTasks = filterAndSortTasks({
@@ -90,4 +94,3 @@ export function deriveFilteredView(props: TasksViewProps, idx: ReturnType<typeof
   });
   return { counts, filteredTasks };
 }
-

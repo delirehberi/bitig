@@ -45,53 +45,43 @@ export const taskRunsRouter = new Hono<AppEnv>()
       return handleT3RouteError(err, c);
     }
   })
-  .post(
-    "/:id/t3-run",
-    jsonBody(StartT3ThreadInputSchema),
-    async (c) => {
-      const id = c.req.param("id");
-      const input = c.req.valid("json");
-      const actor = readActor(c);
-      try {
-        const result = await launchTaskInT3(buildServiceDeps(c), {
-          taskRef: id,
-          workspaceStrategy: input.workspaceStrategy,
-          providerInstanceId:
-            input.providerInstanceId ?? input.modelSelection?.providerInstanceId,
-          model: input.model ?? input.modelSelection?.model,
-          options:
-            input.options ?? input.modelOptions ?? input.modelSelection?.options,
-          level: input.level,
-          runtimeMode: input.runtimeMode,
-          actor,
-        });
-        return c.json(result, HTTP_CREATED);
-      } catch (err) {
-        return handleT3RouteError(err, c);
-      }
-    },
-  )
-  .post(
-    "/:id/t3-run/reply",
-    jsonBody(ReplyToT3RunInputSchema),
-    async (c) => {
-      const id = c.req.param("id");
-      const input = c.req.valid("json");
-      const actor = readActor(c);
-      try {
-        const result = await replyToTaskT3Run(buildServiceDeps(c), id, {
-          body: input.body,
-          author: input.author,
-          modelSelection: input.modelSelection,
-          freshSession: input.freshSession,
-          actor,
-        });
-        return c.json(result, HTTP_CREATED);
-      } catch (err) {
-        return handleT3RouteError(err, c);
-      }
-    },
-  )
+  .post("/:id/t3-run", jsonBody(StartT3ThreadInputSchema), async (c) => {
+    const id = c.req.param("id");
+    const input = c.req.valid("json");
+    const actor = readActor(c);
+    try {
+      const result = await launchTaskInT3(buildServiceDeps(c), {
+        taskRef: id,
+        workspaceStrategy: input.workspaceStrategy,
+        providerInstanceId: input.providerInstanceId ?? input.modelSelection?.providerInstanceId,
+        model: input.model ?? input.modelSelection?.model,
+        options: input.options ?? input.modelOptions ?? input.modelSelection?.options,
+        level: input.level,
+        runtimeMode: input.runtimeMode,
+        actor,
+      });
+      return c.json(result, HTTP_CREATED);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
+  .post("/:id/t3-run/reply", jsonBody(ReplyToT3RunInputSchema), async (c) => {
+    const id = c.req.param("id");
+    const input = c.req.valid("json");
+    const actor = readActor(c);
+    try {
+      const result = await replyToTaskT3Run(buildServiceDeps(c), id, {
+        body: input.body,
+        author: input.author,
+        modelSelection: input.modelSelection,
+        freshSession: input.freshSession,
+        actor,
+      });
+      return c.json(result, HTTP_CREATED);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
   .post("/:id/t3-run/stop", async (c) => {
     const id = c.req.param("id");
     try {
@@ -113,32 +103,24 @@ export const taskRunsRouter = new Hono<AppEnv>()
       return handleT3RouteError(err, c);
     }
   })
-  .post(
-    "/:id/t3-run/continue",
-    jsonBody(ContinueT3RunInputSchema),
-    async (c) => {
-      const id = c.req.param("id");
-      const input = c.req.valid("json");
-      try {
-        const result = await continueTaskT3RunOnModel(buildServiceDeps(c), id, input.selection);
-        return c.json(result);
-      } catch (err) {
-        return handleT3RouteError(err, c);
-      }
-    },
-  )
-  .post(
-    "/:id/t3-run/respond",
-    jsonBody(RespondT3PendingRequestInputSchema),
-    async (c) => {
-      const id = c.req.param("id");
-      const body = c.req.valid("json");
-      const actor = readActor(c);
-      try {
-        const result = await respondToTaskT3Request(buildServiceDeps(c), id, { ...body, actor });
-        return c.json(result);
-      } catch (err) {
-        return handleT3RouteError(err, c);
-      }
-    },
-  );
+  .post("/:id/t3-run/continue", jsonBody(ContinueT3RunInputSchema), async (c) => {
+    const id = c.req.param("id");
+    const input = c.req.valid("json");
+    try {
+      const result = await continueTaskT3RunOnModel(buildServiceDeps(c), id, input.selection);
+      return c.json(result);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
+  .post("/:id/t3-run/respond", jsonBody(RespondT3PendingRequestInputSchema), async (c) => {
+    const id = c.req.param("id");
+    const body = c.req.valid("json");
+    const actor = readActor(c);
+    try {
+      const result = await respondToTaskT3Request(buildServiceDeps(c), id, { ...body, actor });
+      return c.json(result);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  });

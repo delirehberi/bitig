@@ -35,7 +35,9 @@ function useWebhooksState(storage: StorageProvider) {
         setIsLoading(false);
       });
 
-    return () => { controller.abort(); };
+    return () => {
+      controller.abort();
+    };
   }, [storage]);
 
   useWebhooksRealtime(storage, setWebhooks);
@@ -58,8 +60,12 @@ function useWebhooksRealtime(storage: StorageProvider, setWebhooks: Dispatch<Set
       case "sync":
         void storage
           .getWebhooks()
-          .then((result) => { setWebhooks(result); })
-          .catch((err: unknown) => { console.warn("failed to resync webhooks", err); });
+          .then((result) => {
+            setWebhooks(result);
+          })
+          .catch((err: unknown) => {
+            console.warn("failed to resync webhooks", err);
+          });
         break;
       default:
         break;
@@ -111,4 +117,3 @@ export function useWebhooks(storage: StorageProvider) {
 
   return { webhooks, isLoading, error, createWebhook, updateWebhook, deleteWebhook, refreshWebhooks };
 }
-

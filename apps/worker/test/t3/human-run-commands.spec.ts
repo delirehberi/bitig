@@ -241,5 +241,4 @@ describe("T3 Code integration: human run commands", () => {
       expect(mockState.toolCalls.filter((c) => c.name === "t3_thread_send")).toHaveLength(0);
     });
   });
-
 });

@@ -54,13 +54,7 @@ export type Route =
 export type ConversationsRoute = Extract<Route, { readonly name: "conversations" | "project_conversations" }>;
 
 type StaticTaskRouteName =
-  | "overview"
-  | "settings"
-  | "reports"
-  | "profile"
-  | "settings_profile"
-  | "settings_security"
-  | "admin_users";
+  "overview" | "settings" | "reports" | "profile" | "settings_profile" | "settings_security" | "admin_users";
 
 const ARCHIVED_PARAM = "archived";
 const PROJECT_PARAM = "project";
@@ -155,9 +149,7 @@ function parseTaskOrOrgPath(trimmed: string, task: TaskParamSpread): Route | nul
   if (!orgMatch) return null;
   const slug = decodeURIComponent(orgMatch[1] ?? "");
   if (!slug) return null;
-  return orgMatch[2] === "settings"
-    ? { name: "org_settings", slug, ...task }
-    : { name: "org_members", slug, ...task };
+  return orgMatch[2] === "settings" ? { name: "org_settings", slug, ...task } : { name: "org_members", slug, ...task };
 }
 
 function parseConversationsPath(trimmed: string, task: TaskParamSpread): Route | null {
@@ -211,7 +203,11 @@ function parseNamedPath(trimmed: string, params: URLSearchParams, task: TaskPara
   }
   if (trimmed === CONVERSATIONS_PATH) return { name: "conversations", ...task };
   if (trimmed === QUEUE_PATH) {
-    return { name: "queue", ...(params.get(NEW_PARAM) === NEW_QUEUE_VALUE ? { focusPrompt: true as const } : {}), ...task };
+    return {
+      name: "queue",
+      ...(params.get(NEW_PARAM) === NEW_QUEUE_VALUE ? { focusPrompt: true as const } : {}),
+      ...task,
+    };
   }
   return { name: "not_found" };
 }
@@ -234,7 +230,11 @@ export function parseRoute(pathname: string, search: string): Route {
   );
 }
 
-function hrefWithTaskRef(pathname: string, taskRef: string | undefined, extra?: (params: URLSearchParams) => void): string {
+function hrefWithTaskRef(
+  pathname: string,
+  taskRef: string | undefined,
+  extra?: (params: URLSearchParams) => void,
+): string {
   const params = new URLSearchParams();
   extra?.(params);
   if (taskRef) params.set(TASK_PARAM, taskRef);
@@ -286,15 +286,21 @@ function isWorkspaceParamRoute(route: Route): route is WorkspaceParamRoute {
 function hrefForWorkspaceParamRoute(route: WorkspaceParamRoute): string {
   switch (route.name) {
     case "projects":
-      return hrefWithTaskRef("/projects", route.taskRef, (p) => { if (route.archived) p.set(ARCHIVED_PARAM, "true"); });
+      return hrefWithTaskRef("/projects", route.taskRef, (p) => {
+        if (route.archived) p.set(ARCHIVED_PARAM, "true");
+      });
     case "tasks":
       return hrefForTasks(route);
     case "task":
       return hrefWithTaskRef(`/tasks/${encodeURIComponent(route.ref)}`, route.taskRef);
     case "webhooks":
-      return hrefWithTaskRef("/webhooks", route.taskRef, (p) => { if (route.projectId) p.set(PROJECT_PARAM, route.projectId); });
+      return hrefWithTaskRef("/webhooks", route.taskRef, (p) => {
+        if (route.projectId) p.set(PROJECT_PARAM, route.projectId);
+      });
     case "queue":
-      return hrefWithTaskRef(QUEUE_PATH, route.taskRef, (p) => { if (route.focusPrompt) p.set(NEW_PARAM, NEW_QUEUE_VALUE); });
+      return hrefWithTaskRef(QUEUE_PATH, route.taskRef, (p) => {
+        if (route.focusPrompt) p.set(NEW_PARAM, NEW_QUEUE_VALUE);
+      });
   }
 }
 

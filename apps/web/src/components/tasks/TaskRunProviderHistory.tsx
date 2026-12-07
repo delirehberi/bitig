@@ -13,7 +13,10 @@ function describeVisitOutcome(visit: AgentRunProviderVisit): { readonly label: s
     return { label: "switching", className: "border-accent/30 bg-accent-soft text-accent-ink" };
   }
   if (visit.leftReason === "usage_limit") {
-    return { label: "usage limit", className: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300" };
+    return {
+      label: "usage limit",
+      className: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    };
   }
   if (visit.leftReason === "transient") {
     return { label: "network error", className: "border-danger/30 bg-danger-soft text-danger" };

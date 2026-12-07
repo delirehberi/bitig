@@ -3,7 +3,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentRunState, Task } from "@bitig/core";
 import { TaskCard } from "./TaskCard";
 import { TaskList } from "./TaskList";
-import { FIVE_MIN_AGO, NOW, ONE_HOUR_AGO, PROJECT, TWENTY_MIN_AGO, cardHandlers, makeRun, makeTask } from "./TaskRunBadge.fixtures";
+import {
+  FIVE_MIN_AGO,
+  NOW,
+  ONE_HOUR_AGO,
+  PROJECT,
+  TWENTY_MIN_AGO,
+  cardHandlers,
+  makeRun,
+  makeTask,
+} from "./TaskRunBadge.fixtures";
 
 describe('TaskRunBadge "turn ended" state (BIT-252)', () => {
   afterEach(() => {

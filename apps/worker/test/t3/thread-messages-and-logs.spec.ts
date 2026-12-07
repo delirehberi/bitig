@@ -1,4 +1,13 @@
-import type { Project, ProjectT3Thread, ProjectT3ThreadMessagesResponse, ProjectT3ThreadsResponse, RunLogPage, T3HostConnectionStatus, T3TaskRunLiveResponse, Task } from "@bitig/core";
+import type {
+  Project,
+  ProjectT3Thread,
+  ProjectT3ThreadMessagesResponse,
+  ProjectT3ThreadsResponse,
+  RunLogPage,
+  T3HostConnectionStatus,
+  T3TaskRunLiveResponse,
+  Task,
+} from "@bitig/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createT3TestContext } from "./helpers/context";
 import type { T3TestContext } from "./helpers/context";
@@ -40,7 +49,9 @@ describe("T3 Code integration: thread messages, logs and stop reasons", () => {
     });
 
     // Unknown project, unknown thread, or another project's thread -> 404
-    expect((await request("/api/t3/projects/01a14ecf-281e-7436-8c52-a524c5fabc99/threads/thread-msg-1/messages")).status).toBe(404);
+    expect(
+      (await request("/api/t3/projects/01a14ecf-281e-7436-8c52-a524c5fabc99/threads/thread-msg-1/messages")).status,
+    ).toBe(404);
     expect((await request(`/api/t3/projects/${project.id}/threads/thread-unknown/messages`)).status).toBe(404);
     expect((await request(`/api/t3/projects/${other.id}/threads/thread-msg-1/messages`)).status).toBe(404);
 
@@ -126,7 +137,9 @@ describe("T3 Code integration: thread messages, logs and stop reasons", () => {
     await connectT3Host();
     const json = { "Content-Type": "application/json" };
     const createProject = async (name: string, key: string): Promise<Project> =>
-      (await request("/api/projects", { method: "POST", headers: json, body: JSON.stringify({ name, key }) })).json<Project>();
+      (
+        await request("/api/projects", { method: "POST", headers: json, body: JSON.stringify({ name, key }) })
+      ).json<Project>();
 
     const project = await createProject("Bitig", "BIT");
     const other = await createProject("Other", "OTH");
@@ -146,7 +159,9 @@ describe("T3 Code integration: thread messages, logs and stop reasons", () => {
     ).json<ProjectT3Thread>();
 
     // Unknown project, unknown thread, or another project's thread -> 404
-    expect((await request("/api/t3/projects/01a14ecf-281e-7436-8c52-a524c5fabc99/threads/thread-log-1/run-log")).status).toBe(404);
+    expect(
+      (await request("/api/t3/projects/01a14ecf-281e-7436-8c52-a524c5fabc99/threads/thread-log-1/run-log")).status,
+    ).toBe(404);
     expect((await request(`/api/t3/projects/${project.id}/threads/thread-unknown/run-log`)).status).toBe(404);
     expect((await request(`/api/t3/projects/${other.id}/threads/thread-log-1/run-log`)).status).toBe(404);
 
@@ -195,7 +210,11 @@ describe("T3 Code integration: thread messages, logs and stop reasons", () => {
     });
     mockState.launchThreadId = "thread-idea-log-1";
     const idea = await (
-      await request("/api/t3/threads", { method: "POST", headers: json, body: JSON.stringify({ prompt: "Brainstorm" }) })
+      await request("/api/t3/threads", {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({ prompt: "Brainstorm" }),
+      })
     ).json<ProjectT3Thread>();
 
     const ideaRes = await request("/api/t3/threads/thread-idea-log-1/run-log");

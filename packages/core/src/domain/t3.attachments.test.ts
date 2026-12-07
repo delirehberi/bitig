@@ -47,7 +47,9 @@ describe("comment attachments and T3 prompt context (BIT-170)", () => {
     const context = formatCommentAttachmentContext(bodyWithTextAndAtt, [
       { id: "att-img-1", name: "screen.png", mimeType: "image/png", size: 1024 },
     ]);
-    expect(context).toContain('`screen.png` (id: `att-img-1`, image/png, 1024 bytes) — inspect with `get_attachment({ id: "att-img-1" })`');
+    expect(context).toContain(
+      '`screen.png` (id: `att-img-1`, image/png, 1024 bytes) — inspect with `get_attachment({ id: "att-img-1" })`',
+    );
     expect(context).toContain('`spec.md` (id: `att-file-1`) — inspect with `get_attachment({ id: "att-file-1" })`');
 
     const built = buildT3LaunchPrompt({

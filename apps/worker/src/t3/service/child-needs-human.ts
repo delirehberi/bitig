@@ -121,10 +121,7 @@ async function reconcileParent(
   parentTaskId: string,
   context: { readonly actor: string; readonly now: number; readonly visited: Set<string> },
 ): Promise<{ clearedParentIds: string[]; restoredParentIds: string[] }> {
-  const [parentTask, parentRun] = await Promise.all([
-    deps.storage.getTask(parentTaskId),
-    readRun(deps, parentTaskId),
-  ]);
+  const [parentTask, parentRun] = await Promise.all([deps.storage.getTask(parentTaskId), readRun(deps, parentTaskId)]);
   if (!parentTask || FINISHED_TASK_STATUSES.has(parentTask.status) || !isLinkedParent(child, parentTask)) {
     return { clearedParentIds: [], restoredParentIds: [] };
   }

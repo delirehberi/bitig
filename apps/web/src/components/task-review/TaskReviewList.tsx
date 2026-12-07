@@ -65,19 +65,35 @@ export function TaskReviewList({ tasks, actions, progress }: TaskReviewListProps
   }
 
   return (
-    <section aria-label="Drafted tasks" className="flex min-w-0 flex-col gap-2 rounded-md border border-rule-strong bg-paper-2 p-2.5">
+    <section
+      aria-label="Drafted tasks"
+      className="flex min-w-0 flex-col gap-2 rounded-md border border-rule-strong bg-paper-2 p-2.5"
+    >
       <DraftedTasksHeader
-        totalCount={tasks.length} pendingCount={pending.length} selectedCount={selected.length}
-        isApproveDisabled={isApproveDisabled} onApproveSelected={() => { actions.onApprove(selected); }}
+        totalCount={tasks.length}
+        pendingCount={pending.length}
+        selectedCount={selected.length}
+        isApproveDisabled={isApproveDisabled}
+        onApproveSelected={() => {
+          actions.onApprove(selected);
+        }}
       />
       {tasks.map((task) => (
         <TaskReviewCard
-          key={task.id} task={task} actions={actions} progress={progress}
+          key={task.id}
+          task={task}
+          actions={actions}
+          progress={progress}
           leading={
             task.state === "pending" ? (
               <input
-                type="checkbox" aria-label={`Select ${task.code ?? task.title}`} checked={!unticked.has(task.id)}
-                onChange={() => { toggle(task.id); }} className="mt-0.5 size-4 shrink-0 accent-accent"
+                type="checkbox"
+                aria-label={`Select ${task.code ?? task.title}`}
+                checked={!unticked.has(task.id)}
+                onChange={() => {
+                  toggle(task.id);
+                }}
+                className="mt-0.5 size-4 shrink-0 accent-accent"
               />
             ) : undefined
           }

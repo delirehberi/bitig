@@ -49,4 +49,3 @@ export function registerMcpCommand(program: Command, getStorage: () => Promise<S
       console.error("Bitig MCP server connected and listening.");
     });
 }
-

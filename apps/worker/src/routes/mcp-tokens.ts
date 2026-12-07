@@ -31,43 +31,60 @@ mcpTokensRouter.onError((error, context) => {
   if (error instanceof HTTPException && error.status === HTTP_BAD_REQUEST) {
     return context.json({ error: "invalid_token_input" }, HTTP_BAD_REQUEST);
   }
-  return context.json({
-    error: "unavailable",
-    message: "Token storage is unavailable. Reload the token list before retrying; a creation may have succeeded.",
-  }, HTTP_UNAVAILABLE);
+  return context.json(
+    {
+      error: "unavailable",
+      message: "Token storage is unavailable. Reload the token list before retrying; a creation may have succeeded.",
+    },
+    HTTP_UNAVAILABLE,
+  );
 });
 
-mcpTokensRouter.use("*", bodyLimit({
-  maxSize: MAX_BODY_BYTES,
-  onError: (context) => context.json({ error: "body_too_large" }, HTTP_TOO_LARGE),
-}));
+mcpTokensRouter.use(
+  "*",
+  bodyLimit({
+    maxSize: MAX_BODY_BYTES,
+    onError: (context) => context.json({ error: "body_too_large" }, HTTP_TOO_LARGE),
+  }),
+);
 
 mcpTokensRouter.get("/", async (context) => {
   const store = new McpTokenStore(context.env.DB, context.get("orgId"));
   return context.json(await store.list(new Date().toISOString()));
 });
 
-mcpTokensRouter.post("/", zValidator("json", CreateMcpTokenSchema, (result, context) => {
-  if (!result.success) return context.json({ error: "invalid_token_input" }, HTTP_BAD_REQUEST);
-  return undefined;
-}), async (context) => {
-  const input = context.req.valid("json");
-  const now = new Date().toISOString();
-  const expiresAt = input.expiresAt === null ? null : new Date(input.expiresAt).toISOString();
-  if (expiresAt !== null && expiresAt <= now) {
-    return context.json({ error: "invalid_expiry", message: "Expiry must be in the future." }, HTTP_BAD_REQUEST);
-  }
-  const credential: McpTokenMetadata = {
-    id: crypto.randomUUID(), label: input.label, transport: input.transport,
-    createdAt: now, expiresAt, revokedAt: null,
-  };
-  const token = generateMcpToken();
-  const store = new McpTokenStore(context.env.DB, context.get("orgId"));
-  if (!(await store.create(credential, await digestMcpToken(token)))) {
-    return context.json({ error: "token_limit", message: "Revoke an active token before creating another." }, HTTP_CONFLICT);
-  }
-  return context.json({ credential, token }, HTTP_CREATED);
-});
+mcpTokensRouter.post(
+  "/",
+  zValidator("json", CreateMcpTokenSchema, (result, context) => {
+    if (!result.success) return context.json({ error: "invalid_token_input" }, HTTP_BAD_REQUEST);
+    return undefined;
+  }),
+  async (context) => {
+    const input = context.req.valid("json");
+    const now = new Date().toISOString();
+    const expiresAt = input.expiresAt === null ? null : new Date(input.expiresAt).toISOString();
+    if (expiresAt !== null && expiresAt <= now) {
+      return context.json({ error: "invalid_expiry", message: "Expiry must be in the future." }, HTTP_BAD_REQUEST);
+    }
+    const credential: McpTokenMetadata = {
+      id: crypto.randomUUID(),
+      label: input.label,
+      transport: input.transport,
+      createdAt: now,
+      expiresAt,
+      revokedAt: null,
+    };
+    const token = generateMcpToken();
+    const store = new McpTokenStore(context.env.DB, context.get("orgId"));
+    if (!(await store.create(credential, await digestMcpToken(token)))) {
+      return context.json(
+        { error: "token_limit", message: "Revoke an active token before creating another." },
+        HTTP_CONFLICT,
+      );
+    }
+    return context.json({ credential, token }, HTTP_CREATED);
+  },
+);
 
 mcpTokensRouter.delete("/:id", async (context) => {
   const parsed = z.uuid().safeParse(context.req.param("id"));
@@ -79,4 +96,3 @@ mcpTokensRouter.delete("/:id", async (context) => {
   if (credential === null) return context.json({ error: "not_found" }, HTTP_NOT_FOUND);
   return context.json(credential);
 });
-

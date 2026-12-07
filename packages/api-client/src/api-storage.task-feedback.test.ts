@@ -87,9 +87,7 @@ describe("ApiStorage task feedback", () => {
   });
 
   it("marks a feedback task as spam via the spam route", async () => {
-    const mockFetch = vi.fn(() =>
-      Promise.resolve(jsonResponse({ deletedTaskId: TASK_ID, blockedIp: true }, HTTP_OK)),
-    );
+    const mockFetch = vi.fn(() => Promise.resolve(jsonResponse({ deletedTaskId: TASK_ID, blockedIp: true }, HTTP_OK)));
     const storage = new ApiStorage({ baseUrl: BASE_URL, fetch: mockFetch });
 
     expect(await storage.markTaskFeedbackSpam(TASK_ID)).toEqual({ deletedTaskId: TASK_ID, blockedIp: true });

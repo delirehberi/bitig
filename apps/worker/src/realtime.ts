@@ -43,10 +43,7 @@ export async function disconnectRealtimeUser(env: Env, orgId: string, userId: st
  */
 export const realtimeRouter = new Hono<AppEnv>().get("/", async (c) => {
   if (c.req.header("upgrade")?.toLowerCase() !== "websocket") {
-    return c.json(
-      { error: "upgrade_required", message: "Expected Upgrade: websocket" },
-      HTTP_UPGRADE_REQUIRED,
-    );
+    return c.json({ error: "upgrade_required", message: "Expected Upgrade: websocket" }, HTTP_UPGRADE_REQUIRED);
   }
 
   const origin = c.req.header("origin");

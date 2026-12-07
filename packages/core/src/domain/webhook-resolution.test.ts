@@ -28,20 +28,26 @@ describe("Sentry webhook classification", () => {
     expect(classifyWebhookPayload(webhook, { action })).toBe("ignore");
   });
 
-  it.each([RESOLVED, { issue: { status: "resolved" } }, { data: { issue: { status: "resolved" } } }, { status: "resolved" }])(
-    "recognizes resolution without requiring a title: %j", async (payload) => {
-      const { webhook } = await setup();
-      expect(classifyWebhookPayload(webhook, payload)).toBe("resolve");
-    },
-  );
+  it.each([
+    RESOLVED,
+    { issue: { status: "resolved" } },
+    { data: { issue: { status: "resolved" } } },
+    { status: "resolved" },
+  ])("recognizes resolution without requiring a title: %j", async (payload) => {
+    const { webhook } = await setup();
+    expect(classifyWebhookPayload(webhook, payload)).toBe("resolve");
+  });
 
   it("does not create for ignored issue status, even with a creation action", async () => {
     const { webhook } = await setup();
-    expect(classifyWebhookPayload(webhook, { action: "created", data: { issue: { status: "ignored" } } })).toBe("ignore");
+    expect(classifyWebhookPayload(webhook, { action: "created", data: { issue: { status: "ignored" } } })).toBe(
+      "ignore",
+    );
   });
 
   it.each([null, [], "payload", { action: null }, { action: false }, { action: {} }, { action: " " }])(
-    "rejects malformed input %j", async (payload) => {
+    "rejects malformed input %j",
+    async (payload) => {
       const { webhook } = await setup();
       expect(() => classifyWebhookPayload(webhook, payload)).toThrow(ValidationError);
     },
@@ -59,7 +65,9 @@ describe("Sentry resolution sync", () => {
     const task = await storage.saveTask(extractTaskFromWebhookPayload(webhook, { data: { issue: ISSUE } }));
     expect(task.pendingApproval).toBe(true);
     expect(await resolveSentryTasks(storage, webhook, RESOLVED)).toEqual({
-      status: "resolved", completedTaskIds: [task.id], blockedTaskIds: [],
+      status: "resolved",
+      completedTaskIds: [task.id],
+      blockedTaskIds: [],
     });
     const completed = await storage.getTask(task.id);
     expect(completed).toMatchObject({ status: "done", completedBy: "sentry" });
@@ -78,7 +86,11 @@ describe("Sentry resolution sync", () => {
     const matched = await storage.saveTask({ projectId: project.id, title: "Old task", description });
     const foreign = await storage.saveTask({ projectId: other.id, title: "Old task", description });
     const titleOnly = await storage.saveTask({ projectId: project.id, title: ISSUE.title });
-    const substring = await storage.saveTask({ projectId: project.id, title: "Different link", description: `${description}extra` });
+    const substring = await storage.saveTask({
+      projectId: project.id,
+      title: "Different link",
+      description: `${description}extra`,
+    });
     await resolveSentryTasks(storage, webhook, RESOLVED);
     expect((await storage.getTask(matched.id))?.status).toBe("done");
     for (const task of [foreign, titleOnly, substring]) {
@@ -90,7 +102,10 @@ describe("Sentry resolution sync", () => {
   it("keeps stable ID metadata for mapped and long descriptions", async () => {
     const { storage, webhook } = await setup();
     const mapped = { ...webhook, mapping: { description: "custom" } };
-    const input = extractTaskFromWebhookPayload(mapped, { data: { issue: ISSUE }, custom: "x".repeat(DESCRIPTION_MAX) });
+    const input = extractTaskFromWebhookPayload(mapped, {
+      data: { issue: ISSUE },
+      custom: "x".repeat(DESCRIPTION_MAX),
+    });
     expect(input.description).toHaveLength(DESCRIPTION_MAX);
     const task = await storage.saveTask(input);
     await resolveSentryTasks(storage, webhook, { action: "resolved", data: { issue: { id: ISSUE.id } } });
@@ -127,7 +142,8 @@ describe("Sentry resolution sync", () => {
     const { storage, webhook, project } = await setup();
     const dependency = await storage.saveTask({ projectId: project.id, title: "Dependency" });
     const task = await storage.saveTask({
-      ...extractTaskFromWebhookPayload(webhook, { data: { issue: ISSUE } }), dependsOn: [dependency.id],
+      ...extractTaskFromWebhookPayload(webhook, { data: { issue: ISSUE } }),
+      dependsOn: [dependency.id],
     });
     expect((await resolveSentryTasks(storage, webhook, RESOLVED)).blockedTaskIds).toEqual([task.id]);
     expect(await storage.getTask(task.id)).toEqual(task);

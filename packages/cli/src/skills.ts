@@ -140,10 +140,7 @@ export function hasAgentSkillsInstalled(agentId: AgentId, homedir: string = os.h
   return paths.length > 0 && paths.every((p) => existsSync(p));
 }
 
-export function removeAgentSkills(
-  agentIds: readonly AgentId[],
-  homedir: string = os.homedir(),
-): string[] {
+export function removeAgentSkills(agentIds: readonly AgentId[], homedir: string = os.homedir()): string[] {
   const removedPaths: string[] = [];
   const seen = new Set<string>();
 

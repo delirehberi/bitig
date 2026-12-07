@@ -15,11 +15,7 @@ export class LoginChallenge extends DurableObject<Env> {
 
   async consume(origin: string, createdAt: number, now: number = Date.now()): Promise<boolean> {
     const record = await this.ctx.storage.get<LoginChallengeRecord>("challenge");
-    if (
-      record?.origin !== origin ||
-      record.createdAt !== createdAt ||
-      record.expiresAt <= now
-    ) return false;
+    if (record?.origin !== origin || record.createdAt !== createdAt || record.expiresAt <= now) return false;
     await this.ctx.storage.deleteAll();
     return true;
   }

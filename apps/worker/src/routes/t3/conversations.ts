@@ -20,7 +20,9 @@ import {
 
 function parseAfterPositionQuery(
   c: Context<AppEnv>,
-): { readonly ok: true; readonly afterPosition: number | undefined } | { readonly ok: false; readonly response: Response } {
+):
+  | { readonly ok: true; readonly afterPosition: number | undefined }
+  | { readonly ok: false; readonly response: Response } {
   const rawAfter = c.req.query("after")?.trim();
   if (rawAfter === undefined || rawAfter === "") {
     return { ok: true, afterPosition: undefined };
@@ -52,30 +54,31 @@ function parseAfterPositionQuery(
  * (#BIT-277); a missing `:projectId` selects the latter.
  */
 export const conversationRouter = new Hono<AppEnv>()
-  .patch(
-    "/:threadId",
-    jsonBody(UpdateProjectT3ThreadInputSchema),
-    async (c) => {
-      const input = c.req.valid("json");
-      try {
-        const thread = await updateProjectT3Thread(
-          buildServiceDeps(c),
-          {
-            projectId: c.req.param("projectId") ?? null,
-            threadId: c.req.param("threadId"),
-            hostId: readHostIdQuery(c.req.query("hostId")),
-          },
-          input,
-        );
-        return c.json(thread);
-      } catch (err) {
-        return handleT3RouteError(err, c);
-      }
-    },
-  )
+  .patch("/:threadId", jsonBody(UpdateProjectT3ThreadInputSchema), async (c) => {
+    const input = c.req.valid("json");
+    try {
+      const thread = await updateProjectT3Thread(
+        buildServiceDeps(c),
+        {
+          projectId: c.req.param("projectId") ?? null,
+          threadId: c.req.param("threadId"),
+          hostId: readHostIdQuery(c.req.query("hostId")),
+        },
+        input,
+      );
+      return c.json(thread);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
   .post("/:threadId/settle", async (c) => {
     try {
-      await settleProjectT3Thread(buildServiceDeps(c), c.req.param("projectId") ?? null, c.req.param("threadId"), readHostIdQuery(c.req.query("hostId")));
+      await settleProjectT3Thread(
+        buildServiceDeps(c),
+        c.req.param("projectId") ?? null,
+        c.req.param("threadId"),
+        readHostIdQuery(c.req.query("hostId")),
+      );
       return c.body(null, HTTP_NO_CONTENT);
     } catch (err) {
       return handleT3RouteError(err, c);
@@ -118,21 +121,17 @@ export const conversationRouter = new Hono<AppEnv>()
       return handleT3RouteError(err, c);
     }
   })
-  .post(
-    "/:threadId/messages",
-    jsonBody(SendProjectT3MessageInputSchema),
-    async (c) => {
-      const input = c.req.valid("json");
-      try {
-        const thread = await sendProjectT3Message(
-          buildServiceDeps(c),
-          c.req.param("projectId") ?? null,
-          c.req.param("threadId"),
-          { body: input.body, modelSelection: input.modelSelection, hostId: readHostIdQuery(c.req.query("hostId")) },
-        );
-        return c.json(thread, HTTP_CREATED);
-      } catch (err) {
-        return handleT3RouteError(err, c);
-      }
-    },
-  );
+  .post("/:threadId/messages", jsonBody(SendProjectT3MessageInputSchema), async (c) => {
+    const input = c.req.valid("json");
+    try {
+      const thread = await sendProjectT3Message(
+        buildServiceDeps(c),
+        c.req.param("projectId") ?? null,
+        c.req.param("threadId"),
+        { body: input.body, modelSelection: input.modelSelection, hostId: readHostIdQuery(c.req.query("hostId")) },
+      );
+      return c.json(thread, HTTP_CREATED);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  });

@@ -17,11 +17,9 @@ export const CHILD_TWO_TASK_ID = "01a14ecf-281e-7436-8c52-a524c5fabd03";
 export const CHILD_THREE_TASK_ID = "01a14ecf-281e-7436-8c52-a524c5fabd04";
 
 export async function setupRunOrchestration(): Promise<void> {
-await applyPre0027Migrations();
-await applyRunOrchestrationMigrations();
-  await env.DB.prepare(
-    "INSERT INTO organisations (id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-  )
+  await applyPre0027Migrations();
+  await applyRunOrchestrationMigrations();
+  await env.DB.prepare("INSERT INTO organisations (id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
     .bind(ORG_B_ID, "Second Org", "second", STARTED_AT, STARTED_AT)
     .run();
   await env.DB.prepare("INSERT INTO projects (id, org_id, name) VALUES (?, ?, ?), (?, ?, ?), (?, ?, ?)")

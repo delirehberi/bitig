@@ -105,9 +105,9 @@ export function registerTasksWorkflowContract(ctx: ContractContext): void {
     it("rejects false instead of silently clearing pending approval", async () => {
       const project = await createProject(ctx);
       const task = await ctx.storage.saveTask({ projectId: project.id, title: "t" });
-      await expect(
-        ctx.storage.updateTask(task.id, { pendingApproval: false } as never),
-      ).rejects.toBeInstanceOf(ValidationError);
+      await expect(ctx.storage.updateTask(task.id, { pendingApproval: false } as never)).rejects.toBeInstanceOf(
+        ValidationError,
+      );
       expect(await ctx.storage.getTask(task.id)).toEqual(task);
     });
 
@@ -135,9 +135,7 @@ export function registerTasksWorkflowContract(ctx: ContractContext): void {
       const project = await createProject(ctx);
       const save = (title: string, order?: number): Promise<Task> =>
         ctx.storage.saveTask(
-          order === undefined
-            ? { projectId: project.id, title }
-            : { projectId: project.id, title, order },
+          order === undefined ? { projectId: project.id, title } : { projectId: project.id, title, order },
         );
       const unsetFirst = await save("unset-first");
       const three = await save("three", 3);
@@ -162,9 +160,7 @@ export function registerTasksWorkflowContract(ctx: ContractContext): void {
     it("refuses to move a task to a missing project", async () => {
       const project = await createProject(ctx);
       const task = await ctx.storage.saveTask({ projectId: project.id, title: "t" });
-      await expect(ctx.storage.updateTask(task.id, { projectId: UNKNOWN_ID })).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
+      await expect(ctx.storage.updateTask(task.id, { projectId: UNKNOWN_ID })).rejects.toBeInstanceOf(NotFoundError);
       expect(await ctx.storage.getTask(task.id)).toEqual(task);
     });
 
@@ -178,9 +174,7 @@ export function registerTasksWorkflowContract(ctx: ContractContext): void {
     });
 
     it("throws NotFoundError when mutating a missing task", async () => {
-      await expect(ctx.storage.updateTask(UNKNOWN_ID, { title: "x" })).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
+      await expect(ctx.storage.updateTask(UNKNOWN_ID, { title: "x" })).rejects.toBeInstanceOf(NotFoundError);
       await expect(ctx.storage.deleteTask(UNKNOWN_ID)).rejects.toBeInstanceOf(NotFoundError);
     });
   });

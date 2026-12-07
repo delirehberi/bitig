@@ -14,11 +14,7 @@ import {
 } from "./legacy-links";
 
 export type LegacyHierarchyConflictReason =
-  | "multiple_parents"
-  | "cross_project"
-  | "cycle"
-  | "parent_dependency"
-  | "already_parented";
+  "multiple_parents" | "cross_project" | "cycle" | "parent_dependency" | "already_parented";
 
 export interface LegacyHierarchyCandidate {
   readonly childTaskId: string;
@@ -237,9 +233,7 @@ export function buildLegacyHierarchyInventory(
     proposedParentsByChild: proposedParents(edges),
     explicitParentById: new Map(input.tasks.map((t) => [t.id, t.parentId])),
   };
-  const scopedTasks = input.projectId
-    ? input.tasks.filter((t) => t.projectId === input.projectId)
-    : input.tasks;
+  const scopedTasks = input.projectId ? input.tasks.filter((t) => t.projectId === input.projectId) : input.tasks;
 
   return {
     hierarchyMode: input.hierarchyMode ?? DEFAULT_HIERARCHY_MODE,

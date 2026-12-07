@@ -10,11 +10,7 @@ import type {
 } from "@bitig/core";
 import { useT3Runs } from "../../hooks/useT3Runs";
 import { resolveProjectActiveSessions, type ResolvedProjectActiveSession } from "./activeSessions";
-import {
-  HostFolderNoticeBanner,
-  ProjectsFilterBar,
-  ProjectsViewHeader,
-} from "./ProjectsFilterBar";
+import { HostFolderNoticeBanner, ProjectsFilterBar, ProjectsViewHeader } from "./ProjectsFilterBar";
 import { ProjectsDialogs, ProjectsGridSection } from "./ProjectsViewSections";
 import {
   countActiveT3Projects,
@@ -94,10 +90,7 @@ function useActiveSessionsMap(
   const activeSessionsByProject = useMemo(() => {
     const map = new Map<string, ResolvedProjectActiveSession[]>();
     for (const project of projects) {
-      map.set(
-        project.id,
-        resolveProjectActiveSessions(project, tasks, effectiveRuns, effectiveSessions),
-      );
+      map.set(project.id, resolveProjectActiveSessions(project, tasks, effectiveRuns, effectiveSessions));
     }
     return map;
   }, [projects, tasks, effectiveRuns, effectiveSessions]);
