@@ -27,59 +27,65 @@ export interface ResolvedBitigPaths {
   readonly config: BitigConfig;
 }
 
-export function resolveBitigPaths(opts: ResolvePathsInput): ResolvedBitigPaths {
-  const xdg = resolveXdgPaths({ env: opts.env, homedir: opts.homedir });
+function isNonEmpty(value: string | undefined): value is string {
+  return value !== undefined && value.trim() !== "";
+}
 
-  // 1. Resolve Config File
-  let configFile: string;
-  let configSource: PathSource;
-
-  if (opts.flags?.config !== undefined && opts.flags.config.trim() !== "") {
-    configFile = path.resolve(expandHome(opts.flags.config, opts.homedir));
-    configSource = "flag";
-  } else if (opts.env.BITIG_CONFIG !== undefined && opts.env.BITIG_CONFIG.trim() !== "") {
-    configFile = path.resolve(expandHome(opts.env.BITIG_CONFIG, opts.homedir));
-    configSource = "env";
-  } else {
-    configFile = path.join(xdg.configHome, "bitig", "config.yaml");
-    configSource = "default";
+function resolveConfigLocation(
+  opts: ResolvePathsInput,
+  configHome: string,
+): { configFile: string; configSource: PathSource } {
+  if (isNonEmpty(opts.flags?.config)) {
+    return { configFile: path.resolve(expandHome(opts.flags.config, opts.homedir)), configSource: "flag" };
   }
+  if (isNonEmpty(opts.env.BITIG_CONFIG)) {
+    return { configFile: path.resolve(expandHome(opts.env.BITIG_CONFIG, opts.homedir)), configSource: "env" };
+  }
+  return { configFile: path.join(configHome, "bitig", "config.yaml"), configSource: "default" };
+}
 
-  // Read config file if present
-  let config: BitigConfig = {};
+function loadConfig(opts: ResolvePathsInput, configFile: string, configSource: PathSource): BitigConfig {
   const configContent = opts.readFileSync(configFile);
   if (configContent !== null) {
-    config = parseConfigFile(configContent, configFile);
-  } else if (configSource !== "default") {
+    return parseConfigFile(configContent, configFile);
+  }
+  if (configSource !== "default") {
     throw new Error(`Explicit config file not found: ${configFile}`);
   }
+  return {};
+}
 
-  // 2. Resolve Data Dir
-  let dataDir: string;
-  let dataDirSource: PathSource;
-
-  if (opts.flags?.dataDir !== undefined && opts.flags.dataDir.trim() !== "") {
-    dataDir = path.resolve(expandHome(opts.flags.dataDir, opts.homedir));
-    dataDirSource = "flag";
-  } else if (opts.env.BITIG_DATA_DIR !== undefined && opts.env.BITIG_DATA_DIR.trim() !== "") {
-    dataDir = path.resolve(expandHome(opts.env.BITIG_DATA_DIR, opts.homedir));
-    dataDirSource = "env";
-  } else if (config.data_dir !== undefined && config.data_dir.trim() !== "") {
-    dataDir = path.resolve(expandHome(config.data_dir, opts.homedir));
-    dataDirSource = "config";
-  } else {
-    dataDir = path.join(xdg.dataHome, "bitig");
-    dataDirSource = "default";
+function resolveDataDir(
+  opts: ResolvePathsInput,
+  config: BitigConfig,
+  dataHome: string,
+): { dataDir: string; dataDirSource: PathSource } {
+  if (isNonEmpty(opts.flags?.dataDir)) {
+    return { dataDir: path.resolve(expandHome(opts.flags.dataDir, opts.homedir)), dataDirSource: "flag" };
   }
+  if (isNonEmpty(opts.env.BITIG_DATA_DIR)) {
+    return { dataDir: path.resolve(expandHome(opts.env.BITIG_DATA_DIR, opts.homedir)), dataDirSource: "env" };
+  }
+  if (isNonEmpty(config.data_dir)) {
+    return { dataDir: path.resolve(expandHome(config.data_dir, opts.homedir)), dataDirSource: "config" };
+  }
+  return { dataDir: path.join(dataHome, "bitig"), dataDirSource: "default" };
+}
 
-  // 3. Resolve Lock File
-  let lockFile: string;
+function resolveLockFile(dataDir: string, runtimeDir: string | undefined): string {
   const hash = createHash("sha256").update(dataDir).digest("hex").slice(0, 16);
-  if (xdg.runtimeDir !== undefined) {
-    lockFile = path.join(xdg.runtimeDir, "bitig", `${hash}.lock`);
-  } else {
-    lockFile = path.join(dataDir, ".bitig.lock");
+  if (runtimeDir !== undefined) {
+    return path.join(runtimeDir, "bitig", `${hash}.lock`);
   }
+  return path.join(dataDir, ".bitig.lock");
+}
+
+export function resolveBitigPaths(opts: ResolvePathsInput): ResolvedBitigPaths {
+  const xdg = resolveXdgPaths({ env: opts.env, homedir: opts.homedir });
+  const { configFile, configSource } = resolveConfigLocation(opts, xdg.configHome);
+  const config = loadConfig(opts, configFile, configSource);
+  const { dataDir, dataDirSource } = resolveDataDir(opts, config, xdg.dataHome);
+  const lockFile = resolveLockFile(dataDir, xdg.runtimeDir);
 
   return {
     dataDir,

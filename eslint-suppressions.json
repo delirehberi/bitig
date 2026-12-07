@@ -1,41 +1,4 @@
 {
-  "apps/cli/src/commands/interop.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/cli/src/commands/projects.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/cli/src/commands/tasks.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "apps/cli/src/main.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/cli/src/paths/resolve.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/e2e/focus.e2e.ts": {
     "max-depth": {
       "count": 1

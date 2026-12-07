@@ -37,10 +37,31 @@ function defaultLabel(url: string): string {
   }
 }
 
-export function registerProjectsCommands(program: Command, getStorage: () => Promise<StorageProvider>): void {
-  const projects = program.command("projects").description("Manage projects");
+async function editProjectResources(
+  getStorage: () => Promise<StorageProvider>,
+  projectId: string,
+  options: { json?: boolean },
+  edit: (resources: ProjectResource[]) => ProjectResource[],
+): Promise<void> {
+  const storage = await getStorage();
+  const id = await resolveProjectRef(storage, projectId);
+  const project = await storage.getProject(id);
+  if (project === null) {
+    throw new Error(`Project ${projectId} not found`);
+  }
+  const updated: Project = await storage.updateProject(id, {
+    resources: edit((project.resources ?? []).map((r) => ({ ...r }))),
+  });
+  const output = formatOutput(
+    updated.resources ?? [],
+    () => formatResources(updated.resources),
+    () => `Links of '${updated.name}'\n${formatResources(updated.resources)}`,
+    options,
+  );
+  console.log(output);
+}
 
-  // list
+function registerProjectReadCommands(projects: Command, getStorage: () => Promise<StorageProvider>): void {
   projects
     .command("list")
     .description("List all projects")
@@ -61,7 +82,36 @@ export function registerProjectsCommands(program: Command, getStorage: () => Pro
       if (output !== "") console.log(output);
     });
 
-  // create
+  projects
+    .command("show <id>")
+    .description("Show a project and its links")
+    .option("--json", "Output JSON")
+    .action(async (ref: string, options: { json?: boolean }) => {
+      const storage = await getStorage();
+      const project = await storage.getProject(await resolveProjectRef(storage, ref));
+      if (project === null) {
+        throw new Error(`Project ${ref} not found`);
+      }
+      const output = formatOutput(
+        project,
+        () =>
+          [
+            `Project: ${project.name}`,
+            `ID: ${project.id}`,
+            `Key: ${project.key ?? "-"}`,
+            `Kind: ${project.kind}`,
+            `Description: ${project.description || "(none)"}`,
+            "Links:",
+            formatResources(project.resources),
+          ].join("\n"),
+        undefined,
+        options,
+      );
+      console.log(output);
+    });
+}
+
+function registerProjectCreateCommand(projects: Command, getStorage: () => Promise<StorageProvider>): void {
   projects
     .command("create <name>")
     .description("Create a new project")
@@ -87,8 +137,9 @@ export function registerProjectsCommands(program: Command, getStorage: () => Pro
         console.log(output);
       },
     );
+}
 
-  // update
+function registerProjectUpdateCommand(projects: Command, getStorage: () => Promise<StorageProvider>): void {
   projects
     .command("update <id>")
     .description("Update project metadata")
@@ -118,75 +169,9 @@ export function registerProjectsCommands(program: Command, getStorage: () => Pro
         console.log(output);
       },
     );
+}
 
-  // show
-  projects
-    .command("show <id>")
-    .description("Show a project and its links")
-    .option("--json", "Output JSON")
-    .action(async (ref: string, options: { json?: boolean }) => {
-      const storage = await getStorage();
-      const project = await storage.getProject(await resolveProjectRef(storage, ref));
-      if (project === null) {
-        throw new Error(`Project ${ref} not found`);
-      }
-      const output = formatOutput(
-        project,
-        () =>
-          [
-            `Project: ${project.name}`,
-            `ID: ${project.id}`,
-            `Key: ${project.key ?? "-"}`,
-            `Kind: ${project.kind}`,
-            `Description: ${project.description || "(none)"}`,
-            "Links:",
-            formatResources(project.resources),
-          ].join("\n"),
-        undefined,
-        options,
-      );
-      console.log(output);
-    });
-
-  // link: external resources (repository, issue tracker, designs...). Positions are 1-based, as `projects show` prints them.
-  const link = projects.command("link").description("Edit a project's links to outside resources");
-
-  async function editResources(
-    projectId: string,
-    options: { json?: boolean },
-    edit: (resources: ProjectResource[]) => ProjectResource[],
-  ): Promise<void> {
-    const storage = await getStorage();
-    const id = await resolveProjectRef(storage, projectId);
-    const project = await storage.getProject(id);
-    if (project === null) {
-      throw new Error(`Project ${projectId} not found`);
-    }
-    const updated: Project = await storage.updateProject(id, {
-      resources: edit((project.resources ?? []).map((r) => ({ ...r }))),
-    });
-    const output = formatOutput(
-      updated.resources ?? [],
-      () => formatResources(updated.resources),
-      () => `Links of '${updated.name}'\n${formatResources(updated.resources)}`,
-      options,
-    );
-    console.log(output);
-  }
-
-  link
-    .command("add <projectId> <url>")
-    .description("Add a link at the end")
-    .option("-l, --label <label>", "Display name (defaults to the URL's host)")
-    .option("-t, --type <type>", `Link type (${RESOURCE_TYPES.join(", ")})`, "other")
-    .option("--json", "Output JSON")
-    .action(async (projectId: string, url: string, options: { label?: string; type: string; json?: boolean }) => {
-      await editResources(projectId, options, (list) => [
-        ...list,
-        { type: options.type as ResourceType, label: options.label ?? defaultLabel(url), url },
-      ]);
-    });
-
+function registerProjectLinkEditCommand(link: Command, getStorage: () => Promise<StorageProvider>): void {
   link
     .command("edit <projectId> <position>")
     .description("Change a link's URL, label or type")
@@ -200,33 +185,61 @@ export function registerProjectsCommands(program: Command, getStorage: () => Pro
         position: string,
         options: { url?: string; label?: string; type?: string; json?: boolean },
       ) => {
-          await editResources(projectId, options, (list) => {
-            const index = parsePosition(position, list.length);
-            return list.map((r, i) =>
-              i === index
-                ? {
-                    type: (options.type ?? r.type) as ResourceType,
-                    label: options.label ?? r.label,
-                    url: options.url ?? r.url,
-                  }
-                : r,
-            );
-          });
+        await editProjectResources(getStorage, projectId, options, (list) => {
+          const index = parsePosition(position, list.length);
+          return list.map((r, i) =>
+            i === index
+              ? {
+                  type: (options.type ?? r.type) as ResourceType,
+                  label: options.label ?? r.label,
+                  url: options.url ?? r.url,
+                }
+              : r,
+          );
+        });
       },
     );
+}
+
+function registerProjectLinkCommands(projects: Command, getStorage: () => Promise<StorageProvider>): void {
+  // link: external resources (repository, issue tracker, designs...). Positions are 1-based, as `projects show` prints them.
+  const link = projects.command("link").description("Edit a project's links to outside resources");
+
+  link
+    .command("add <projectId> <url>")
+    .description("Add a link at the end")
+    .option("-l, --label <label>", "Display name (defaults to the URL's host)")
+    .option("-t, --type <type>", `Link type (${RESOURCE_TYPES.join(", ")})`, "other")
+    .option("--json", "Output JSON")
+    .action(async (projectId: string, url: string, options: { label?: string; type: string; json?: boolean }) => {
+      await editProjectResources(getStorage, projectId, options, (list) => [
+        ...list,
+        { type: options.type as ResourceType, label: options.label ?? defaultLabel(url), url },
+      ]);
+    });
+
+  registerProjectLinkEditCommand(link, getStorage);
 
   link
     .command("remove <projectId> <position>")
     .description("Remove a link")
     .option("--json", "Output JSON")
     .action(async (projectId: string, position: string, options: { json?: boolean }) => {
-      await editResources(projectId, options, (list) => {
+      await editProjectResources(getStorage, projectId, options, (list) => {
         const index = parsePosition(position, list.length);
         return list.filter((_, i) => i !== index);
       });
     });
+}
 
-  // delete
+export function registerProjectsCommands(program: Command, getStorage: () => Promise<StorageProvider>): void {
+  const projects = program.command("projects").description("Manage projects");
+
+  registerProjectReadCommands(projects, getStorage);
+  registerProjectCreateCommand(projects, getStorage);
+  registerProjectUpdateCommand(projects, getStorage);
+  registerProjectLinkCommands(projects, getStorage);
+
   projects
     .command("delete <id>")
     .description("Permanently delete a project and all its tasks")
@@ -235,12 +248,7 @@ export function registerProjectsCommands(program: Command, getStorage: () => Pro
       const storage = await getStorage();
       const id = await resolveProjectRef(storage, ref);
       await storage.deleteProject(id);
-      const output = formatOutput(
-        { deletedProjectId: id },
-        () => `Deleted project ${id}`,
-        undefined,
-        options,
-      );
+      const output = formatOutput({ deletedProjectId: id }, () => `Deleted project ${id}`, undefined, options);
       console.log(output);
     });
 }

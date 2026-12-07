@@ -18,6 +18,58 @@ import type { StorageFactoryOptions } from "./storage-factory";
 const DATA_DIR_MODE = 0o700;
 const CREATE_DATA_DIR_HINT = "Run `bitig init`, `bitig import` or `bitig restore` with this path to create it.";
 
+function readOptionalUtf8(filePath: string): string | null {
+  try {
+    return readFileSync(filePath, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+function ensureDataDir(
+  paths: ResolvedBitigPaths,
+  options: StorageFactoryOptions | undefined,
+  quiet: boolean,
+): void {
+  if (paths.dataDirSource === "default") {
+    mkdirSync(paths.dataDir, { recursive: true, mode: DATA_DIR_MODE });
+    return;
+  }
+  if (!existsSync(paths.dataDir)) {
+    if (options?.createDataDir !== true) {
+      throw new Error(`Data directory does not exist: ${paths.dataDir}. ${CREATE_DATA_DIR_HINT}`);
+    }
+    mkdirSync(paths.dataDir, { recursive: true, mode: DATA_DIR_MODE });
+    // stderr, so JSON output on stdout stays parseable.
+    if (!quiet) {
+      console.error(`Created data directory: ${paths.dataDir}`);
+    }
+    return;
+  }
+  if (!statSync(paths.dataDir).isDirectory()) {
+    throw new Error(`Data directory path is not a directory: ${paths.dataDir}`);
+  }
+}
+
+function createStorageFactory(
+  getPaths: () => ResolvedBitigPaths,
+  isQuiet: () => boolean,
+): (options?: StorageFactoryOptions) => Promise<MarkdownStorage> {
+  let storageInstance: MarkdownStorage | null = null;
+  return (options?: StorageFactoryOptions): Promise<MarkdownStorage> => {
+    if (storageInstance !== null) return Promise.resolve(storageInstance);
+    const paths = getPaths();
+    ensureDataDir(paths, options, isQuiet());
+    const nodeFs = new NodeFileSystem({ rootDir: paths.dataDir });
+    const fileLock = new FileLock({
+      lockPath: paths.lockFile,
+      fallbackLockPath: path.join(paths.dataDir, ".bitig.lock"),
+    });
+    storageInstance = new MarkdownStorage({ fs: nodeFs, lock: fileLock });
+    return Promise.resolve(storageInstance);
+  };
+}
+
 export async function runCli(argv: string[] = process.argv): Promise<number> {
   const program = new Command();
   program
@@ -34,59 +86,14 @@ export async function runCli(argv: string[] = process.argv): Promise<number> {
   const getPaths = (): ResolvedBitigPaths => {
     const opts = program.opts<{ dataDir?: string; config?: string }>();
     return resolveBitigPaths({
-      flags: {
-        dataDir: opts.dataDir,
-        config: opts.config,
-      },
+      flags: { dataDir: opts.dataDir, config: opts.config },
       env: envSnapshot,
       homedir,
-      readFileSync: (p) => {
-        try {
-          return readFileSync(p, "utf8");
-        } catch {
-          return null;
-        }
-      },
+      readFileSync: readOptionalUtf8,
     });
   };
 
-  let storageInstance: MarkdownStorage | null = null;
-  const getStorage = (options?: StorageFactoryOptions): Promise<MarkdownStorage> => {
-    if (storageInstance !== null) return Promise.resolve(storageInstance);
-
-    const paths = getPaths();
-
-    if (paths.dataDirSource === "default") {
-      mkdirSync(paths.dataDir, { recursive: true, mode: DATA_DIR_MODE });
-    } else if (!existsSync(paths.dataDir)) {
-      if (options?.createDataDir !== true) {
-        throw new Error(`Data directory does not exist: ${paths.dataDir}. ${CREATE_DATA_DIR_HINT}`);
-      }
-      mkdirSync(paths.dataDir, { recursive: true, mode: DATA_DIR_MODE });
-      // stderr, so JSON output on stdout stays parseable.
-      if (program.opts<{ quiet?: boolean }>().quiet !== true) {
-        console.error(`Created data directory: ${paths.dataDir}`);
-      }
-    } else {
-      const stat = statSync(paths.dataDir);
-      if (!stat.isDirectory()) {
-        throw new Error(`Data directory path is not a directory: ${paths.dataDir}`);
-      }
-    }
-
-    const nodeFs = new NodeFileSystem({ rootDir: paths.dataDir });
-    const fileLock = new FileLock({
-      lockPath: paths.lockFile,
-      fallbackLockPath: path.join(paths.dataDir, ".bitig.lock"),
-    });
-
-    storageInstance = new MarkdownStorage({
-      fs: nodeFs,
-      lock: fileLock,
-    });
-
-    return Promise.resolve(storageInstance);
-  };
+  const getStorage = createStorageFactory(getPaths, () => program.opts<{ quiet?: boolean }>().quiet === true);
 
   registerPathsCommand(program, getPaths);
   registerInitCommand(program, getStorage);
