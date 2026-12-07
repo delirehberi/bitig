@@ -1,6 +1,7 @@
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { RunEndState } from "@bitig/core";
-import { organisations, tasks } from "./schema";
+import { tasks } from "./tasks";
+import { organisations } from "./organisations";
 
 /**
  * One row per role-assigned agent run, kept after the run ends or the task relaunches (#BIT-241).

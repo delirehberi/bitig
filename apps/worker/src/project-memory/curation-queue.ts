@@ -25,7 +25,7 @@ export async function enqueueCuration(
 }
 
 /** Curates every candidate of the job's handoff. A deleted task or handoff leaves nothing to do. */
-export async function runCurationJob(env: Env, deps: CurationDeps, job: CurationJob): Promise<void> {
+async function runCurationJob(env: Env, deps: CurationDeps, job: CurationJob): Promise<void> {
   const task = await new D1Storage({ db: env.DB, orgId: job.orgId }).getTask(job.taskId);
   if (!task) return;
   const history = await new D1TaskHandoffStore(env.DB, job.orgId).list(job.taskId);

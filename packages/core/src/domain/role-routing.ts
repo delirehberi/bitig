@@ -13,18 +13,18 @@ import { ROLE_SLUG_PATTERN } from "./org-roles";
 // Constants & limits
 // ---------------------------------------------------------------------------
 
-export const ROLE_ROUTING_PROJECT_MANAGER_SLUG = "project-manager";
-export const ROLE_ROUTING_DEFAULT_THRESHOLD = 0.6;
-export const ROLE_ROUTING_RULES_MAX_COUNT = 100;
+const ROLE_ROUTING_PROJECT_MANAGER_SLUG = "project-manager";
+const ROLE_ROUTING_DEFAULT_THRESHOLD = 0.6;
+const ROLE_ROUTING_RULES_MAX_COUNT = 100;
 export const ROLE_ROUTING_LABEL_MAX = 64;
 export const ROLE_ROUTING_PROJECT_ID_MAX = 200;
-export const ROLE_ROUTING_REASON_MAX = 500;
+const ROLE_ROUTING_REASON_MAX = 500;
 
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
 
-export const RoleRoutingRuleSchema = z
+const RoleRoutingRuleSchema = z
   .strictObject({
     label: z.string().trim().min(1).max(ROLE_ROUTING_LABEL_MAX).optional(),
     projectId: z.string().trim().min(1).max(ROLE_ROUTING_PROJECT_ID_MAX).optional(),
@@ -73,7 +73,7 @@ export const ModelRoleAnswerSchema = z.object({
   reason: z.string().trim().min(1).max(ROLE_ROUTING_REASON_MAX),
 });
 
-export type ModelRoleAnswer = z.output<typeof ModelRoleAnswerSchema>;
+type ModelRoleAnswer = z.output<typeof ModelRoleAnswerSchema>;
 
 /** Outcome of asking the model: an answer, or why there is none (logged on the task). */
 export type ModelRoleOutcome =

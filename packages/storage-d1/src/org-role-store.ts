@@ -11,7 +11,7 @@ import {
   type RoleTemplateContent,
   type RoleTemplateSeed,
 } from "@bitig/core";
-import { orgRoleRouting, orgRoleTransitions, orgRoles, roleTemplateVersions, roleTemplates } from "./org-role-schema";
+import { orgRoleRouting, orgRoleTransitions, orgRoles, roleTemplateVersions, roleTemplates } from "./schema";
 
 type RoleTemplateRow = typeof roleTemplates.$inferSelect;
 type OrgRoleRow = typeof orgRoles.$inferSelect;

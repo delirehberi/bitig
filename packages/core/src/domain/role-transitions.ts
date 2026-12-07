@@ -8,7 +8,7 @@ import type { RoleAutonomy } from "./org-roles";
 import { ROLE_TEMPLATE_SEEDS } from "./role-template-seeds";
 import type { TaskHandoff } from "./task-handoff";
 
-export const ROLE_TRANSITION_DEFAULT_MAX_HOPS = 10;
+const ROLE_TRANSITION_DEFAULT_MAX_HOPS = 10;
 export const ROLE_TRANSITION_MAX_HOPS_LIMIT = 100;
 /** Actor and comment author of every decision the router takes on its own. */
 export const ROLE_ROUTER_ACTOR = "role-router";

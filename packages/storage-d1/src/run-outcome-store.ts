@@ -1,8 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import type { RunEndState } from "@bitig/core";
-import { roleTemplates } from "./org-role-schema";
-import { runOutcomes } from "./run-outcome-schema";
+import { roleTemplates } from "./schema";
+import { runOutcomes } from "./schema";
 
 export interface RecordRunOutcomeInput {
   readonly runId: string;

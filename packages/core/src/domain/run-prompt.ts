@@ -5,7 +5,7 @@
  * Blank optional sections are dropped so the prompt never carries an empty heading. Environment-neutral.
  */
 
-export interface RunPromptRole {
+interface RunPromptRole {
   readonly name: string;
   readonly systemPrompt: string;
 }

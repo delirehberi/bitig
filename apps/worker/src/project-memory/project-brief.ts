@@ -7,7 +7,7 @@ import {
 } from "@bitig/core";
 import { D1ProjectBriefStore, D1ProjectMemoryStore } from "@bitig/storage-d1";
 
-export const PROJECT_BRIEF_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const PROJECT_BRIEF_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const PROJECT_BRIEF_MODEL_TIMEOUT_MS = 30_000;
 /** About 2k tokens, the same budget as `PROJECT_BRIEF_CHAR_MAX` in characters. */
 const PROJECT_BRIEF_MODEL_MAX_TOKENS = 2000;

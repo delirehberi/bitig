@@ -34,7 +34,7 @@ export interface ProjectMemorySearchResponse extends ProjectMemoryListResponse {
   readonly usedSearchEndpoint: boolean;
 }
 
-export interface ProjectMemoryEntryResponse {
+interface ProjectMemoryEntryResponse {
   readonly entry: ProjectMemoryEntry;
 }
 

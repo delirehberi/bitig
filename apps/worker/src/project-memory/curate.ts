@@ -25,7 +25,7 @@ export interface CurationDeps {
   readonly decide: DecideCuration;
 }
 
-export interface CurationSource {
+interface CurationSource {
   readonly taskId: string;
   readonly roleId: string;
   readonly commit: string | null;

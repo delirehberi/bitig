@@ -7,7 +7,7 @@ import type { ProjectMemoryEntry, ProjectMemoryKind } from "./project-memory";
 /** About 2k tokens at four characters per token. */
 export const PROJECT_BRIEF_CHAR_MAX = 8000;
 /** Total memory text sent to the model, so one regeneration stays cheap. */
-export const PROJECT_BRIEF_SOURCE_CHAR_MAX = 24000;
+const PROJECT_BRIEF_SOURCE_CHAR_MAX = 24000;
 
 /** A person's edit to the brief. It is pinned, so it must fit the same cap as a generated brief. */
 export const ProjectBriefEditInputSchema = z.strictObject({

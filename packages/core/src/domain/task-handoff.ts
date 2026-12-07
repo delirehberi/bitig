@@ -3,7 +3,7 @@ import { ROLE_SLUG_PATTERN } from "./org-roles";
 import type { Checkpoint } from "./types";
 
 export const HANDOFF_TEXT_MAX = 20000;
-export const HANDOFF_ITEMS_MAX = 100;
+const HANDOFF_ITEMS_MAX = 100;
 const HandoffTextSchema = z.string().trim().min(1).max(HANDOFF_TEXT_MAX);
 const HandoffItemsSchema = z.array(HandoffTextSchema).max(HANDOFF_ITEMS_MAX);
 

@@ -1,7 +1,8 @@
-import { type AnySQLiteColumn, check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { type AnySQLiteColumn, check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import type { ProjectMemoryEntry } from "@bitig/core";
-import { projects, tasks } from "./schema";
+import { projects } from "./projects";
+import { tasks } from "./tasks";
 
 const kindList = sql.raw("'architecture', 'convention', 'decision', 'gotcha', 'command', 'glossary', 'file_map'");
 const statusList = sql.raw("'active', 'needs_verify', 'superseded'");
@@ -42,15 +43,4 @@ export const projectMemory = sqliteTable(
     check("project_memory_kind_check", sql`${table.kind} IN (${kindList})`),
     check("project_memory_status_check", sql`${table.status} IN (${statusList})`),
   ],
-);
-
-export const memoryAnchors = sqliteTable(
-  "memory_anchors",
-  {
-    entryId: text("entry_id")
-      .notNull()
-      .references(() => projectMemory.id, { onDelete: "cascade" }),
-    path: text("path").notNull(),
-  },
-  (table) => [primaryKey({ columns: [table.entryId, table.path] }), index("memory_anchors_path_idx").on(table.path)],
 );

@@ -26,7 +26,7 @@ function buildRoleScopeFilterValues(roleScope: string | readonly string[] | unde
   return [...new Set([...scopes, PROJECT_MEMORY_ALL_ROLES])];
 }
 
-export async function embedProjectMemoryText(ai: Pick<Ai, "run">, text: string): Promise<number[]> {
+async function embedProjectMemoryText(ai: Pick<Ai, "run">, text: string): Promise<number[]> {
   const output = await ai.run(PROJECT_MEMORY_EMBEDDING_MODEL, { text: [text] });
   const vector = "data" in output ? output.data[0] : undefined;
   if (vector?.length !== PROJECT_MEMORY_EMBEDDING_DIMENSIONS) {

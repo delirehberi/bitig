@@ -9,7 +9,7 @@ import {
 } from "@bitig/core";
 import { anchorStatements, insertEntryStatements, liveEntry, type SqlCondition } from "./project-memory-statements";
 
-export type CurationOutcome = "created" | "merged" | "superseded" | "flagged" | "skipped";
+type CurationOutcome = "created" | "merged" | "superseded" | "flagged" | "skipped";
 
 /** Identifies one candidate of one handoff, the unit of idempotency. */
 export interface CurationItemKey {
@@ -32,7 +32,7 @@ export interface CurationMergePatch {
 }
 
 /** The entry changed after the curator read it; retrying makes it decide again on the new state. */
-export class CurationConflictError extends Error {
+class CurationConflictError extends Error {
   constructor(entryId: string) {
     super(`project memory entry ${entryId} changed while it was being curated`);
     this.name = "CurationConflictError";

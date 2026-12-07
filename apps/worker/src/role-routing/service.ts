@@ -18,7 +18,7 @@ import type { T3ServiceDeps } from "../t3/service";
 import { resolveWorkQueueRouterState } from "../work-queue/parse-fallback";
 import { createRoleModelAsker } from "./model";
 
-export const ROLE_ROUTER_COMMENT_AUTHOR = "role-router";
+const ROLE_ROUTER_COMMENT_AUTHOR = "role-router";
 
 /** Creates a task. An explicit `roleId` is kept as given; an opted-in organisation routes the role before saving. */
 export async function createTaskWithRole(

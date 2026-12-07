@@ -12,19 +12,19 @@ import { RUN_LEVEL_KEY_PATTERN } from "./run-profile";
 // Constants & limits
 // ---------------------------------------------------------------------------
 
-export const ROLE_NAME_MAX = 120;
-export const ROLE_DESCRIPTION_MAX = 1000;
-export const ROLE_SYSTEM_PROMPT_MAX = 20000;
-export const ROLE_CAPABILITY_MAX = 64;
-export const ROLE_CAPABILITIES_MAX_COUNT = 50;
-export const ROLE_TOOL_NAME_MAX = 128;
-export const ROLE_TOOLS_MAX_COUNT = 100;
+const ROLE_NAME_MAX = 120;
+const ROLE_DESCRIPTION_MAX = 1000;
+const ROLE_SYSTEM_PROMPT_MAX = 20000;
+const ROLE_CAPABILITY_MAX = 64;
+const ROLE_CAPABILITIES_MAX_COUNT = 50;
+const ROLE_TOOL_NAME_MAX = 128;
+const ROLE_TOOLS_MAX_COUNT = 100;
 export const ROLE_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
-export const ROLE_HANDOFF_TARGETS_MAX_COUNT = 20;
+const ROLE_HANDOFF_TARGETS_MAX_COUNT = 20;
 export const ROLE_BUDGET_TOKENS_MAX = 1_000_000_000;
 
 export const ROLE_AUTONOMY_LEVELS = ["manual", "supervised", "autonomous"] as const;
-export const RoleAutonomySchema = z.enum(ROLE_AUTONOMY_LEVELS);
+const RoleAutonomySchema = z.enum(ROLE_AUTONOMY_LEVELS);
 export type RoleAutonomy = z.output<typeof RoleAutonomySchema>;
 /** Autonomy an organisation role reads when it has no override (no template field carries it). */
 export const DEFAULT_ROLE_AUTONOMY: RoleAutonomy = "supervised";
@@ -55,7 +55,7 @@ export const RoleTemplateContentSchema = z.strictObject({
 export type RoleTemplateContent = z.output<typeof RoleTemplateContentSchema>;
 
 /** Template fields an organisation may override. Autonomy and budget are org-only settings. */
-export const ROLE_TEMPLATE_FIELDS = [
+const ROLE_TEMPLATE_FIELDS = [
   "name",
   "description",
   "systemPrompt",
@@ -64,7 +64,7 @@ export const ROLE_TEMPLATE_FIELDS = [
   "defaultRunProfile",
   "handoffTargets",
 ] as const satisfies readonly (keyof RoleTemplateContent)[];
-export type RoleTemplateField = (typeof ROLE_TEMPLATE_FIELDS)[number];
+type RoleTemplateField = (typeof ROLE_TEMPLATE_FIELDS)[number];
 
 /** A template as stored: its current version and content. Older versions live in snapshots. */
 export interface RoleTemplate {
@@ -80,7 +80,7 @@ export type RoleOverrides = { readonly [Field in RoleTemplateField]: RoleTemplat
 
 type MutableRoleOverrides = { -readonly [Field in RoleTemplateField]: RoleTemplateContent[Field] | null };
 
-export const EMPTY_ROLE_OVERRIDES: RoleOverrides = {
+const EMPTY_ROLE_OVERRIDES: RoleOverrides = {
   name: null,
   description: null,
   systemPrompt: null,

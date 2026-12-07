@@ -10,8 +10,8 @@ export const PROJECT_MEMORY_KINDS = [
   "file_map",
 ] as const;
 
-export const PROJECT_MEMORY_STATUSES = ["active", "needs_verify", "superseded"] as const;
-export const PROJECT_MEMORY_MATCH_SOURCES = ["keyword", "semantic"] as const;
+const PROJECT_MEMORY_STATUSES = ["active", "needs_verify", "superseded"] as const;
+const PROJECT_MEMORY_MATCH_SOURCES = ["keyword", "semantic"] as const;
 
 /** Role scope used when an entry applies to every role in the project. */
 export const PROJECT_MEMORY_ALL_ROLES = "all";
@@ -21,12 +21,12 @@ export const PROJECT_MEMORY_TAG_MAX = 60;
 export const PROJECT_MEMORY_TAGS_MAX = 50;
 export const PROJECT_MEMORY_ANCHORS_MAX = 100;
 export const PROJECT_MEMORY_ANCHOR_MAX = 500;
-export const PROJECT_MEMORY_ROLE_SCOPE_MAX = 120;
+const PROJECT_MEMORY_ROLE_SCOPE_MAX = 120;
 export const PROJECT_MEMORY_REFERENCE_MAX = 200;
 export const PROJECT_MEMORY_QUERY_MAX = 1000;
 /** Number of top candidates pulled from each retrieval backend (FTS5 and Vectorize) before RRF (#BIT-233). */
 export const PROJECT_MEMORY_HYBRID_CANDIDATE_LIMIT = 20;
-export const PROJECT_MEMORY_HYBRID_DEFAULT_LIMIT = 10;
+const PROJECT_MEMORY_HYBRID_DEFAULT_LIMIT = 10;
 export const PROJECT_MEMORY_HYBRID_MAX_LIMIT = 50;
 /** Standard Reciprocal Rank Fusion damping constant k (#BIT-233). */
 export const PROJECT_MEMORY_RRF_K = 60;
@@ -34,11 +34,7 @@ export const PROJECT_MEMORY_SNIPPET_MAX = 500;
 
 export const PROJECT_MEMORY_CONTRADICTION_REASON_MAX = 2000;
 
-export const PROJECT_MEMORY_CONTRADICTION_ACTIONS = [
-  "keep_existing",
-  "apply_proposed",
-  "supersede_with_proposed",
-] as const;
+const PROJECT_MEMORY_CONTRADICTION_ACTIONS = ["keep_existing", "apply_proposed", "supersede_with_proposed"] as const;
 
 export type ProjectMemoryKind = (typeof PROJECT_MEMORY_KINDS)[number];
 export type ProjectMemoryStatus = (typeof PROJECT_MEMORY_STATUSES)[number];
@@ -53,7 +49,7 @@ const ReferenceSchema = z.string().trim().min(1).max(PROJECT_MEMORY_REFERENCE_MA
 
 export const ProjectMemoryKindSchema = z.enum(PROJECT_MEMORY_KINDS);
 export const ProjectMemoryStatusSchema = z.enum(PROJECT_MEMORY_STATUSES);
-export const ProjectMemoryMatchSourceSchema = z.enum(PROJECT_MEMORY_MATCH_SOURCES);
+const ProjectMemoryMatchSourceSchema = z.enum(PROJECT_MEMORY_MATCH_SOURCES);
 export type ProjectMemoryMatchSource = z.output<typeof ProjectMemoryMatchSourceSchema>;
 
 /**
@@ -150,7 +146,6 @@ export const ProjectMemorySearchInputSchema = z.strictObject({
 });
 
 export type ProjectMemorySearchInput = z.input<typeof ProjectMemorySearchInputSchema>;
-export type ParsedProjectMemorySearchInput = z.output<typeof ProjectMemorySearchInputSchema>;
 
 export const ProjectMemorySearchHitSchema = z.strictObject({
   ...ProjectMemoryEntrySchema.shape,
@@ -160,27 +155,15 @@ export const ProjectMemorySearchHitSchema = z.strictObject({
 
 export type ProjectMemorySearchHit = z.output<typeof ProjectMemorySearchHitSchema>;
 
-export const ProjectMemorySearchSummarySchema = z.strictObject({
-  id: z.string(),
-  projectId: z.string(),
-  kind: ProjectMemoryKindSchema,
-  title: z.string(),
-  snippet: z.string(),
-  bodyTruncated: z.boolean(),
-  tags: z.array(z.string()),
-  roleScope: z.string(),
-  status: ProjectMemoryStatusSchema,
-  anchors: z.array(z.string()),
-  verifiedAt: z.string().nullable(),
-  updatedAt: z.string(),
-  score: z.number(),
-  matchedBy: z.array(ProjectMemoryMatchSourceSchema),
-});
+type SummarisedEntryField =
+  "id" | "projectId" | "kind" | "title" | "tags" | "roleScope" | "status" | "anchors" | "verifiedAt" | "updatedAt";
 
-export type ProjectMemorySearchSummary = z.output<typeof ProjectMemorySearchSummarySchema>;
+/** A search hit with its body cut to a snippet, as the MCP search tool returns it. */
+export type ProjectMemorySearchSummary = Pick<ProjectMemorySearchHit, SummarisedEntryField | "score" | "matchedBy"> & {
+  snippet: string;
+  bodyTruncated: boolean;
+};
 
-export const ProjectMemorySearchResponseSchema = z.strictObject({
-  entries: z.array(ProjectMemorySearchHitSchema),
-});
-
-export type ProjectMemorySearchResponse = z.output<typeof ProjectMemorySearchResponseSchema>;
+export interface ProjectMemorySearchResponse {
+  entries: ProjectMemorySearchHit[];
+}

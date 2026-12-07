@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { HandoffPacketSchema, defaultIdGenerator, type HandoffPacket, type TaskHandoff } from "@bitig/core";
-import { taskHandoffs } from "./org-role-schema";
+import { taskHandoffs } from "./schema";
 import { projects, tasks } from "./schema";
 
 function toHandoff(row: typeof taskHandoffs.$inferSelect): TaskHandoff {
