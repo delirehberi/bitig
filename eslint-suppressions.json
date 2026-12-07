@@ -1161,17 +1161,6 @@
       "count": 2
     }
   },
-  "apps/worker/src/routes/orgs.ts": {
-    "complexity": {
-      "count": 6
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 4
-    }
-  },
   "apps/worker/src/work-queue/dispatcher.ts": {
     "complexity": {
       "count": 8
