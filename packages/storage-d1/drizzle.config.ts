@@ -8,6 +8,7 @@ export default defineConfig({
     "./src/org-role-schema.ts",
     "./src/project-memory-schema.ts",
     "./src/memory-curation-schema.ts",
+    "./src/run-outcome-schema.ts",
   ],
   out: "./migrations",
   dialect: "sqlite",

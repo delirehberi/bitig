@@ -2,6 +2,7 @@ import {
   HandoffPacketSchema,
   NotFoundError,
   ROLE_TRANSITION_ESCALATION_PREFIX,
+  buildCurationCandidates,
   handoffNextRoleSlug,
   isActiveAgentRunState,
   resolveTaskRef,
@@ -17,6 +18,11 @@ import { loadTransitionSettings, planRoleTransition, recordRoleTransition } from
 import type { T3ServiceDeps } from "./t3/service";
 
 export class HandoffConflict extends Error {}
+
+/** A review that hands work back is a bounce: the one handoff that yields a `gotcha` candidate (#BIT-241). */
+function isReviewBounce(packet: HandoffPacket, sourceRoleId: string): boolean {
+  return buildCurationCandidates(packet, sourceRoleId).some((candidate) => candidate.kind === "gotcha");
+}
 
 /**
  * With automatic handoffs the router decides what to do with the suggestion; otherwise a person
@@ -67,6 +73,7 @@ export async function submitTaskHandoff(
   const decision = await routeSuggestion(deps, { taskId, role, suggestedSlug: packet.suggested_next_role });
   options.signal.throwIfAborted();
   const nextRoleId = decision && decision.kind !== "none" ? decision.target?.roleId : undefined;
+  const previous = await deps.store.handoffs.latest(taskId);
   const handoff = await deps.store.handoffs.add({
     taskId,
     runId: run.id,
@@ -74,6 +81,15 @@ export async function submitTaskHandoff(
     packet,
     nextRoleId,
   });
+  // The bounced work is the run that produced the handoff before this review.
+  if (previous && previous.runId !== run.id && isReviewBounce(packet, run.roleId)) {
+    const marked = await deps.store.runOutcomes.markBounced(previous.runId, packet.summary);
+    if (!marked)
+      console.error("review bounce not recorded: the bounced run has no outcome yet", {
+        taskId,
+        runId: previous.runId,
+      });
+  }
   if (decision) await recordRoleTransition(deps, taskId, decision);
   if (options.curationQueue) {
     await enqueueCuration(options.curationQueue, handoff, {

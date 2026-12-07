@@ -2,12 +2,13 @@ import { Hono } from "hono";
 import {
   DEFAULT_ROLE_ROUTING_SETTINGS,
   DEFAULT_ROLE_TRANSITION_SETTINGS,
+  LABEL_MAX,
   ROLE_TEMPLATE_SEEDS,
   RoleRoutingSettingsSchema,
   RoleTransitionSettingsSchema,
   UpdateOrgRoleInputSchema,
 } from "@bitig/core";
-import { D1OrgRoleStore } from "@bitig/storage-d1";
+import { D1OrgRoleStore, D1RunOutcomeStore } from "@bitig/storage-d1";
 import { z } from "zod";
 import type { AppEnv } from "../index";
 import { listOrgRoles, runOrgRoleAction, updateOrgRole } from "../org-roles";
@@ -15,6 +16,9 @@ import { resolveOwnedOrg, resolveScopedOrg } from "./org-access";
 
 const ORG_ROLE_ACTIONS = ["merge", "ignore", "reset"] as const;
 const OrgRoleActionSchema = z.enum(ORG_ROLE_ACTIONS);
+const RoleMetricsQuerySchema = z.object({
+  label: z.string().trim().min(1).max(LABEL_MAX).optional(),
+});
 
 /**
  * Organisation roles built from the global templates (#BIT-229). Any member reads them; owners
@@ -28,6 +32,24 @@ orgRolesRouter.get("/:id/roles", async (c) => {
   const { org } = await resolveScopedOrg(c, c.req.param("id"), user.id);
   const roles = await listOrgRoles(new D1OrgRoleStore(c.env.DB, org.id), org.id, Date.now());
   return c.json({ roles });
+});
+
+/**
+ * Bounce rate, average time and run count per role and role version (#BIT-241), optionally only
+ * for tasks carrying `label`. Any member reads them, as they read the roles.
+ */
+orgRolesRouter.get("/:id/role-metrics", async (c) => {
+  const user = c.get("user");
+  if (!user) return c.json({ error: "unauthorized" }, 401);
+  const parsed = RoleMetricsQuerySchema.safeParse({ label: c.req.query("label") });
+  if (!parsed.success) {
+    return c.json({ error: "validation_error", details: parsed.error.issues }, 400);
+  }
+  const { org } = await resolveScopedOrg(c, c.req.param("id"), user.id);
+  const stats = await new D1RunOutcomeStore(c.env.DB, org.id).statsByRoleVersion(parsed.data.label);
+  return c.json({
+    roles: stats.map((row) => ({ ...row, bounceRate: row.bounces / row.runs })),
+  });
 });
 
 orgRolesRouter.patch("/:id/roles/:slug", async (c) => {

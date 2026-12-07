@@ -19,6 +19,8 @@ export {
 } from "./project-memory-store";
 export { D1OrgRoleStore } from "./org-role-store";
 export { D1TaskHandoffStore } from "./task-handoff-store";
+export * from "./run-outcome-schema";
+export { D1RunOutcomeStore, type RecordRunOutcomeInput, type RoleVersionRunStats } from "./run-outcome-store";
 export * from "./memory-curation-schema";
 export {
   D1MemoryCurationStore,
