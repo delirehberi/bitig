@@ -1,27 +1,16 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import {
-  AvatarUrlSchema,
-  DisplayNameSchema,
-  EmailSchema,
-  IdSchema,
-  UsernameSchema,
-  ValidationError,
-  normalizeEmail,
-} from "@bitig/core";
-import {
-  D1AccessTokenStore,
-  D1AuthCodeStore,
-  D1OrganisationStore,
-  D1SessionStore,
-  D1Storage,
-  D1UserStore,
-} from "@bitig/storage-d1";
+import { AvatarUrlSchema, DisplayNameSchema, IdSchema, UsernameSchema } from "@bitig/core";
+import { D1AccessTokenStore, D1AuthCodeStore, D1OrganisationStore, D1SessionStore, D1Storage, D1UserStore } from "@bitig/storage-d1";
 import type { AppEnv } from "../index";
+import { deleteUserAccount, SoleOwnerConflictError } from "./me/account-deletion";
+import { RequestEmailChangeSchema, requestEmailChange, VerifyEmailChangeSchema, verifyEmailChange } from "./me/email-change";
+import { rejectInvalid } from "./request";
+
+export { deleteUserAccount } from "./me/account-deletion";
 import { generateAccessToken, generateSixDigitCode, sha256Hex } from "../auth-crypto";
-import { buildAccountDeleteEmail, buildEmailChangeEmail } from "../mailer";
-import { disconnectRealtimeUser } from "../realtime";
+import { buildAccountDeleteEmail } from "../mailer";
 import { endSession } from "../session";
 import { nostrPubkeyForUser, syncNostrProfile } from "../nostr-profile";
 
@@ -46,15 +35,6 @@ const UpdateProfileSchema = z
     message: "At least one field must be provided",
   });
 
-const RequestEmailChangeSchema = z.object({
-  email: EmailSchema,
-});
-
-const VerifyEmailChangeSchema = z.object({
-  email: EmailSchema,
-  code: z.string().trim().regex(/^\d{6}$/),
-});
-
 const CreateTokenSchema = z.object({
   orgId: IdSchema,
   name: z.string().trim().min(1).max(120),
@@ -64,67 +44,6 @@ const CreateTokenSchema = z.object({
 const ConfirmDeleteSchema = z.object({
   code: z.string().trim().regex(/^\d{6}$/),
 });
-
-class SoleOwnerConflictError extends Error {
-  readonly orgId: string;
-  readonly orgName: string;
-
-  constructor(orgId: string, orgName: string) {
-    super(`Transfer ownership of "${orgName}" before deleting this account`);
-    this.name = "SoleOwnerConflictError";
-    this.orgId = orgId;
-    this.orgName = orgName;
-  }
-}
-
-export async function deleteUserAccount(env: Env, userId: string): Promise<void> {
-  const orgStore = new D1OrganisationStore(env.DB);
-  const userStore = new D1UserStore(env.DB);
-  const userOrgs = await orgStore.listForUser(userId);
-
-  const orgPlans: { orgId: string; soleMember: boolean }[] = [];
-  for (const m of userOrgs) {
-    const members = await orgStore.listMembers(m.organisation.id);
-    const owners = members.filter((mem) => mem.role === "owner");
-    if (m.role === "owner" && owners.length <= 1 && members.length > 1) {
-      throw new SoleOwnerConflictError(m.organisation.id, m.organisation.name);
-    }
-    orgPlans.push({
-      orgId: m.organisation.id,
-      soleMember: members.length === 1 && members[0]?.userId === userId,
-    });
-  }
-
-  // Validate last-admin constraint before deleting sole-member organisations
-  const targetUser = await userStore.getById(userId);
-  if (!targetUser) {
-    return;
-  }
-  if (targetUser.platformRole === "admin" && targetUser.status === "active") {
-    const allAdmins = await userStore.list({ platformRole: "admin", status: "active" });
-    if (allAdmins.filter((a) => a.id !== userId).length === 0) {
-      throw new ValidationError("deleteUser", [
-        {
-          code: "custom",
-          path: ["id"],
-          message: "cannot delete the last platform admin",
-          input: userId,
-        },
-      ]);
-    }
-  }
-
-  for (const plan of orgPlans) {
-    await disconnectRealtimeUser(env, plan.orgId, userId);
-    if (plan.soleMember) {
-      await orgStore.delete(plan.orgId);
-    } else {
-      await orgStore.removeMember(plan.orgId, userId);
-    }
-  }
-
-  await userStore.delete(userId);
-}
 
 export const meRouter = new Hono<AppEnv>()
   .get("/", async (c) => {
@@ -217,79 +136,16 @@ export const meRouter = new Hono<AppEnv>()
     c.set("user", result.user);
     return c.json({ user: result.user, found: result.found, updated: result.updated });
   })
-  .post(
-    "/email",
-    zValidator("json", RequestEmailChangeSchema, (result, c) => {
-      if (!result.success) {
-        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
-      }
-      return undefined;
-    }),
-    async (c) => {
-      const user = c.get("user");
-      if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
-      const newEmail = normalizeEmail(c.req.valid("json").email);
-      const userStore = new D1UserStore(c.env.DB);
-      const existing = await userStore.getByEmail(newEmail);
-      if (existing && existing.id !== user.id) {
-        return c.json({ error: "email_taken", message: "Email is already in use" }, HTTP_CONFLICT);
-      }
-
-      const code = generateSixDigitCode();
-      const codeStore = new D1AuthCodeStore(c.env.DB);
-      await codeStore.issue({
-        email: newEmail,
-        codeHash: await sha256Hex(code),
-        purpose: "email_change",
-        payload: { userId: user.id },
-      });
-      await c.get("mailer").send(buildEmailChangeEmail(newEmail, code));
-      return c.json({ status: "sent" });
-    },
-  )
-  .post(
-    "/email/verify",
-    zValidator("json", VerifyEmailChangeSchema, (result, c) => {
-      if (!result.success) {
-        return c.json({ error: "validation_error", details: result.error.issues }, HTTP_BAD_REQUEST);
-      }
-      return undefined;
-    }),
-    async (c) => {
-      const user = c.get("user");
-      if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
-      const body = c.req.valid("json");
-      const newEmail = normalizeEmail(body.email);
-
-      const codeStore = new D1AuthCodeStore(c.env.DB);
-      const verified = await codeStore.verifyAndConsume({
-        email: newEmail,
-        codeHash: await sha256Hex(body.code),
-        purpose: "email_change",
-      });
-      if (!verified.ok || verified.record.payload?.userId !== user.id) {
-        return c.json(
-          { error: "invalid_code", message: "Invalid or expired verification code" },
-          HTTP_UNAUTHORIZED,
-        );
-      }
-
-      const userStore = new D1UserStore(c.env.DB);
-      const existing = await userStore.getByEmail(newEmail);
-      if (existing && existing.id !== user.id) {
-        return c.json({ error: "email_taken", message: "Email is already in use" }, HTTP_CONFLICT);
-      }
-
-      const updated = await userStore.update(user.id, {
-        email: newEmail,
-        emailVerifiedAt: new Date().toISOString(),
-      });
-      const sessionStore = new D1SessionStore(c.env.DB);
-      await sessionStore.deleteAllForUser(user.id, c.get("sessionId"));
-      c.set("user", updated);
-      return c.json({ user: updated });
-    },
-  )
+  .post("/email", zValidator("json", RequestEmailChangeSchema, rejectInvalid), (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
+    return requestEmailChange(c, user, c.req.valid("json").email);
+  })
+  .post("/email/verify", zValidator("json", VerifyEmailChangeSchema, rejectInvalid), (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
+    return verifyEmailChange(c, user, c.req.valid("json"));
+  })
   .get("/sessions", async (c) => {
     const user = c.get("user");
     if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);

@@ -1,0 +1,62 @@
+import { requestRunApproval } from "../../t3/approvals";
+import { recordRunMilestones, reportRunChecks } from "../../t3/run-milestones";
+import {
+  launchTaskInT3,
+  reportChildMerge,
+  reportTaskT3GitMetadata,
+  startReadyChildrenInT3,
+} from "../../t3/service";
+import { requireRole, type McpRequest, type ToolHooks } from "./context";
+
+type ReportHooks = Pick<
+  ToolHooks,
+  "reportT3GitMetadata" | "reportChildMerge" | "recordRunMilestones" | "reportChecks" | "requestApproval"
+>;
+
+export function reportHooks({ c, t3Deps, clientName }: McpRequest): ReportHooks {
+  return {
+    reportT3GitMetadata: (input, signal) => {
+      requireRole(c, "editor", "to report Git metadata");
+      return reportTaskT3GitMetadata(t3Deps, input, signal);
+    },
+    reportChildMerge: (input, signal) => {
+      requireRole(c, "editor", "to report a child merge");
+      return reportChildMerge(t3Deps, input, signal);
+    },
+    recordRunMilestones: (taskId, details) => recordRunMilestones(t3Deps, taskId, details),
+    reportChecks: (input, signal) => {
+      requireRole(c, "editor", "to report check results");
+      return reportRunChecks(t3Deps, input, signal);
+    },
+    requestApproval: (input, signal) => {
+      requireRole(c, "editor", "to request approval");
+      return requestRunApproval(t3Deps, input, { actor: clientName() ?? "mcp", signal });
+    },
+  };
+}
+
+export function launchHooks({ c, t3Deps }: McpRequest): Pick<ToolHooks, "startT3Thread" | "startReadyChildren"> {
+  return {
+    startT3Thread: (input) => {
+      requireRole(c, "editor", "to start a run");
+      return launchTaskInT3(t3Deps, {
+        taskRef: input.taskId,
+        workspaceStrategy: input.workspaceStrategy,
+        providerInstanceId: input.providerInstanceId,
+        model: input.model,
+        options: input.options,
+        level: input.level,
+        actor: input.actor,
+        parentTaskRef: input.parentTaskId,
+      });
+    },
+    startReadyChildren: (input) => {
+      requireRole(c, "editor", "to start child runs");
+      return startReadyChildrenInT3(t3Deps, {
+        parentTaskRef: input.parentTaskId,
+        max: input.max,
+        actor: input.actor ?? "mcp",
+      });
+    },
+  };
+}

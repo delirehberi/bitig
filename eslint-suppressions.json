@@ -1161,22 +1161,6 @@
       "count": 2
     }
   },
-  "apps/worker/src/routes/mcp.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/worker/src/routes/me.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    }
-  },
   "apps/worker/src/routes/orgs.ts": {
     "complexity": {
       "count": 6
@@ -1186,31 +1170,6 @@
     },
     "max-lines-per-function": {
       "count": 4
-    }
-  },
-  "apps/worker/src/routes/session.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    }
-  },
-  "apps/worker/src/routes/tasks.ts": {
-    "complexity": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "apps/worker/src/work-queue/dispatcher.ts": {
