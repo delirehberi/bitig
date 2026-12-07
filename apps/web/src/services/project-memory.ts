@@ -1,5 +1,6 @@
 import {
   ProjectMemoryEntrySchema,
+  ProjectMemorySearchHitSchema,
   type CreateProjectMemoryInput,
   type ProjectMemoryEntry,
   type ProjectMemoryKind,
@@ -75,18 +76,38 @@ function isListResponse(body: unknown): body is { entries: ProjectMemoryEntry[];
   return true;
 }
 
+function parseSearchEntryArray(value: unknown): ProjectMemoryEntry[] | null {
+  if (!Array.isArray(value)) return null;
+  const parsed: ProjectMemoryEntry[] = [];
+  for (const item of value) {
+    const plain = ProjectMemoryEntrySchema.safeParse(item);
+    if (plain.success) {
+      parsed.push(plain.data);
+      continue;
+    }
+    const hit = ProjectMemorySearchHitSchema.safeParse(item);
+    if (!hit.success) return null;
+    const stripped = ProjectMemoryEntrySchema.safeParse(
+      Object.fromEntries(Object.entries(hit.data).filter(([key]) => key !== "score" && key !== "matchedBy")),
+    );
+    if (!stripped.success) return null;
+    parsed.push(stripped.data);
+  }
+  return parsed;
+}
+
 /**
- * Accepts `{ entries }`, `{ results }`, or a bare array so the web search box stays compatible
- * with the hybrid memory search endpoint (#BIT-233) once merged.
+ * Accepts `{ entries }`, `{ results }`, or a bare array (with either plain entries or
+ * `ProjectMemorySearchHit` items containing `score` and `matchedBy` from #BIT-233).
  */
 function parseSearchPayload(body: unknown): ProjectMemoryListResponse | null {
   if (Array.isArray(body)) {
-    const entries = parseEntryArray(body);
+    const entries = parseSearchEntryArray(body);
     return entries ? { entries, taskCodes: {} } : null;
   }
   if (!isRecord(body)) return null;
   const rawList = "entries" in body ? body.entries : "results" in body ? body.results : null;
-  const entries = parseEntryArray(rawList);
+  const entries = parseSearchEntryArray(rawList);
   if (!entries) return null;
   const taskCodes = isStringMap(body.taskCodes) ? body.taskCodes : {};
   return { entries, taskCodes };

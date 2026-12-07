@@ -58,7 +58,11 @@ describe("project-memory REST service (#BIT-234)", () => {
   });
 
   it("uses the dedicated /memory/search endpoint when available", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(jsonResponse({ results: [ENTRY] }));
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResponse({
+        entries: [{ ...ENTRY, score: 0.032, matchedBy: ["keyword", "semantic"] }],
+      }),
+    );
 
     const result = await searchProjectMemory(PROJECT_ID, { q: "design tokens" });
 
