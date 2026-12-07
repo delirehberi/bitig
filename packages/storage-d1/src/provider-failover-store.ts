@@ -18,7 +18,7 @@ import { hostProviderOrders, modelLevels, providerHealth, type ModelLevelRecord 
 export type { ProviderHealthEntry } from "@bitig/core";
 
 /** The `pool` value for a provider's default account pool; the column is never NULL. */
-export const DEFAULT_PROVIDER_POOL = "";
+const DEFAULT_PROVIDER_POOL = "";
 
 /** `model_levels` has 10 columns and D1 binds at most 100 parameters per statement. */
 const MODEL_LEVEL_ROWS_PER_INSERT = 9;

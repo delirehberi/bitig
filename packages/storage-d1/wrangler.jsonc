@@ -1,5 +1,4 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "storage-d1-test",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],

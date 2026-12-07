@@ -16,7 +16,7 @@ import {
   ValidationError,
 } from "@bitig/core";
 
-export function toProjectRunSettings(row: ProjectRunSettingsRecord): ProjectRunSettings {
+function toProjectRunSettings(row: ProjectRunSettingsRecord): ProjectRunSettings {
   const serialPaths =
     row.serialPaths && row.serialPaths.length > 0
       ? RunProfileTouchesSchema.safeParse(row.serialPaths)

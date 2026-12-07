@@ -11,7 +11,7 @@ import {
   ValidationError,
 } from "@bitig/core";
 
-export const DEFAULT_CONNECTION_ID = "default";
+const DEFAULT_CONNECTION_ID = "default";
 
 export interface SaveT3ConnectionInput {
   id?: string | undefined;

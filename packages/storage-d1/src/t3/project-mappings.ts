@@ -14,7 +14,7 @@ import {
   toTimestamp,
 } from "@bitig/core";
 
-export function toProjectMapping(row: T3ProjectMappingRecord): T3ProjectMapping {
+function toProjectMapping(row: T3ProjectMappingRecord): T3ProjectMapping {
   return T3ProjectMappingSchema.parse({
     projectId: row.projectId,
     ...(row.hostId !== null ? { hostId: row.hostId } : {}),

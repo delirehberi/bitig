@@ -32,7 +32,7 @@ export interface UpdateAgentRunChildInput {
   now?: number | undefined;
 }
 
-export function toAgentRunChild(row: AgentRunChildRecord): AgentRunChild {
+function toAgentRunChild(row: AgentRunChildRecord): AgentRunChild {
   return AgentRunChildSchema.parse({
     parentTaskId: row.parentTaskId,
     childTaskId: row.childTaskId,

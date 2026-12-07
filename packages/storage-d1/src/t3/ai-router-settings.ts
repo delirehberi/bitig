@@ -25,7 +25,7 @@ export interface SaveOrgAiRouterSettingsInput {
   now?: number | undefined;
 }
 
-export function toOrgAiRouterSettings(row: OrgAiRouterSettingsRecord): OrgAiRouterSettings {
+function toOrgAiRouterSettings(row: OrgAiRouterSettingsRecord): OrgAiRouterSettings {
   const hasToken = Boolean(row.encryptedApiToken && row.tokenIv);
   return OrgAiRouterSettingsSchema.parse({
     orgId: row.orgId,
