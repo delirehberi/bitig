@@ -135,6 +135,7 @@ describe("Remote MCP Protocol & Tool Execution", () => {
       "list_work_queues",
       "memory_get",
       "memory_search",
+      "memory_verify",
       "next_task",
       "plan_work_queue",
       "queue_tasks",

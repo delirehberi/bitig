@@ -1,18 +1,20 @@
 import { requestRunApproval } from "../../t3/approvals";
 import { recordRunMilestones, reportRunChecks } from "../../t3/run-milestones";
-import { launchTaskInT3, reportChildMerge, reportTaskT3GitMetadata, startReadyChildrenInT3 } from "../../t3/service";
+import { launchTaskInT3, reportChildMerge, startReadyChildrenInT3 } from "../../t3/service";
 import { requireRole, type McpRequest, type ToolHooks } from "./context";
+import { reportAndFlagGitMetadata } from "./git-metadata";
 
 type ReportHooks = Pick<
   ToolHooks,
   "reportT3GitMetadata" | "reportChildMerge" | "recordRunMilestones" | "reportChecks" | "requestApproval"
 >;
 
-export function reportHooks({ c, t3Deps, clientName }: McpRequest): ReportHooks {
+export function reportHooks(request: McpRequest): ReportHooks {
+  const { c, t3Deps, clientName } = request;
   return {
     reportT3GitMetadata: (input, signal) => {
       requireRole(c, "editor", "to report Git metadata");
-      return reportTaskT3GitMetadata(t3Deps, input, signal);
+      return reportAndFlagGitMetadata(request, input, signal);
     },
     reportChildMerge: (input, signal) => {
       requireRole(c, "editor", "to report a child merge");

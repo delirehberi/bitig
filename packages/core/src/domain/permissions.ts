@@ -71,6 +71,7 @@ const MCP_WRITE_TOOLS = new Set<string>([
   "start_t3_thread",
   "report_t3_git_metadata",
   "report_checks",
+  "memory_verify",
 ]);
 
 export function requiredOrgRoleForMcpTool(toolName: string): OrganisationRole {
