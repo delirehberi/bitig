@@ -44,9 +44,10 @@ function createFakeVectors(
       matches: ids.map((id, index) => ({ id, score: 1 - index * 0.05 })),
     });
   });
+  const upsert = vi.fn(() => Promise.resolve(undefined));
   return {
     ai: { run },
-    index: { query },
+    index: { query, upsert },
   } as unknown as Pick<ProjectMemoryVectorBindings, "ai" | "index">;
 }
 
@@ -361,6 +362,40 @@ describe("memory_search and memory_get MCP tools and REST endpoints (#BIT-233)",
       env,
     );
     expect(badLimit.status).toBe(400);
+  });
+
+  it("flags the entries anchored to files a git metadata report changed, and search shows the flag (#BIT-240)", async () => {
+    const fx = await seedFixture();
+
+    const reported = await callMcpTool(
+      fx.app,
+      "report_t3_git_metadata",
+      { taskId: fx.devTask.id, threadId: fx.devRun.threadId, metadata: { changedPaths: ["Makefile"] } },
+      TEST_MCP_AUTH_HEADER,
+    );
+    expect(parseMcpToolResult(reported.raw).isError).toBe(false);
+
+    expect((await memoryStore.get(fx.projectA.id, fx.cmdEntry.id))?.status).toBe("needs_verify");
+    expect((await memoryStore.get(fx.projectA.id, fx.opsEntry.id))?.status).toBe("active");
+    const search = await callMcpTool(fx.app, "memory_search", { query: "make migrate-local" }, fx.devRunAuth);
+    const { entries } = parseMcpToolResult(search.raw).data as ProjectMemorySearchResponse;
+    expect(entries.find((entry) => entry.id === fx.cmdEntry.id)?.status).toBe("needs_verify");
+  });
+
+  it("lets a role-bound agent confirm a needs_verify entry it can read, clearing the flag, and refuses entries outside its role (#BIT-240)", async () => {
+    const fx = await seedFixture();
+
+    const confirmed = parseMcpToolResult(
+      (await callMcpTool(fx.app, "memory_verify", { id: fx.devGotcha.id }, fx.devRunAuth)).raw,
+    );
+    expect(confirmed.isError).toBe(false);
+    expect(confirmed.data).toMatchObject({ id: fx.devGotcha.id, status: "active" });
+    expect((confirmed.data as { verifiedAt: string | null }).verifiedAt).not.toBeNull();
+
+    const outsideRole = parseMcpToolResult(
+      (await callMcpTool(fx.app, "memory_verify", { id: fx.opsEntry.id }, fx.devRunAuth)).raw,
+    );
+    expect(outsideRole.isError).toBe(true);
   });
 
   it("lets only a human editor pin, read and unpin the project brief (#BIT-239)", async () => {

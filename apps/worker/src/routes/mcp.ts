@@ -5,10 +5,19 @@ import {
   BITIG_SERVER_INSTRUCTIONS,
   registerBitigTools,
 } from "@bitig/mcp-tools";
-import { DEFAULT_RUN_LEVELS, ValidationError, hasMinimumOrgRole } from "@bitig/core";
-import { D1WorkQueueStore } from "@bitig/storage-d1";
+import {
+  DEFAULT_RUN_LEVELS,
+  NotFoundError,
+  ValidationError,
+  hasMinimumOrgRole,
+  type AgentRun,
+  type ReportT3GitMetadataInput,
+} from "@bitig/core";
+import { D1ProjectMemoryStore, D1WorkQueueStore } from "@bitig/storage-d1";
 import { ForbiddenRoleError } from "../auth";
 import type { AppEnv } from "../index";
+import { flagProjectMemoryForChangedPaths } from "../project-memory/changed-paths";
+import { resolveProjectMemoryVectorBindings } from "../project-memory/search";
 import { registerHostFolder, unregisterHostFolder } from "../t3/host-folders";
 import {
   WorkQueueNothingToQueueError,
@@ -60,6 +69,20 @@ export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
 
   const t3Deps = buildServiceDeps(c);
   const useD1RunProfiles = !c.get("customStorageFactory");
+  // A reported change to an anchored file marks the memory entries that describe it (#BIT-240).
+  const reportAndFlagGitMetadata = async (input: ReportT3GitMetadataInput, signal: AbortSignal): Promise<AgentRun> => {
+    const run = await reportTaskT3GitMetadata(t3Deps, input, signal);
+    const changedPaths = input.metadata.changedPaths;
+    if (!changedPaths) return run;
+    const task = await storage.getTask(run.taskId, { signal });
+    if (!task) throw new NotFoundError("task", run.taskId);
+    await flagProjectMemoryForChangedPaths(
+      { store: new D1ProjectMemoryStore(c.env.DB), vectors: resolveProjectMemoryVectorBindings(c) },
+      task.projectId,
+      changedPaths,
+    );
+    return run;
+  };
   registerBitigTools(server, storage, {
     handoffTask: (input, signal) => {
       const role = c.get("orgRole");
@@ -72,7 +95,7 @@ export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
       if (!role || !hasMinimumOrgRole(role, "editor")) {
         throw new ForbiddenRoleError("Forbidden: editor role required to report Git metadata");
       }
-      return reportTaskT3GitMetadata(t3Deps, input, signal);
+      return reportAndFlagGitMetadata(input, signal);
     },
     reportChildMerge: (input, signal) => {
       const role = c.get("orgRole");

@@ -51,6 +51,19 @@ describe("project memory curation", () => {
     expect(await fixture.curation.briefDirtyAt(fixture.task.projectId)).toBe(entry.updatedAt);
   });
 
+  it("clears the needs_verify flag when a curator merge corrects the flagged entry (#BIT-240)", async () => {
+    const fixture = await curationFixture();
+    await fixture.curate(LEARNING);
+    const flagged = await fixture.onlyEntry();
+    await fixture.memory.update(fixture.task.projectId, flagged.id, { status: "needs_verify" });
+    const body = `${LEARNING.body} ${DETAIL.body}`;
+    fixture.answer((target) => ({ action: "merge", targetId: target.id, title: LEARNING.title, body }));
+    await fixture.curate(DETAIL);
+    const merged = await fixture.onlyEntry();
+    expect(merged).toMatchObject({ body, status: "active" });
+    expect(merged.verifiedAt).not.toBeNull();
+  });
+
   it("supersedes an obsolete entry and re-embeds both", async () => {
     const fixture = await curationFixture();
     await fixture.curate(LEARNING);
