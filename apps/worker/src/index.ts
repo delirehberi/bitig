@@ -19,6 +19,7 @@ import { taskRunMilestonesRouter } from "./routes/run-milestones";
 import { projectApprovalGatesRouter, taskApprovalGatesRouter } from "./routes/approval-gates";
 import { taskRunControlsRouter } from "./routes/run-controls";
 import { projectsRouter } from "./routes/projects";
+import { projectMemoryRouter } from "./routes/project-memory";
 import { tasksRouter } from "./routes/tasks";
 import { taskHandoffsRouter } from "./routes/task-handoffs";
 import { commentsRouter } from "./routes/comments";
@@ -58,6 +59,7 @@ import {
   shouldDispatchWorkQueuesAfter,
 } from "./background";
 import { BUILD_INFO } from "./build-info.generated";
+import type { ProjectMemoryVectorBindings } from "./project-memory/vector-index";
 import type { AppEnv } from "./app-env";
 export type { AppEnv } from "./app-env";
 
@@ -89,6 +91,7 @@ export interface CreateAppOptions {
   t3Fetch?: typeof fetch;
   mailer?: Mailer;
   nostrProfileFetcher?: NostrProfileFetcher;
+  projectMemoryVectors?: Pick<ProjectMemoryVectorBindings, "ai" | "index">;
 }
 
 export function createApp(options?: CreateAppOptions): Hono<AppEnv> {
@@ -98,6 +101,7 @@ export function createApp(options?: CreateAppOptions): Hono<AppEnv> {
     const config = options?.config ?? parseConfig(c.env);
     c.set("config", config);
     c.set("customStorageFactory", Boolean(options?.storageFactory));
+    c.set("projectMemoryVectors", options?.projectMemoryVectors);
     c.set(
       "mailer",
       options?.mailer ??
@@ -231,6 +235,7 @@ export function createApp(options?: CreateAppOptions): Hono<AppEnv> {
   app.route("/api/projects", projectsRouter);
   app.route("/api/projects", projectFeedbackFormsRouter);
   app.route("/api/projects", projectApprovalGatesRouter);
+  app.route("/api/projects", projectMemoryRouter);
   app.route("/api/feedback-forms", feedbackFormsRouter);
   app.route("/api/tasks", tasksRouter);
   app.route("/api/tasks", taskHandoffsRouter);
