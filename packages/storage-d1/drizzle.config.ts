@@ -6,6 +6,7 @@ export default defineConfig({
     "./src/run-milestone-schema.ts",
     "./src/approval-gate-schema.ts",
     "./src/org-role-schema.ts",
+    "./src/project-memory-schema.ts",
   ],
   out: "./migrations",
   dialect: "sqlite",

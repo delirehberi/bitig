@@ -48,6 +48,7 @@ export * from "./domain/feedback";
 export * from "./domain/org-roles";
 export * from "./domain/run-prompt";
 export * from "./domain/task-handoff";
+export * from "./domain/project-memory";
 export * from "./domain/role-template-seeds";
 export type * from "./domain/types";
 export { buildCheckpoint, compareCheckpoints, buildExecutionContext } from "./domain/checkpoints";
@@ -173,7 +174,7 @@ export {
 export type { TimeCsvExportMode } from "./domain/time-tracking";
 export { whereYouLeftOff } from "./domain/where-you-left-off";
 export { defaultIdGenerator, defaultRuntimeDeps, toTimestamp } from "./runtime/ids";
-export type { RuntimeDeps } from "./runtime/ids";
+export type { IdGenerator, RuntimeDeps } from "./runtime/ids";
 export { throwIfAborted } from "./storage/abort";
 export type { AbortSignalLike } from "./storage/abort";
 export type { OperationOptions, StorageProvider } from "./storage/provider";
