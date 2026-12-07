@@ -1,5 +1,10 @@
 import { Hono } from "hono";
-import { UpdateOrgRoleInputSchema } from "@bitig/core";
+import {
+  DEFAULT_ROLE_ROUTING_SETTINGS,
+  ROLE_TEMPLATE_SEEDS,
+  RoleRoutingSettingsSchema,
+  UpdateOrgRoleInputSchema,
+} from "@bitig/core";
 import { D1OrgRoleStore } from "@bitig/storage-d1";
 import { z } from "zod";
 import type { AppEnv } from "../index";
@@ -55,4 +60,35 @@ orgRolesRouter.post("/:id/roles/:slug/:action", async (c) => {
     Date.now(),
   );
   return c.json({ role });
+});
+
+/**
+ * Role routing rules and confidence threshold (#BIT-236). Members read them; owners change them.
+ * A rule may only name a role that exists among the seeded templates.
+ */
+orgRolesRouter.get("/:id/role-routing", async (c) => {
+  const user = c.get("user");
+  if (!user) return c.json({ error: "unauthorized" }, 401);
+  const { org } = await resolveScopedOrg(c, c.req.param("id"), user.id);
+  const saved = await new D1OrgRoleStore(c.env.DB, org.id).getRoleRouting();
+  return c.json(saved ?? DEFAULT_ROLE_ROUTING_SETTINGS);
+});
+
+orgRolesRouter.put("/:id/role-routing", async (c) => {
+  const user = c.get("user");
+  if (!user) return c.json({ error: "unauthorized" }, 401);
+  const parsed = RoleRoutingSettingsSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) {
+    return c.json({ error: "validation_error", details: parsed.error.issues }, 400);
+  }
+  const unknownSlugs = parsed.data.rules
+    .map((rule) => rule.roleSlug)
+    .filter((slug) => !ROLE_TEMPLATE_SEEDS.some((seed) => seed.slug === slug));
+  if (unknownSlugs.length > 0) {
+    return c.json({ error: "unknown_roles", roleSlugs: [...new Set(unknownSlugs)] }, 400);
+  }
+  const org = await resolveOwnedOrg(c, c.req.param("id"), user.id);
+  const store = new D1OrgRoleStore(c.env.DB, org.id);
+  await store.saveRoleRouting(parsed.data, user.id, Date.now());
+  return c.json(parsed.data);
 });

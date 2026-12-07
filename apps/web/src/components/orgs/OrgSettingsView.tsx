@@ -11,6 +11,7 @@ import {
 } from "../../services/multi-user";
 import { useRunProfiles } from "../../domain/run-profiles";
 import { AiRouterSection } from "./AiRouterSection";
+import { RoleRoutingSection } from "./RoleRoutingSection";
 import { ModelLevelsSection } from "./model-levels/ModelLevelsSection";
 import { OrgDeleteSection, OrgExportSection, OrgGeneralSection } from "./OrgSettingsSections";
 import { RolesSection } from "./roles/RolesSection";
@@ -192,6 +193,7 @@ function OrgRunSections({ slug, isOwner, isActiveOrg }: OrgRunSectionsProps) {
       <RolesSection orgSlug={slug} canEdit={isOwner} />
       {isOwner && <ModelLevelsSection key={levelsRevision} orgSlug={slug} isActiveOrg={isActiveOrg} />}
       {isOwner && <AiRouterSection orgSlug={slug} />}
+      {isOwner && <RoleRoutingSection orgSlug={slug} />}
     </>
   );
 }

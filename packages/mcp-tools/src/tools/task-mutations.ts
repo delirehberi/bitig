@@ -78,7 +78,8 @@ async function addTask(context: ToolContext, args: ToolArgs<typeof addTaskInput>
     ...(parentId !== undefined ? { parentId } : {}),
     ...(dependsOn.length > 0 ? { dependsOn } : {}),
   });
-  const task = await storage.saveTask(parsed, opts);
+  const createTask = context.options?.createTask;
+  const task = createTask ? await createTask(parsed, opts) : await storage.saveTask(parsed, opts);
   const savedProfile =
     runProfile !== undefined
       ? await context.saveRunProfileForTask(task.id, runProfile, { actor, context: "add_task" })

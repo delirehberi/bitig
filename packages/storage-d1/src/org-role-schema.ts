@@ -1,5 +1,5 @@
-import { integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import type { HandoffPacket, RoleAutonomy, RoleTemplateContent } from "@bitig/core";
+import { integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import type { HandoffPacket, RoleAutonomy, RoleRoutingRule, RoleTemplateContent } from "@bitig/core";
 import { organisations, tasks } from "./schema";
 
 export const taskHandoffs = sqliteTable("task_handoffs", {
@@ -82,3 +82,14 @@ export const orgRoles = sqliteTable(
   },
   (table) => [uniqueIndex("org_roles_org_template_unique").on(table.orgId, table.templateId)],
 );
+
+/** One organisation's role routing rules and confidence threshold (#BIT-236). Absent rows mean the defaults. */
+export const orgRoleRouting = sqliteTable("org_role_routing", {
+  orgId: text("org_id")
+    .primaryKey()
+    .references(() => organisations.id, { onDelete: "cascade" }),
+  rules: text("rules", { mode: "json" }).$type<RoleRoutingRule[]>().notNull(),
+  confidenceThreshold: real("confidence_threshold").notNull(),
+  updatedBy: text("updated_by").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});

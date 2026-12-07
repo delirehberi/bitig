@@ -12,6 +12,7 @@ import {
 } from "@bitig/core";
 import { ForbiddenRoleError } from "../auth";
 import type { AppEnv } from "../index";
+import { createTaskWithRole } from "../role-routing/service";
 import { assertHierarchyMutationAllowed, getLegacyHierarchyInventory, importExplicitHierarchy } from "../t3/service";
 import { buildServiceDeps } from "./t3";
 import { uploadAttachment } from "./tasks/attachment-upload";
@@ -39,7 +40,7 @@ export const tasksRouter = new Hono<AppEnv>()
     const input = c.req.valid("json");
     const actor = headerActor(c);
     await checkNewTaskStatus(storage, input, "saveTask");
-    const task = await storage.saveTask(input, actor ? { actor } : undefined);
+    const task = await createTaskWithRole(buildServiceDeps(c), input, actor ? { actor } : undefined);
     return c.json(task, HTTP_CREATED);
   })
   .get("/hierarchy/inventory", async (c) => {

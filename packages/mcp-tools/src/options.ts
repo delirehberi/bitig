@@ -4,8 +4,10 @@
 import type {
   AgentRun,
   AgentRunChild,
+  CreateTaskInput,
   HierarchyMode,
   LegacyHierarchyInventoryResponse,
+  OperationOptions,
   ReportChildMergeInput,
   ReportT3GitMetadataInput,
   ResolvedRunSelection,
@@ -154,6 +156,11 @@ interface ListWorkQueuesToolInput {
 }
 
 export interface RegisterBitigToolsOptions {
+  /**
+   * Optional replacement for `storage.saveTask` on `add_task`, so the worker can route a new task to a
+   * role before it is saved (#BIT-236).
+   */
+  readonly createTask?: ((input: CreateTaskInput, opts: OperationOptions) => Promise<Task>) | undefined;
   /** Saves a role run's handoff packet (#BIT-235); omit to leave `handoff_task` unregistered. */
   readonly handoffTask?: HandoffTask | undefined;
   /** The task's handoff history, shown by `get_task`. */

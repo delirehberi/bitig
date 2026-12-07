@@ -48,6 +48,7 @@ import m0045 from "../../../../packages/storage-d1/migrations/0045_tearful_cargi
 import m0046 from "../../../../packages/storage-d1/migrations/0046_project_memory_authoritative_contradiction.sql?raw";
 import m0047 from "../../../../packages/storage-d1/migrations/0047_memory_curation.sql?raw";
 import m0048 from "../../../../packages/storage-d1/migrations/0048_long_tattoo.sql?raw";
+import m0049 from "../../../../packages/storage-d1/migrations/0049_uneven_jetstream.sql?raw";
 
 const MIGRATIONS: readonly string[] = [
   m0000,
@@ -99,6 +100,7 @@ const MIGRATIONS: readonly string[] = [
   m0046,
   m0047,
   m0048,
+  m0049,
 ];
 
 /** Runs a migration-style SQL script one statement at a time. */

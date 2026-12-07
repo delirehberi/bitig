@@ -6,6 +6,7 @@ import { registerOrgRoleTools } from "../mcp-org-role-tools";
 import { registerProjectMemoryTools } from "../mcp-project-memory-tools";
 import { authorizeMcpToolRequest } from "../mcp-tool-authorization";
 import type { AppEnv } from "../index";
+import { createTaskWithRole } from "../role-routing/service";
 import type { McpRequest } from "./mcp/context";
 import { handoffHooks } from "./mcp/handoff-hooks";
 import { hierarchyHooks, projectHooks, taskEventHooks } from "./mcp/project-hooks";
@@ -30,6 +31,7 @@ function createServer(c: Context<AppEnv>): McpServer {
     clientName: () => lastInitializedClientName,
   };
   registerBitigTools(server, c.get("storage"), {
+    createTask: (input, opts) => createTaskWithRole(request.t3Deps, input, opts),
     ...reportHooks(request),
     ...handoffHooks(request),
     ...launchHooks(request),
