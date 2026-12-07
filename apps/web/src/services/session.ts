@@ -4,6 +4,19 @@
  * same-origin request and no credential is ever readable from JavaScript.
  */
 import type { User, UserOrganisationMembership } from "@bitig/core";
+import {
+  BASE_HEADERS,
+  HTTP_SERVICE_UNAVAILABLE,
+  HTTP_UNAUTHORIZED,
+  mapNostrError,
+  mapRegistrationError,
+  mapVerifyError,
+  parseAuthMeBody,
+  postJson,
+  readAuthPayload,
+  readErrorDetails,
+  type AuthPayload,
+} from "./session/helpers";
 
 const SESSION_PATH = "/api/auth/session";
 const ME_PATH = "/api/auth/me";
@@ -14,10 +27,7 @@ const PASSWORD_LOGIN_PATH = "/api/auth/login";
 const CHALLENGE_PATH = "/api/auth/challenge";
 const NOSTR_LOGIN_PATH = "/api/auth/nostr";
 const LOGOUT_PATH = "/api/auth/logout";
-
-const HTTP_UNAUTHORIZED = 401;
-const HTTP_CONFLICT = 409;
-const HTTP_SERVICE_UNAVAILABLE = 503;
+const OFFLINE_ERROR = "Could not reach the Worker. Check your connection and try again.";
 
 export type SessionCheck =
   | {
@@ -46,42 +56,6 @@ export type CodeSendResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly error: string; readonly field?: string | undefined };
 
-/* The X-Bitig-Request header matches ApiStorage, marking these as script requests rather than form posts. */
-const BASE_HEADERS = { Accept: "application/json", "X-Bitig-Request": "true" } as const;
-
-interface AuthPayload {
-  readonly user?: string;
-  readonly profile?: User;
-  readonly memberships?: UserOrganisationMembership[];
-  readonly needsOnboarding?: boolean;
-  readonly isNewUser?: boolean;
-}
-
-async function readAuthPayload(response: Response): Promise<AuthPayload | null> {
-  try {
-    const body = (await response.json()) as unknown;
-    if (typeof body === "object" && body !== null && typeof (body as { user?: unknown }).user === "string") {
-      const obj = body as {
-        user: string;
-        profile?: User;
-        memberships?: UserOrganisationMembership[];
-        needsOnboarding?: boolean;
-        isNewUser?: boolean;
-      };
-      return {
-        user: obj.user,
-        ...(obj.profile ? { profile: obj.profile } : {}),
-        ...(Array.isArray(obj.memberships) ? { memberships: obj.memberships } : {}),
-        ...(typeof obj.needsOnboarding === "boolean" ? { needsOnboarding: obj.needsOnboarding } : {}),
-        ...(typeof obj.isNewUser === "boolean" ? { isNewUser: obj.isNewUser } : {}),
-      };
-    }
-  } catch {
-    // Fall through: an unreadable body is treated like a missing user.
-  }
-  return null;
-}
-
 export async function fetchAuthMe(signal?: AbortSignal): Promise<{
   readonly profile: User;
   readonly memberships: UserOrganisationMembership[];
@@ -94,29 +68,25 @@ export async function fetchAuthMe(signal?: AbortSignal): Promise<{
       ...(signal ? { signal } : {}),
     });
     if (!response.ok) return null;
-    const body = (await response.json()) as unknown;
-    if (
-      typeof body === "object" &&
-      body !== null &&
-      typeof (body as { user?: unknown }).user === "object" &&
-      (body as { user: unknown }).user !== null &&
-      Array.isArray((body as { memberships?: unknown }).memberships)
-    ) {
-      const typed = body as {
-        user: User;
-        memberships: UserOrganisationMembership[];
-        needsOnboarding?: boolean;
-      };
-      return {
-        profile: typed.user,
-        memberships: typed.memberships,
-        needsOnboarding: typed.needsOnboarding ?? typed.memberships.length === 0,
-      };
-    }
+    return parseAuthMeBody((await response.json()) as unknown);
   } catch {
     // Ignore when /api/auth/me is not mocked in unit tests
+    return null;
   }
-  return null;
+}
+
+function mergeSessionExtras(
+  payload: AuthPayload,
+  me: Awaited<ReturnType<typeof fetchAuthMe>>,
+): Omit<Extract<SessionCheck, { readonly kind: "signed_in" }>, "kind" | "user"> {
+  if (me) {
+    return { profile: me.profile, memberships: me.memberships, needsOnboarding: me.needsOnboarding };
+  }
+  return {
+    ...(payload.profile ? { profile: payload.profile } : {}),
+    ...(payload.memberships ? { memberships: payload.memberships } : {}),
+    ...(payload.needsOnboarding !== undefined ? { needsOnboarding: payload.needsOnboarding } : {}),
+  };
 }
 
 export async function checkSession(signal?: AbortSignal): Promise<SessionCheck> {
@@ -134,24 +104,10 @@ export async function checkSession(signal?: AbortSignal): Promise<SessionCheck> 
   if (response.status === HTTP_UNAUTHORIZED) return { kind: "signed_out" };
   if (!response.ok) return { kind: "unknown" };
   const payload = await readAuthPayload(response);
-  if (!payload?.user) return { kind: "unknown" };
+  if (!payload) return { kind: "unknown" };
 
   const me = await fetchAuthMe(signal);
-  return {
-    kind: "signed_in",
-    user: payload.user,
-    ...(me
-      ? {
-          profile: me.profile,
-          memberships: me.memberships,
-          needsOnboarding: me.needsOnboarding,
-        }
-      : {
-          ...(payload.profile ? { profile: payload.profile } : {}),
-          ...(payload.memberships ? { memberships: payload.memberships } : {}),
-          ...(payload.needsOnboarding !== undefined ? { needsOnboarding: payload.needsOnboarding } : {}),
-        }),
-  };
+  return { kind: "signed_in", user: payload.user, ...mergeSessionExtras(payload, me) };
 }
 
 interface NostrProvider {
@@ -172,37 +128,9 @@ interface ChallengeResponse {
   };
 }
 
-async function readErrorDetails(
-  response: Response,
-): Promise<{ readonly message: string | null; readonly errorCode: string | null }> {
-  try {
-    const body = (await response.json()) as unknown;
-    if (typeof body === "object" && body !== null) {
-      const obj = body as { message?: unknown; error?: unknown };
-      return {
-        message: typeof obj.message === "string" ? obj.message : null,
-        errorCode: typeof obj.error === "string" ? obj.error : null,
-      };
-    }
-  } catch {
-    // Fall through
-  }
-  return { message: null, errorCode: null };
-}
-
 export async function requestSignInCode(email: string): Promise<CodeSendResult> {
-  let response: Response;
-  try {
-    response = await fetch(CODE_PATH, {
-      method: "POST",
-      headers: { ...BASE_HEADERS, "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ email }),
-    });
-  } catch {
-    return { ok: false, error: "Could not reach the Worker. Check your connection and try again." };
-  }
-
+  const response = await postJson(CODE_PATH, { email });
+  if (!response) return { ok: false, error: OFFLINE_ERROR };
   if (response.ok) return { ok: true };
   const { message } = await readErrorDetails(response);
   if (response.status === 429) {
@@ -221,30 +149,22 @@ export async function requestRegistrationCode(input: {
   readonly inviteToken?: string | undefined;
   readonly organisationName?: string | undefined;
 }): Promise<CodeSendResult> {
-  let response: Response;
-  try {
-    response = await fetch(REGISTER_PATH, {
-      method: "POST",
-      headers: { ...BASE_HEADERS, "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify(input),
-    });
-  } catch {
-    return { ok: false, error: "Could not reach the Worker. Check your connection and try again." };
-  }
-
+  const response = await postJson(REGISTER_PATH, input);
+  if (!response) return { ok: false, error: OFFLINE_ERROR };
   if (response.ok) return { ok: true };
   const { message, errorCode } = await readErrorDetails(response);
-  if (response.status === HTTP_CONFLICT || errorCode === "username_taken") {
-    return { ok: false, error: message ?? "That username is already taken.", field: "username" };
-  }
-  if (response.status === 429) {
-    return { ok: false, error: message ?? "Too many requests. Please wait a few minutes and try again." };
-  }
-  if (response.status === HTTP_SERVICE_UNAVAILABLE) {
-    return { ok: false, error: message ?? "Registration is not configured on this Worker." };
-  }
-  return { ok: false, error: message ?? `Registration failed (HTTP ${String(response.status)})` };
+  return mapRegistrationError(response.status, message, errorCode);
+}
+
+function toSignedInResult(payload: AuthPayload): LoginResult {
+  return {
+    ok: true,
+    user: payload.user,
+    ...(payload.profile ? { profile: payload.profile } : {}),
+    ...(payload.memberships ? { memberships: payload.memberships } : {}),
+    ...(payload.needsOnboarding !== undefined ? { needsOnboarding: payload.needsOnboarding } : {}),
+    ...(payload.isNewUser !== undefined ? { isNewUser: payload.isNewUser } : {}),
+  };
 }
 
 export async function verifyAuthCode(input: {
@@ -253,65 +173,22 @@ export async function verifyAuthCode(input: {
   readonly inviteToken?: string | undefined;
   readonly organisationName?: string | undefined;
 }): Promise<LoginResult> {
-  let response: Response;
-  try {
-    response = await fetch(VERIFY_PATH, {
-      method: "POST",
-      headers: { ...BASE_HEADERS, "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify(input),
-    });
-  } catch {
-    return { ok: false, error: "Could not reach the Worker. Check your connection and try again." };
-  }
-
+  const response = await postJson(VERIFY_PATH, input);
+  if (!response) return { ok: false, error: OFFLINE_ERROR };
   if (response.ok) {
     const payload = await readAuthPayload(response);
-    if (!payload?.user) return { ok: false, error: "Unexpected response from the Worker" };
-    return {
-      ok: true,
-      user: payload.user,
-      ...(payload.profile ? { profile: payload.profile } : {}),
-      ...(payload.memberships ? { memberships: payload.memberships } : {}),
-      ...(payload.needsOnboarding !== undefined ? { needsOnboarding: payload.needsOnboarding } : {}),
-      ...(payload.isNewUser !== undefined ? { isNewUser: payload.isNewUser } : {}),
-    };
+    return payload ? toSignedInResult(payload) : { ok: false, error: "Unexpected response from the Worker" };
   }
-
   const { message, errorCode } = await readErrorDetails(response);
-  if (response.status === HTTP_CONFLICT || errorCode === "username_taken") {
-    return { ok: false, error: message ?? "That username is already taken.", field: "username" };
-  }
-  if (response.status === HTTP_UNAUTHORIZED) {
-    return { ok: false, error: message ?? "Invalid or expired verification code." };
-  }
-  if (response.status === 403) {
-    return { ok: false, error: message ?? "This account has been disabled." };
-  }
-  if (response.status === 429) {
-    return { ok: false, error: "Too many failed attempts. Try again later." };
-  }
-  return { ok: false, error: message ?? `Verification failed (HTTP ${String(response.status)})` };
+  return mapVerifyError(response.status, message, errorCode);
 }
 
 export async function loginWithPassword(username: string, password: string): Promise<LoginResult> {
-  let response: Response;
-  try {
-    response = await fetch(PASSWORD_LOGIN_PATH, {
-      method: "POST",
-      headers: { ...BASE_HEADERS, "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ username, password }),
-    });
-  } catch {
-    return { ok: false, error: "Could not reach the Worker. Check your connection and try again." };
-  }
-
+  const response = await postJson(PASSWORD_LOGIN_PATH, { username, password });
+  if (!response) return { ok: false, error: OFFLINE_ERROR };
   if (response.ok) {
     const payload = await readAuthPayload(response);
-    return !payload?.user
-      ? { ok: false, error: "Unexpected response from the Worker" }
-      : { ok: true, user: payload.user };
+    return payload ? { ok: true, user: payload.user } : { ok: false, error: "Unexpected response from the Worker" };
   }
   const { message } = await readErrorDetails(response);
   if (response.status === HTTP_UNAUTHORIZED) return { ok: false, error: "Invalid username or password" };
@@ -322,10 +199,7 @@ export async function loginWithPassword(username: string, password: string): Pro
   return { ok: false, error: `Sign-in failed (HTTP ${String(response.status)})` };
 }
 
-export async function loginWithNostr(): Promise<LoginResult> {
-  const provider = (globalThis as unknown as { nostr?: NostrProvider }).nostr;
-  if (!provider) return { ok: false, error: "Install or enable a NIP-07 Nostr extension to sign in." };
-  let response: Response;
+async function performNostrHandshake(provider: NostrProvider): Promise<Response | LoginResult> {
   try {
     const challenge = await fetch(CHALLENGE_PATH, {
       method: "POST",
@@ -334,42 +208,35 @@ export async function loginWithNostr(): Promise<LoginResult> {
     });
     if (!challenge.ok) {
       const { message } = await readErrorDetails(challenge);
-      return {
-        ok: false,
-        error: message ?? `Could not create sign-in challenge (HTTP ${String(challenge.status)})`,
-      };
+      return { ok: false, error: message ?? `Could not create sign-in challenge (HTTP ${String(challenge.status)})` };
     }
     const body = (await challenge.json()) as ChallengeResponse;
     const signedEvent = await provider.signEvent(body.event);
-    response = await fetch(NOSTR_LOGIN_PATH, {
-      method: "POST",
-      headers: { ...BASE_HEADERS, "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify(signedEvent),
-    });
+    const response = await postJson(NOSTR_LOGIN_PATH, signedEvent);
+    if (!response) throw new Error("offline");
+    return response;
   } catch {
     return { ok: false, error: "Nostr sign-in failed. Check your extension and connection, then try again." };
   }
+}
 
-  if (response.ok) {
-    const payload = await readAuthPayload(response);
-    return !payload?.user
-      ? { ok: false, error: "Unexpected response from the Worker" }
-      : {
-          ok: true,
-          user: payload.user,
-          ...(payload.isNewUser !== undefined ? { isNewUser: payload.isNewUser } : {}),
-        };
+export async function loginWithNostr(): Promise<LoginResult> {
+  const provider = (globalThis as unknown as { nostr?: NostrProvider }).nostr;
+  if (!provider) return { ok: false, error: "Install or enable a NIP-07 Nostr extension to sign in." };
+  const outcome = await performNostrHandshake(provider);
+  if (!(outcome instanceof Response)) return outcome;
+
+  if (outcome.ok) {
+    const payload = await readAuthPayload(outcome);
+    if (!payload) return { ok: false, error: "Unexpected response from the Worker" };
+    return {
+      ok: true,
+      user: payload.user,
+      ...(payload.isNewUser !== undefined ? { isNewUser: payload.isNewUser } : {}),
+    };
   }
-  const { message } = await readErrorDetails(response);
-  if (response.status === HTTP_UNAUTHORIZED) {
-    return { ok: false, error: "The Nostr signature was rejected or the sign-in challenge expired. Try again." };
-  }
-  if (response.status === 429) return { ok: false, error: "Too many failed attempts. Try again later." };
-  if (response.status === HTTP_SERVICE_UNAVAILABLE) {
-    return { ok: false, error: message ?? "Nostr sign-in is not configured on this Worker." };
-  }
-  return { ok: false, error: `Sign-in failed (HTTP ${String(response.status)})` };
+  const { message } = await readErrorDetails(outcome);
+  return mapNostrError(outcome.status, message);
 }
 
 export async function logout(): Promise<void> {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {
   compareProjects,
   type CreateProjectInput,
@@ -16,7 +16,7 @@ function upsertProject(projects: readonly Project[], incoming: Project): Project
   return next.sort(compareProjects);
 }
 
-export function useProjects(storage: StorageProvider) {
+function useProjectsState(storage: StorageProvider) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,11 +36,14 @@ export function useProjects(storage: StorageProvider) {
         setIsLoading(false);
       });
 
-    return () => {
-      controller.abort();
-    };
+    return () => { controller.abort(); };
   }, [storage]);
 
+  useProjectsRealtime(storage, setProjects);
+  return { projects, setProjects, isLoading, setIsLoading, error, setError };
+}
+
+function useProjectsRealtime(storage: StorageProvider, setProjects: Dispatch<SetStateAction<Project[]>>) {
   useRealtimeEvent((event) => {
     switch (event.type) {
       case "project.created":
@@ -53,17 +56,17 @@ export function useProjects(storage: StorageProvider) {
       case "sync":
         void storage
           .getProjects()
-          .then((result) => {
-            setProjects(result);
-          })
-          .catch((err: unknown) => {
-            console.warn("failed to resync projects", err);
-          });
+          .then((result) => { setProjects(result); })
+          .catch((err: unknown) => { console.warn("failed to resync projects", err); });
         break;
       default:
         break;
     }
   });
+}
+
+export function useProjects(storage: StorageProvider) {
+  const { projects, setProjects, isLoading, setIsLoading, error, setError } = useProjectsState(storage);
 
   const refreshProjects = useCallback(async () => {
     setIsLoading(true);
@@ -76,7 +79,7 @@ export function useProjects(storage: StorageProvider) {
     } finally {
       setIsLoading(false);
     }
-  }, [storage]);
+  }, [storage, setProjects, setIsLoading, setError]);
 
   const createProject = useCallback(
     async (input: CreateProjectInput): Promise<Project> => {
@@ -86,7 +89,7 @@ export function useProjects(storage: StorageProvider) {
       setProjects((prev) => upsertProject(prev, created));
       return created;
     },
-    [storage, projects],
+    [storage, projects, setProjects],
   );
 
   const updateProject = useCallback(
@@ -95,7 +98,7 @@ export function useProjects(storage: StorageProvider) {
       setProjects((prev) => upsertProject(prev, updated));
       return updated;
     },
-    [storage],
+    [storage, setProjects],
   );
 
   const deleteProject = useCallback(
@@ -103,16 +106,8 @@ export function useProjects(storage: StorageProvider) {
       await storage.deleteProject(id, { actor: "you" });
       setProjects((prev) => prev.filter((p) => p.id !== id));
     },
-    [storage],
+    [storage, setProjects],
   );
 
-  return {
-    projects,
-    isLoading,
-    error,
-    createProject,
-    updateProject,
-    deleteProject,
-    refreshProjects,
-  };
+  return { projects, isLoading, error, createProject, updateProject, deleteProject, refreshProjects };
 }

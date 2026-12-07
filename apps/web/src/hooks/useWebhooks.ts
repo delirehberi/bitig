@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {
   compareWebhooks,
   type CreateWebhookInput,
@@ -15,7 +15,7 @@ function upsertWebhook(webhooks: readonly Webhook[], incoming: Webhook): Webhook
   return next.sort(compareWebhooks);
 }
 
-export function useWebhooks(storage: StorageProvider) {
+function useWebhooksState(storage: StorageProvider) {
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,11 +35,14 @@ export function useWebhooks(storage: StorageProvider) {
         setIsLoading(false);
       });
 
-    return () => {
-      controller.abort();
-    };
+    return () => { controller.abort(); };
   }, [storage]);
 
+  useWebhooksRealtime(storage, setWebhooks);
+  return { webhooks, setWebhooks, isLoading, setIsLoading, error, setError };
+}
+
+function useWebhooksRealtime(storage: StorageProvider, setWebhooks: Dispatch<SetStateAction<Webhook[]>>) {
   useRealtimeEvent((event) => {
     switch (event.type) {
       case "webhook.created":
@@ -55,17 +58,17 @@ export function useWebhooks(storage: StorageProvider) {
       case "sync":
         void storage
           .getWebhooks()
-          .then((result) => {
-            setWebhooks(result);
-          })
-          .catch((err: unknown) => {
-            console.warn("failed to resync webhooks", err);
-          });
+          .then((result) => { setWebhooks(result); })
+          .catch((err: unknown) => { console.warn("failed to resync webhooks", err); });
         break;
       default:
         break;
     }
   });
+}
+
+export function useWebhooks(storage: StorageProvider) {
+  const { webhooks, setWebhooks, isLoading, setIsLoading, error, setError } = useWebhooksState(storage);
 
   const refreshWebhooks = useCallback(async () => {
     setIsLoading(true);
@@ -78,7 +81,7 @@ export function useWebhooks(storage: StorageProvider) {
     } finally {
       setIsLoading(false);
     }
-  }, [storage]);
+  }, [storage, setWebhooks, setIsLoading, setError]);
 
   const createWebhook = useCallback(
     async (input: CreateWebhookInput): Promise<Webhook> => {
@@ -86,7 +89,7 @@ export function useWebhooks(storage: StorageProvider) {
       setWebhooks((prev) => upsertWebhook(prev, created));
       return created;
     },
-    [storage],
+    [storage, setWebhooks],
   );
 
   const updateWebhook = useCallback(
@@ -95,7 +98,7 @@ export function useWebhooks(storage: StorageProvider) {
       setWebhooks((prev) => upsertWebhook(prev, updated));
       return updated;
     },
-    [storage],
+    [storage, setWebhooks],
   );
 
   const deleteWebhook = useCallback(
@@ -103,17 +106,9 @@ export function useWebhooks(storage: StorageProvider) {
       await storage.deleteWebhook(id);
       setWebhooks((prev) => prev.filter((w) => w.id !== id));
     },
-    [storage],
+    [storage, setWebhooks],
   );
 
-  return {
-    webhooks,
-    isLoading,
-    error,
-    createWebhook,
-    updateWebhook,
-    deleteWebhook,
-    refreshWebhooks,
-  };
+  return { webhooks, isLoading, error, createWebhook, updateWebhook, deleteWebhook, refreshWebhooks };
 }
 

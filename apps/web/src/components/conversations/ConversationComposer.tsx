@@ -28,25 +28,46 @@ export interface ConversationComposerProps {
   readonly toolbar?: ReactNode;
 }
 
+function ComposerFooter({
+  toolbar,
+  submitLabel,
+  isSubmitting,
+  submitDisabled,
+  onSubmit,
+}: {
+  readonly toolbar: ReactNode;
+  readonly submitLabel: string;
+  readonly isSubmitting: boolean;
+  readonly submitDisabled: boolean;
+  readonly onSubmit: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">{toolbar}</div>
+      <div className="flex items-center gap-3">
+        <span className="hidden text-2xs text-ink-3 md:inline">Ctrl/Cmd+Enter to send</span>
+        <button
+          type="button"
+          disabled={submitDisabled || isSubmitting}
+          onClick={onSubmit}
+          className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper transition-colors hover:bg-accent-ink disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Send size={ICON_SIZE} aria-hidden="true" />
+          {isSubmitting ? "Sending\u2026" : submitLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Bottom dock of the conversation screen. It is a flex child that never scrolls, so it stays in view
  * above the on-screen keyboard on phones while the messages scroll (#BIT-272).
  */
-export function ConversationComposer({
-  id,
-  label,
-  placeholder,
-  value,
-  onChange,
-  onSubmit,
-  submitLabel,
-  isSubmitting,
-  submitDisabled,
-  error,
-  notice,
-  leading,
-  toolbar,
-}: ConversationComposerProps) {
+export function ConversationComposer(props: ConversationComposerProps) {
+  const { id, label, placeholder, value, onChange, onSubmit, isSubmitting, submitDisabled, error, notice, leading } =
+    props;
+
   return (
     <section
       className="flex shrink-0 flex-col gap-2 border-t border-rule bg-paper px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6"
@@ -82,21 +103,13 @@ export function ConversationComposer({
           <span>{error}</span>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-3">{toolbar}</div>
-        <div className="flex items-center gap-3">
-          <span className="hidden text-2xs text-ink-3 md:inline">Ctrl/Cmd+Enter to send</span>
-          <button
-            type="button"
-            disabled={submitDisabled || isSubmitting}
-            onClick={onSubmit}
-            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-paper transition-colors hover:bg-accent-ink disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Send size={ICON_SIZE} aria-hidden="true" />
-            {isSubmitting ? "Sending…" : submitLabel}
-          </button>
-        </div>
-      </div>
+      <ComposerFooter
+        toolbar={props.toolbar}
+        submitLabel={props.submitLabel}
+        isSubmitting={isSubmitting}
+        submitDisabled={submitDisabled}
+        onSubmit={onSubmit}
+      />
     </section>
   );
 }

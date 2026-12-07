@@ -218,13 +218,16 @@ async function toApiError(response: Response, fallback: string): Promise<WorkQue
   return new WorkQueueApiError(response.status, message, plan);
 }
 
-async function post<T>(
-  path: string,
-  payload: unknown,
-  fallback: string,
-  guard: (body: unknown) => body is T,
-  signal?: AbortSignal,
-): Promise<T> {
+interface PostOptions<T> {
+  readonly path: string;
+  readonly payload: unknown;
+  readonly fallback: string;
+  readonly guard: (body: unknown) => body is T;
+  readonly signal?: AbortSignal | undefined;
+}
+
+async function post<T>(options: PostOptions<T>): Promise<T> {
+  const { path, payload, fallback, guard, signal } = options;
   const response = await fetch(path, {
     method: "POST",
     headers: requestHeaders(),
@@ -240,24 +243,24 @@ async function post<T>(
 
 /** Builds the plan preview for a prompt, or for an edited code list. Nothing is queued. */
 export function planWorkQueue(input: PlanWorkQueueInput, signal?: AbortSignal): Promise<WorkQueuePlanView> {
-  return post(
-    PLAN_PATH,
-    { prompt: input.prompt, ...(input.items ? { items: input.items } : {}) },
-    "Could not plan the work queue",
-    isPlanView,
+  return post({
+    path: PLAN_PATH,
+    payload: { prompt: input.prompt, ...(input.items ? { items: input.items } : {}) },
+    fallback: "Could not plan the work queue",
+    guard: isPlanView,
     signal,
-  );
+  });
 }
 
 /** Queues the listed tasks, approving the ticked ones and saving run overrides as `manual` profiles. */
 export function confirmWorkQueue(input: ConfirmWorkQueueInput, signal?: AbortSignal): Promise<WorkQueueConfirmResult> {
-  return post(
-    CONFIRM_PATH,
-    { prompt: input.prompt, items: input.items, approvals: input.approvals, overrides: input.overrides },
-    "Could not queue the tasks",
-    isConfirmResult,
+  return post({
+    path: CONFIRM_PATH,
+    payload: { prompt: input.prompt, items: input.items, approvals: input.approvals, overrides: input.overrides },
+    fallback: "Could not queue the tasks",
+    guard: isConfirmResult,
     signal,
-  );
+  });
 }
 
 const QUEUES_PATH = "/api/work-queues";
@@ -277,15 +280,18 @@ function isQueueList(body: unknown): body is WorkQueueView[] {
   return Array.isArray(body) && body.every(isQueueView);
 }
 
-/** Calls one of the queue endpoints with no body and checks the answer. */
-async function send<T>(
-  method: "GET" | "POST",
-  path: string,
-  fallback: string,
-  guard: (body: unknown) => body is T,
-  payload?: unknown,
-  signal?: AbortSignal,
-): Promise<T> {
+interface SendOptions<T> {
+  readonly method: "GET" | "POST";
+  readonly path: string;
+  readonly fallback: string;
+  readonly guard: (body: unknown) => body is T;
+  readonly payload?: unknown;
+  readonly signal?: AbortSignal | undefined;
+}
+
+/** Calls one of the queue endpoints and checks the answer. */
+async function send<T>(options: SendOptions<T>): Promise<T> {
+  const { method, path, fallback, guard, payload, signal } = options;
   const response = await fetch(path, {
     method,
     headers: requestHeaders(),
@@ -301,48 +307,47 @@ async function send<T>(
 
 /** Open work queues (planning, active, paused) with their entries, for the dashboard panel. */
 export function fetchWorkQueues(signal?: AbortSignal): Promise<WorkQueueView[]> {
-  return send("GET", QUEUES_PATH, "Could not load the work queues", isQueueList, undefined, signal);
+  return send({ method: "GET", path: QUEUES_PATH, fallback: "Could not load the work queues", guard: isQueueList, signal });
 }
 
 /** Every work queue, finished and cancelled ones included (`?all=true`), for the Queue page history. */
 export function fetchAllWorkQueues(signal?: AbortSignal): Promise<WorkQueueView[]> {
-  return send(
-    "GET",
-    `${QUEUES_PATH}?${INCLUDE_CLOSED_QUERY}`,
-    "Could not load the work queue history",
-    isQueueList,
-    undefined,
+  return send({
+    method: "GET",
+    path: `${QUEUES_PATH}?${INCLUDE_CLOSED_QUERY}`,
+    fallback: "Could not load the work queue history",
+    guard: isQueueList,
     signal,
-  );
+  });
 }
 
 /** Pauses an active queue: no new entries start until it is resumed. */
 export function pauseWorkQueue(queueId: string): Promise<WorkQueueView> {
-  return send("POST", `${QUEUES_PATH}/${encodeURIComponent(queueId)}/pause`, "Could not pause the queue", isQueueView, {});
+  return send({ method: "POST", path: `${QUEUES_PATH}/${encodeURIComponent(queueId)}/pause`, fallback: "Could not pause the queue", guard: isQueueView, payload: {} });
 }
 
 /** Resumes a paused queue. */
 export function resumeWorkQueue(queueId: string): Promise<WorkQueueView> {
-  return send("POST", `${QUEUES_PATH}/${encodeURIComponent(queueId)}/resume`, "Could not resume the queue", isQueueView, {});
+  return send({ method: "POST", path: `${QUEUES_PATH}/${encodeURIComponent(queueId)}/resume`, fallback: "Could not resume the queue", guard: isQueueView, payload: {} });
 }
 
 /** Cancels a queue; unstarted entries are cancelled and running ones finish as they are. */
 export function cancelWorkQueue(queueId: string): Promise<WorkQueueView> {
-  return send("POST", `${QUEUES_PATH}/${encodeURIComponent(queueId)}/cancel`, "Could not cancel the queue", isQueueView, {});
+  return send({ method: "POST", path: `${QUEUES_PATH}/${encodeURIComponent(queueId)}/cancel`, fallback: "Could not cancel the queue", guard: isQueueView, payload: {} });
 }
 
 /** Takes a waiting or ready entry out of its queue. */
 export function skipWorkQueueItem(entryId: string): Promise<WorkQueueEntryView> {
-  return send("POST", `${ITEMS_PATH}/${encodeURIComponent(entryId)}/skip`, "Could not skip the task", isEntryView, {});
+  return send({ method: "POST", path: `${ITEMS_PATH}/${encodeURIComponent(entryId)}/skip`, fallback: "Could not skip the task", guard: isEntryView, payload: {} });
 }
 
 /** Re-queues a failed, skipped or cancelled entry, optionally on a different run level. */
 export function retryWorkQueueItem(entryId: string, level?: string): Promise<WorkQueueEntryView> {
-  return send(
-    "POST",
-    `${ITEMS_PATH}/${encodeURIComponent(entryId)}/retry`,
-    "Could not retry the task",
-    isEntryView,
-    level !== undefined ? { level } : {},
-  );
+  return send({
+    method: "POST",
+    path: `${ITEMS_PATH}/${encodeURIComponent(entryId)}/retry`,
+    fallback: "Could not retry the task",
+    guard: isEntryView,
+    payload: level !== undefined ? { level } : {},
+  });
 }

@@ -32,17 +32,67 @@ function findMidpointBetween(
   return undefined;
 }
 
+function stepUntilFree(start: number, step: -1 | 1, reserved: ReadonlySet<number>): number {
+  let candidate = start;
+  while (reserved.has(candidate)) candidate += step;
+  return candidate;
+}
+
+function getNeighborOrder(rest: readonly Task[], idx: number): number | undefined {
+  if (idx < 0 || idx >= rest.length) return undefined;
+  return rest[idx]?.order;
+}
+
+function tryBoundaryOrderSlot(opts: {
+  readonly hasPrev: boolean;
+  readonly hasNext: boolean;
+  readonly prev: number | undefined;
+  readonly next: number | undefined;
+  readonly reserved: ReadonlySet<number>;
+}): number | undefined {
+  if (!opts.hasPrev && opts.next !== undefined) return stepUntilFree(opts.next - 1, -1, opts.reserved);
+  if (!opts.hasNext && opts.prev !== undefined) return stepUntilFree(opts.prev + 1, 1, opts.reserved);
+  return undefined;
+}
+
+function trySingleOrderSlot(
+  rest: readonly Task[],
+  at: number,
+  task: Task,
+  reserved: ReadonlySet<number>,
+): number | undefined {
+  if (rest.length === 0) return stepUntilFree(task.order ?? 0, 1, reserved);
+
+  const hasPrev = at > 0;
+  const hasNext = at < rest.length;
+  const prev = getNeighborOrder(rest, at - 1);
+  const next = getNeighborOrder(rest, at);
+
+  const boundary = tryBoundaryOrderSlot({ hasPrev, hasNext, prev, next, reserved });
+  if (boundary !== undefined) return boundary;
+  if (prev !== undefined && next !== undefined) return findMidpointBetween(prev, next, reserved);
+  return undefined;
+}
+
+function renumberColumn(
+  rest: readonly Task[],
+  at: number,
+  task: Task,
+  reserved: ReadonlySet<number>,
+): OrderChange[] {
+  const final = [...rest.slice(0, at), task, ...rest.slice(at)];
+  let nextOrder = 0;
+  return final.flatMap((t) => {
+    nextOrder = stepUntilFree(nextOrder, 1, reserved);
+    const assigned = nextOrder;
+    nextOrder += 1;
+    return t.id === task.id || t.order !== assigned ? [{ task: t, order: assigned }] : [];
+  });
+}
+
 /**
  * The `order` values to write so `task` lands at `index` in `column`, a board
  * column in `compareTasks` order (it may or may not contain `task` already).
- * Usually one write: the moved task takes a value between its new neighbours.
- * When the neighbours leave no room (unset orders, or equal values), the whole
- * column is renumbered with increasing integers and only the tasks whose order
- * changes are written. `reservedOrders` (e.g. hidden umbrella children in the
- * same column) are never assigned so visible reorders never collide with hidden
- * tasks' `order` values (#BIT-256).
- * `index` counts positions in the column without `task`; dropping a task where
- * it already is returns no changes.
  */
 export function planMove(
   column: readonly Task[],
@@ -54,37 +104,8 @@ export function planMove(
   const rest = column.filter((t) => t.id !== task.id);
   const at = Math.max(0, Math.min(index, rest.length));
   if (column.findIndex((t) => t.id === task.id) === at) return [];
-  const prev = rest[at - 1]?.order;
-  const next = rest[at]?.order;
-  const hasPrev = at > 0;
-  const hasNext = at < rest.length;
 
-  if (!hasPrev && !hasNext) {
-    let candidate = task.order ?? 0;
-    while (reserved.has(candidate)) candidate += 1;
-    return [{ task, order: candidate }];
-  }
-  if (!hasPrev && next !== undefined) {
-    let candidate = next - 1;
-    while (reserved.has(candidate)) candidate -= 1;
-    return [{ task, order: candidate }];
-  }
-  if (!hasNext && prev !== undefined) {
-    let candidate = prev + 1;
-    while (reserved.has(candidate)) candidate += 1;
-    return [{ task, order: candidate }];
-  }
-  if (prev !== undefined && next !== undefined) {
-    const mid = findMidpointBetween(prev, next, reserved);
-    if (mid !== undefined) return [{ task, order: mid }];
-  }
-
-  const final = [...rest.slice(0, at), task, ...rest.slice(at)];
-  let nextOrder = 0;
-  return final.flatMap((t) => {
-    while (reserved.has(nextOrder)) nextOrder += 1;
-    const assigned = nextOrder;
-    nextOrder += 1;
-    return t.id === task.id || t.order !== assigned ? [{ task: t, order: assigned }] : [];
-  });
+  const singleSlot = trySingleOrderSlot(rest, at, task, reserved);
+  if (singleSlot !== undefined) return [{ task, order: singleSlot }];
+  return renumberColumn(rest, at, task, reserved);
 }

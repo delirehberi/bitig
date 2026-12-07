@@ -21,6 +21,59 @@ function overrideValue(choice: string): boolean | undefined {
   return undefined;
 }
 
+interface ProjectGateRowProps {
+  readonly inputId: string;
+  readonly gate: ApprovalGate;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}
+
+function ProjectGateRow({ inputId, gate, checked, onChange }: ProjectGateRowProps) {
+  return (
+    <label htmlFor={inputId} className="flex items-center gap-2">
+      <input
+        id={inputId}
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => {
+          onChange(event.target.checked);
+        }}
+      />
+      {APPROVAL_GATE_LABELS[gate]}
+    </label>
+  );
+}
+
+interface TaskGateRowProps {
+  readonly inputId: string;
+  readonly gate: ApprovalGate;
+  readonly own: boolean | undefined;
+  readonly projectEnabled: boolean;
+  readonly onChange: (override: boolean | undefined) => void;
+}
+
+function TaskGateRow({ inputId, gate, own, projectEnabled, onChange }: TaskGateRowProps) {
+  const projectDefault = projectEnabled ? "ask" : "don't ask";
+  const selectValue = own === undefined ? FOLLOW_PROJECT : own ? ASK : DONT_ASK;
+  return (
+    <label htmlFor={inputId} className="flex flex-col gap-0.5">
+      <span>{APPROVAL_GATE_LABELS[gate]}</span>
+      <select
+        id={inputId}
+        value={selectValue}
+        onChange={(event) => {
+          onChange(overrideValue(event.target.value));
+        }}
+        className="rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink disabled:opacity-50"
+      >
+        <option value={FOLLOW_PROJECT}>Project default ({projectDefault})</option>
+        <option value={ASK}>Ask</option>
+        <option value={DONT_ASK}>Don&apos;t ask</option>
+      </select>
+    </label>
+  );
+}
+
 /**
  * Approval gates (#BIT-288): which risky actions an agent run asks a person about first. A project
  * turns each gate on or off; a task follows its project or overrides a gate.
@@ -39,39 +92,16 @@ export function ApprovalGatesSettings({ scope, className }: { readonly scope: Ap
         </legend>
         {APPROVAL_GATES.map((gate) => {
           const inputId = `${fieldId}-${gate}`;
-          if (scope.kind === "project") {
-            return (
-              <label key={gate} htmlFor={inputId} className="flex items-center gap-2">
-                <input
-                  id={inputId}
-                  type="checkbox"
-                  checked={gates.project[gate] === true}
-                  onChange={(event) => {
-                    void update(withGate(gates.project, gate, event.target.checked));
-                  }}
-                />
-                {APPROVAL_GATE_LABELS[gate]}
-              </label>
-            );
-          }
-          const own = gates.task[gate];
-          const projectDefault = gates.project[gate] === true ? "ask" : "don't ask";
-          return (
-            <label key={gate} htmlFor={inputId} className="flex flex-col gap-0.5">
-              <span>{APPROVAL_GATE_LABELS[gate]}</span>
-              <select
-                id={inputId}
-                value={own === undefined ? FOLLOW_PROJECT : own ? ASK : DONT_ASK}
-                onChange={(event) => {
-                  void update(withGate(gates.task, gate, overrideValue(event.target.value)));
-                }}
-                className="rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink disabled:opacity-50"
-              >
-                <option value={FOLLOW_PROJECT}>Project default ({projectDefault})</option>
-                <option value={ASK}>Ask</option>
-                <option value={DONT_ASK}>Don't ask</option>
-              </select>
-            </label>
+          return scope.kind === "project" ? (
+            <ProjectGateRow
+              key={gate} inputId={inputId} gate={gate} checked={gates.project[gate] === true}
+              onChange={(checked) => { void update(withGate(gates.project, gate, checked)); }}
+            />
+          ) : (
+            <TaskGateRow
+              key={gate} inputId={inputId} gate={gate} own={gates.task[gate]} projectEnabled={gates.project[gate] === true}
+              onChange={(val) => { void update(withGate(gates.task, gate, val)); }}
+            />
           );
         })}
         {error && <p role="alert" className="m-0 text-danger">{error}</p>}

@@ -17,27 +17,40 @@ function latest(timestamps: readonly string[]): string {
   return timestamps.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a));
 }
 
+function computeGroupEndedAt(
+  milestones: readonly RunMilestone[],
+  first: RunMilestone,
+  summary: RunMilestone | undefined,
+  inProgress: boolean,
+): string | undefined {
+  if (inProgress) return undefined;
+  // The summary can be refreshed long after the run ended, so its creation marks the end.
+  return latest([
+    summary?.createdAt ?? first.runStartedAt,
+    ...milestones.filter((milestone) => milestone !== summary).map((milestone) => milestone.updatedAt),
+  ]);
+}
+
+function summaryElapsedMs(summary: RunMilestone | undefined, inProgress: boolean): number | undefined {
+  if (inProgress || summary?.detail.kind !== "run_summary") return undefined;
+  return summary.detail.elapsedMs;
+}
+
 function toGroup(milestones: readonly RunMilestone[], first: RunMilestone, run: AgentRun | null, now: Date): RunGroup {
   const newestFirst = [...milestones].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   const newest = newestFirst[0] ?? first;
   const current = run?.id === first.runId ? run : undefined;
   const inProgress = current !== undefined && !isRunEndState(current.state);
   const summary = milestones.find((milestone) => milestone.detail.kind === "run_summary");
-  // The summary can be refreshed long after the run ended, so its creation marks the end.
-  const endedAt = inProgress
-    ? undefined
-    : latest([
-        summary?.createdAt ?? first.runStartedAt,
-        ...milestones.filter((milestone) => milestone !== summary).map((milestone) => milestone.updatedAt),
-      ]);
-  const elapsedMs = !inProgress && summary?.detail.kind === "run_summary" ? summary.detail.elapsedMs : undefined;
+  const endedAt = computeGroupEndedAt(milestones, first, summary, inProgress);
   const until = endedAt === undefined ? now.getTime() : Date.parse(endedAt);
+  const durationMs = summaryElapsedMs(summary, inProgress) ?? Math.max(0, until - Date.parse(first.runStartedAt));
   return {
     runId: first.runId,
     model: newest.runModel ?? current?.model,
     startedAt: first.runStartedAt,
     endedAt,
-    durationMs: elapsedMs ?? Math.max(0, until - Date.parse(first.runStartedAt)),
+    durationMs,
     lastEventAt: newest.updatedAt,
     milestones: newestFirst,
   };

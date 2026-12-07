@@ -171,84 +171,64 @@ export function isPossiblyStuck(
   return isRunIdle(state, lastActivityAt, now.getTime());
 }
 
+function limitedRunBadge(run: AgentRun, now: Date): TaskRunBadge {
+  const failover = describeRunFailover(run, now);
+  if (!failover) return { kind: "paused_limit", lastActivityAt: undefined };
+  return {
+    kind: failover.kind,
+    label: failover.badgeLabel,
+    ...(failover.tooltip ? { tooltip: failover.tooltip } : {}),
+    lastActivityAt: undefined,
+  };
+}
+
+function busyRunBadge(run: AgentRun, lastActivityAt: string | undefined, now: Date): TaskRunBadge {
+  if (run.state === "working" && isPossiblyStuck(run.state, lastActivityAt, now)) {
+    return { kind: "possibly_stuck", lastActivityAt, runId: run.id };
+  }
+  const failover = describeRunFailover(run, now);
+  if (!failover) return { kind: "working", lastActivityAt, runId: run.id };
+  return {
+    kind: failover.kind,
+    runId: run.id,
+    label: failover.badgeLabel,
+    ...(failover.tooltip ? { tooltip: failover.tooltip } : {}),
+    lastActivityAt,
+  };
+}
+
+function finishedRunBadge(input: TaskRunActivityInput, run: AgentRun): TaskRunBadge | undefined {
+  const { taskStatus, taskNeedsHuman, taskPendingApproval } = input;
+  if (taskStatus === undefined) return undefined;
+  const openEnded = endedRunOnOpenTask(
+    { status: taskStatus, needsHuman: taskNeedsHuman, pendingApproval: taskPendingApproval },
+    run,
+  );
+  if (openEnded !== "finished") return undefined;
+  const threadLink = cleanT3Link(run.link);
+  return {
+    kind: "turn_ended",
+    lastActivityAt: latestActivityAt([run.updatedAt]),
+    ...(threadLink !== undefined ? { threadLink } : {}),
+  };
+}
+
+const SIMPLE_BADGE_KINDS: Partial<Record<AgentRunState, TaskRunBadgeKind>> = {
+  waiting_for_approval: "waiting_for_you",
+  failed: "failed",
+  stopped: "stopped",
+};
+
 /** The header and card badge for a task's run, or `undefined` when the run has nothing to show. */
 export function taskRunBadge(input: TaskRunActivityInput): TaskRunBadge | undefined {
-  const { run, now, taskStatus, taskNeedsHuman, taskPendingApproval } = input;
+  const { run, now } = input;
   if (!run) return undefined;
   const lastActivityAt = runLastActivityAt(input);
   const pauseLabel = runPauseLabel(run);
   if (pauseLabel) return { kind: "paused", label: pauseLabel, lastActivityAt };
-  switch (run.state) {
-    case "limited": {
-      const failover = describeRunFailover(run, now);
-      if (failover) {
-        return {
-          kind: failover.kind,
-          label: failover.badgeLabel,
-          ...(failover.tooltip ? { tooltip: failover.tooltip } : {}),
-          lastActivityAt: undefined,
-        };
-      }
-      return { kind: "paused_limit", lastActivityAt: undefined };
-    }
-    case "queued":
-    case "waiting_subagent": {
-      const failover = describeRunFailover(run, now);
-      if (failover) {
-        return {
-          kind: failover.kind,
-          runId: run.id,
-          label: failover.badgeLabel,
-          ...(failover.tooltip ? { tooltip: failover.tooltip } : {}),
-          lastActivityAt,
-        };
-      }
-      return { kind: "working", lastActivityAt, runId: run.id };
-    }
-    case "working": {
-      if (isPossiblyStuck(run.state, lastActivityAt, now)) {
-        return { kind: "possibly_stuck", lastActivityAt, runId: run.id };
-      }
-      const failover = describeRunFailover(run, now);
-      if (failover) {
-        return {
-          kind: failover.kind,
-          runId: run.id,
-          label: failover.badgeLabel,
-          ...(failover.tooltip ? { tooltip: failover.tooltip } : {}),
-          lastActivityAt,
-        };
-      }
-      return { kind: "working", lastActivityAt, runId: run.id };
-    }
-    case "waiting_for_approval":
-      return { kind: "waiting_for_you", lastActivityAt };
-    case "failed":
-      return { kind: "failed", lastActivityAt };
-    case "stopped":
-      return { kind: "stopped", lastActivityAt };
-    case "finished": {
-      if (taskStatus === undefined) return undefined;
-      if (
-        endedRunOnOpenTask(
-          {
-            status: taskStatus,
-            needsHuman: taskNeedsHuman,
-            pendingApproval: taskPendingApproval,
-          },
-          run,
-        ) !== "finished"
-      ) {
-        return undefined;
-      }
-      const threadLink = cleanT3Link(run.link);
-      return {
-        kind: "turn_ended",
-        lastActivityAt: latestActivityAt([run.updatedAt]),
-        ...(threadLink !== undefined ? { threadLink } : {}),
-      };
-    }
-    case "offline":
-      return undefined;
-  }
+  if (isBusyRunState(run.state)) return busyRunBadge(run, lastActivityAt, now);
+  if (run.state === "limited") return limitedRunBadge(run, now);
+  if (run.state === "finished") return finishedRunBadge(input, run);
+  const simpleKind = SIMPLE_BADGE_KINDS[run.state];
+  return simpleKind ? { kind: simpleKind, lastActivityAt } : undefined;
 }

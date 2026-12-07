@@ -11,23 +11,63 @@ interface DeleteProjectDialogProps {
 
 const ICON_SIZE = 16;
 
-export function DeleteProjectDialog({
-  isOpen,
-  project,
-  onClose,
-  onConfirm,
-}: DeleteProjectDialogProps) {
+function DeleteProjectHeader() {
+  return (
+    <div className="mb-4 flex items-center gap-3">
+      <div className="flex size-9 items-center justify-center rounded-md bg-danger-soft text-danger">
+        <AlertTriangle size={18} />
+      </div>
+      <div>
+        <h2 id="delete-project-title" className="m-0 font-display text-lg font-bold text-ink">
+          Delete Project
+        </h2>
+        <p className="m-0 text-xs text-ink-3">This action cannot be undone</p>
+      </div>
+    </div>
+  );
+}
+
+interface DeleteProjectActionsProps {
+  readonly isDeleting: boolean;
+  readonly onClose: () => void;
+  readonly onDelete: () => void;
+}
+
+function DeleteProjectActions({ isDeleting, onClose, onDelete }: DeleteProjectActionsProps) {
+  return (
+    <div className="flex items-center justify-end gap-2">
+      <button
+        type="button"
+        onClick={onClose}
+        disabled={isDeleting}
+        className="rounded-md border border-rule px-3 py-2 text-xs font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        onClick={onDelete}
+        disabled={isDeleting}
+        className="rounded-md bg-danger px-4 py-2 text-xs font-semibold text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
+      >
+        {isDeleting ? "Deleting…" : "Delete Project"}
+      </button>
+    </div>
+  );
+}
+
+function useDeleteProjectAction(
+  onConfirm: (id: string) => Promise<void>,
+  onClose: () => void,
+) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!isOpen || !project) return null;
-
-  async function handleDelete() {
-    if (!project) return;
+  async function handleDelete(projectId: string) {
     setIsDeleting(true);
     setError(null);
     try {
-      await onConfirm(project.id);
+      await onConfirm(projectId);
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to delete project");
@@ -35,6 +75,13 @@ export function DeleteProjectDialog({
       setIsDeleting(false);
     }
   }
+
+  return { isDeleting, error, handleDelete };
+}
+
+export function DeleteProjectDialog({ isOpen, project, onClose, onConfirm }: DeleteProjectDialogProps) {
+  const { isDeleting, error, handleDelete } = useDeleteProjectAction(onConfirm, onClose);
+  if (!isOpen || !project) return null;
 
   return (
     <div
@@ -52,19 +99,7 @@ export function DeleteProjectDialog({
         >
           <X size={ICON_SIZE} />
         </button>
-
-        <div className="mb-4 flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-md bg-danger-soft text-danger">
-            <AlertTriangle size={18} />
-          </div>
-          <div>
-            <h2 id="delete-project-title" className="m-0 font-display text-lg font-bold text-ink">
-              Delete Project
-            </h2>
-            <p className="m-0 text-xs text-ink-3">This action cannot be undone</p>
-          </div>
-        </div>
-
+        <DeleteProjectHeader />
         {error && (
           <div
             role="alert"
@@ -73,30 +108,17 @@ export function DeleteProjectDialog({
             {error}
           </div>
         )}
-
         <p className="m-0 mb-4 text-sm text-ink-2">
-          Are you sure you want to delete <strong className="text-ink">{project.name}</strong>?
-          All associated tasks will also be deleted.
+          Are you sure you want to delete <strong className="text-ink">{project.name}</strong>? All associated tasks
+          will also be deleted.
         </p>
-
-        <div className="flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isDeleting}
-            className="rounded-md border border-rule px-3 py-2 text-xs font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleDelete()}
-            disabled={isDeleting}
-            className="rounded-md bg-danger px-4 py-2 text-xs font-semibold text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
-          >
-            {isDeleting ? "Deleting…" : "Delete Project"}
-          </button>
-        </div>
+        <DeleteProjectActions
+          isDeleting={isDeleting}
+          onClose={onClose}
+          onDelete={() => {
+            void handleDelete(project.id);
+          }}
+        />
       </div>
     </div>
   );

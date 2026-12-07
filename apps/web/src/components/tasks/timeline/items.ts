@@ -3,6 +3,18 @@ import { STATE_LABELS } from "../t3-run-state";
 import { STATUS_LABELS } from "./labels";
 import { groupRunMilestones, isDuringRun, type RunGroup } from "./run-groups";
 
+function formatStatusChangedAction(entry: TaskActivityEntry): string {
+  if (entry.fromStatus && entry.toStatus) {
+    return `moved from ${STATUS_LABELS[entry.fromStatus]} to ${STATUS_LABELS[entry.toStatus]}`;
+  }
+  return entry.toStatus ? `moved to ${STATUS_LABELS[entry.toStatus]}` : "changed status";
+}
+
+function formatDependencyOverrideAction(entry: TaskActivityEntry): string {
+  const verb = entry.toStatus === "done" ? "completed" : "started";
+  return `${verb} despite unfinished ${entry.blockedBy?.join(", ") ?? "dependencies"}`;
+}
+
 function formatActivityAction(entry: TaskActivityEntry): string {
   switch (entry.action) {
     case "created":
@@ -10,18 +22,13 @@ function formatActivityAction(entry: TaskActivityEntry): string {
         ? `created task in ${STATUS_LABELS[entry.toStatus]}`
         : "created task";
     case "status_changed":
-      if (entry.fromStatus && entry.toStatus) {
-        return `moved from ${STATUS_LABELS[entry.fromStatus]} to ${STATUS_LABELS[entry.toStatus]}`;
-      }
-      return entry.toStatus ? `moved to ${STATUS_LABELS[entry.toStatus]}` : "changed status";
+      return formatStatusChangedAction(entry);
     case "completed":
       return "completed task";
     case "updated":
       return "updated task";
-    case "dependency_override": {
-      const verb = entry.toStatus === "done" ? "completed" : "started";
-      return `${verb} despite unfinished ${entry.blockedBy?.join(", ") ?? "dependencies"}`;
-    }
+    case "dependency_override":
+      return formatDependencyOverrideAction(entry);
   }
 }
 
@@ -108,31 +115,8 @@ function runGroupItems(groups: readonly RunGroup[]): TimelineItem[] {
   }));
 }
 
-export function buildTimelineItems({
-  task,
-  comments,
-  checkpoints,
-  run,
-  agentName,
-  needsHumanClearedAt,
-  milestones = [],
-  now = new Date(),
-}: {
-  readonly task: Task;
-  readonly comments: readonly Comment[];
-  readonly checkpoints: readonly Checkpoint[];
-  readonly run: AgentRun | null;
-  readonly agentName: string;
-  readonly needsHumanClearedAt: string | null;
-  readonly milestones?: readonly RunMilestone[] | undefined;
-  readonly now?: Date | undefined;
-}): TimelineItem[] {
+function activityTimelineItems(task: Task, groups: readonly RunGroup[]): TimelineItem[] {
   const items: TimelineItem[] = [];
-
-  const groups = groupRunMilestones(milestones, run, now);
-  items.push(...runGroupItems(groups));
-  if (run && !groups.some((group) => group.runId === run.id)) items.push(...runEvents(run, agentName));
-
   for (const [idx, entry] of (task.activity ?? []).entries()) {
     if (entry.action === "created") continue;
     // "updated task" says nothing; during a grouped run the milestones say what changed.
@@ -147,7 +131,14 @@ export function buildTimelineItems({
       text: formatActivityAction(entry),
     });
   }
+  return items;
+}
 
+function checkpointTimelineItems(
+  checkpoints: readonly Checkpoint[],
+  groups: readonly RunGroup[],
+): TimelineItem[] {
+  const items: TimelineItem[] = [];
   for (const cp of checkpoints) {
     if (isDuringRun(groups, cp.createdAt)) continue;
     items.push({
@@ -160,41 +151,81 @@ export function buildTimelineItems({
       text: `Checkpoint saved: “${cp.stateSnapshot.summary}”`,
     });
   }
+  return items;
+}
 
+function needsHumanTimelineItems(task: Task, needsHumanClearedAt: string | null): TimelineItem[] {
   if (task.needsHuman !== undefined) {
-    items.push({
-      kind: "event",
-      id: `needs-human-set-${task.id}`,
-      timestamp: task.updatedAt,
-      sortOrder: 3,
-      eventType: "needs_human_set",
-      text: `Needs-human set: ${task.needsHuman}`,
-    });
-  } else if (needsHumanClearedAt !== null) {
-    items.push({
-      kind: "event",
-      id: `needs-human-cleared-${task.id}`,
-      timestamp: needsHumanClearedAt,
-      sortOrder: 5,
-      eventType: "needs_human_cleared",
-      text: "Needs-human cleared",
-    });
+    return [
+      {
+        kind: "event",
+        id: `needs-human-set-${task.id}`,
+        timestamp: task.updatedAt,
+        sortOrder: 3,
+        eventType: "needs_human_set",
+        text: `Needs-human set: ${task.needsHuman}`,
+      },
+    ];
   }
+  if (needsHumanClearedAt !== null) {
+    return [
+      {
+        kind: "event",
+        id: `needs-human-cleared-${task.id}`,
+        timestamp: needsHumanClearedAt,
+        sortOrder: 5,
+        eventType: "needs_human_cleared",
+        text: "Needs-human cleared",
+      },
+    ];
+  }
+  return [];
+}
 
-  for (const comment of comments) {
-    items.push({
-      kind: "comment",
-      id: `comment-${comment.id}`,
-      timestamp: comment.createdAt,
-      sortOrder: 3,
-      comment,
-    });
-  }
+interface BuildTimelineItemsOptions {
+  readonly task: Task;
+  readonly comments: readonly Comment[];
+  readonly checkpoints: readonly Checkpoint[];
+  readonly run: AgentRun | null;
+  readonly agentName: string;
+  readonly needsHumanClearedAt: string | null;
+  readonly milestones?: readonly RunMilestone[] | undefined;
+  readonly now?: Date | undefined;
+}
+
+export function buildTimelineItems({
+  task,
+  comments,
+  checkpoints,
+  run,
+  agentName,
+  needsHumanClearedAt,
+  milestones = [],
+  now = new Date(),
+}: BuildTimelineItemsOptions): TimelineItem[] {
+  const groups = groupRunMilestones(milestones, run, now);
+  const ungroupedRunItems =
+    run && !groups.some((group) => group.runId === run.id) ? runEvents(run, agentName) : [];
+  const commentItems: TimelineItem[] = comments.map((comment) => ({
+    kind: "comment",
+    id: `comment-${comment.id}`,
+    timestamp: comment.createdAt,
+    sortOrder: 3,
+    comment,
+  }));
+
+  const items: TimelineItem[] = [
+    ...runGroupItems(groups),
+    ...ungroupedRunItems,
+    ...activityTimelineItems(task, groups),
+    ...checkpointTimelineItems(checkpoints, groups),
+    ...needsHumanTimelineItems(task, needsHumanClearedAt),
+    ...commentItems,
+  ];
 
   // Newest first: the chat reads from the top down to the oldest entry.
   return items.sort((a, b) => {
     const diff = parseTimeMs(b.timestamp) - parseTimeMs(a.timestamp);
-    if (diff !== 0) return diff;
-    return b.sortOrder - a.sortOrder;
+    return diff !== 0 ? diff : b.sortOrder - a.sortOrder;
   });
 }

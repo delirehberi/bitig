@@ -11,10 +11,35 @@ interface ActivitySnapshot {
   readonly receivedAt: number;
 }
 
+interface LifecycleCursor {
+  readonly runId: string;
+  readonly updatedAt: string;
+}
+
+function isStaleActivityEvent(previous: ActivitySnapshot, next: RunActivity): boolean {
+  if (previous.activity === null) return true;
+  return Date.parse(next.lastEventAt) < Date.parse(previous.activity.lastEventAt);
+}
+
+function nextActivitySnapshot(
+  previous: ActivitySnapshot | undefined,
+  runId: string,
+  activity: RunActivity | null,
+): ActivitySnapshot {
+  if (previous?.runId === runId && activity !== null && isStaleActivityEvent(previous, activity)) {
+    return previous;
+  }
+  return { runId, activity, receivedAt: Date.now() };
+}
+
+function isStaleLifecycleUpdate(cursor: LifecycleCursor | undefined, runId: string, updatedAt: string): boolean {
+  return cursor?.runId === runId && Date.parse(updatedAt) <= Date.parse(cursor.updatedAt);
+}
+
 export function useRunActivity(runId: string | undefined) {
   const [snapshot, setSnapshot] = useState<ActivitySnapshot>();
   const [clock, setClock] = useState(Date.now);
-  const lifecycle = useRef<{ runId: string; updatedAt: string } | undefined>(undefined);
+  const lifecycle = useRef<LifecycleCursor | undefined>(undefined);
   useEffect(() => {
     if (!runId) return;
     const timer = setInterval(() => { setClock(Date.now()); }, CLOCK_INTERVAL_MS);
@@ -24,20 +49,16 @@ export function useRunActivity(runId: string | undefined) {
   useRealtimeEvent((event) => {
     if (!runId) return;
     if (event.type === "agent_run.activity" && event.runId === runId) {
-      setSnapshot((previous) => {
-        if (previous?.runId === runId && previous.activity === null && event.activity) return previous;
-        if (previous?.runId === runId && previous.activity && event.activity &&
-          Date.parse(event.activity.lastEventAt) < Date.parse(previous.activity.lastEventAt)) return previous;
-        return { runId, activity: event.activity, receivedAt: Date.now() };
-      });
-    } else if (event.type === "agent_run.updated" && event.run.id === runId) {
-      if (lifecycle.current?.runId === runId && Date.parse(event.run.updatedAt) <= Date.parse(lifecycle.current.updatedAt)) return;
-      lifecycle.current = { runId, updatedAt: event.run.updatedAt };
-      if (!isActiveAgentRunState(event.run.state)) {
-        setSnapshot({ runId, activity: null, receivedAt: Date.now() });
-      } else if (snapshot?.activity === null) {
-        setSnapshot(undefined);
-      }
+      setSnapshot((previous) => nextActivitySnapshot(previous, runId, event.activity));
+      return;
+    }
+    if (event.type !== "agent_run.updated" || event.run.id !== runId) return;
+    if (isStaleLifecycleUpdate(lifecycle.current, runId, event.run.updatedAt)) return;
+    lifecycle.current = { runId, updatedAt: event.run.updatedAt };
+    if (!isActiveAgentRunState(event.run.state)) {
+      setSnapshot({ runId, activity: null, receivedAt: Date.now() });
+    } else if (snapshot?.activity === null) {
+      setSnapshot(undefined);
     }
   });
 

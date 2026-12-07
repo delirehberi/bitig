@@ -7,15 +7,7 @@ import { formatRunElapsed } from "../t3-run-usage";
 import { MilestoneRow } from "./MilestoneRow";
 import type { RunGroup } from "./run-groups";
 
-/** A run's milestones under one collapsible "Run" header with its model and duration. */
-export function RunGroupItem({
-  group,
-  defaultOpen,
-  run,
-  notificationLevel,
-  projectNotificationLevel,
-  onNotificationLevelChange,
-}: {
+interface RunGroupItemProps {
   readonly group: RunGroup;
   readonly defaultOpen: boolean;
   /** The task's current run, so a milestone can offer the answer it waits on. */
@@ -24,15 +16,29 @@ export function RunGroupItem({
   readonly projectNotificationLevel?: RunNotificationLevel | undefined;
   /** When provided, renders a compact notification level quick toggle in the run header (#BIT-290). */
   readonly onNotificationLevelChange?: ((level: RunNotificationLevel | null) => unknown) | undefined;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  const Chevron = open ? ChevronDown : ChevronRight;
-  const header = [
+}
+
+function formatRunGroupHeader(group: RunGroup): string {
+  return [
     "Run",
     ...(group.model ? [group.model] : []),
     formatRunElapsed(group.durationMs),
     ...(group.endedAt === undefined ? ["in progress"] : []),
   ].join(" · ");
+}
+
+/** A run's milestones under one collapsible "Run" header with its model and duration. */
+export function RunGroupItem({
+  group,
+  defaultOpen,
+  run,
+  notificationLevel,
+  projectNotificationLevel,
+  onNotificationLevelChange,
+}: RunGroupItemProps) {
+  const [open, setOpen] = useState(defaultOpen);
+  const Chevron = open ? ChevronDown : ChevronRight;
+  const header = formatRunGroupHeader(group);
 
   return (
     <section data-testid="run-group" className="ml-9 min-w-0 text-2xs text-ink-3">

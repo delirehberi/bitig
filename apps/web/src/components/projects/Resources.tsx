@@ -54,6 +54,162 @@ interface ResourcesEditorProps {
   readonly disabled?: boolean;
 }
 
+const INPUT_CLASS =
+  "min-w-0 rounded-md border border-rule bg-paper-2 px-2 py-1 text-sm text-ink placeholder:text-ink-3 focus-visible:outline-focus";
+const BUTTON_CLASS =
+  "rounded-md p-1 text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink disabled:opacity-30 focus-visible:outline-focus";
+
+interface ResourceRowActionsProps {
+  readonly name: string;
+  readonly isFirst: boolean;
+  readonly isLast: boolean;
+  readonly disabled: boolean;
+  readonly onMoveUp: () => void;
+  readonly onMoveDown: () => void;
+  readonly onRemove: () => void;
+}
+
+function ResourceRowActions(props: ResourceRowActionsProps) {
+  const { name, isFirst, isLast, disabled, onMoveUp, onMoveDown, onRemove } = props;
+  return (
+    <>
+      <button type="button" aria-label={`Move up: ${name}`} disabled={disabled || isFirst} onClick={onMoveUp} className={BUTTON_CLASS}>
+        <ArrowUp size={ICON_SIZE} aria-hidden="true" />
+      </button>
+      <button type="button" aria-label={`Move down: ${name}`} disabled={disabled || isLast} onClick={onMoveDown} className={BUTTON_CLASS}>
+        <ArrowDown size={ICON_SIZE} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        aria-label={`Remove: ${name}`}
+        disabled={disabled}
+        onClick={onRemove}
+        className={`${BUTTON_CLASS} hover:bg-danger-soft hover:text-danger`}
+      >
+        <X size={ICON_SIZE} aria-hidden="true" />
+      </button>
+    </>
+  );
+}
+
+interface ResourceDraftRowProps {
+  readonly item: ResourceDraft;
+  readonly index: number;
+  readonly total: number;
+  readonly disabled: boolean;
+  readonly onUpdate: (patch: Partial<ResourceDraft>) => void;
+  readonly onMove: (to: number) => void;
+  readonly onRemove: () => void;
+}
+
+function ResourceTypeSelect({
+  n,
+  value,
+  disabled,
+  onChange,
+}: {
+  readonly n: string;
+  readonly value: ResourceType;
+  readonly disabled: boolean;
+  readonly onChange: (next: ResourceType) => void;
+}) {
+  return (
+    <select
+      aria-label={`Link ${n} type`}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => {
+        onChange(e.target.value as ResourceType);
+      }}
+      className={INPUT_CLASS}
+    >
+      {RESOURCE_TYPES.map((type) => (
+        <option key={type} value={type}>
+          {RESOURCE_TYPE_LABELS[type]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function ResourceUrlInput({
+  n,
+  value,
+  disabled,
+  onChange,
+}: {
+  readonly n: string;
+  readonly value: string;
+  readonly disabled: boolean;
+  readonly onChange: (url: string) => void;
+}) {
+  return (
+    <input
+      type="url"
+      aria-label={`Link ${n} URL`}
+      placeholder="https://"
+      value={value}
+      disabled={disabled}
+      onChange={(e) => {
+        onChange(e.target.value);
+      }}
+      className={INPUT_CLASS}
+    />
+  );
+}
+
+function ResourceDraftRow({ item, index, total, disabled, onUpdate, onMove, onRemove }: ResourceDraftRowProps) {
+  const n = String(index + 1);
+  const name = item.label.trim() || `link ${n}`;
+
+  return (
+    <li className="flex flex-col gap-1.5 rounded-md border border-rule p-2">
+      <div className="flex items-center gap-2">
+        <ResourceTypeSelect
+          n={n}
+          value={item.type}
+          disabled={disabled}
+          onChange={(type) => {
+            onUpdate({ type });
+          }}
+        />
+        <input
+          type="text"
+          aria-label={`Link ${n} label`}
+          placeholder="Label (defaults to the site)"
+          value={item.label}
+          disabled={disabled}
+          onChange={(e) => {
+            onUpdate({ label: e.target.value });
+          }}
+          className={`${INPUT_CLASS} flex-1`}
+        />
+        <ResourceRowActions
+          name={name}
+          isFirst={index === 0}
+          isLast={index === total - 1}
+          disabled={disabled}
+          onMoveUp={() => {
+            onMove(index - 1);
+          }}
+          onMoveDown={() => {
+            onMove(index + 1);
+          }}
+          onRemove={onRemove}
+        />
+      </div>
+      <ResourceUrlInput
+        n={n}
+        value={item.url}
+        disabled={disabled}
+        onChange={(url) => {
+          onUpdate({ url });
+        }}
+      />
+    </li>
+  );
+}
+
 /** Editor for the project form: add, edit, reorder and remove links. */
 export function ResourcesEditor({ items, onChange, disabled = false }: ResourcesEditorProps) {
   function update(index: number, patch: Partial<ResourceDraft>) {
@@ -67,98 +223,30 @@ export function ResourcesEditor({ items, onChange, disabled = false }: Resources
     onChange(next);
   }
 
-  const inputClass =
-    "min-w-0 rounded-md border border-rule bg-paper-2 px-2 py-1 text-sm text-ink placeholder:text-ink-3 focus-visible:outline-focus";
-  const buttonClass =
-    "rounded-md p-1 text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink disabled:opacity-30 focus-visible:outline-focus";
-
   return (
     <div className="flex flex-col gap-2">
       {items.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {items.map((item, index) => {
-            const n = String(index + 1);
-            const name = item.label.trim() || `link ${n}`;
-            return (
-              <li key={index} className="flex flex-col gap-1.5 rounded-md border border-rule p-2">
-                <div className="flex items-center gap-2">
-                  <select
-                    aria-label={`Link ${n} type`}
-                    value={item.type}
-                    disabled={disabled}
-                    onChange={(e) => {
-                      update(index, { type: e.target.value as ResourceType });
-                    }}
-                    className={inputClass}
-                  >
-                    {RESOURCE_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {RESOURCE_TYPE_LABELS[type]}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    aria-label={`Link ${n} label`}
-                    placeholder="Label (defaults to the site)"
-                    value={item.label}
-                    disabled={disabled}
-                    onChange={(e) => {
-                      update(index, { label: e.target.value });
-                    }}
-                    className={`${inputClass} flex-1`}
-                  />
-                  <button
-                    type="button"
-                    aria-label={`Move up: ${name}`}
-                    disabled={disabled || index === 0}
-                    onClick={() => {
-                      move(index, index - 1);
-                    }}
-                    className={buttonClass}
-                  >
-                    <ArrowUp size={ICON_SIZE} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move down: ${name}`}
-                    disabled={disabled || index === items.length - 1}
-                    onClick={() => {
-                      move(index, index + 1);
-                    }}
-                    className={buttonClass}
-                  >
-                    <ArrowDown size={ICON_SIZE} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Remove: ${name}`}
-                    disabled={disabled}
-                    onClick={() => {
-                      onChange(items.filter((_, i) => i !== index));
-                    }}
-                    className={`${buttonClass} hover:bg-danger-soft hover:text-danger`}
-                  >
-                    <X size={ICON_SIZE} aria-hidden="true" />
-                  </button>
-                </div>
-                <input
-                  type="url"
-                  aria-label={`Link ${n} URL`}
-                  placeholder="https://"
-                  value={item.url}
-                  disabled={disabled}
-                  onChange={(e) => {
-                    update(index, { url: e.target.value });
-                  }}
-                  className={inputClass}
-                />
-              </li>
-            );
-          })}
+          {items.map((item, index) => (
+            <ResourceDraftRow
+              key={index}
+              item={item}
+              index={index}
+              total={items.length}
+              disabled={disabled}
+              onUpdate={(patch) => {
+                update(index, patch);
+              }}
+              onMove={(to) => {
+                move(index, to);
+              }}
+              onRemove={() => {
+                onChange(items.filter((_, i) => i !== index));
+              }}
+            />
+          ))}
         </ul>
       )}
-
       <button
         type="button"
         disabled={disabled}

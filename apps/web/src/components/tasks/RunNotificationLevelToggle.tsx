@@ -35,6 +35,49 @@ function LevelIcon({ level, size }: { readonly level: RunNotificationLevel; read
   return <Bell size={size} aria-hidden="true" className="shrink-0" />;
 }
 
+function useOptimisticOverride(
+  value: RunNotificationLevel | undefined,
+  onChange: (level: RunNotificationLevel | null) => unknown,
+) {
+  const [pending, setPending] = useState<{
+    readonly seq: number;
+    readonly value: RunNotificationLevel | undefined;
+  } | null>(null);
+  const latestSeq = useRef(0);
+
+  function selectLevel(nextRaw: string) {
+    const nextPatch: RunNotificationLevel | null =
+      nextRaw === "" ? null : (nextRaw as RunNotificationLevel);
+    const seq = ++latestSeq.current;
+    setPending({ seq, value: nextPatch ?? undefined });
+    void Promise.resolve()
+      .then(() => onChange(nextPatch))
+      .catch(() => undefined)
+      .finally(() => {
+        if (latestSeq.current === seq) {
+          setPending(null);
+        }
+      });
+  }
+
+  return { displayedOverride: pending ? pending.value : value, selectLevel };
+}
+
+function buildTogglePresentation(
+  placement: "task-header" | "run-header",
+  size: "sm" | "xs",
+  effectiveLevel: RunNotificationLevel,
+  isInherited: boolean,
+) {
+  const ariaLabel = placement === "task-header" ? "Task run notifications" : "Run notifications";
+  const description = RUN_NOTIFICATION_LEVEL_DESCRIPTIONS[effectiveLevel];
+  const suffix = isInherited ? " (project default)" : "";
+  const title = `Run notifications: ${RUN_NOTIFICATION_LEVEL_LABELS[effectiveLevel]} — ${description}${suffix}`;
+  const iconSize = size === "xs" ? 11 : 12;
+  const paddingClass = size === "xs" ? "min-h-7 px-2 py-0.5 sm:min-h-0" : "min-h-7 px-2.5 py-0.5 sm:min-h-0";
+  return { ariaLabel, title, iconSize, paddingClass };
+}
+
 /**
  * Compact per-task run notification level toggle (#BIT-290).
  *
@@ -49,41 +92,16 @@ export function RunNotificationLevelToggle({
   size = "sm",
   disabled = false,
 }: RunNotificationLevelToggleProps) {
-  const [pending, setPending] = useState<{
-    readonly seq: number;
-    readonly value: RunNotificationLevel | undefined;
-  } | null>(null);
-  const latestSeq = useRef(0);
-
-  const displayedOverride = pending ? pending.value : value;
+  const { displayedOverride, selectLevel } = useOptimisticOverride(value, onChange);
   const resolvedProjectDefault = projectDefault ?? DEFAULT_RUN_NOTIFICATION_LEVEL;
   const effectiveLevel = resolveRunNotificationLevel(projectDefault, displayedOverride);
   const isInherited = displayedOverride === undefined;
-  const selectValue = displayedOverride ?? "";
-
-  const ariaLabel = placement === "task-header" ? "Task run notifications" : "Run notifications";
-  const description = RUN_NOTIFICATION_LEVEL_DESCRIPTIONS[effectiveLevel];
-  const title = `Run notifications: ${RUN_NOTIFICATION_LEVEL_LABELS[effectiveLevel]} — ${description}${
-    isInherited ? " (project default)" : ""
-  }`;
-  const iconSize = size === "xs" ? 11 : 12;
-  const paddingClass = size === "xs" ? "min-h-7 px-2 py-0.5 sm:min-h-0" : "min-h-7 px-2.5 py-0.5 sm:min-h-0";
-
-  function handleSelectChange(nextRaw: string) {
-    const nextPatch: RunNotificationLevel | null =
-      nextRaw === "" ? null : (nextRaw as RunNotificationLevel);
-    const optimisticValue: RunNotificationLevel | undefined = nextPatch ?? undefined;
-    const seq = ++latestSeq.current;
-    setPending({ seq, value: optimisticValue });
-    void Promise.resolve()
-      .then(() => onChange(nextPatch))
-      .catch(() => undefined)
-      .finally(() => {
-        if (latestSeq.current === seq) {
-          setPending(null);
-        }
-      });
-  }
+  const { ariaLabel, title, iconSize, paddingClass } = buildTogglePresentation(
+    placement,
+    size,
+    effectiveLevel,
+    isInherited,
+  );
 
   return (
     <span
@@ -99,10 +117,10 @@ export function RunNotificationLevelToggle({
       <LevelIcon level={effectiveLevel} size={iconSize} />
       <select
         aria-label={ariaLabel}
-        value={selectValue}
+        value={displayedOverride ?? ""}
         disabled={disabled}
         onChange={(e) => {
-          handleSelectChange(e.target.value);
+          selectLevel(e.target.value);
         }}
         className="min-w-0 max-w-full cursor-pointer bg-transparent pr-1 text-2xs font-semibold text-current focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
       >

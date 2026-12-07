@@ -13,6 +13,42 @@ function focusableIn(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE));
 }
 
+function isOutsideOrContainer(current: Element | null, container: HTMLElement): boolean {
+  return !(current instanceof Node) || !container.contains(current) || current === container;
+}
+
+function resolveWrappedTarget(
+  container: HTMLElement,
+  first: HTMLElement,
+  last: HTMLElement,
+  shiftKey: boolean,
+): HTMLElement | null {
+  const current = document.activeElement;
+  // Focus on the container itself, or lost to <body> when its button was removed, counts as an edge too.
+  const outside = isOutsideOrContainer(current, container);
+  if (shiftKey) {
+    return outside || current === first ? last : null;
+  }
+  return outside || current === last ? first : null;
+}
+
+function trapTabKey(e: KeyboardEvent, container: HTMLElement): void {
+  if (e.key !== "Tab") return;
+  const focusable = focusableIn(container);
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (!first || !last) {
+    e.preventDefault();
+    container.focus();
+    return;
+  }
+  const target = resolveWrappedTarget(container, first, last, e.shiftKey);
+  if (target) {
+    e.preventDefault();
+    target.focus();
+  }
+}
+
 /**
  * Keeps keyboard focus inside `containerRef` while `active`: focuses the container on open, wraps
  * Tab and Shift+Tab at its edges, and on close returns focus to whatever had it before opening.
@@ -26,25 +62,7 @@ export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, active
     container.focus();
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key !== "Tab" || !container) return;
-      const focusable = focusableIn(container);
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) {
-        e.preventDefault();
-        container.focus();
-        return;
-      }
-      const current = document.activeElement;
-      // Focus on the container itself, or lost to <body> when its button was removed, counts as an edge too.
-      const outside = !(current instanceof Node) || !container.contains(current) || current === container;
-      if (e.shiftKey && (outside || current === first)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (outside || current === last)) {
-        e.preventDefault();
-        first.focus();
-      }
+      if (container) trapTabKey(e, container);
     }
 
     document.addEventListener("keydown", handleKeyDown);

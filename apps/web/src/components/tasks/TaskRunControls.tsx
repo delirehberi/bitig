@@ -8,12 +8,18 @@ interface Props {
   readonly onSteerChange: (steer: boolean) => void;
 }
 
+function computeRunControlFlags(run: AgentRun) {
+  const active = ["working", "waiting_for_approval", "waiting_subagent"].includes(run.state);
+  const paused = Boolean(run.pauseRequested) && ["finished", "stopped"].includes(run.state);
+  const canSteer = active && !run.pauseRequested;
+  const visible = active || paused || run.state === "queued" || Boolean(run.pauseRequested);
+  return { paused, canSteer, visible };
+}
+
 export function TaskRunControls({ taskId, run, steer, onSteerChange }: Props) {
   const { control, pending, error } = useRunControl(taskId, run);
-  const active = ["working", "waiting_for_approval", "waiting_subagent"].includes(run.state);
-  const paused = run.pauseRequested && ["finished", "stopped"].includes(run.state);
-  const canSteer = active && !run.pauseRequested;
-  if (!active && !paused && run.state !== "queued" && !run.pauseRequested) return null;
+  const { paused, canSteer, visible } = computeRunControlFlags(run);
+  if (!visible) return null;
   const act = (action: "pause" | "resume" | "stop") => {
     void control({ action }).catch((failure: unknown) => {
       console.warn(`Run ${action} failed`, failure);

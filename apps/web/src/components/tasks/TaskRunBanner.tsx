@@ -56,6 +56,34 @@ function BannerIcon({ tone }: { readonly tone: TaskRunBannerTone }) {
   return <Info size={14} aria-hidden="true" className={className} />;
 }
 
+interface BannerFooterProps {
+  readonly actions: readonly TaskRunBannerAction[] | undefined;
+  readonly children: ReactNode;
+}
+
+function BannerFooter({ actions, children }: BannerFooterProps) {
+  if (!actions?.length && !children) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+      {actions?.map((action) => {
+        const variant = action.variant ?? "secondary";
+        return (
+          <button
+            key={action.id}
+            type="button"
+            onClick={action.onClick}
+            disabled={action.disabled}
+            className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-2xs font-semibold transition-colors disabled:opacity-50 ${ACTION_CLASSES[variant]}`}
+          >
+            {action.label}
+          </button>
+        );
+      })}
+      {children}
+    </div>
+  );
+}
+
 /**
  * Shared run status banner for failover/paused runs (#BIT-301) and run failure explanations (#BIT-312).
  * Supports tone-styled title/message, collapsible raw details, declarative action buttons, and an
@@ -96,25 +124,7 @@ export function TaskRunBanner({
         </details>
       )}
 
-      {(Boolean(actions?.length) || Boolean(children)) && (
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          {actions?.map((action) => {
-            const variant = action.variant ?? "secondary";
-            return (
-              <button
-                key={action.id}
-                type="button"
-                onClick={action.onClick}
-                disabled={action.disabled}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-2xs font-semibold transition-colors disabled:opacity-50 ${ACTION_CLASSES[variant]}`}
-              >
-                {action.label}
-              </button>
-            );
-          })}
-          {children}
-        </div>
-      )}
+      <BannerFooter actions={actions}>{children}</BannerFooter>
     </div>
   );
 }

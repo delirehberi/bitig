@@ -65,106 +65,169 @@ function latestTimestamp(runUpdatedAt: string, threadUpdatedAt: string | undefin
   return Number.isNaN(runTime) || threadTime > runTime ? threadUpdatedAt : runUpdatedAt;
 }
 
+interface SessionLookupContext {
+  readonly project: Project;
+  readonly projectsById: ReadonlyMap<string, Project> | undefined;
+  readonly tasksById: ReadonlyMap<string, Task>;
+  readonly runsByTaskId: ReadonlyMap<string, AgentRun>;
+  readonly sessionsByTaskId: ReadonlyMap<string, T3ProjectActiveSession>;
+  readonly sessionsByThreadId: ReadonlyMap<string, T3ProjectActiveSession>;
+}
+
+interface ResolveSessionsOptions {
+  readonly project: Project;
+  readonly tasks: readonly Task[];
+  readonly runs: readonly AgentRun[];
+  readonly activeSessions: readonly T3ProjectActiveSession[];
+  readonly projectsById?: ReadonlyMap<string, Project> | undefined;
+}
+
+function createLookupContext(options: ResolveSessionsOptions): SessionLookupContext {
+  const { project, tasks, runs, activeSessions, projectsById } = options;
+  return {
+    project,
+    projectsById,
+    tasksById: new Map(tasks.map((t) => [t.id, t])),
+    runsByTaskId: new Map(runs.map((r) => [r.taskId, r])),
+    sessionsByTaskId: new Map(activeSessions.flatMap((s) => (s.taskId ? [[s.taskId, s] as const] : []))),
+    sessionsByThreadId: new Map(activeSessions.map((s) => [s.threadId, s])),
+  };
+}
+
+function pickRunGitFields(run: AgentRun | undefined): Partial<ResolvedProjectActiveSession> {
+  if (!run) return {};
+  const pullRequestUrls = run.pullRequestUrls && run.pullRequestUrls.length > 0 ? run.pullRequestUrls : undefined;
+  return {
+    ...(run.branch ? { branch: run.branch } : {}),
+    ...(run.headSha ? { headSha: run.headSha } : {}),
+    ...(run.diffStat ? { diffStat: run.diffStat } : {}),
+    ...(pullRequestUrls ? { pullRequestUrls } : {}),
+  };
+}
+
+function findProjectForTask(ctx: SessionLookupContext, task: Task): Project | undefined {
+  if (task.projectId === ctx.project.id) return ctx.project;
+  return ctx.projectsById?.get(task.projectId);
+}
+
+function resolveWaitingLink(ctx: SessionLookupContext, waitingForTaskId: string): string | undefined {
+  const waitingRunLink = ctx.runsByTaskId.get(waitingForTaskId)?.link;
+  const rawLink = waitingRunLink ?? ctx.sessionsByTaskId.get(waitingForTaskId)?.link;
+  return cleanT3Link(rawLink);
+}
+
+function resolveWaitingDetails(
+  ctx: SessionLookupContext,
+  state: ActiveAgentRunState,
+  waitingForTaskId: string | undefined,
+): Partial<ResolvedProjectActiveSession> {
+  if (state !== "waiting_subagent" || !waitingForTaskId) return {};
+  const waitingTask = ctx.tasksById.get(waitingForTaskId);
+  const waitingCode = waitingTask ? taskCode(waitingTask, findProjectForTask(ctx, waitingTask)) : undefined;
+  const waitingTitle = waitingTask?.title;
+  const waitingLink = resolveWaitingLink(ctx, waitingForTaskId);
+  return {
+    waitingForTaskId,
+    ...(waitingCode ? { waitingForTaskCode: waitingCode } : {}),
+    ...(waitingTitle ? { waitingForTaskTitle: waitingTitle } : {}),
+    ...(waitingLink ? { waitingForThreadLink: waitingLink } : {}),
+  };
+}
+
+function buildActiveRunEntry(ctx: SessionLookupContext, run: AgentRun, task: Task): ResolvedProjectActiveSession | null {
+  if (!isActiveAgentRunState(run.state)) return null;
+  const code = taskCode(task, ctx.project);
+  const link = cleanT3Link(run.link);
+  const liveThread = ctx.sessionsByThreadId.get(run.threadId);
+  return {
+    threadId: run.threadId,
+    projectId: ctx.project.id,
+    state: run.state,
+    taskId: task.id,
+    ...(code ? { taskCode: code } : {}),
+    title: task.title,
+    ...(link ? { link } : {}),
+    ...(run.model ? { model: run.model } : {}),
+    ...pickRunGitFields(run),
+    startedAt: run.startedAt,
+    updatedAt: latestTimestamp(run.updatedAt, liveThread?.updatedAt),
+    ...resolveWaitingDetails(ctx, run.state, run.waitingForTaskId),
+    ...(liveThread?.stale ? { stale: true } : {}),
+  };
+}
+
+function resolveLiveSessionTaskMeta(ctx: SessionLookupContext, session: T3ProjectActiveSession) {
+  const task = session.taskId ? ctx.tasksById.get(session.taskId) : undefined;
+  const taskId = task ? task.id : session.taskId;
+  const code = task ? taskCode(task, ctx.project) : undefined;
+  const title = task?.title ?? session.title ?? session.threadId;
+  return { taskId, code, title };
+}
+
+function pickLiveSessionFields(session: T3ProjectActiveSession) {
+  const link = cleanT3Link(session.link);
+  return {
+    ...(link ? { link } : {}),
+    ...(session.model ? { model: session.model } : {}),
+    ...(session.updatedAt ? { updatedAt: session.updatedAt } : {}),
+    ...(session.stale ? { stale: true } : {}),
+  };
+}
+
+function buildLiveSessionEntry(
+  ctx: SessionLookupContext,
+  session: T3ProjectActiveSession,
+): ResolvedProjectActiveSession | null {
+  if (!isActiveAgentRunState(session.state)) return null;
+  const meta = resolveLiveSessionTaskMeta(ctx, session);
+  const existingRun = session.taskId ? ctx.runsByTaskId.get(session.taskId) : undefined;
+  const waitingId = session.waitingForTaskId ?? existingRun?.waitingForTaskId;
+  return {
+    threadId: session.threadId,
+    projectId: ctx.project.id,
+    state: session.state,
+    ...(meta.taskId ? { taskId: meta.taskId } : {}),
+    ...(meta.code ? { taskCode: meta.code } : {}),
+    title: meta.title,
+    ...pickLiveSessionFields(session),
+    ...pickRunGitFields(existingRun),
+    ...resolveWaitingDetails(ctx, session.state, waitingId),
+  };
+}
+
+function resolveProjectSessions(options: ResolveSessionsOptions): ResolvedProjectActiveSession[] {
+  const { project, runs, activeSessions } = options;
+  const ctx = createLookupContext(options);
+  const seenThreadIds = new Set<string>();
+  const resolved: ResolvedProjectActiveSession[] = [];
+
+  for (const run of runs) {
+    const task = ctx.tasksById.get(run.taskId);
+    if (task?.projectId !== project.id) continue;
+    const entry = buildActiveRunEntry(ctx, run, task);
+    if (!entry) continue;
+    seenThreadIds.add(run.threadId);
+    resolved.push(entry);
+  }
+
+  for (const session of activeSessions) {
+    if (session.projectId !== project.id || seenThreadIds.has(session.threadId)) continue;
+    const entry = buildLiveSessionEntry(ctx, session);
+    if (!entry) continue;
+    seenThreadIds.add(session.threadId);
+    resolved.push(entry);
+  }
+
+  return resolved;
+}
+
 export function resolveProjectActiveSessions(
   project: Project,
   tasks: readonly Task[],
   runs: readonly AgentRun[] = [],
   activeSessions: readonly T3ProjectActiveSession[] = [],
-  projectsById?: ReadonlyMap<string, Project>,
 ): ResolvedProjectActiveSession[] {
-  const tasksById = new Map(tasks.map((t) => [t.id, t]));
-  const runsByTaskId = new Map(runs.map((r) => [r.taskId, r]));
-  const sessionsByTaskId = new Map(
-    activeSessions.flatMap((s) => (s.taskId ? [[s.taskId, s] as const] : [])),
-  );
-  const sessionsByThreadId = new Map(activeSessions.map((s) => [s.threadId, s]));
-  const seenThreadIds = new Set<string>();
-  const resolved: ResolvedProjectActiveSession[] = [];
-
-  function resolveWaitingDetails(
-    state: ActiveAgentRunState,
-    waitingForTaskId: string | undefined,
-  ): Partial<ResolvedProjectActiveSession> {
-    if (state !== "waiting_subagent" || !waitingForTaskId) return {};
-    const waitingTask = tasksById.get(waitingForTaskId);
-    const waitingProject = waitingTask
-      ? waitingTask.projectId === project.id
-        ? project
-        : projectsById?.get(waitingTask.projectId)
-      : undefined;
-    const waitingCode = waitingTask ? taskCode(waitingTask, waitingProject) : undefined;
-    const waitingRun = runsByTaskId.get(waitingForTaskId);
-    const waitingSession = sessionsByTaskId.get(waitingForTaskId);
-    const waitingLink = cleanT3Link(waitingRun?.link ?? waitingSession?.link);
-    return {
-      waitingForTaskId,
-      ...(waitingCode ? { waitingForTaskCode: waitingCode } : {}),
-      ...(waitingTask?.title ? { waitingForTaskTitle: waitingTask.title } : {}),
-      ...(waitingLink ? { waitingForThreadLink: waitingLink } : {}),
-    };
-  }
-
-  for (const run of runs) {
-    if (!isActiveAgentRunState(run.state)) continue;
-    const task = tasksById.get(run.taskId);
-    if (task?.projectId !== project.id) continue;
-    seenThreadIds.add(run.threadId);
-    const code = taskCode(task, project);
-    const link = cleanT3Link(run.link);
-    resolved.push({
-      threadId: run.threadId,
-      projectId: project.id,
-      state: run.state,
-      taskId: task.id,
-      ...(code ? { taskCode: code } : {}),
-      title: task.title,
-      ...(link ? { link } : {}),
-      ...(run.model ? { model: run.model } : {}),
-      ...(run.branch ? { branch: run.branch } : {}),
-      ...(run.headSha ? { headSha: run.headSha } : {}),
-      ...(run.diffStat ? { diffStat: run.diffStat } : {}),
-      ...(run.pullRequestUrls && run.pullRequestUrls.length > 0 ? { pullRequestUrls: run.pullRequestUrls } : {}),
-      startedAt: run.startedAt,
-      updatedAt: latestTimestamp(run.updatedAt, sessionsByThreadId.get(run.threadId)?.updatedAt),
-      ...resolveWaitingDetails(run.state, run.waitingForTaskId),
-      ...(sessionsByThreadId.get(run.threadId)?.stale ? { stale: true } : {}),
-    });
-  }
-
-  for (const session of activeSessions) {
-    if (session.projectId !== project.id) continue;
-    if (!isActiveAgentRunState(session.state)) continue;
-    if (seenThreadIds.has(session.threadId)) continue;
-    seenThreadIds.add(session.threadId);
-    const task = session.taskId ? tasksById.get(session.taskId) : undefined;
-    const code = task ? taskCode(task, project) : undefined;
-    const link = cleanT3Link(session.link);
-    const existingRun = session.taskId ? runsByTaskId.get(session.taskId) : undefined;
-    resolved.push({
-      threadId: session.threadId,
-      projectId: project.id,
-      state: session.state,
-      ...(task ? { taskId: task.id } : session.taskId ? { taskId: session.taskId } : {}),
-      ...(code ? { taskCode: code } : {}),
-      title: task?.title ?? session.title ?? session.threadId,
-      ...(link ? { link } : {}),
-      ...(session.model ? { model: session.model } : {}),
-      ...(existingRun?.branch ? { branch: existingRun.branch } : {}),
-      ...(existingRun?.headSha ? { headSha: existingRun.headSha } : {}),
-      ...(existingRun?.diffStat ? { diffStat: existingRun.diffStat } : {}),
-      ...(existingRun?.pullRequestUrls && existingRun.pullRequestUrls.length > 0
-        ? { pullRequestUrls: existingRun.pullRequestUrls }
-        : {}),
-      ...(session.updatedAt ? { updatedAt: session.updatedAt } : {}),
-      ...resolveWaitingDetails(
-        session.state,
-        session.waitingForTaskId ?? existingRun?.waitingForTaskId,
-      ),
-      ...(session.stale ? { stale: true } : {}),
-    });
-  }
-
-  return resolved;
+  return resolveProjectSessions({ project, tasks, runs, activeSessions });
 }
 
 /**
@@ -179,6 +242,6 @@ export function resolveWorkspaceActiveSessions(
 ): ResolvedProjectActiveSession[] {
   const projectsById = new Map(projects.map((p) => [p.id, p]));
   return projects.flatMap((project) =>
-    resolveProjectActiveSessions(project, tasks, runs, activeSessions, projectsById),
+    resolveProjectSessions({ project, tasks, runs, activeSessions, projectsById }),
   );
 }

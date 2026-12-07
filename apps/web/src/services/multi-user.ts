@@ -6,11 +6,7 @@ import type {
   User,
   UserStatus,
 } from "@bitig/core";
-
-const BASE_HEADERS = {
-  Accept: "application/json",
-  "X-Bitig-Request": "true",
-} as const;
+import { apiJson, jsonBodyInit } from "./multi-user/http";
 
 export interface SessionDeviceInfo {
   readonly id: string;
@@ -77,41 +73,12 @@ export interface AdminOrganisationItem extends Organisation {
   readonly projectCount: number;
 }
 
-async function apiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  for (const [k, v] of Object.entries(BASE_HEADERS)) {
-    if (!headers.has(k)) headers.set(k, v);
-  }
-  const response = await fetch(path, {
-    ...init,
-    headers,
-    credentials: "same-origin",
-  });
-  if (!response.ok) {
-    let message = `Request failed (HTTP ${String(response.status)})`;
-    try {
-      const body = (await response.json()) as { message?: string; error?: string };
-      if (body.message) message = body.message;
-      else if (body.error) message = body.error;
-    } catch {
-      // ignore
-    }
-    throw new Error(message);
-  }
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
-}
-
 export async function updateMyProfile(patch: {
   readonly displayName?: string;
   readonly username?: string;
   readonly avatarUrl?: string | null;
 }): Promise<{ readonly user: User }> {
-  return apiJson("/api/me", {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch),
-  });
+  return apiJson("/api/me", jsonBodyInit("PATCH", patch));
 }
 
 export type NostrProfileField = "displayName" | "avatarUrl" | "nip05";
@@ -134,22 +101,11 @@ export function isNostrAccount(user: Pick<User, "email">): boolean {
 }
 
 export async function requestEmailChange(email: string): Promise<{ readonly status: string }> {
-  return apiJson("/api/me/email", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
+  return apiJson("/api/me/email", jsonBodyInit("POST", { email }));
 }
 
-export async function verifyEmailChange(
-  email: string,
-  code: string,
-): Promise<{ readonly user: User }> {
-  return apiJson("/api/me/email/verify", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, code }),
-  });
+export async function verifyEmailChange(email: string, code: string): Promise<{ readonly user: User }> {
+  return apiJson("/api/me/email/verify", jsonBodyInit("POST", { email, code }));
 }
 
 export async function listMySessions(): Promise<SessionDeviceInfo[]> {
@@ -173,11 +129,7 @@ export async function createMyToken(input: {
   readonly name: string;
   readonly expiresAt?: string | null;
 }): Promise<{ readonly token: string; readonly credential: AccessTokenItem }> {
-  return apiJson("/api/me/tokens", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
+  return apiJson("/api/me/tokens", jsonBodyInit("POST", input));
 }
 
 export async function revokeMyToken(id: string): Promise<void> {
@@ -189,22 +141,14 @@ export async function requestAccountDeleteCode(): Promise<{ readonly status: str
 }
 
 export async function confirmAccountDelete(code: string): Promise<void> {
-  return apiJson("/api/me/delete/confirm", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code }),
-  });
+  return apiJson("/api/me/delete/confirm", jsonBodyInit("POST", { code }));
 }
 
 export async function createOrganisation(input: {
   readonly name: string;
   readonly slug?: string;
 }): Promise<{ readonly organisation: Organisation; readonly role: OrganisationRole }> {
-  return apiJson("/api/orgs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
+  return apiJson("/api/orgs", jsonBodyInit("POST", input));
 }
 
 export async function getOrganisation(
@@ -217,11 +161,7 @@ export async function updateOrganisation(
   idOrSlug: string,
   patch: { readonly name?: string; readonly slug?: string },
 ): Promise<{ readonly organisation: Organisation; readonly role: OrganisationRole }> {
-  return apiJson(`/api/orgs/${encodeURIComponent(idOrSlug)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch),
-  });
+  return apiJson(`/api/orgs/${encodeURIComponent(idOrSlug)}`, jsonBodyInit("PATCH", patch));
 }
 
 export async function deleteOrganisation(idOrSlug: string): Promise<void> {
@@ -247,17 +187,11 @@ export async function updateOrganisationMemberRole(
   userId: string,
   role: OrganisationRole,
 ): Promise<void> {
-  await apiJson(`/api/orgs/${encodeURIComponent(idOrSlug)}/members/${encodeURIComponent(userId)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ role }),
-  });
+  await apiJson(`/api/orgs/${encodeURIComponent(idOrSlug)}/members/${encodeURIComponent(userId)}`, jsonBodyInit("PATCH", { role }));
 }
 
 export async function removeOrganisationMember(idOrSlug: string, userId: string): Promise<void> {
-  await apiJson(`/api/orgs/${encodeURIComponent(idOrSlug)}/members/${encodeURIComponent(userId)}`, {
-    method: "DELETE",
-  });
+  await apiJson(`/api/orgs/${encodeURIComponent(idOrSlug)}/members/${encodeURIComponent(userId)}`, { method: "DELETE" });
 }
 
 export async function inviteOrganisationMember(
@@ -268,18 +202,13 @@ export async function inviteOrganisationMember(
   readonly token: string;
   readonly acceptUrl: string;
 }> {
-  return apiJson(`/api/orgs/${encodeURIComponent(idOrSlug)}/invitations`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
+  return apiJson(`/api/orgs/${encodeURIComponent(idOrSlug)}/invitations`, jsonBodyInit("POST", input));
 }
 
 export async function revokeOrganisationInvitation(idOrSlug: string, invId: string): Promise<void> {
-  await apiJson(
-    `/api/orgs/${encodeURIComponent(idOrSlug)}/invitations/${encodeURIComponent(invId)}`,
-    { method: "DELETE" },
-  );
+  await apiJson(`/api/orgs/${encodeURIComponent(idOrSlug)}/invitations/${encodeURIComponent(invId)}`, {
+    method: "DELETE",
+  });
 }
 
 export async function getPublicInvitationInfo(token: string): Promise<{
@@ -294,11 +223,7 @@ export async function acceptInvitation(token: string): Promise<{
   readonly role: OrganisationRole;
   readonly organisation: Organisation;
 }> {
-  return apiJson("/api/invitations/accept", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token }),
-  });
+  return apiJson("/api/invitations/accept", jsonBodyInit("POST", { token }));
 }
 
 export async function listAdminUsers(params?: {
@@ -323,11 +248,7 @@ export async function createAdminUser(input: {
   readonly displayName?: string;
   readonly platformRole?: PlatformRole;
 }): Promise<{ readonly user: User }> {
-  return apiJson("/api/admin/users", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
+  return apiJson("/api/admin/users", jsonBodyInit("POST", input));
 }
 
 export async function updateAdminUser(
@@ -339,11 +260,7 @@ export async function updateAdminUser(
     readonly status?: UserStatus;
   },
 ): Promise<{ readonly user: User }> {
-  return apiJson(`/api/admin/users/${encodeURIComponent(userId)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch),
-  });
+  return apiJson(`/api/admin/users/${encodeURIComponent(userId)}`, jsonBodyInit("PATCH", patch));
 }
 
 export async function deleteAdminUser(userId: string): Promise<void> {

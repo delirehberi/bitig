@@ -1,56 +1,30 @@
 import { useContext } from "react";
-import {
-  Bot,
-  Calendar,
-  CheckCircle2,
-  Circle,
-  Clock,
-  CornerDownRight,
-  Edit2,
-  GripVertical,
-  MessageSquare,
-  Paperclip,
-  Tag,
-  Trash2,
-} from "lucide-react";
-import {
-  TASK_STATUSES,
-  formatDuration,
-  getTaskTiming,
-  type AgentRun,
-  type Project,
-  type Task,
-  type TaskLinkSummary,
-  type TaskPriority,
-  type TaskStatus,
-  type UmbrellaProgressSummary,
+import { CheckCircle2, Circle, Tag } from "lucide-react";
+import type {
+  AgentRun,
+  Project,
+  Task,
+  TaskLinkSummary,
+  TaskStatus,
+  UmbrellaProgressSummary,
 } from "@bitig/core";
-import { ChecklistProgressBadge, CurrentChecklistStep } from "./Checklist";
 import { ApprovalNote } from "./Approval";
-import { BlockedBadge } from "./Blocked";
 import { NeedsHumanNote } from "./NeedsHuman";
 import { RunApprovalActions } from "./RunApprovalActions";
-import { TaskBasketToggle } from "./TaskBasketToggle";
-import { TaskCode } from "./TaskCode";
 import { T3GitBadges } from "./T3GitBadges";
-import { RunLevelChip } from "./RunLevelChip";
-import { UmbrellaProgressBadge } from "./UmbrellaProgressBadge";
-import { TaskRunBadge } from "./TaskRunBadge";
 import { taskRunBadge } from "./task-run-liveness";
-import { useRunProfiles } from "../../domain/run-profiles";
 import { isFeedbackTask } from "../../domain/feedback-tasks";
-import { FeedbackTaskControlsContext } from "./feedback-task-controls";
+import { FeedbackTaskControlsContext, type FeedbackTaskControls } from "./feedback-task-controls";
 import { FeedbackReviewButtons } from "./FeedbackReviewButtons";
+import { TaskCardFooter, TaskCardHeader } from "./TaskCardParts";
 
 interface TaskCardProps {
   readonly task: Task;
   readonly projects: Project[];
   readonly agentRun?: AgentRun | undefined;
-  /** Live T3 thread `updatedAt`, when known from `useT3Runs().activeSessions` (BIT-253). */
   readonly threadUpdatedAt?: string | undefined;
   readonly now?: Date | undefined;
   readonly umbrellaProgress?: UmbrellaProgressSummary | undefined;
-  /** Explicit same-project parent shown as an `"in BIT-x"` chip when a child card is visible (#BIT-256). */
   readonly parentTask?: TaskLinkSummary | null | undefined;
   readonly onViewParent?: (() => void) | undefined;
   readonly onView: (task: Task) => void;
@@ -59,57 +33,143 @@ interface TaskCardProps {
   readonly onComplete: (task: Task) => void;
   readonly onStatusChange: (task: Task, status: TaskStatus) => void;
   readonly onMoveToBacklog?: ((task: Task) => void) | undefined;
-  /** Approves a task an agent or webhook created; omit to show the flag read-only. */
   readonly onApprove?: ((task: Task) => void) | undefined;
-  /** Shows a reorder handle; arrow keys on it move the card up (-1) or down (1). */
-  readonly onReorder?: (direction: -1 | 1) => void;
-  /** Whether to show the project name badge; defaults to true. */
+  readonly onReorder?: ((direction: -1 | 1) => void) | undefined;
   readonly showProject?: boolean;
 }
 
-const PRIORITY_BADGES: Record<TaskPriority, string> = {
-  urgent: "bg-danger-soft text-danger border-danger/30 font-bold",
-  high: "bg-accent-soft text-accent-ink border-accent/30 font-semibold",
-  medium: "bg-rule-strong text-ink border-rule",
-  low: "bg-paper-3 text-ink-2 border-rule",
-  trivial: "bg-paper-3 text-ink-3 border-rule",
-};
+function getCardAppearanceClass(isArchived: boolean, isDone: boolean): string {
+  if (isArchived) return "w-4/5 border-rule/60 px-3 py-2 opacity-75 hover:w-full hover:p-4 hover:opacity-100";
+  if (isDone) return "border-rule/60 p-4 opacity-80";
+  return "border-rule p-4";
+}
 
-const ICON_SIZE = 14;
+interface TaskCardTitleRowProps {
+  readonly task: Task;
+  readonly isCompleted: boolean;
+  readonly onView: (task: Task) => void;
+  readonly onComplete: (task: Task) => void;
+  readonly onStatusChange: (task: Task, status: TaskStatus) => void;
+}
 
-export function TaskCard({
+function TaskCardTitleRow({ task, isCompleted, onView, onComplete, onStatusChange }: TaskCardTitleRowProps) {
+  const toggleLabel = isCompleted ? "Mark as To Do" : "Mark as Done";
+  return (
+    <div className="mt-2.5 flex items-start gap-2.5">
+      <button
+        type="button"
+        onClick={() => {
+          if (isCompleted) onStatusChange(task, "todo");
+          else onComplete(task);
+        }}
+        title={toggleLabel}
+        aria-label={toggleLabel}
+        className="mt-0.5 text-ink-3 transition-colors hover:text-ok focus-visible:outline-focus"
+      >
+        {isCompleted ? <CheckCircle2 size={18} className="text-ok" /> : <Circle size={18} className="text-ink-3 hover:text-ok" />}
+      </button>
+
+      <div className="min-w-0 flex-1">
+        <h4 className={`m-0 font-display text-sm font-semibold text-ink ${isCompleted ? "line-through text-ink-3" : ""}`}>
+          <button
+            type="button"
+            onClick={() => {
+              onView(task);
+            }}
+            title="View task details"
+            className="cursor-pointer text-left font-[inherit] text-[inherit] [text-decoration:inherit] hover:underline focus-visible:outline-focus"
+          >
+            {task.title}
+          </button>
+        </h4>
+        {!isCompleted && task.description && (
+          <p className="m-0 mt-1 line-clamp-2 text-xs text-ink-2">{task.description}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TaskCardApprovalBlock({
   task,
-  projects,
-  agentRun,
-  threadUpdatedAt,
-  now,
-  umbrellaProgress,
-  parentTask,
-  onViewParent,
-  onView,
-  onEdit,
-  onDelete,
-  onComplete,
-  onStatusChange,
-  onMoveToBacklog,
+  reviewControls,
   onApprove,
-  onReorder,
-  showProject = true,
-}: TaskCardProps) {
+  onDelete,
+}: {
+  readonly task: Task;
+  readonly reviewControls: FeedbackTaskControls | null;
+  readonly onApprove: ((task: Task) => void) | undefined;
+  readonly onDelete: (task: Task) => void;
+}) {
+  if (task.pendingApproval !== true) return null;
+  return (
+    <div className="mt-3">
+      <ApprovalNote
+        pending
+        compact
+        onApprove={
+          onApprove
+            ? () => {
+                onApprove(task);
+              }
+            : undefined
+        }
+        onReject={
+          reviewControls
+            ? undefined
+            : () => {
+                onDelete(task);
+              }
+        }
+        extraActions={reviewControls ? <FeedbackReviewButtons task={task} controls={reviewControls} /> : undefined}
+      />
+    </div>
+  );
+}
+
+function TaskCardActiveExtras({ task, agentRun }: { readonly task: Task; readonly agentRun: AgentRun | undefined }) {
+  const labels = task.labels ?? [];
+  return (
+    <>
+      {agentRun?.awaitingApproval && (
+        <div className="mt-2">
+          <RunApprovalActions taskId={task.id} run={agentRun} />
+        </div>
+      )}
+      {agentRun && (
+        <T3GitBadges
+          branch={agentRun.branch}
+          headSha={agentRun.headSha}
+          diffStat={agentRun.diffStat}
+          pullRequestUrls={agentRun.pullRequestUrls}
+          className="mt-2.5"
+        />
+      )}
+      {labels.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-1">
+          <Tag size={12} className="text-ink-3" />
+          {labels.map((label) => (
+            <span key={label} className="rounded-pill bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-2">
+              #{label}
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function TaskCard(props: TaskCardProps) {
+  const { task, projects, agentRun, threadUpdatedAt, now, showProject = true } = props;
   const project = projects.find((p) => p.id === task.projectId);
-  const runProfiles = useRunProfiles();
   const feedbackControls = useContext(FeedbackTaskControlsContext);
-  const isFeedback = isFeedbackTask(task);
-  // Feedback review actions appear only on pending feedback cards in the Awaiting approval view.
-  const reviewControls = isFeedback && task.pendingApproval === true ? feedbackControls : null;
+  const reviewControls = isFeedbackTask(task) && task.pendingApproval === true ? feedbackControls : null;
   const isDone = task.status === "done";
   const isArchived = task.status === "archived";
-  const isCompleted = isDone || isArchived;
-  const hasRecordedTime = task.startedAt !== undefined || task.completedAt !== undefined;
-  const spentMs = hasRecordedTime ? getTaskTiming(task).spentMs : undefined;
   const effectiveNow = now ?? new Date();
-  const runBadge = !isArchived
-    ? taskRunBadge({
+  const runBadge = isArchived
+    ? undefined
+    : taskRunBadge({
         run: agentRun,
         threadUpdatedAt,
         taskUpdatedAt: task.updatedAt,
@@ -117,324 +177,54 @@ export function TaskCard({
         taskNeedsHuman: task.needsHuman,
         taskPendingApproval: task.pendingApproval,
         now: effectiveNow,
-      })
-    : undefined;
-  const actor =
-    task.updatedBy ??
-    task.completedBy ??
-    task.startedBy ??
-    task.createdBy ??
-    task.activity?.at(-1)?.actor;
-  const parentLabel = parentTask ? (parentTask.code ?? parentTask.title) : undefined;
-  const parentTitle = parentTask
-    ? parentTask.code
-      ? `In ${parentTask.code}: ${parentTask.title}`
-      : `In ${parentTask.title}`
-    : undefined;
+      });
 
   return (
     <article
-      className={`group relative flex flex-col justify-between rounded-lg border bg-paper transition-all hover:border-rule-strong hover:shadow-xs ${
-        isArchived
-          ? "w-4/5 border-rule/60 px-3 py-2 opacity-75 hover:w-full hover:p-4 hover:opacity-100"
-          : isDone
-            ? "border-rule/60 p-4 opacity-80"
-            : "border-rule p-4"
-      }`}
+      className={`group relative flex flex-col justify-between rounded-lg border bg-paper transition-all hover:border-rule-strong hover:shadow-xs ${getCardAppearanceClass(isArchived, isDone)}`}
     >
       <div>
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {reviewControls && (
-              <input
-                type="checkbox"
-                checked={reviewControls.selectedIds.has(task.id)}
-                onChange={() => {
-                  reviewControls.onToggleSelect(task);
-                }}
-                aria-label={`Select ${task.title} for a bulk action`}
-                className="size-4 accent-accent focus-visible:outline-focus"
-              />
-            )}
-            <TaskBasketToggle task={task} project={project} />
-            <TaskCode task={task} project={project} />
-            {parentLabel &&
-              (onViewParent ? (
-                <button
-                  type="button"
-                  data-testid="parent-task-chip"
-                  title={parentTitle}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onViewParent();
-                  }}
-                  className="inline-flex max-w-[160px] cursor-pointer items-center gap-1 rounded-pill border border-rule bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-2 transition-colors hover:border-rule-strong hover:text-ink focus-visible:outline-focus"
-                >
-                  <CornerDownRight size={10} aria-hidden="true" className="shrink-0 text-ink-3" />
-                  <span className="truncate">in {parentLabel}</span>
-                </button>
-              ) : (
-                <span
-                  data-testid="parent-task-chip"
-                  title={parentTitle}
-                  className="inline-flex max-w-[160px] items-center gap-1 rounded-pill border border-rule bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-2"
-                >
-                  <CornerDownRight size={10} aria-hidden="true" className="shrink-0 text-ink-3" />
-                  <span className="truncate">in {parentLabel}</span>
-                </span>
-              ))}
-            {showProject && project && (
-              <span className="rounded-md bg-paper-2 px-2 py-0.5 text-2xs font-semibold text-ink-2">
-                {project.name}
-              </span>
-            )}
-            {task.priority && (
-              <span
-                className={`rounded-pill border px-2 py-0.5 text-2xs uppercase tracking-wider ${
-                  PRIORITY_BADGES[task.priority]
-                }`}
-              >
-                {task.priority}
-              </span>
-            )}
-            {reviewControls && (
-              <span className="rounded-pill border border-dashed border-rule-strong bg-paper-3 px-2 py-0.5 text-2xs font-semibold text-ink">
-                Feedback
-              </span>
-            )}
-            <RunLevelChip profile={runProfiles.profileFor(task.id)} levels={runProfiles.levels} />
-            <UmbrellaProgressBadge progress={umbrellaProgress} />
-            {runBadge !== undefined && <TaskRunBadge badge={runBadge} now={effectiveNow} />}
-          </div>
-
-          <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100">
-            {onReorder && (
-              <button
-                type="button"
-                data-reorder-handle={task.id}
-                onKeyDown={(e) => {
-                  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-                  e.preventDefault();
-                  onReorder(e.key === "ArrowUp" ? -1 : 1);
-                }}
-                title="Drag to reorder, or focus and press the arrow keys"
-                aria-label={`Reorder ${task.title}`}
-                className="cursor-grab rounded-md p-1 text-ink-3 transition-colors hover:bg-paper-2 hover:text-ink focus-visible:outline-focus active:cursor-grabbing"
-              >
-                <GripVertical size={ICON_SIZE} />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                onEdit(task);
-              }}
-              title="Edit task"
-              aria-label={`Edit ${task.title}`}
-              className="rounded-md p-1 text-ink-3 transition-colors hover:bg-paper-2 hover:text-ink focus-visible:outline-focus"
-            >
-              <Edit2 size={ICON_SIZE} />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onDelete(task);
-              }}
-              title="Delete task"
-              aria-label={`Delete ${task.title}`}
-              className="rounded-md p-1 text-ink-3 transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-focus"
-            >
-              <Trash2 size={ICON_SIZE} />
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-2.5 flex items-start gap-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              if (!isCompleted) {
-                onComplete(task);
-              } else {
-                onStatusChange(task, "todo");
-              }
-            }}
-            title={isCompleted ? "Mark as To Do" : "Mark as Done"}
-            aria-label={isCompleted ? "Mark as To Do" : "Mark as Done"}
-            className="mt-0.5 text-ink-3 transition-colors hover:text-ok focus-visible:outline-focus"
-          >
-            {isCompleted ? (
-              <CheckCircle2 size={18} className="text-ok" />
-            ) : (
-              <Circle size={18} className="text-ink-3 hover:text-ok" />
-            )}
-          </button>
-
-          <div className="min-w-0 flex-1">
-            <h4
-              className={`m-0 font-display text-sm font-semibold text-ink ${
-                isCompleted ? "line-through text-ink-3" : ""
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  onView(task);
-                }}
-                title="View task details"
-                className="cursor-pointer text-left font-[inherit] text-[inherit] [text-decoration:inherit] hover:underline focus-visible:outline-focus"
-              >
-                {task.title}
-              </button>
-            </h4>
-            {!isDone && !isArchived && task.description && (
-              <p className="m-0 mt-1 line-clamp-2 text-xs text-ink-2">{task.description}</p>
-            )}
-          </div>
-        </div>
-
-        {task.pendingApproval === true && (
-          <div className="mt-3">
-            <ApprovalNote
-              pending
-              compact
-              onApprove={
-                onApprove
-                  ? () => {
-                      onApprove(task);
-                    }
-                  : undefined
-              }
-              onReject={
-                reviewControls
-                  ? undefined
-                  : () => {
-                      onDelete(task);
-                    }
-              }
-              extraActions={
-                reviewControls ? <FeedbackReviewButtons task={task} controls={reviewControls} /> : undefined
-              }
-            />
-          </div>
-        )}
-
+        <TaskCardHeader
+          task={task}
+          project={project}
+          showProject={showProject}
+          reviewControls={reviewControls}
+          parentTask={props.parentTask}
+          onViewParent={props.onViewParent}
+          umbrellaProgress={props.umbrellaProgress}
+          runBadge={runBadge}
+          effectiveNow={effectiveNow}
+          onReorder={props.onReorder}
+          onEdit={props.onEdit}
+          onDelete={props.onDelete}
+        />
+        <TaskCardTitleRow
+          task={task}
+          isCompleted={isDone || isArchived}
+          onView={props.onView}
+          onComplete={props.onComplete}
+          onStatusChange={props.onStatusChange}
+        />
+        <TaskCardApprovalBlock
+          task={task}
+          reviewControls={reviewControls}
+          onApprove={props.onApprove}
+          onDelete={props.onDelete}
+        />
         {task.needsHuman !== undefined && (
           <div className="mt-3">
             <NeedsHumanNote reason={task.needsHuman} compact />
           </div>
         )}
-
-        {!isArchived && agentRun?.awaitingApproval && (
-          <div className="mt-2">
-            <RunApprovalActions taskId={task.id} run={agentRun} />
-          </div>
-        )}
-
-        {!isArchived && agentRun && (
-          <T3GitBadges
-            branch={agentRun.branch}
-            headSha={agentRun.headSha}
-            diffStat={agentRun.diffStat}
-            pullRequestUrls={agentRun.pullRequestUrls}
-            className="mt-2.5"
-          />
-        )}
-
-        {!isArchived && task.labels && task.labels.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-1">
-            <Tag size={12} className="text-ink-3" />
-            {task.labels.map((label) => (
-              <span
-                key={label}
-                className="rounded-pill bg-paper-2 px-2 py-0.5 text-2xs font-medium text-ink-2"
-              >
-                #{label}
-              </span>
-            ))}
-          </div>
-        )}
+        {!isArchived && <TaskCardActiveExtras task={task} agentRun={agentRun} />}
       </div>
 
-      <div
-        className={`mt-4 items-center justify-between border-t border-rule pt-2.5 text-xs text-ink-3 ${
-          isArchived ? "hidden group-hover:flex" : "flex"
-        }`}
-      >
-        <div className="flex items-center gap-2">
-          {task.dueDate && (
-            <div className="flex items-center gap-1 font-mono text-2xs">
-              <Calendar size={12} />
-              <span>{task.dueDate}</span>
-            </div>
-          )}
-          {spentMs !== undefined && (
-            <div
-              className="flex items-center gap-1 font-mono text-2xs"
-              title="Time spent"
-            >
-              <Clock size={12} aria-hidden="true" />
-              <span>{formatDuration(spentMs)}</span>
-            </div>
-          )}
-          {actor !== undefined && (
-            <div
-              className="flex items-center gap-1 rounded-pill bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink-2"
-              title={`Last touched by ${actor}`}
-            >
-              <Bot size={11} aria-hidden="true" />
-              <span>{actor}</span>
-            </div>
-          )}
-          <ChecklistProgressBadge checklist={task.checklist} />
-          <CurrentChecklistStep checklist={task.checklist} />
-          <BlockedBadge task={task} />
-          {task.commentCount !== undefined && task.commentCount > 0 && (
-            <div
-              className="flex items-center gap-1 font-mono text-2xs"
-              title={`${String(task.commentCount)} ${task.commentCount === 1 ? "comment" : "comments"}`}
-            >
-              <MessageSquare size={12} aria-hidden="true" />
-              <span>{task.commentCount}</span>
-            </div>
-          )}
-          {task.attachmentCount !== undefined && task.attachmentCount > 0 && (
-            <div
-              className="flex items-center gap-1 font-mono text-2xs"
-              title={`${String(task.attachmentCount)} ${task.attachmentCount === 1 ? "attachment" : "attachments"}`}
-            >
-              <Paperclip size={12} aria-hidden="true" />
-              <span>{task.attachmentCount}</span>
-            </div>
-          )}
-        </div>
-
-        {task.pendingApproval !== true && onMoveToBacklog && (
-          <button
-            type="button"
-            onClick={() => {
-              onMoveToBacklog(task);
-            }}
-            className="rounded-md border border-rule px-2 py-1 text-2xs font-semibold text-ink focus-visible:outline-focus"
-          >
-            Move to Backlog
-          </button>
-        )}
-        <select
-          value={task.status}
-          onChange={(e) => {
-            onStatusChange(task, e.target.value as TaskStatus);
-          }}
-          aria-label="Change status"
-          className="rounded-md border border-rule bg-paper-2 px-2 py-1 text-2xs font-semibold text-ink focus-visible:outline-focus"
-        >
-          {TASK_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s.replace("_", " ")}
-            </option>
-          ))}
-        </select>
-      </div>
+      <TaskCardFooter
+        task={task}
+        isArchived={isArchived}
+        onMoveToBacklog={props.onMoveToBacklog}
+        onStatusChange={props.onStatusChange}
+      />
     </article>
   );
 }

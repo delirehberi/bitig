@@ -52,6 +52,36 @@ interface T3ModelPickerProps {
 
 const DEFAULT_PICKER_LABEL = "Reply with model";
 
+interface T3ModelOptionSelectProps {
+  readonly opt: NonNullable<T3ModelCapability["options"]>[number];
+  readonly selection: T3ModelSelection;
+  readonly disabled: boolean;
+  readonly onChange: (next: T3ModelSelection) => void;
+}
+
+function T3ModelOptionSelect({ opt, selection, disabled, onChange }: T3ModelOptionSelectProps) {
+  const chosen = selection.options?.find((o) => o.id === opt.id)?.value;
+  return (
+    <select
+      aria-label={`T3 ${opt.id}`}
+      value={chosen === undefined ? "" : encodeOptionValue(chosen)}
+      disabled={disabled}
+      onChange={(e) => {
+        const nextValue = decodeOptionValue(e.target.value);
+        const others = (selection.options ?? []).filter((o) => o.id !== opt.id);
+        onChange({ ...selection, options: [...others, { id: opt.id, value: nextValue }] });
+      }}
+      className="rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink disabled:opacity-50"
+    >
+      {opt.values.map((v) => (
+        <option key={encodeOptionValue(v)} value={encodeOptionValue(v)}>
+          {opt.id}: {formatOptionValue(v)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /**
  * Provider, model and option (e.g. effort) selects for a T3 thread: task replies (#BIT-119) and
  * project-level threads (#BIT-127).
@@ -91,29 +121,15 @@ export function T3ModelPicker({
       </select>
 
       {value &&
-        selectedCap?.options?.map((opt) => {
-          const chosen = value.options?.find((o) => o.id === opt.id)?.value;
-          return (
-            <select
-              key={opt.id}
-              aria-label={`T3 ${opt.id}`}
-              value={chosen === undefined ? "" : encodeOptionValue(chosen)}
-              disabled={disabled}
-              onChange={(e) => {
-                const nextValue = decodeOptionValue(e.target.value);
-                const others = (value.options ?? []).filter((o) => o.id !== opt.id);
-                onChange({ ...value, options: [...others, { id: opt.id, value: nextValue }] });
-              }}
-              className="rounded-md border border-rule bg-paper px-2 py-1 text-xs text-ink disabled:opacity-50"
-            >
-              {opt.values.map((v) => (
-                <option key={encodeOptionValue(v)} value={encodeOptionValue(v)}>
-                  {opt.id}: {formatOptionValue(v)}
-                </option>
-              ))}
-            </select>
-          );
-        })}
+        selectedCap?.options?.map((opt) => (
+          <T3ModelOptionSelect
+            key={opt.id}
+            opt={opt}
+            selection={value}
+            disabled={disabled}
+            onChange={onChange}
+          />
+        ))}
     </div>
   );
 }

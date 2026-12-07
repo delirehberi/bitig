@@ -1,19 +1,8 @@
 import {
-  DEFAULT_RUN_NOTIFICATION_LEVEL,
-  FEEDBACK_LABEL,
-  describeRunMilestone,
-  runMilestoneKey,
-  shouldNotifyBatchFinished,
-  shouldNotifyRunMilestone,
-  shouldNotifyRunState,
-  shouldNotifyTaskEvent,
-  type AgentRun,
-  type AgentRunChild,
-  type AgentRunState,
-  type RealtimeEvent,
-  type RunMilestone,
-  type RunNotificationLevel,
-  type Task,
+  DEFAULT_RUN_NOTIFICATION_LEVEL, FEEDBACK_LABEL, describeRunMilestone, runMilestoneKey,
+  shouldNotifyBatchFinished, shouldNotifyRunMilestone, shouldNotifyRunState, shouldNotifyTaskEvent,
+  type AgentRun, type AgentRunChild, type AgentRunState, type RealtimeEvent, type RunMilestone,
+  type RunNotificationLevel, type Task,
 } from "@bitig/core";
 import type { NotificationIntent, NotificationTrigger } from "./notifications";
 
@@ -196,91 +185,115 @@ export class NotificationTracker {
   /** Returns the notifications an event should raise; empty when it is not a new transition or filtered out. */
   handleEvent(event: RealtimeEvent, labels: TriggerLabels): NotificationIntent[] {
     switch (event.type) {
-      case "task.created": {
-        // A task created as done did not transition to done; only open requests announce.
-        const fresh = this.reconcile(`task:${event.task.id}`, taskSignals(event.task));
-        const level =
-          labels.levelForTask?.(event.task.id, event.task) ??
-          event.task.runNotificationLevel ??
-          DEFAULT_RUN_NOTIFICATION_LEVEL;
-        if (!shouldNotifyTaskEvent(level)) return [];
-        const label = labels.forTask(event.task);
-        const isFeedback = event.task.labels?.includes(FEEDBACK_LABEL) === true;
-        return fresh
-          .filter((signal) => signal.trigger !== "taskCompleted")
-          .map((signal) => toIntent(isFeedback && signal.trigger === "awaitingApproval" ? feedbackVariant(signal) : signal, label));
-      }
-      case "task.updated": {
-        const fresh = this.reconcile(`task:${event.task.id}`, taskSignals(event.task));
-        const level =
-          labels.levelForTask?.(event.task.id, event.task) ??
-          event.task.runNotificationLevel ??
-          DEFAULT_RUN_NOTIFICATION_LEVEL;
-        if (!shouldNotifyTaskEvent(level)) return [];
-        const label = labels.forTask(event.task);
-        return fresh.map((signal) => toIntent(signal, label));
-      }
+      case "task.created":
+        return this.handleTaskCreated(event.task, labels);
+      case "task.updated":
+        return this.handleTaskUpdated(event.task, labels);
       case "task.deleted":
-        this.active.delete(`task:${event.id}`);
-        this.active.delete(`batch:${event.id}`);
-        this.runningChildrenByParent.delete(event.id);
-        this.seenMilestonesByTask.delete(event.id);
-        return [];
-      case "agent_run.updated": {
-        const label = labels.forTaskId(event.run.taskId) ?? { ref: event.run.taskId, title: UNKNOWN_TASK_TITLE };
-        const previousState = this.runStates.get(event.run.id);
-        this.runStates.set(event.run.id, event.run.state);
-        if (event.run.state === "waiting_subagent") {
-          this.active.delete(`batch:${event.run.taskId}`);
-        }
-        const level = labels.levelForTask?.(event.run.taskId);
-        const freshRunSignals = this.reconcile(`run:${event.run.id}`, runSignals(event.run));
-        const signals: Signal[] =
-          level === undefined || shouldNotifyRunState(level, event.run.state) ? [...freshRunSignals] : [];
-        const stillRunningChildren = this.runningChildrenByParent.get(event.run.taskId)?.size ?? 0;
-        if (previousState === "waiting_subagent" && event.run.state === "working" && stillRunningChildren === 0) {
-          const freshBatchSignals = this.reconcile(`batch:${event.run.taskId}`, [batchFinishedSignal(event.run.taskId)]);
-          if (level === undefined || shouldNotifyBatchFinished(level)) {
-            signals.push(...freshBatchSignals);
-          }
-        }
-        return signals.map((signal) => toIntent(signal, label));
-      }
-      case "run_milestone.saved": {
-        const { milestone } = event;
-        const fresh = this.recordMilestone(milestone);
-        if (fresh === null) return [];
-        const level = labels.levelForTask?.(milestone.taskId) ?? DEFAULT_RUN_NOTIFICATION_LEVEL;
-        if (!shouldNotifyRunMilestone(level, milestone.detail)) return [];
-        const label = labels.forTaskId(milestone.taskId) ?? { ref: milestone.taskId, title: UNKNOWN_TASK_TITLE };
-        return [toIntent(fresh, label)];
-      }
-      case "agent_run_child.updated": {
-        const { parentTaskId, childTaskId, state } = event.child;
-        let running = this.runningChildrenByParent.get(parentTaskId);
-        if (state === "running") {
-          if (!running) {
-            running = new Set<string>();
-            this.runningChildrenByParent.set(parentTaskId, running);
-          }
-          running.add(childTaskId);
-          this.active.delete(`batch:${parentTaskId}`);
-          return [];
-        }
-        const hadRunning = (running?.size ?? 0) > 0;
-        running?.delete(childTaskId);
-        if (!hadRunning || (running?.size ?? 0) > 0) {
-          return [];
-        }
-        const freshBatchSignals = this.reconcile(`batch:${parentTaskId}`, [batchFinishedSignal(parentTaskId)]);
-        const level = labels.levelForTask?.(parentTaskId);
-        if (level !== undefined && !shouldNotifyBatchFinished(level)) return [];
-        const label = labels.forTaskId(parentTaskId) ?? { ref: parentTaskId, title: UNKNOWN_TASK_TITLE };
-        return freshBatchSignals.map((signal) => toIntent(signal, label));
-      }
+        return this.handleTaskDeleted(event.id);
+      case "agent_run.updated":
+        return this.handleAgentRunUpdated(event.run, labels);
+      case "run_milestone.saved":
+        return this.handleMilestoneSaved(event.milestone, labels);
+      case "agent_run_child.updated":
+        return this.handleRunChildUpdated(event.child, labels);
       default:
         return [];
     }
+  }
+
+  private handleTaskCreated(task: Task, labels: TriggerLabels): NotificationIntent[] {
+    // A task created as done did not transition to done; only open requests announce.
+    const fresh = this.reconcile(`task:${task.id}`, taskSignals(task));
+    if (!shouldNotifyTaskEvent(resolveTaskLevel(task, labels))) return [];
+    const label = labels.forTask(task);
+    const isFeedback = task.labels?.includes(FEEDBACK_LABEL) === true;
+    return fresh
+      .filter((signal) => signal.trigger !== "taskCompleted")
+      .map((signal) => toIntent(createdTaskSignal(signal, isFeedback), label));
+  }
+
+  private handleTaskUpdated(task: Task, labels: TriggerLabels): NotificationIntent[] {
+    const fresh = this.reconcile(`task:${task.id}`, taskSignals(task));
+    if (!shouldNotifyTaskEvent(resolveTaskLevel(task, labels))) return [];
+    const label = labels.forTask(task);
+    return fresh.map((signal) => toIntent(signal, label));
+  }
+
+  private handleTaskDeleted(id: string): NotificationIntent[] {
+    this.active.delete(`task:${id}`);
+    this.active.delete(`batch:${id}`);
+    this.runningChildrenByParent.delete(id);
+    this.seenMilestonesByTask.delete(id);
+    return [];
+  }
+
+  private handleAgentRunUpdated(run: AgentRun, labels: TriggerLabels): NotificationIntent[] {
+    const label = resolveLabelById(labels, run.taskId);
+    const previousState = this.runStates.get(run.id);
+    this.runStates.set(run.id, run.state);
+    if (run.state === "waiting_subagent") {
+      this.active.delete(`batch:${run.taskId}`);
+    }
+    const level = labels.levelForTask?.(run.taskId);
+    const freshRunSignals = this.reconcile(`run:${run.id}`, runSignals(run));
+    const signals = filterRunSignals(freshRunSignals, level, run.state);
+    if (this.didSubagentBatchFinish(run.taskId, previousState, run.state)) {
+      signals.push(...this.collectFinishedBatchSignals(run.taskId, level));
+    }
+    return signals.map((signal) => toIntent(signal, label));
+  }
+
+  private didSubagentBatchFinish(
+    taskId: string,
+    previousState: AgentRunState | undefined,
+    nextState: AgentRunState,
+  ): boolean {
+    if (previousState !== "waiting_subagent" || nextState !== "working") return false;
+    return (this.runningChildrenByParent.get(taskId)?.size ?? 0) === 0;
+  }
+
+  private collectFinishedBatchSignals(taskId: string, level: RunNotificationLevel | undefined): Signal[] {
+    const freshBatchSignals = this.reconcile(`batch:${taskId}`, [batchFinishedSignal(taskId)]);
+    return level === undefined || shouldNotifyBatchFinished(level) ? freshBatchSignals : [];
+  }
+
+  private handleMilestoneSaved(milestone: RunMilestone, labels: TriggerLabels): NotificationIntent[] {
+    const fresh = this.recordMilestone(milestone);
+    if (fresh === null) return [];
+    const level = labels.levelForTask?.(milestone.taskId) ?? DEFAULT_RUN_NOTIFICATION_LEVEL;
+    if (!shouldNotifyRunMilestone(level, milestone.detail)) return [];
+    return [toIntent(fresh, resolveLabelById(labels, milestone.taskId))];
+  }
+
+  private handleRunChildUpdated(child: AgentRunChild, labels: TriggerLabels): NotificationIntent[] {
+    if (child.state === "running") {
+      this.markChildRunning(child.parentTaskId, child.childTaskId);
+      return [];
+    }
+    if (!this.markChildFinishedAndAllDone(child.parentTaskId, child.childTaskId)) {
+      return [];
+    }
+    const signals = this.collectFinishedBatchSignals(child.parentTaskId, labels.levelForTask?.(child.parentTaskId));
+    const label = resolveLabelById(labels, child.parentTaskId);
+    return signals.map((signal) => toIntent(signal, label));
+  }
+
+  private markChildRunning(parentTaskId: string, childTaskId: string): void {
+    let running = this.runningChildrenByParent.get(parentTaskId);
+    if (!running) {
+      running = new Set<string>();
+      this.runningChildrenByParent.set(parentTaskId, running);
+    }
+    running.add(childTaskId);
+    this.active.delete(`batch:${parentTaskId}`);
+  }
+
+  private markChildFinishedAndAllDone(parentTaskId: string, childTaskId: string): boolean {
+    const running = this.runningChildrenByParent.get(parentTaskId);
+    if (!running || running.size === 0) return false;
+    running.delete(childTaskId);
+    return running.size === 0;
   }
 
   /** Records a milestone as seen and returns its signal if it has not been announced yet. */
@@ -308,6 +321,26 @@ export class NotificationTracker {
     else this.active.set(entity, new Set(signals.map((signal) => signal.tag)));
     return fresh;
   }
+}
+
+function resolveTaskLevel(task: Task, labels: TriggerLabels): RunNotificationLevel {
+  return labels.levelForTask?.(task.id, task) ?? task.runNotificationLevel ?? DEFAULT_RUN_NOTIFICATION_LEVEL;
+}
+
+function createdTaskSignal(signal: Signal, isFeedback: boolean): Signal {
+  return isFeedback && signal.trigger === "awaitingApproval" ? feedbackVariant(signal) : signal;
+}
+
+function resolveLabelById(labels: TriggerLabels, taskId: string): TaskLabel {
+  return labels.forTaskId(taskId) ?? { ref: taskId, title: UNKNOWN_TASK_TITLE };
+}
+
+function filterRunSignals(
+  signals: readonly Signal[],
+  level: RunNotificationLevel | undefined,
+  state: AgentRunState,
+): Signal[] {
+  return level === undefined || shouldNotifyRunState(level, state) ? [...signals] : [];
 }
 
 function toIntent(signal: Signal, label: TaskLabel): NotificationIntent {

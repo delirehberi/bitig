@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { compareComments, type Comment, type StorageProvider } from "@bitig/core";
 import { useOptionalAuth } from "../auth/useAuth";
 import { dispatchRealtimeEvent, useRealtimeEvent } from "./useRealtime";
@@ -9,14 +9,7 @@ function upsertComment(comments: readonly Comment[], incoming: Comment): Comment
   return next.sort(compareComments);
 }
 
-/**
- * One task's comments, oldest first. People write them here, so new ones are marked `human`.
- * Mount it once per task (key the component by task ID): state is not reset when `taskId` changes.
- */
-export function useComments(storage: StorageProvider, taskId: string) {
-  const auth = useOptionalAuth();
-  const profile = auth?.profile ?? null;
-  const actorName = profile?.displayName ?? "you";
+function useCommentsState(storage: StorageProvider, taskId: string) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,11 +27,18 @@ export function useComments(storage: StorageProvider, taskId: string) {
         setError(err instanceof Error ? err.message : "Failed to load comments");
         setIsLoading(false);
       });
-    return () => {
-      controller.abort();
-    };
+    return () => { controller.abort(); };
   }, [storage, taskId]);
 
+  useCommentsRealtime(storage, taskId, setComments);
+  return { comments, setComments, isLoading, error };
+}
+
+function useCommentsRealtime(
+  storage: StorageProvider,
+  taskId: string,
+  setComments: Dispatch<SetStateAction<Comment[]>>,
+) {
   useRealtimeEvent((event) => {
     switch (event.type) {
       case "comment.created":
@@ -52,17 +52,24 @@ export function useComments(storage: StorageProvider, taskId: string) {
       case "sync":
         void storage
           .getComments(taskId)
-          .then((result) => {
-            setComments(result);
-          })
-          .catch((err: unknown) => {
-            console.warn("failed to resync comments", err);
-          });
+          .then((result) => { setComments(result); })
+          .catch((err: unknown) => { console.warn("failed to resync comments", err); });
         break;
       default:
         break;
     }
   });
+}
+
+/**
+ * One task's comments, oldest first. People write them here, so new ones are marked `human`.
+ * Mount it once per task (key the component by task ID): state is not reset when `taskId` changes.
+ */
+export function useComments(storage: StorageProvider, taskId: string) {
+  const auth = useOptionalAuth();
+  const profile = auth?.profile ?? null;
+  const actorName = profile?.displayName ?? "you";
+  const { comments, setComments, isLoading, error } = useCommentsState(storage, taskId);
 
   const addComment = useCallback(
     async (body: string): Promise<Comment> => {
@@ -79,7 +86,7 @@ export function useComments(storage: StorageProvider, taskId: string) {
       dispatchRealtimeEvent({ type: "comment.created", comment: added });
       return added;
     },
-    [storage, taskId, actorName, profile],
+    [storage, taskId, actorName, profile, setComments],
   );
 
   const deleteComment = useCallback(
@@ -88,7 +95,7 @@ export function useComments(storage: StorageProvider, taskId: string) {
       setComments((prev) => prev.filter((c) => c.id !== id));
       dispatchRealtimeEvent({ type: "comment.deleted", id, taskId });
     },
-    [storage, taskId, actorName],
+    [storage, taskId, actorName, setComments],
   );
 
   return { comments, isLoading, error, addComment, deleteComment };

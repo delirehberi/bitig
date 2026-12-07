@@ -24,85 +24,205 @@ interface ProjectT3PanelProps {
   readonly onMappingChange?: ((mapping: T3ProjectMapping | undefined) => void) | undefined;
 }
 
+function loadT3Hosts(signal: AbortSignal): Promise<T3HostConnectionStatus[]> {
+  if (!("fetchT3Hosts" in t3Service) || typeof t3Service.fetchT3Hosts !== "function") {
+    return Promise.resolve([]);
+  }
+  return Promise.resolve(t3Service.fetchT3Hosts(signal)).catch((): T3HostConnectionStatus[] => []);
+}
+
+function useProjectT3State(projectId: string) {
+  const [connection, setConnection] = useState<T3ConnectionStatus | null>(null);
+  const [hosts, setHosts] = useState<T3HostConnectionStatus[]>([]);
+  const [mapping, setMapping] = useState<T3ProjectMapping | undefined>(undefined);
+  const [isLoading, setIsLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void Promise.all([
+      fetchT3Connection(controller.signal, { projectId }).catch((): T3ConnectionStatus => ({ connected: false })),
+      fetchT3ProjectMappings(controller.signal).catch((): T3ProjectMapping[] => []),
+      loadT3Hosts(controller.signal),
+    ])
+      .then(([conn, mappings, loadedHosts]) => {
+        if (controller.signal.aborted) return;
+        setConnection(conn);
+        setHosts(Array.isArray(loadedHosts) ? loadedHosts : []);
+        setMapping(mappings.find((m) => m.projectId === projectId));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [projectId, reloadKey]);
+
+  function applyMappingChange(next: T3ProjectMapping | undefined) {
+    setMapping(next);
+    setReloadKey((key) => key + 1);
+  }
+
+  return { connection, hosts, mapping, isLoading, applyMappingChange };
+}
+
+function findBoundHost(
+  mapping: T3ProjectMapping | undefined,
+  hosts: readonly T3HostConnectionStatus[],
+): T3HostConnectionStatus | undefined {
+  if (!mapping) return undefined;
+  if (mapping.hostId) return hosts.find((h) => h.id === mapping.hostId);
+  return hosts.length === 1 ? hosts[0] : undefined;
+}
+
+function formatHostDisplay(host: T3HostConnectionStatus): string {
+  const trimmed = host.label?.trim();
+  if (trimmed) return trimmed;
+  return host.mcpUrl || host.id;
+}
+
+function resolveBoundHostLabel(
+  mapping: T3ProjectMapping | undefined,
+  hosts: readonly T3HostConnectionStatus[],
+  connection: T3ConnectionStatus | null,
+): string | undefined {
+  const boundHost = findBoundHost(mapping, hosts);
+  if (boundHost) return formatHostDisplay(boundHost);
+  return connection?.label ?? connection?.mcpUrl;
+}
+
+function isUsableConnection(
+  connection: T3ConnectionStatus | null,
+  hosts: readonly T3HostConnectionStatus[],
+): boolean {
+  const connReady = Boolean(connection?.connected && !connection.expired);
+  return connReady || hosts.some((h) => !h.expired);
+}
+
+function isTokenExpired(connection: T3ConnectionStatus | null, hosts: readonly T3HostConnectionStatus[]): boolean {
+  if (connection?.expired) return true;
+  return hosts.length > 0 && hosts.every((h) => h.expired);
+}
+
+interface GateReasonOptions {
+  readonly isConnected: boolean;
+  readonly isMapped: boolean;
+  readonly canManageHostFolder: boolean;
+  readonly projectName: string;
+  readonly expired: boolean;
+}
+
+function resolveGateReason(options: GateReasonOptions): string | null {
+  if (!options.isConnected) {
+    return options.expired
+      ? "T3 OAuth token has expired. Reconnect in Settings."
+      : "Connect a T3 Code host in Settings to link this project.";
+  }
+  if (!options.isMapped) {
+    return options.canManageHostFolder
+      ? `Register a folder on the T3 host above, or map "${options.projectName}" to an existing T3 project in Settings.`
+      : `Map project "${options.projectName}" to a T3 project in Settings first.`;
+  }
+  return null;
+}
+
+function ReadonlyBoundHostCard({
+  mapping,
+  hostBadge,
+}: {
+  readonly mapping: T3ProjectMapping;
+  readonly hostBadge: string | undefined;
+}) {
+  return (
+    <div
+      data-testid="project-bound-host-readonly"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rule bg-paper px-2.5 py-2 text-xs text-ink-2"
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        <FolderOpen size={ICON_SIZE} aria-hidden="true" />
+        <span>
+          Bound to T3 project <strong className="font-semibold text-ink">{mapping.t3ProjectTitle}</strong>
+        </span>
+        {hostBadge && (
+          <span className="inline-flex items-center gap-1 rounded-xs border border-rule bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink">
+            <Server size={10} aria-hidden="true" />
+            {hostBadge}
+          </span>
+        )}
+      </div>
+      {mapping.workspaceRoot && (
+        <code className="rounded-xs bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink-2">
+          {mapping.workspaceRoot}
+        </code>
+      )}
+    </div>
+  );
+}
+
+function T3PanelStatus({ isLoading, gateReason }: { readonly isLoading: boolean; readonly gateReason: string | null }) {
+  if (isLoading) return <p className="m-0 text-xs text-ink-3">Loading T3…</p>;
+  if (!gateReason) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
+      <span>{gateReason}</span>
+      <Link href={hrefFor({ name: "settings" })} className="text-xs font-semibold text-accent-ink underline">
+        Open Settings
+      </Link>
+    </div>
+  );
+}
+
+function ProjectT3PanelBody({
+  props,
+  state,
+  isConnected,
+  hostBadge,
+}: {
+  readonly props: ProjectT3PanelProps;
+  readonly state: ReturnType<typeof useProjectT3State>;
+  readonly isConnected: boolean;
+  readonly hostBadge: string | undefined;
+}) {
+  if (state.isLoading) return null;
+  if (props.canManageHostFolder) {
+    if (!isConnected) return null;
+    return (
+      <ProjectHostFolder
+        project={props.project}
+        mapping={state.mapping}
+        hosts={state.hosts.length > 0 ? state.hosts : undefined}
+        activeSessionsCount={props.activeSessionsCount ?? 0}
+        onMappingChange={(next) => {
+          state.applyMappingChange(next);
+          props.onMappingChange?.(next);
+        }}
+      />
+    );
+  }
+  if (!state.mapping) return null;
+  return <ReadonlyBoundHostCard mapping={state.mapping} hostBadge={hostBadge} />;
+}
+
 /**
  * Displays a project's T3 host and folder link in the project detail modal (#BIT-148, #BIT-152):
  * organisation owners can register, unregister, or reattach the host folder, while non-owners
  * see the bound T3 project read-only.
  */
-export function ProjectT3Panel({
-  project,
-  canManageHostFolder = false,
-  activeSessionsCount = 0,
-  onMappingChange,
-}: ProjectT3PanelProps) {
-  const [connection, setConnection] = useState<T3ConnectionStatus | null>(null);
-  const [hosts, setHosts] = useState<T3HostConnectionStatus[]>([]);
-  const [mapping, setMapping] = useState<T3ProjectMapping | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState(true);
-  // Bumped after the host folder link changes so connection and mappings stay in sync.
-  const [reloadKey, setReloadKey] = useState(0);
-
-  const hasUsableHost =
-    Boolean(connection?.connected && !connection.expired) || hosts.some((h) => !h.expired);
-  const isConnected = hasUsableHost;
-  const isMapped = mapping !== undefined;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const loadHostsPromise =
-      "fetchT3Hosts" in t3Service && typeof t3Service.fetchT3Hosts === "function"
-        ? Promise.resolve(t3Service.fetchT3Hosts(controller.signal)).catch(
-            (): T3HostConnectionStatus[] => [],
-          )
-        : Promise.resolve<T3HostConnectionStatus[]>([]);
-
-    void Promise.all([
-      fetchT3Connection(controller.signal, { projectId: project.id }).catch(
-        (): T3ConnectionStatus => ({ connected: false }),
-      ),
-      fetchT3ProjectMappings(controller.signal).catch((): T3ProjectMapping[] => []),
-      loadHostsPromise,
-    ])
-      .then(([conn, mappings, loadedHosts]) => {
-        if (controller.signal.aborted) return;
-        const safeHosts = Array.isArray(loadedHosts) ? loadedHosts : [];
-        const projectMapping = mappings.find((m) => m.projectId === project.id);
-        setConnection(conn);
-        setHosts(safeHosts);
-        setMapping(projectMapping);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      });
-    return () => {
-      controller.abort();
-    };
-  }, [project.id, reloadKey]);
-
-  const boundHost = mapping
-    ? mapping.hostId
-      ? hosts.find((h) => h.id === mapping.hostId)
-      : hosts.length === 1
-        ? hosts[0]
-        : undefined
-    : undefined;
-  const boundHostLabel = boundHost
-    ? (boundHost.label?.trim() ? boundHost.label.trim() : boundHost.mcpUrl || boundHost.id)
-    : connection?.label ?? connection?.mcpUrl;
-
-  let gateReason: string | null = null;
-  if (!isConnected) {
-    gateReason =
-      connection?.expired || (hosts.length > 0 && hosts.every((h) => h.expired))
-        ? "T3 OAuth token has expired. Reconnect in Settings."
-        : "Connect a T3 Code host in Settings to link this project.";
-  } else if (!isMapped) {
-    gateReason = canManageHostFolder
-      ? `Register a folder on the T3 host above, or map "${project.name}" to an existing T3 project in Settings.`
-      : `Map project "${project.name}" to a T3 project in Settings first.`;
-  }
+export function ProjectT3Panel(props: ProjectT3PanelProps) {
+  const { project } = props;
+  const canManageHostFolder = Boolean(props.canManageHostFolder);
+  const state = useProjectT3State(project.id);
+  const isConnected = isUsableConnection(state.connection, state.hosts);
+  const hostBadge =
+    resolveBoundHostLabel(state.mapping, state.hosts, state.connection) ?? state.mapping?.hostId;
+  const gateReason = resolveGateReason({
+    isConnected,
+    isMapped: state.mapping !== undefined,
+    canManageHostFolder,
+    projectName: project.name,
+    expired: isTokenExpired(state.connection, state.hosts),
+  });
 
   return (
     <section
@@ -118,56 +238,13 @@ export function ProjectT3Panel({
           T3 host
         </h3>
       </div>
-
-      {!isLoading && isConnected && canManageHostFolder && (
-        <ProjectHostFolder
-          project={project}
-          mapping={mapping}
-          hosts={hosts.length > 0 ? hosts : undefined}
-          activeSessionsCount={activeSessionsCount}
-          onMappingChange={(next) => {
-            setMapping(next);
-            setReloadKey((key) => key + 1);
-            onMappingChange?.(next);
-          }}
-        />
-      )}
-
-      {!isLoading && !canManageHostFolder && mapping && (
-        <div
-          data-testid="project-bound-host-readonly"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rule bg-paper px-2.5 py-2 text-xs text-ink-2"
-        >
-          <div className="flex flex-wrap items-center gap-1.5">
-            <FolderOpen size={ICON_SIZE} aria-hidden="true" />
-            <span>
-              Bound to T3 project <strong className="font-semibold text-ink">{mapping.t3ProjectTitle}</strong>
-            </span>
-            {(boundHostLabel ?? mapping.hostId) && (
-              <span className="inline-flex items-center gap-1 rounded-xs border border-rule bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink">
-                <Server size={10} aria-hidden="true" />
-                {boundHostLabel ?? mapping.hostId}
-              </span>
-            )}
-          </div>
-          {mapping.workspaceRoot && (
-            <code className="rounded-xs bg-paper-2 px-1.5 py-0.5 font-mono text-2xs text-ink-2">
-              {mapping.workspaceRoot}
-            </code>
-          )}
-        </div>
-      )}
-
-      {isLoading ? (
-        <p className="m-0 text-xs text-ink-3">Loading T3…</p>
-      ) : gateReason ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
-          <span>{gateReason}</span>
-          <Link href={hrefFor({ name: "settings" })} className="text-xs font-semibold text-accent-ink underline">
-            Open Settings
-          </Link>
-        </div>
-      ) : null}
+      <ProjectT3PanelBody
+        props={props}
+        state={state}
+        isConnected={isConnected}
+        hostBadge={hostBadge}
+      />
+      <T3PanelStatus isLoading={state.isLoading} gateReason={gateReason} />
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Project, ProjectT3Thread } from "@bitig/core";
+import type { Project, ProjectT3Thread, T3HostConnectionStatus, T3IdeasWorkspace, T3ProjectMapping } from "@bitig/core";
 import {
   fetchIdeaT3Threads,
   fetchProjectT3Threads,
@@ -22,6 +22,40 @@ interface LoadedConversations {
 
 const NO_READY_PROJECTS: ReadonlySet<string> = new Set();
 const NO_THREADS: readonly ProjectT3Thread[] = [];
+const EMPTY_LOADED_CONVERSATIONS: LoadedConversations = {
+  isConnected: false,
+  readyProjectIds: NO_READY_PROJECTS,
+  ideasHostId: undefined,
+  threads: NO_THREADS,
+};
+
+function isProjectReadyForT3(
+  projectId: string,
+  mappings: readonly T3ProjectMapping[],
+  hosts: readonly T3HostConnectionStatus[],
+  hasAccountConnection: boolean,
+): boolean {
+  const mapping = mappings.find((item) => item.projectId === projectId);
+  if (!mapping) return false;
+  if (hasAccountConnection) return true;
+  const boundHost = mapping.hostId
+    ? hosts.find((host) => host.id === mapping.hostId)
+    : hosts.length === 1
+      ? hosts[0]
+      : undefined;
+  return boundHost !== undefined && !boundHost.expired;
+}
+
+function resolveIdeasHostId(
+  ideasWorkspace: T3IdeasWorkspace | null,
+  hosts: readonly T3HostConnectionStatus[],
+  hasAccountConnection: boolean,
+): string | undefined {
+  if (!ideasWorkspace) return undefined;
+  if (hasAccountConnection) return ideasWorkspace.hostId;
+  const ideasHost = hosts.find((host) => host.id === ideasWorkspace.hostId);
+  return ideasHost !== undefined && !ideasHost.expired ? ideasWorkspace.hostId : undefined;
+}
 
 /**
  * Loads T3 access for the projects and their threads. A project's threads are read when it is mapped
@@ -39,19 +73,9 @@ async function loadConversations(projects: readonly Project[], signal: AbortSign
   const hasAccountConnection = connection.connected && !connection.expired;
   const isConnected = hasAccountConnection || hosts.some((host) => !host.expired);
 
-  const readyProjects = projects.filter((project) => {
-    const mapping = mappings.find((item) => item.projectId === project.id);
-    if (!mapping) return false;
-    const boundHost = mapping.hostId
-      ? hosts.find((host) => host.id === mapping.hostId)
-      : hosts.length === 1
-        ? hosts[0]
-        : undefined;
-    return hasAccountConnection || (boundHost !== undefined && !boundHost.expired);
-  });
-  const ideasHost = ideasWorkspace ? hosts.find((host) => host.id === ideasWorkspace.hostId) : undefined;
-  const isIdeasReady = ideasWorkspace !== null && (hasAccountConnection || (ideasHost !== undefined && !ideasHost.expired));
-
+  const readyProjects = projects.filter((project) =>
+    isProjectReadyForT3(project.id, mappings, hosts, hasAccountConnection),
+  );
   const readyProjectIds = new Set(readyProjects.map((project) => project.id));
   const projectsWithThreads = projects.filter(
     (project) => readyProjectIds.has(project.id) || ideaThreads.projectIds.includes(project.id),
@@ -62,7 +86,7 @@ async function loadConversations(projects: readonly Project[], signal: AbortSign
   return {
     isConnected,
     readyProjectIds: readyProjectIds.size === 0 ? NO_READY_PROJECTS : readyProjectIds,
-    ideasHostId: isIdeasReady ? ideasWorkspace.hostId : undefined,
+    ideasHostId: resolveIdeasHostId(ideasWorkspace, hosts, hasAccountConnection),
     threads: [...ideaThreads.threads, ...threadLists.flat()],
   };
 }
@@ -116,13 +140,14 @@ export function useConversationThreads(projects: readonly Project[], enabled = t
     });
   }, []);
 
+  const current = loaded ?? EMPTY_LOADED_CONVERSATIONS;
   return {
     isLoading: enabled && loaded === null && loadError === null,
     loadError: enabled ? loadError : null,
-    isConnected: loaded?.isConnected ?? false,
-    readyProjectIds: loaded?.readyProjectIds ?? NO_READY_PROJECTS,
-    ideasHostId: loaded?.ideasHostId,
-    threads: loaded?.threads ?? NO_THREADS,
+    isConnected: current.isConnected,
+    readyProjectIds: current.readyProjectIds,
+    ideasHostId: current.ideasHostId,
+    threads: current.threads,
     upsertThread,
   };
 }

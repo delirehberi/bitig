@@ -30,206 +30,191 @@ const BETA_ORG = {
   updatedAt: "2026-10-02T00:00:00.000Z",
 };
 
+interface MembershipRecord {
+  organisation: typeof ACME_ORG;
+  role: "owner" | "editor" | "viewer";
+  joinedAt: string;
+}
+
+interface MultiUserStubState {
+  signedIn: boolean;
+  needsOnboarding: boolean;
+  memberships: MembershipRecord[];
+}
+
+function requestUrlString(input: string | URL | Request): string {
+  if (typeof input === "string") return input;
+  return input instanceof Request ? input.url : input.toString();
+}
+
+function sessionPayload(state: MultiUserStubState) {
+  return {
+    user: ALICE_USER.username,
+    profile: ALICE_USER,
+    memberships: state.memberships,
+    needsOnboarding: state.needsOnboarding,
+  };
+}
+
+function handleAuthFetch(url: string, state: MultiUserStubState): Response | null {
+  if (url.includes("/health")) {
+    return Response.json({ status: "ok", version: "0.4.1", storageMode: "cloudflare" });
+  }
+  if (url.includes("/api/auth/session")) {
+    return state.signedIn ? Response.json(sessionPayload(state)) : Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (url.includes("/api/auth/me")) {
+    if (!state.signedIn) return Response.json({ error: "unauthorized" }, { status: 401 });
+    return Response.json({ user: ALICE_USER, memberships: state.memberships, needsOnboarding: state.needsOnboarding });
+  }
+  if (url.includes("/api/auth/code") || url.includes("/api/auth/register")) {
+    return Response.json({ sent: true, email: "alice@example.com" });
+  }
+  if (url.includes("/api/auth/verify")) {
+    state.signedIn = true;
+    return Response.json(sessionPayload(state));
+  }
+  return null;
+}
+
+function handleOrgCreateFetch(url: string, init: RequestInit | undefined, state: MultiUserStubState): Response | null {
+  if (!url.endsWith("/api/orgs") || init?.method !== "POST") return null;
+  const body = JSON.parse(init.body as string) as { name: string; slug?: string };
+  const createdOrg = {
+    id: "01a10000-0000-7000-8000-000000000099",
+    name: body.name,
+    slug: body.slug ?? "first-org",
+    createdAt: "2026-10-03T00:00:00.000Z",
+    updatedAt: "2026-10-03T00:00:00.000Z",
+  };
+  state.memberships = [{ organisation: createdOrg, role: "owner", joinedAt: createdOrg.createdAt }];
+  state.needsOnboarding = false;
+  return Response.json({ organisation: createdOrg, role: "owner" }, { status: 201 });
+}
+
+function handleAcmeOrgFetch(url: string, init: RequestInit | undefined): Response | null {
+  if (url.includes("/api/orgs/acme/members")) {
+    return Response.json({
+      members: [
+        {
+          orgId: ACME_ORG.id,
+          userId: ALICE_USER.id,
+          role: "owner",
+          createdAt: "2026-10-01T00:00:00.000Z",
+          email: ALICE_USER.email,
+          username: ALICE_USER.username,
+          displayName: ALICE_USER.displayName,
+        },
+      ],
+      invitations: [],
+    });
+  }
+  if (url.includes("/api/orgs/acme/invitations")) {
+    if (init?.method !== "POST") return Response.json([]);
+    const body = JSON.parse(init.body as string) as { email: string; role: string };
+    return Response.json(
+      {
+        invitation: {
+          id: "inv-1",
+          orgId: ACME_ORG.id,
+          email: body.email,
+          role: body.role,
+          invitedBy: ALICE_USER.id,
+          expiresAt: "2026-10-10T00:00:00.000Z",
+          createdAt: "2026-10-03T00:00:00.000Z",
+        },
+        token: "invite-token-xyz",
+        acceptUrl: "http://localhost:8787/register?invite=invite-token-xyz",
+      },
+      { status: 201 },
+    );
+  }
+  if (url.includes("/api/orgs/acme")) {
+    return Response.json({ organisation: ACME_ORG, role: "owner" });
+  }
+  return null;
+}
+
+function handleAccountAndAdminFetch(url: string, init: RequestInit | undefined): Response | null {
+  if (url.includes("/api/me/sessions")) {
+    return Response.json([
+      {
+        id: "sess-1",
+        userId: ALICE_USER.id,
+        userAgent: "Test Browser",
+        createdAt: "2026-10-01T00:00:00.000Z",
+        lastSeenAt: "2026-10-03T00:00:00.000Z",
+        expiresAt: "2026-11-01T00:00:00.000Z",
+        current: true,
+      },
+    ]);
+  }
+  if (url.includes("/api/me/tokens")) {
+    if (init?.method !== "POST") return Response.json([]);
+    const body = JSON.parse(init.body as string) as { name: string; orgId: string };
+    return Response.json(
+      {
+        token: "btg_secret_token_value",
+        credential: {
+          id: "tok-1",
+          userId: ALICE_USER.id,
+          orgId: body.orgId,
+          orgName: ACME_ORG.name,
+          orgSlug: ACME_ORG.slug,
+          name: body.name,
+          prefix: "btg_secr",
+          createdAt: "2026-10-03T00:00:00.000Z",
+        },
+      },
+      { status: 201 },
+    );
+  }
+  if (url.includes("/api/admin/users")) {
+    return Response.json({ users: [{ ...ALICE_USER, orgCount: 2 }], total: 1 });
+  }
+  if (url.includes("/api/admin/orgs")) {
+    return Response.json({
+      organisations: [
+        { ...ACME_ORG, memberCount: 1, projectCount: 1 },
+        { ...BETA_ORG, memberCount: 1, projectCount: 0 },
+      ],
+    });
+  }
+  if (url.includes("/api/t3/runs")) {
+    return Response.json({ runs: [], activeSessions: [] });
+  }
+  return null;
+}
+
 function stubMultiUserApi(options: {
   signedIn?: boolean;
   needsOnboarding?: boolean;
-  memberships?: {
-    organisation: typeof ACME_ORG;
-    role: "owner" | "editor" | "viewer";
-    joinedAt: string;
-  }[];
+  memberships?: MembershipRecord[];
 }) {
-  let signedIn = options.signedIn ?? true;
-  let needsOnboarding = options.needsOnboarding ?? false;
-  let memberships =
-    options.memberships ??
-    (needsOnboarding
-      ? []
-      : [
-          { organisation: ACME_ORG, role: "owner" as const, joinedAt: "2026-10-01T00:00:00.000Z" },
-          { organisation: BETA_ORG, role: "viewer" as const, joinedAt: "2026-10-02T00:00:00.000Z" },
-        ]);
+  const needsOnboarding = options.needsOnboarding ?? false;
+  const state: MultiUserStubState = {
+    signedIn: options.signedIn ?? true,
+    needsOnboarding,
+    memberships:
+      options.memberships ??
+      (needsOnboarding
+        ? []
+        : [
+            { organisation: ACME_ORG, role: "owner", joinedAt: "2026-10-01T00:00:00.000Z" },
+            { organisation: BETA_ORG, role: "viewer", joinedAt: "2026-10-02T00:00:00.000Z" },
+          ]),
+  };
 
   vi.stubGlobal(
     "fetch",
     vi.fn((input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === "string" ? input : input instanceof Request ? input.url : input.toString();
-
-      if (url.includes("/health")) {
-        return Promise.resolve(Response.json({ status: "ok", version: "0.4.1", storageMode: "cloudflare" }));
-      }
-
-      if (url.includes("/api/auth/session")) {
-        if (!signedIn) {
-          return Promise.resolve(Response.json({ error: "unauthorized" }, { status: 401 }));
-        }
-        return Promise.resolve(
-          Response.json({
-            user: ALICE_USER.username,
-            profile: ALICE_USER,
-            memberships,
-            needsOnboarding,
-          }),
-        );
-      }
-
-      if (url.includes("/api/auth/me")) {
-        if (!signedIn) {
-          return Promise.resolve(Response.json({ error: "unauthorized" }, { status: 401 }));
-        }
-        return Promise.resolve(
-          Response.json({
-            user: ALICE_USER,
-            memberships,
-            needsOnboarding,
-          }),
-        );
-      }
-
-      if (url.includes("/api/auth/code") || url.includes("/api/auth/register")) {
-        return Promise.resolve(Response.json({ sent: true, email: "alice@example.com" }));
-      }
-
-      if (url.includes("/api/auth/verify")) {
-        signedIn = true;
-        return Promise.resolve(
-          Response.json({
-            user: ALICE_USER.username,
-            profile: ALICE_USER,
-            memberships,
-            needsOnboarding,
-          }),
-        );
-      }
-
-      if (url.endsWith("/api/orgs") && init?.method === "POST") {
-        const body = JSON.parse(init.body as string) as { name: string; slug?: string };
-        const createdOrg = {
-          id: "01a10000-0000-7000-8000-000000000099",
-          name: body.name,
-          slug: body.slug ?? "first-org",
-          createdAt: "2026-10-03T00:00:00.000Z",
-          updatedAt: "2026-10-03T00:00:00.000Z",
-        };
-        memberships = [{ organisation: createdOrg, role: "owner", joinedAt: createdOrg.createdAt }];
-        needsOnboarding = false;
-        return Promise.resolve(Response.json({ organisation: createdOrg, role: "owner" }, { status: 201 }));
-      }
-
-      if (url.includes("/api/orgs/acme/members")) {
-        return Promise.resolve(
-          Response.json({
-            members: [
-              {
-                orgId: ACME_ORG.id,
-                userId: ALICE_USER.id,
-                role: "owner",
-                createdAt: "2026-10-01T00:00:00.000Z",
-                email: ALICE_USER.email,
-                username: ALICE_USER.username,
-                displayName: ALICE_USER.displayName,
-              },
-            ],
-            invitations: [],
-          }),
-        );
-      }
-
-      if (url.includes("/api/orgs/acme/invitations")) {
-        if (init?.method === "POST") {
-          const body = JSON.parse(init.body as string) as { email: string; role: string };
-          return Promise.resolve(
-            Response.json(
-              {
-                invitation: {
-                  id: "inv-1",
-                  orgId: ACME_ORG.id,
-                  email: body.email,
-                  role: body.role,
-                  invitedBy: ALICE_USER.id,
-                  expiresAt: "2026-10-10T00:00:00.000Z",
-                  createdAt: "2026-10-03T00:00:00.000Z",
-                },
-                token: "invite-token-xyz",
-                acceptUrl: "http://localhost:8787/register?invite=invite-token-xyz",
-              },
-              { status: 201 },
-            ),
-          );
-        }
-        return Promise.resolve(Response.json([]));
-      }
-
-      if (url.includes("/api/orgs/acme")) {
-        return Promise.resolve(Response.json({ organisation: ACME_ORG, role: "owner" }));
-      }
-
-      if (url.includes("/api/me/sessions")) {
-        return Promise.resolve(
-          Response.json([
-            {
-              id: "sess-1",
-              userId: ALICE_USER.id,
-              userAgent: "Test Browser",
-              createdAt: "2026-10-01T00:00:00.000Z",
-              lastSeenAt: "2026-10-03T00:00:00.000Z",
-              expiresAt: "2026-11-01T00:00:00.000Z",
-              current: true,
-            },
-          ]),
-        );
-      }
-
-      if (url.includes("/api/me/tokens")) {
-        if (init?.method === "POST") {
-          const body = JSON.parse(init.body as string) as { name: string; orgId: string };
-          return Promise.resolve(
-            Response.json(
-              {
-                token: "btg_secret_token_value",
-                credential: {
-                  id: "tok-1",
-                  userId: ALICE_USER.id,
-                  orgId: body.orgId,
-                  orgName: ACME_ORG.name,
-                  orgSlug: ACME_ORG.slug,
-                  name: body.name,
-                  prefix: "btg_secr",
-                  createdAt: "2026-10-03T00:00:00.000Z",
-                },
-              },
-              { status: 201 },
-            ),
-          );
-        }
-        return Promise.resolve(Response.json([]));
-      }
-
-      if (url.includes("/api/admin/users")) {
-        return Promise.resolve(
-          Response.json({
-            users: [{ ...ALICE_USER, orgCount: 2 }],
-            total: 1,
-          }),
-        );
-      }
-
-      if (url.includes("/api/admin/orgs")) {
-        return Promise.resolve(
-          Response.json({
-            organisations: [
-              { ...ACME_ORG, memberCount: 1, projectCount: 1 },
-              { ...BETA_ORG, memberCount: 1, projectCount: 0 },
-            ],
-          }),
-        );
-      }
-
-      if (url.includes("/api/t3/runs")) {
-        return Promise.resolve(Response.json({ runs: [], activeSessions: [] }));
-      }
-
-      return Promise.resolve(Response.json([]));
+      const url = requestUrlString(input);
+      const matched =
+        handleAuthFetch(url, state) ??
+        handleOrgCreateFetch(url, init, state) ??
+        handleAcmeOrgFetch(url, init) ??
+        handleAccountAndAdminFetch(url, init);
+      return Promise.resolve(matched ?? Response.json([]));
     }),
   );
 }

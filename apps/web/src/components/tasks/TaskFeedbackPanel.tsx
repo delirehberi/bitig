@@ -25,6 +25,57 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
+function PageUrlValue({ pageUrl }: { readonly pageUrl: string | undefined }) {
+  if (pageUrl === undefined) return <>{NOT_SET}</>;
+  if (isHttpUrl(pageUrl)) {
+    return (
+      <a href={pageUrl} target="_blank" rel="noopener noreferrer" className="text-accent-ink underline">
+        {pageUrl}
+      </a>
+    );
+  }
+  return <>{pageUrl}</>;
+}
+
+function FeedbackDetailsCard({ detail }: { readonly detail: TaskFeedbackDetail }) {
+  const submitterName = detail.submitter.name ?? NOT_SET;
+  const submitterEmail = detail.submitter.email;
+  const formName = detail.form ? detail.form.name : NOT_SET;
+
+  return (
+    <section
+      aria-labelledby="task-detail-feedback"
+      className="mb-5 rounded-md border border-dashed border-rule-strong bg-paper-3 p-3"
+    >
+      <h3
+        id="task-detail-feedback"
+        className="m-0 mb-2 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-ink-3"
+      >
+        <MessageSquareText size={12} aria-hidden="true" />
+        Feedback
+      </h3>
+      <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1.5 text-xs">
+        <dt className="text-ink-3">Form</dt>
+        <dd className="m-0 text-ink">{formName}</dd>
+
+        <dt className="text-ink-3">Category</dt>
+        <dd className="m-0 text-ink">{detail.category ?? NOT_SET}</dd>
+
+        <dt className="text-ink-3">Submitter</dt>
+        <dd className="m-0 text-ink">
+          {submitterName}
+          {submitterEmail !== undefined && <span className="text-ink-3"> {"\u00b7"} {submitterEmail}</span>}
+        </dd>
+
+        <dt className="text-ink-3">Page</dt>
+        <dd className="m-0 break-all text-ink">
+          <PageUrlValue pageUrl={detail.pageUrl} />
+        </dd>
+      </dl>
+    </section>
+  );
+}
+
 /** The submission behind a feedback task: form, category, submitter and the page it was sent from (#BIT-181). */
 export function TaskFeedbackPanel({ task, feedbackApi }: TaskFeedbackPanelProps) {
   const [detail, setDetail] = useState<TaskFeedbackDetail | null>(null);
@@ -38,9 +89,7 @@ export function TaskFeedbackPanel({ task, feedbackApi }: TaskFeedbackPanelProps)
         setDetail(loaded);
       })
       .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        // A feedback task without an entry has nothing to show; the panel stays hidden.
-        if (err instanceof NotFoundError) return;
+        if (controller.signal.aborted || err instanceof NotFoundError) return;
         setLoadError(errorMessage(err));
       });
     return () => {
@@ -48,9 +97,6 @@ export function TaskFeedbackPanel({ task, feedbackApi }: TaskFeedbackPanelProps)
     };
   }, [feedbackApi, task.id]);
 
-  if (loadError === null && detail === null) {
-    return null;
-  }
   if (loadError !== null) {
     return (
       <section aria-labelledby="task-detail-feedback" className="mb-5">
@@ -65,41 +111,5 @@ export function TaskFeedbackPanel({ task, feedbackApi }: TaskFeedbackPanelProps)
   }
   if (detail === null) return null;
 
-  const submitterName = detail.submitter.name ?? NOT_SET;
-  const submitterEmail = detail.submitter.email;
-
-  return (
-    <section aria-labelledby="task-detail-feedback" className="mb-5 rounded-md border border-dashed border-rule-strong bg-paper-3 p-3">
-      <h3 id="task-detail-feedback" className="m-0 mb-2 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-ink-3">
-        <MessageSquareText size={12} aria-hidden="true" />
-        Feedback
-      </h3>
-      <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1.5 text-xs">
-        <dt className="text-ink-3">Form</dt>
-        <dd className="m-0 text-ink">{detail.form?.name ?? NOT_SET}</dd>
-
-        <dt className="text-ink-3">Category</dt>
-        <dd className="m-0 text-ink">{detail.category ?? NOT_SET}</dd>
-
-        <dt className="text-ink-3">Submitter</dt>
-        <dd className="m-0 text-ink">
-          {submitterName}
-          {submitterEmail !== undefined && <span className="text-ink-3"> · {submitterEmail}</span>}
-        </dd>
-
-        <dt className="text-ink-3">Page</dt>
-        <dd className="m-0 break-all text-ink">
-          {detail.pageUrl === undefined ? (
-            NOT_SET
-          ) : isHttpUrl(detail.pageUrl) ? (
-            <a href={detail.pageUrl} target="_blank" rel="noopener noreferrer" className="text-accent-ink underline">
-              {detail.pageUrl}
-            </a>
-          ) : (
-            detail.pageUrl
-          )}
-        </dd>
-      </dl>
-    </section>
-  );
+  return <FeedbackDetailsCard detail={detail} />;
 }

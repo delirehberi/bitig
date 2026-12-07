@@ -14,6 +14,38 @@ function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
 
+type SuggestResult = Awaited<ReturnType<typeof suggestModelLevels>>;
+
+function formatSuggestNotice(result: SuggestResult): string {
+  const added = result.added.rule + result.added.router;
+  const why = result.routerFailure
+    ? ` (${ROUTER_FAILURE_MESSAGES[result.routerFailure] ?? `router: ${result.routerFailure}`})`
+    : "";
+  const left = result.unplaced.length > 0 ? ` ${String(result.unplaced.length)} model(s) still need a level${why}.` : "";
+  return `${String(added)} new suggestion(s): ${String(result.added.rule)} by rule, ${String(result.added.router)} by the AI router.${left}`;
+}
+
+function useLoadGrid(
+  orgSlug: string,
+  hostId: string | null,
+  apply: (next: ModelLevelGrid) => void,
+  setError: (msg: string | null) => void,
+) {
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchModelLevelGrid(orgSlug, hostId, controller.signal)
+      .then((loaded) => {
+        if (!controller.signal.aborted) apply(loaded);
+      })
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) setError(errorMessage(err, "Could not load model levels."));
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [orgSlug, hostId, apply, setError]);
+}
+
 /**
  * Loads, edits, suggests and saves one scope of the model level grid (BIT-296). The caller remounts it
  * (a `key` per scope) when the scope changes, so no state leaks between scopes.
@@ -32,19 +64,7 @@ export function useModelLevelGrid(orgSlug: string, hostId: string | null) {
     setDirty(false);
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchModelLevelGrid(orgSlug, hostId, controller.signal)
-      .then((loaded) => {
-        if (!controller.signal.aborted) apply(loaded);
-      })
-      .catch((err: unknown) => {
-        if (!controller.signal.aborted) setError(errorMessage(err, "Could not load model levels."));
-      });
-    return () => {
-      controller.abort();
-    };
-  }, [orgSlug, hostId, apply]);
+  useLoadGrid(orgSlug, hostId, apply, setError);
 
   const edit = useCallback((change: (current: ModelLevelDraft) => ModelLevelDraft) => {
     setDraft((current) => (current ? change(current) : current));
@@ -72,10 +92,7 @@ export function useModelLevelGrid(orgSlug: string, hostId: string | null) {
     try {
       const result = await suggestModelLevels(orgSlug, hostId);
       apply(result.grid);
-      const added = result.added.rule + result.added.router;
-      const why = result.routerFailure ? ` (${ROUTER_FAILURE_MESSAGES[result.routerFailure] ?? `router: ${result.routerFailure}`})` : "";
-      const left = result.unplaced.length > 0 ? ` ${String(result.unplaced.length)} model(s) still need a level${why}.` : "";
-      setNotice(`${String(added)} new suggestion(s): ${String(result.added.rule)} by rule, ${String(result.added.router)} by the AI router.${left}`);
+      setNotice(formatSuggestNotice(result));
     } catch (err) {
       setError(errorMessage(err, "Could not suggest model levels."));
     } finally {

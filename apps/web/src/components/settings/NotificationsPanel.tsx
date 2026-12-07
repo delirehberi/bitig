@@ -46,6 +46,99 @@ function PermissionBadge({ permission }: { readonly permission: NotificationSupp
   );
 }
 
+interface NotificationActionButtonsProps {
+  readonly isOn: boolean;
+  readonly isRequesting: boolean;
+  readonly permission: NotificationSupport;
+  readonly onDisable: () => void;
+  readonly onEnable: () => void;
+  readonly onTest: () => void;
+}
+
+function NotificationActionButtons({ isOn, isRequesting, permission, onDisable, onEnable, onTest }: NotificationActionButtonsProps) {
+  const canNotify = permission === "granted";
+  return (
+    <div className="flex flex-wrap gap-2">
+      {isOn ? (
+        <button
+          type="button"
+          className="inline-flex items-center gap-2 rounded-md border border-rule px-4 py-2 text-sm font-semibold text-ink hover:bg-paper-2"
+          onClick={onDisable}
+        >
+          <BellOff size={15} aria-hidden="true" />
+          Turn off notifications
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={isRequesting || permission === "unsupported" || permission === "denied"}
+          className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-paper hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={onEnable}
+        >
+          <Bell size={15} aria-hidden="true" />
+          Enable notifications
+        </button>
+      )}
+      <button
+        type="button"
+        disabled={!canNotify}
+        className="inline-flex items-center gap-2 rounded-md border border-rule px-4 py-2 text-sm font-semibold text-ink hover:bg-paper-2 disabled:cursor-not-allowed disabled:opacity-50"
+        onClick={onTest}
+      >
+        <Send size={15} aria-hidden="true" />
+        Send test notification
+      </button>
+    </div>
+  );
+}
+
+interface TriggersFieldsetProps {
+  readonly disabled: boolean;
+  readonly preferences: NotificationPreferences;
+  readonly onToggle: (trigger: NotificationTrigger, checked: boolean) => void;
+}
+
+function NotificationTriggersFieldset({ disabled, preferences, onToggle }: TriggersFieldsetProps) {
+  return (
+    <fieldset disabled={disabled} className="m-0 flex flex-col gap-3 border-0 p-0 disabled:opacity-60">
+      <legend className="mb-2 p-0 text-sm font-semibold text-ink">Notify me when</legend>
+      {NOTIFICATION_TRIGGERS.map((trigger) => (
+        <label key={trigger} className="flex items-start gap-3 text-sm text-ink">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={preferences.triggers[trigger]}
+            onChange={(event) => {
+              onToggle(trigger, event.target.checked);
+            }}
+          />
+          <span className="flex flex-col">
+            <span className="font-medium">{TRIGGER_COPY[trigger].label}</span>
+            <span className="text-xs text-ink-2">{TRIGGER_COPY[trigger].hint}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function NotificationsHeader({ permission }: { readonly permission: NotificationSupport }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 id="notifications-heading" className="m-0 flex items-center gap-2 font-display text-lg font-bold text-ink">
+          <Bell size={18} aria-hidden="true" className="text-accent-ink" />
+          Browser notifications
+        </h2>
+        <p className="m-0 text-xs text-ink-2">
+          Get a desktop notification while Bitig is in another tab or window. Settings are saved in this browser.
+        </p>
+      </div>
+      <PermissionBadge permission={permission} />
+    </div>
+  );
+}
+
 /** Browser notification permission and per-event toggles (#BIT-169). */
 export function NotificationsPanel() {
   const { permission, preferences, setPreferences, requestPermission, sendTestNotification } = useNotificationSettings();
@@ -66,92 +159,30 @@ export function NotificationsPanel() {
     }
   }
 
-  function handleTest() {
-    setError(sendTestNotification() ? null : TEST_FAILED);
-  }
-
-  const canNotify = permission === "granted";
-  const isOn = preferences.enabled && canNotify;
+  const isOn = preferences.enabled && permission === "granted";
 
   return (
-    <section
-      aria-labelledby="notifications-heading"
-      className="flex flex-col gap-5 rounded-lg border border-rule bg-paper p-6 shadow-xs"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 id="notifications-heading" className="m-0 flex items-center gap-2 font-display text-lg font-bold text-ink">
-            <Bell size={18} aria-hidden="true" className="text-accent-ink" />
-            Browser notifications
-          </h2>
-          <p className="m-0 text-xs text-ink-2">
-            Get a desktop notification while Bitig is in another tab or window. Settings are saved in this browser.
-          </p>
-        </div>
-        <PermissionBadge permission={permission} />
-      </div>
-
+    <section aria-labelledby="notifications-heading" className="flex flex-col gap-5 rounded-lg border border-rule bg-paper p-6 shadow-xs">
+      <NotificationsHeader permission={permission} />
       {error && (
         <div role="alert" className="flex items-center gap-2 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
           <AlertTriangle size={16} aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
-
       {permission === "unsupported" && <p role="note" className="m-0 text-sm text-ink-2">{UNSUPPORTED_HELP}</p>}
       {permission === "denied" && <p role="note" className="m-0 text-sm text-ink-2">{DENIED_HELP}</p>}
-
-      <div className="flex flex-wrap gap-2">
-        {isOn ? (
-          <button
-            type="button"
-            className="inline-flex items-center gap-2 rounded-md border border-rule px-4 py-2 text-sm font-semibold text-ink hover:bg-paper-2"
-            onClick={() => { save({ ...preferences, enabled: false }); }}
-          >
-            <BellOff size={15} aria-hidden="true" />
-            Turn off notifications
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={isRequesting || permission === "unsupported" || permission === "denied"}
-            className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-paper hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-            onClick={() => { void handleEnable(); }}
-          >
-            <Bell size={15} aria-hidden="true" />
-            Enable notifications
-          </button>
-        )}
-        <button
-          type="button"
-          disabled={!canNotify}
-          className="inline-flex items-center gap-2 rounded-md border border-rule px-4 py-2 text-sm font-semibold text-ink hover:bg-paper-2 disabled:cursor-not-allowed disabled:opacity-50"
-          onClick={handleTest}
-        >
-          <Send size={15} aria-hidden="true" />
-          Send test notification
-        </button>
-      </div>
-
-      <fieldset disabled={!isOn} className="m-0 flex flex-col gap-3 border-0 p-0 disabled:opacity-60">
-        <legend className="mb-2 p-0 text-sm font-semibold text-ink">Notify me when</legend>
-        {NOTIFICATION_TRIGGERS.map((trigger) => (
-          <label key={trigger} className="flex items-start gap-3 text-sm text-ink">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={preferences.triggers[trigger]}
-              onChange={(event) => {
-                save({ ...preferences, triggers: { ...preferences.triggers, [trigger]: event.target.checked } });
-              }}
-            />
-            <span className="flex flex-col">
-              <span className="font-medium">{TRIGGER_COPY[trigger].label}</span>
-              <span className="text-xs text-ink-2">{TRIGGER_COPY[trigger].hint}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <NotificationActionButtons
+        isOn={isOn} isRequesting={isRequesting} permission={permission}
+        onDisable={() => { save({ ...preferences, enabled: false }); }}
+        onEnable={() => { void handleEnable(); }}
+        onTest={() => { setError(sendTestNotification() ? null : TEST_FAILED); }}
+      />
+      <NotificationTriggersFieldset
+        disabled={!isOn}
+        preferences={preferences}
+        onToggle={(trigger, checked) => { save({ ...preferences, triggers: { ...preferences.triggers, [trigger]: checked } }); }}
+      />
     </section>
   );
 }

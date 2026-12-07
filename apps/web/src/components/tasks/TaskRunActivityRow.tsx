@@ -25,20 +25,68 @@ export interface TaskRunActivityRowProps {
  * an announced status for assistive tech. Under reduced motion the dots stay still, and a run that
  * has been silent too long turns into a static warning.
  */
+function resolvePauseOrNotice(run: AgentRun | null | undefined, notice: string | null | undefined): string | undefined {
+  if (!run) return undefined;
+  return runPauseLabel(run) ?? notice ?? undefined;
+}
+
+function shouldShowModel(model: string | undefined, agentName: string): boolean {
+  return model !== undefined && model.trim() !== "" && model.toLowerCase() !== agentName.toLowerCase();
+}
+
+function ActivityIndicator({
+  stuck,
+  prefersReducedMotion,
+}: {
+  readonly stuck: boolean;
+  readonly prefersReducedMotion: boolean;
+}) {
+  if (stuck) {
+    return <TriangleAlert size={12} aria-hidden="true" className="shrink-0 text-danger" />;
+  }
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1" aria-hidden="true">
+      {Array.from({ length: DOT_COUNT }, (_, index) => (
+        <span
+          key={index}
+          data-testid="task-run-activity-dot"
+          className={`size-1.5 rounded-full bg-accent ${prefersReducedMotion ? "" : "bitig-typing-dot"}`}
+          style={prefersReducedMotion ? undefined : { animationDelay: `${String(index * DOT_STAGGER_MS)}ms` }}
+        />
+      ))}
+    </span>
+  );
+}
+
 export function TaskRunActivityRow(props: TaskRunActivityRowProps) {
-  const live = useRunActivity(props.run?.id);
-  const notice = useRunControlNotice(props.run?.id);
-  const label = props.run ? runPauseLabel(props.run) ?? notice : undefined;
-  if (label) return <div role="status" aria-live="polite" data-testid="task-run-activity"
-    className="ml-9 max-w-full truncate px-3 py-1.5 text-2xs text-ink-2">{label}</div>;
-  if (!props.run || !isBusyRunState(props.run.state) || live.ended) return null;
+  const { run } = props;
+  const runId = run ? run.id : undefined;
+  const live = useRunActivity(runId);
+  const notice = useRunControlNotice(runId);
+  const label = resolvePauseOrNotice(run, notice);
+  if (label) {
+    return (
+      <div role="status" aria-live="polite" data-testid="task-run-activity"
+        className="ml-9 max-w-full truncate px-3 py-1.5 text-2xs text-ink-2">{label}</div>
+    );
+  }
+  if (!run || !isBusyRunState(run.state) || live.ended) return null;
   if (!live.activity) return <FallbackTaskRunActivityRow {...props} />;
   return (
-    <div role="status" aria-live="polite" data-testid="task-run-activity" data-state={props.run.state}
+    <div role="status" aria-live="polite" data-testid="task-run-activity" data-state={run.state}
       className="ml-9 inline-flex max-w-full self-start px-3 py-1.5 text-2xs text-ink-2">
       <RunActivityLine activity={live.activity} now={props.now ?? live.now} />
     </div>
   );
+}
+
+function fallbackRowPresentation(stuck: boolean, prefersReducedMotion: boolean) {
+  return {
+    motion: stuck || prefersReducedMotion ? "static" : "animated",
+    toneClass: stuck ? "border-danger/40 bg-danger-soft text-danger" : "border-rule bg-paper-2 text-ink-3",
+    messageClass: stuck ? "font-semibold text-danger" : "font-medium text-ink-2",
+    modelClass: stuck ? "font-mono text-danger/80" : "font-mono text-ink-3",
+  };
 }
 
 function FallbackTaskRunActivityRow({
@@ -52,13 +100,8 @@ function FallbackTaskRunActivityRow({
   if (!run || !isBusyRunState(run.state)) return null;
 
   const stuck = isPossiblyStuck(run.state, lastActivityAt, now);
-  const message = stuck
-    ? `${agentName} is possibly stuck`
-    : statusMessage(run.state, agentName, waitingForCode);
-  const showModel =
-    run.model !== undefined &&
-    run.model.trim() !== "" &&
-    run.model.toLowerCase() !== agentName.toLowerCase();
+  const message = stuck ? `${agentName} is possibly stuck` : statusMessage(run.state, agentName, waitingForCode);
+  const styles = fallbackRowPresentation(stuck, prefersReducedMotion);
 
   return (
     <div
@@ -67,33 +110,13 @@ function FallbackTaskRunActivityRow({
       data-testid="task-run-activity"
       data-state={run.state}
       data-stuck={stuck ? "true" : "false"}
-      data-motion={stuck || prefersReducedMotion ? "static" : "animated"}
-      className={`ml-9 inline-flex flex-wrap items-center gap-2 self-start rounded-md border px-3 py-1.5 text-2xs ${
-        stuck
-          ? "border-danger/40 bg-danger-soft text-danger"
-          : "border-rule bg-paper-2 text-ink-3"
-      }`}
+      data-motion={styles.motion}
+      className={`ml-9 inline-flex flex-wrap items-center gap-2 self-start rounded-md border px-3 py-1.5 text-2xs ${styles.toneClass}`}
     >
-      {stuck ? (
-        <TriangleAlert size={12} aria-hidden="true" className="shrink-0 text-danger" />
-      ) : (
-        <span className="inline-flex shrink-0 items-center gap-1" aria-hidden="true">
-          {Array.from({ length: DOT_COUNT }, (_, index) => (
-            <span
-              key={index}
-              data-testid="task-run-activity-dot"
-              className={`size-1.5 rounded-full bg-accent ${prefersReducedMotion ? "" : "bitig-typing-dot"}`}
-              style={prefersReducedMotion ? undefined : { animationDelay: `${String(index * DOT_STAGGER_MS)}ms` }}
-            />
-          ))}
-        </span>
-      )}
-      <span className={stuck ? "font-semibold text-danger" : "font-medium text-ink-2"}>{message}</span>
-      {showModel && (
-        <span
-          className={`font-mono ${stuck ? "text-danger/80" : "text-ink-3"}`}
-          data-testid="task-run-activity-model"
-        >
+      <ActivityIndicator stuck={stuck} prefersReducedMotion={prefersReducedMotion} />
+      <span className={styles.messageClass}>{message}</span>
+      {shouldShowModel(run.model, agentName) && (
+        <span className={styles.modelClass} data-testid="task-run-activity-model">
           {run.model}
         </span>
       )}

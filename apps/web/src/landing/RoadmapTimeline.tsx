@@ -40,6 +40,8 @@ const STATUS_STYLES: Readonly<Record<RoadmapStatus, StatusStyle>> = {
   },
 };
 
+const MARKER_BASE = "mt-5 shrink-0 rounded-full sm:mt-6";
+
 function TimelineMarker({
   status,
   highlighted,
@@ -49,51 +51,75 @@ function TimelineMarker({
 }) {
   if (status === "completed") {
     return (
-      <span
-        aria-hidden="true"
-        className="mt-5 grid size-6 shrink-0 place-items-center rounded-full bg-ok text-paper sm:mt-6"
-      >
+      <span aria-hidden="true" className={`${MARKER_BASE} grid size-6 place-items-center bg-ok text-paper`}>
         <Check size={14} strokeWidth={2.75} />
       </span>
     );
   }
-
   if (highlighted || status === "upcoming") {
     return (
       <span
         aria-hidden="true"
-        className="mt-5 grid size-6 shrink-0 place-items-center rounded-full bg-accent-ink ring-4 ring-accent-soft sm:mt-6"
+        className={`${MARKER_BASE} grid size-6 place-items-center bg-accent-ink ring-4 ring-accent-soft`}
       >
         <span className="size-2 rounded-full bg-paper" />
       </span>
     );
   }
-
   if (status === "up_next") {
     return (
       <span
         aria-hidden="true"
-        className="mt-5 grid size-6 shrink-0 place-items-center rounded-full border-2 border-accent bg-paper sm:mt-6"
+        className={`${MARKER_BASE} grid size-6 place-items-center border-2 border-accent bg-paper`}
       >
         <span className="size-2 rounded-full bg-accent" />
       </span>
     );
   }
+  const borderClass =
+    status === "long_term" ? "border border-dashed border-rule-strong" : "border-2 border-rule-strong";
+  return <span aria-hidden="true" className={`${MARKER_BASE} size-6 bg-paper-2 ${borderClass}`} />;
+}
 
-  if (status === "long_term") {
-    return (
-      <span
-        aria-hidden="true"
-        className="mt-5 size-6 shrink-0 rounded-full border border-dashed border-rule-strong bg-paper-2 sm:mt-6"
-      />
-    );
-  }
+function MilestoneItem({ milestone, isLast }: { readonly milestone: RoadmapMilestone; readonly isLast: boolean }) {
+  const isHighlighted = milestone.highlighted ?? milestone.status === "upcoming";
+  const style = STATUS_STYLES[milestone.status];
+  const cardClasses = isHighlighted ? STATUS_STYLES.upcoming.card : style.card;
+  const stepLabel = String(milestone.order).padStart(2, "0");
 
   return (
-    <span
-      aria-hidden="true"
-      className="mt-5 size-6 shrink-0 rounded-full border-2 border-rule-strong bg-paper-2 sm:mt-6"
-    />
+    <li
+      aria-current={isHighlighted ? "step" : undefined}
+      className="grid grid-cols-[24px_minmax(0,1fr)] gap-x-4 sm:gap-x-5"
+    >
+      <div className="flex flex-col items-center">
+        <TimelineMarker status={milestone.status} highlighted={isHighlighted} />
+        {!isLast && <span aria-hidden="true" className={`my-1.5 flex-1 ${style.connector}`} />}
+      </div>
+      <div className={isLast ? "min-w-0 pb-0" : "min-w-0 pb-4"}>
+        <article
+          data-roadmap-status={milestone.status}
+          data-highlighted={isHighlighted ? "true" : undefined}
+          className={`rounded-lg p-5 sm:p-6 ${cardClasses}`}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`rounded-pill px-2.5 py-1 text-xs font-bold ${style.badge}`}>
+              {ROADMAP_STATUS_LABELS[milestone.status]}
+            </span>
+            {milestone.targetDate && (
+              <span className="rounded-pill bg-accent-soft px-2.5 py-1 font-mono text-xs font-semibold text-accent-ink">
+                Target release: {milestone.targetDate}
+              </span>
+            )}
+            <span aria-hidden="true" className="ml-auto font-mono text-xs font-medium text-ink-3 tabular-nums">
+              {stepLabel}
+            </span>
+          </div>
+          <h3 className="mt-3 text-xl font-bold tracking-tight text-ink">{milestone.title}</h3>
+          <p className="mt-1.5 leading-relaxed text-ink-2">{milestone.description}</p>
+        </article>
+      </div>
+    </li>
   );
 }
 
@@ -106,52 +132,9 @@ export function RoadmapTimeline({ milestones }: RoadmapTimelineProps) {
 
   return (
     <ol aria-label="Product roadmap milestones" className="flex min-w-0 flex-col">
-      {ordered.map((milestone, index) => {
-        const isLast = index === ordered.length - 1;
-        const isHighlighted = milestone.highlighted ?? milestone.status === "upcoming";
-        const style = STATUS_STYLES[milestone.status];
-        const cardClasses = isHighlighted ? STATUS_STYLES.upcoming.card : style.card;
-        const stepLabel = String(milestone.order).padStart(2, "0");
-
-        return (
-          <li
-            key={milestone.id}
-            aria-current={isHighlighted ? "step" : undefined}
-            className="grid grid-cols-[24px_minmax(0,1fr)] gap-x-4 sm:gap-x-5"
-          >
-            <div className="flex flex-col items-center">
-              <TimelineMarker status={milestone.status} highlighted={isHighlighted} />
-              {!isLast && <span aria-hidden="true" className={`my-1.5 flex-1 ${style.connector}`} />}
-            </div>
-            <div className={isLast ? "min-w-0 pb-0" : "min-w-0 pb-4"}>
-              <article
-                data-roadmap-status={milestone.status}
-                data-highlighted={isHighlighted ? "true" : undefined}
-                className={`rounded-lg p-5 sm:p-6 ${cardClasses}`}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded-pill px-2.5 py-1 text-xs font-bold ${style.badge}`}>
-                    {ROADMAP_STATUS_LABELS[milestone.status]}
-                  </span>
-                  {milestone.targetDate && (
-                    <span className="rounded-pill bg-accent-soft px-2.5 py-1 font-mono text-xs font-semibold text-accent-ink">
-                      Target release: {milestone.targetDate}
-                    </span>
-                  )}
-                  <span
-                    aria-hidden="true"
-                    className="ml-auto font-mono text-xs font-medium text-ink-3 tabular-nums"
-                  >
-                    {stepLabel}
-                  </span>
-                </div>
-                <h3 className="mt-3 text-xl font-bold tracking-tight text-ink">{milestone.title}</h3>
-                <p className="mt-1.5 leading-relaxed text-ink-2">{milestone.description}</p>
-              </article>
-            </div>
-          </li>
-        );
-      })}
+      {ordered.map((milestone, index) => (
+        <MilestoneItem key={milestone.id} milestone={milestone} isLast={index === ordered.length - 1} />
+      ))}
     </ol>
   );
 }

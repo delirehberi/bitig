@@ -13,8 +13,16 @@ const PLAN: ChecklistItem[] = [
   { text: "Write the drawer", done: false, startedAt: STEP_TWO_START },
 ];
 
-function entry(position: number, kind: RunLogEntry["kind"], label: string, at: string, text?: string): RunLogEntry {
-  return { position, kind, label, at, ...(text !== undefined ? { text } : {}) };
+function entry(
+  position: number,
+  kind: RunLogEntry["kind"],
+  label: string,
+  atOrOpts: string | { readonly at: string; readonly text: string },
+): RunLogEntry {
+  if (typeof atOrOpts === "string") {
+    return { position, kind, label, at: atOrOpts };
+  }
+  return { position, kind, label, at: atOrOpts.at, text: atOrOpts.text };
 }
 
 describe("groupRunLog", () => {
@@ -39,7 +47,7 @@ describe("groupRunLog", () => {
         entry(0, "command", "Ran command", STEP_ONE_START),
         entry(1, "command", "Ran command", STEP_ONE_START),
         entry(2, "edit", "Changed file", STEP_ONE_START),
-        entry(3, "user", "You", STEP_ONE_START, "wrap it up"),
+        entry(3, "user", "You", { at: STEP_ONE_START, text: "wrap it up" }),
       ],
       PLAN,
     );
@@ -50,8 +58,8 @@ describe("groupRunLog", () => {
   it("keeps messages on their own rows even when they follow the same kind", () => {
     const sections = groupRunLog(
       [
-        entry(0, "user", "You", STEP_ONE_START, "first"),
-        entry(1, "user", "You", STEP_ONE_START, "second"),
+        entry(0, "user", "You", { at: STEP_ONE_START, text: "first" }),
+        entry(1, "user", "You", { at: STEP_ONE_START, text: "second" }),
       ],
       PLAN,
     );

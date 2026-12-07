@@ -9,25 +9,12 @@ export interface T3GitBadgesProps {
   readonly className?: string | undefined;
 }
 
-export function T3GitBadges({
-  branch,
-  headSha,
-  diffStat,
-  pullRequestUrls,
-  className = "",
-}: T3GitBadgesProps) {
-  const safePrUrls = [...new Set(pullRequestUrls ?? [])].filter(
-    (url) => T3PullRequestUrlSchema.safeParse(url).success,
-  );
-  if (!branch && !headSha && !diffStat && safePrUrls.length === 0) {
-    return null;
-  }
-
+function BranchAndShaBadges({ branch, headSha }: {
+  readonly branch: string | null | undefined;
+  readonly headSha: string | null | undefined;
+}) {
   return (
-    <div
-      data-testid="t3-git-badges"
-      className={`flex flex-wrap items-center gap-1.5 text-2xs text-ink-2 ${className}`.trim()}
-    >
+    <>
       {branch && (
         <span
           title={`Branch: ${branch}`}
@@ -38,23 +25,46 @@ export function T3GitBadges({
         </span>
       )}
       {headSha && (
-        <code
-          title={headSha}
-          className="rounded border border-rule bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2"
-        >
+        <code title={headSha} className="rounded border border-rule bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2">
           {headSha.slice(0, T3_SHORT_SHA_LENGTH)}
         </code>
       )}
-      {diffStat && (
-        <span
-          title={`${String(diffStat.filesChanged)} files changed · +${String(diffStat.insertions)} / −${String(diffStat.deletions)}`}
-          className="inline-flex items-center gap-1 rounded border border-rule bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2"
-        >
-          <span>{diffStat.filesChanged}f</span>
-          <span className="text-ok">+{diffStat.insertions}</span>
-          <span className="text-danger">−{diffStat.deletions}</span>
-        </span>
-      )}
+    </>
+  );
+}
+
+function DiffStatBadge({ diffStat }: { readonly diffStat: NonNullable<AgentRun["diffStat"]> }) {
+  return (
+    <span
+      title={`${String(diffStat.filesChanged)} files changed · +${String(diffStat.insertions)} / −${String(diffStat.deletions)}`}
+      className="inline-flex items-center gap-1 rounded border border-rule bg-paper-2 px-1.5 py-0.5 font-mono text-ink-2"
+    >
+      <span>{diffStat.filesChanged}f</span>
+      <span className="text-ok">+{diffStat.insertions}</span>
+      <span className="text-danger">−{diffStat.deletions}</span>
+    </span>
+  );
+}
+
+export function T3GitBadges({
+  branch,
+  headSha,
+  diffStat,
+  pullRequestUrls,
+  className = "",
+}: T3GitBadgesProps) {
+  const safePrUrls = [...new Set(pullRequestUrls ?? [])].filter(
+    (url) => T3PullRequestUrlSchema.safeParse(url).success,
+  );
+  if (!branch && !headSha && !diffStat && safePrUrls.length === 0) return null;
+
+  return (
+    <div
+      data-testid="t3-git-badges"
+      className={`flex flex-wrap items-center gap-1.5 text-2xs text-ink-2 ${className}`.trim()}
+    >
+      <BranchAndShaBadges branch={branch} headSha={headSha} />
+      {diffStat && <DiffStatBadge diffStat={diffStat} />}
       {safePrUrls.map((url) => (
         <a
           key={url}

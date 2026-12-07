@@ -12,15 +12,13 @@ interface RunProfilesProviderProps {
   readonly children: ReactNode;
 }
 
-/** Loads every task run profile in the organisation once, so cards need no request each (#BIT-188). */
-export function RunProfilesProvider({ enabled, scopeKey, children }: RunProfilesProviderProps) {
+function useRunProfilesState(enabled: boolean, scopeKey: string | undefined): RunProfilesValue {
   const [profiles, setProfiles] = useState<ReadonlyMap<string, StoredRunProfile>>(new Map());
   const [levels, setLevelsState] = useState<readonly RunLevel[]>([]);
   const [reloadCount, setReloadCount] = useState(0);
 
   useRealtimeEvent((event) => {
-    if (!enabled) return;
-    if (event.type === "task_run_profile.updated") setReloadCount((count) => count + 1);
+    if (enabled && event.type === "task_run_profile.updated") setReloadCount((count) => count + 1);
   });
 
   useEffect(() => {
@@ -33,13 +31,10 @@ export function RunProfilesProvider({ enabled, scopeKey, children }: RunProfiles
         setLevelsState(res.levels);
       })
       .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
         // Chips are an extra: a failure only hides them.
-        console.warn("Could not load task run profiles", err);
+        if (!controller.signal.aborted) console.warn("Could not load task run profiles", err);
       });
-    return () => {
-      controller.abort();
-    };
+    return () => { controller.abort(); };
   }, [enabled, scopeKey, reloadCount]);
 
   const setProfile = useCallback((taskId: string, profile: StoredRunProfile | null) => {
@@ -50,25 +45,17 @@ export function RunProfilesProvider({ enabled, scopeKey, children }: RunProfiles
       return next;
     });
   }, []);
+  const setLevels = useCallback((next: readonly RunLevel[]) => { setLevelsState(next); }, []);
+  const reload = useCallback(() => { setReloadCount((count) => count + 1); }, []);
 
-  const setLevels = useCallback((next: readonly RunLevel[]) => {
-    setLevelsState(next);
-  }, []);
-
-  const reload = useCallback(() => {
-    setReloadCount((count) => count + 1);
-  }, []);
-
-  const value = useMemo<RunProfilesValue>(
-    () => ({
-      levels,
-      profileFor: (taskId) => profiles.get(taskId),
-      setProfile,
-      setLevels,
-      reload,
-    }),
+  return useMemo<RunProfilesValue>(
+    () => ({ levels, profileFor: (taskId) => profiles.get(taskId), setProfile, setLevels, reload }),
     [levels, profiles, setProfile, setLevels, reload],
   );
+}
 
+/** Loads every task run profile in the organisation once, so cards need no request each (#BIT-188). */
+export function RunProfilesProvider({ enabled, scopeKey, children }: RunProfilesProviderProps) {
+  const value = useRunProfilesState(enabled, scopeKey);
   return <RunProfilesContext.Provider value={value}>{children}</RunProfilesContext.Provider>;
 }

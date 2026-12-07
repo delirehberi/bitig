@@ -84,56 +84,75 @@ function compareAttention(a: AttentionItem, b: AttentionItem): number {
   return REASON_RANK[a.reason] - REASON_RANK[b.reason] || a.since.localeCompare(b.since) || a.key.localeCompare(b.key);
 }
 
-/**
- * Everything waiting on a person, one row per task (its most urgent reason) plus one row per
- * project-level thread waiting for input. Backlog tasks get a single `awaiting_approval` row.
- * Sorted by reason, then longest waiting first.
- */
-export function buildAttentionItems({ projects, tasks, runs, sessions }: DashboardInput): AttentionItem[] {
-  const projectsById = new Map(projects.map((project) => [project.id, project]));
-  const visibleTasks = tasksInProjects(projects, tasks);
-  const tasksById = new Map(visibleTasks.map((task) => [task.id, task]));
-  const runsByTaskId = new Map(runs.map((run) => [run.taskId, run]));
-  const byTask = new Map<string, AttentionItem>();
+interface GitFieldsSource {
+  readonly branch?: string | null | undefined;
+  readonly headSha?: string | null | undefined;
+  readonly diffStat?: AttentionItem["diffStat"] | null | undefined;
+  readonly pullRequestUrls?: readonly string[] | undefined;
+}
+
+function pickGitFields(source: GitFieldsSource | undefined): Partial<AttentionItem> {
+  if (!source) return {};
+  return {
+    ...(source.branch ? { branch: source.branch } : {}),
+    ...(source.headSha ? { headSha: source.headSha } : {}),
+    ...(source.diffStat ? { diffStat: source.diffStat } : {}),
+    ...(source.pullRequestUrls?.length ? { pullRequestUrls: source.pullRequestUrls } : {}),
+  };
+}
+
+interface AttentionContext {
+  readonly projectsById: ReadonlyMap<string, Project>;
+  readonly tasksById: ReadonlyMap<string, Task>;
+  readonly runsByTaskId: ReadonlyMap<string, AgentRun>;
+  readonly byTask: Map<string, AttentionItem>;
+}
+
+function offerAttention(byTask: Map<string, AttentionItem>, item: AttentionItem): void {
+  const existing = byTask.get(item.key);
+  if (existing === undefined || REASON_RANK[item.reason] < REASON_RANK[existing.reason]) {
+    byTask.set(item.key, item);
+  }
+}
+
+function buildTaskAttentionItem(
+  ctx: AttentionContext,
+  task: Task,
+  reason: AttentionReason,
+  options: { readonly since: string; readonly extra?: Partial<AttentionItem> | undefined },
+): AttentionItem {
+  const project = ctx.projectsById.get(task.projectId);
+  const run = ctx.runsByTaskId.get(task.id);
+  return {
+    key: task.id,
+    reason,
+    title: task.title,
+    task,
+    project,
+    code: taskCode(task, project),
+    since: options.since,
+    ...pickGitFields(run),
+    ...options.extra,
+  };
+}
+
+function collectWaitingSessions(
+  ctx: AttentionContext,
+  sessions: readonly ResolvedProjectActiveSession[],
+): AttentionItem[] {
   const threadItems: AttentionItem[] = [];
-
-  function offer(item: AttentionItem): void {
-    const existing = byTask.get(item.key);
-    if (existing === undefined || REASON_RANK[item.reason] < REASON_RANK[existing.reason]) byTask.set(item.key, item);
-  }
-
-  function taskItem(task: Task, reason: AttentionReason, since: string, extra: Partial<AttentionItem> = {}): AttentionItem {
-    const project = projectsById.get(task.projectId);
-    const run = runsByTaskId.get(task.id);
-    return {
-      key: task.id,
-      reason,
-      title: task.title,
-      task,
-      project,
-      code: taskCode(task, project),
-      since,
-      ...(run?.branch ? { branch: run.branch } : {}),
-      ...(run?.headSha ? { headSha: run.headSha } : {}),
-      ...(run?.diffStat ? { diffStat: run.diffStat } : {}),
-      ...(run?.pullRequestUrls && run.pullRequestUrls.length > 0 ? { pullRequestUrls: run.pullRequestUrls } : {}),
-      ...extra,
-    };
-  }
-
   for (const session of sessions) {
     if (session.state !== "waiting_for_approval") continue;
     const since = session.updatedAt ?? session.startedAt ?? "";
     if (session.taskId !== undefined) {
       // A task thread only counts while its task is shown: not archived, not in Backlog.
-      const task = tasksById.get(session.taskId);
+      const task = ctx.tasksById.get(session.taskId);
       if (task !== undefined) {
-        offer(
-          taskItem(task, "thread_waiting", since, {
-            threadLink: session.link,
-            ...(task.needsHuman !== undefined ? { detail: task.needsHuman } : {}),
-          }),
-        );
+        const extra: Partial<AttentionItem> = {
+          threadLink: session.link,
+          ...(task.needsHuman !== undefined ? { detail: task.needsHuman } : {}),
+        };
+        offerAttention(ctx.byTask, buildTaskAttentionItem(ctx, task, "thread_waiting", { since, extra }));
       }
       continue;
     }
@@ -141,44 +160,87 @@ export function buildAttentionItems({ projects, tasks, runs, sessions }: Dashboa
       key: session.threadId,
       reason: "thread_waiting",
       title: session.title,
-      project: projectsById.get(session.projectId),
+      project: ctx.projectsById.get(session.projectId),
       code: session.taskCode,
       since,
       threadLink: session.link,
-      ...(session.branch ? { branch: session.branch } : {}),
-      ...(session.headSha ? { headSha: session.headSha } : {}),
-      ...(session.diffStat ? { diffStat: session.diffStat } : {}),
-      ...(session.pullRequestUrls && session.pullRequestUrls.length > 0 ? { pullRequestUrls: session.pullRequestUrls } : {}),
+      ...pickGitFields(session),
     });
   }
+  return threadItems;
+}
 
+function collectStoppedRuns(ctx: AttentionContext, runs: readonly AgentRun[]): void {
   for (const run of runs) {
-    const task = tasksById.get(run.taskId);
-    if (task === undefined) continue;
-    const endedState = endedRunOnOpenTask(task, run);
-    if (endedState === undefined) continue;
-    offer(taskItem(task, "agent_stopped", run.updatedAt, { detail: endedState, threadLink: cleanT3Link(run.link) }));
+    const task = ctx.tasksById.get(run.taskId);
+    const endedState = task === undefined ? undefined : endedRunOnOpenTask(task, run);
+    if (task === undefined || endedState === undefined) continue;
+    offerAttention(
+      ctx.byTask,
+      buildTaskAttentionItem(ctx, task, "agent_stopped", {
+        since: run.updatedAt,
+        extra: { detail: endedState, threadLink: cleanT3Link(run.link) },
+      }),
+    );
   }
+}
 
+function collectTaskAttention(
+  ctx: AttentionContext,
+  visibleTasks: readonly Task[],
+  allShownTasks: readonly Task[],
+  sessions: readonly ResolvedProjectActiveSession[],
+): void {
   // An agent can mark its task done and keep working; it is not ready for review until the run ends.
   const activeTaskIds = new Set(
     sessions.flatMap((session) =>
       session.taskId !== undefined && isActiveAgentRunState(session.state) ? [session.taskId] : [],
     ),
   );
-
   for (const task of visibleTasks) {
-    if (task.needsHuman !== undefined) offer(taskItem(task, "needs_human", task.updatedAt, { detail: task.needsHuman }));
+    if (task.needsHuman !== undefined) {
+      offerAttention(
+        ctx.byTask,
+        buildTaskAttentionItem(ctx, task, "needs_human", {
+          since: task.updatedAt,
+          extra: { detail: task.needsHuman },
+        }),
+      );
+    }
     if (task.status === "done" && !activeTaskIds.has(task.id)) {
-      offer(taskItem(task, "review_done", task.completedAt ?? task.updatedAt));
+      offerAttention(
+        ctx.byTask,
+        buildTaskAttentionItem(ctx, task, "review_done", { since: task.completedAt ?? task.updatedAt }),
+      );
     }
   }
-
-  for (const task of shownTasks(projects, tasks)) {
-    if (task.pendingApproval === true) offer(taskItem(task, "awaiting_approval", task.updatedAt));
+  for (const task of allShownTasks) {
+    if (task.pendingApproval === true) {
+      offerAttention(ctx.byTask, buildTaskAttentionItem(ctx, task, "awaiting_approval", { since: task.updatedAt }));
+    }
   }
+}
 
-  return [...byTask.values(), ...threadItems].sort(compareAttention);
+/**
+ * Everything waiting on a person, one row per task (its most urgent reason) plus one row per
+ * project-level thread waiting for input. Backlog tasks get a single `awaiting_approval` row.
+ * Sorted by reason, then longest waiting first.
+ */
+export function buildAttentionItems({ projects, tasks, runs, sessions }: DashboardInput): AttentionItem[] {
+  const allShownTasks = shownTasks(projects, tasks);
+  const visibleTasks = allShownTasks.filter((task) => task.pendingApproval !== true);
+  const ctx: AttentionContext = {
+    projectsById: new Map(projects.map((project) => [project.id, project])),
+    tasksById: new Map(visibleTasks.map((task) => [task.id, task])),
+    runsByTaskId: new Map(runs.map((run) => [run.taskId, run])),
+    byTask: new Map<string, AttentionItem>(),
+  };
+
+  const threadItems = collectWaitingSessions(ctx, sessions);
+  collectStoppedRuns(ctx, runs);
+  collectTaskAttention(ctx, visibleTasks, allShownTasks, sessions);
+
+  return [...ctx.byTask.values(), ...threadItems].sort(compareAttention);
 }
 
 /** Count chips for the Needs you groups. Stalled tasks are not attention items, so they are counted apart. */
@@ -219,6 +281,19 @@ export function isPossiblyStuckSession(session: ResolvedProjectActiveSession, no
   return isPossiblyStuck(session.state, session.updatedAt, now);
 }
 
+function hasActiveOrEndedRun(task: Task, run: AgentRun | undefined): boolean {
+  if (run === undefined) return false;
+  return isActiveAgentRunState(run.state) || endedRunOnOpenTask(task, run) !== undefined;
+}
+
+function isStalledCandidate(task: Task, run: AgentRun | undefined, cutoff: number): boolean {
+  if (task.status !== "in_progress" || task.needsHuman !== undefined) return false;
+  // Active runs are working; ended runs are already in the inbox as `agent_stopped`.
+  if (hasActiveOrEndedRun(task, run)) return false;
+  const updatedAt = Date.parse(task.updatedAt);
+  return !Number.isNaN(updatedAt) && updatedAt <= cutoff;
+}
+
 /**
  * In-progress tasks no agent is working on: no active thread, no ended run waiting for review,
  * no open question, and idle for at least `STALLED_AFTER_MS`. Longest idle first.
@@ -233,17 +308,11 @@ export function findStalledTasks({ projects, tasks, runs, sessions }: DashboardI
   const stalled: StalledTask[] = [];
 
   for (const task of tasksInProjects(projects, tasks)) {
-    if (task.status !== "in_progress" || task.needsHuman !== undefined) continue;
-    if (activeTaskIds.has(task.id)) continue;
     const run = runsByTask.get(task.id);
-    // Active runs are working; ended runs are already in the inbox as `agent_stopped`.
-    if (run !== undefined && (isActiveAgentRunState(run.state) || endedRunOnOpenTask(task, run) !== undefined)) {
+    const project = projectsById.get(task.projectId);
+    if (activeTaskIds.has(task.id) || project === undefined || !isStalledCandidate(task, run, cutoff)) {
       continue;
     }
-    const updatedAt = Date.parse(task.updatedAt);
-    if (Number.isNaN(updatedAt) || updatedAt > cutoff) continue;
-    const project = projectsById.get(task.projectId);
-    if (project === undefined) continue;
     stalled.push({ task, project, code: taskCode(task, project), idleSince: task.updatedAt, lastRun: run });
   }
 

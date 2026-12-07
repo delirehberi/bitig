@@ -63,11 +63,7 @@ interface RunLogDrawerShellProps {
   readonly onClose: () => void;
 }
 
-function RunLogDrawerShell({ state, checklist, emptyMessage, onClose }: RunLogDrawerShellProps) {
-  const { entries, loading, error } = state;
-  const sections = useMemo(() => groupRunLog(entries, checklist ?? []), [entries, checklist]);
-  const [expandedBlocks, setExpandedBlocks] = useState<ReadonlySet<string>>(() => new Set());
-
+function useEscapeToClose(onClose: () => void) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") onClose();
@@ -77,14 +73,23 @@ function RunLogDrawerShell({ state, checklist, emptyMessage, onClose }: RunLogDr
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);
+}
+
+function toggleBlockSet(previous: ReadonlySet<string>, blockKey: string): ReadonlySet<string> {
+  const next = new Set(previous);
+  if (next.has(blockKey)) next.delete(blockKey);
+  else next.add(blockKey);
+  return next;
+}
+
+function RunLogDrawerShell({ state, checklist, emptyMessage, onClose }: RunLogDrawerShellProps) {
+  const { entries, loading, error } = state;
+  const sections = useMemo(() => groupRunLog(entries, checklist ?? []), [entries, checklist]);
+  const [expandedBlocks, setExpandedBlocks] = useState<ReadonlySet<string>>(() => new Set());
+  useEscapeToClose(onClose);
 
   function toggleBlock(blockKey: string) {
-    setExpandedBlocks((previous) => {
-      const next = new Set(previous);
-      if (next.has(blockKey)) next.delete(blockKey);
-      else next.add(blockKey);
-      return next;
-    });
+    setExpandedBlocks((previous) => toggleBlockSet(previous, blockKey));
   }
 
   return (

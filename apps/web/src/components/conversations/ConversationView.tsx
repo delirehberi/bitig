@@ -36,7 +36,10 @@ export interface ConversationViewProps {
   readonly onUpdateThread: (patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>;
   readonly onDistill: ((archive: boolean) => Promise<ProjectT3Thread>) | undefined;
   /** Called when the project drafted from this conversation was created (#BIT-277). */
-  readonly onProjectCreated: (created: { readonly project: Project; readonly thread: ProjectT3Thread }) => void | Promise<void>;
+  readonly onProjectCreated: (created: {
+    readonly project: Project;
+    readonly thread: ProjectT3Thread;
+  }) => void | Promise<void>;
   readonly onMessagesChange?: ((threadId: string, messages: readonly T3ThreadMessage[]) => void) | undefined;
   /** Returns to the conversation list on phones, where the list and the conversation are separate screens. */
   readonly onBack: () => void;
@@ -45,51 +48,47 @@ export interface ConversationViewProps {
   readonly onOpenDetails: () => void;
 }
 
-/**
- * One conversation: header, scrolling messages, and the composer dock. Keyed by thread by the caller,
- * so switching conversations starts with an empty message list and a fresh draft.
- */
-export function ConversationView({
-  thread,
-  project,
-  tasks,
-  renderTaskGroup,
-  capabilities,
-  onThreadUpdated,
-  onUpdateThread,
-  onDistill,
-  onProjectCreated,
-  onMessagesChange,
-  onBack,
-  isRailOpen,
-  onToggleRail,
-  onOpenDetails,
-}: ConversationViewProps) {
-  const { messages, isLoading, error: messagesError, reload } = useConversationMessages(thread, onThreadUpdated);
+function composerNotice(options: {
+  readonly isOffline: boolean;
+  readonly isAgentBusy: boolean;
+  readonly showPicker: boolean;
+  readonly canSwitch: boolean;
+}): string | undefined {
+  if (options.isOffline) {
+    return "This conversation is offline on its T3 host, so it cannot take new messages.";
+  }
+  if (options.isAgentBusy) {
+    return "The agent is replying. You can send your next message when it finishes.";
+  }
+  if (options.showPicker && !options.canSwitch) {
+    return "The model can change once the agent waits for you or its turn ends.";
+  }
+  return undefined;
+}
+
+function hasThreadStopReason(thread: ProjectT3Thread): boolean {
+  return (thread.state === "failed" || thread.state === "stopped") && Boolean(thread.stopReason);
+}
+
+interface ConversationReplyDockProps {
+  readonly thread: ProjectT3Thread;
+  readonly capabilities: readonly T3ModelCapability[];
+  readonly onThreadUpdated: (thread: ProjectT3Thread) => void;
+  readonly onSent: () => void;
+}
+
+function useReplyState(props: ConversationReplyDockProps) {
+  const { thread, capabilities, onThreadUpdated, onSent } = props;
   const [draft, setDraft] = useState("");
   const [selection, setSelection] = useState<T3ModelSelection | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const [isRunLogOpen, setIsRunLogOpen] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
 
-  const link = safeHttpUrl(thread.link);
   const isOffline = thread.state === "offline";
   const isAgentBusy = AGENT_BUSY_STATES.includes(thread.state);
   const canSwitch = canSwitchT3Model(thread.state);
   const showPicker = !isOffline && capabilities.length > 0;
   const switchSelection = showPicker && canSwitch ? selection : null;
-  const hasStopReason = (thread.state === "failed" || thread.state === "stopped") && Boolean(thread.stopReason);
-
-  useEffect(() => {
-    onMessagesChange?.(thread.id, messages);
-  }, [thread.id, messages, onMessagesChange]);
-
-  // Keep the newest message in view, like a chat: the message area is the only part that scrolls.
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [messages.length, thread.state, tasks.length]);
 
   async function send() {
     const body = draft.trim();
@@ -97,17 +96,11 @@ export function ConversationView({
     setIsSending(true);
     setSendError(null);
     try {
-      const updated = await sendProjectT3Message(
-        thread.projectId,
-        thread.threadId,
-        { body, ...(switchSelection ? { modelSelection: switchSelection } : {}) },
-        undefined,
-        thread.hostId,
-      );
-      onThreadUpdated(updated);
+      const input = switchSelection ? { body, modelSelection: switchSelection } : { body };
+      onThreadUpdated(await sendProjectT3Message(thread.projectId, thread.threadId, input, { hostId: thread.hostId }));
       setDraft("");
       setSelection(null);
-      reload();
+      onSent();
     } catch (err: unknown) {
       setSendError(errorMessage(err, "Could not send your message."));
     } finally {
@@ -115,58 +108,107 @@ export function ConversationView({
     }
   }
 
-  let notice: string | undefined;
-  if (isOffline) {
-    notice = "This conversation is offline on its T3 host, so it cannot take new messages.";
-  } else if (isAgentBusy) {
-    notice = "The agent is replying. You can send your next message when it finishes.";
-  } else if (showPicker && !canSwitch) {
-    notice = "The model can change once the agent waits for you or its turn ends.";
-  }
+  return {
+    draft,
+    setDraft,
+    setSelection,
+    isSending,
+    sendError,
+    isOffline,
+    isAgentBusy,
+    canSwitch,
+    showPicker,
+    switchSelection,
+    send,
+  };
+}
+
+function ConversationReplyDock(props: ConversationReplyDockProps) {
+  const state = useReplyState(props);
+  const { thread, capabilities } = props;
+
+  return (
+    <ConversationComposer
+      id={`conversation-reply-${thread.id}`}
+      label={`Message for ${thread.title}`}
+      placeholder="Send the agent a follow-up\u2026"
+      value={state.draft}
+      onChange={state.setDraft}
+      onSubmit={() => { void state.send(); }}
+      submitLabel="Send"
+      isSubmitting={state.isSending}
+      submitDisabled={state.draft.trim() === "" || state.isOffline || state.isAgentBusy}
+      error={state.sendError}
+      notice={composerNotice(state)}
+      toolbar={
+        state.showPicker ? (
+          <T3ModelPicker
+            idSuffix={`conversation-${thread.id}`}
+            keepLabel={`Keep current model (${thread.model ?? "default model"})`}
+            capabilities={capabilities}
+            value={state.switchSelection}
+            onChange={state.setSelection}
+            disabled={state.isSending || !state.canSwitch}
+          />
+        ) : undefined
+      }
+    />
+  );
+}
+
+function StopReasonBanner({ reason }: { readonly reason: string | undefined }) {
+  return (
+    <div
+      data-testid="conversation-stop-reason"
+      className="flex shrink-0 items-start gap-2 border-b border-danger/30 bg-danger-soft px-4 py-2 text-xs text-danger md:px-6"
+    >
+      <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
+      <span>{reason}</span>
+    </div>
+  );
+}
+
+/**
+ * One conversation: header, scrolling messages, and the composer dock. Keyed by thread by the caller,
+ * so switching conversations starts with an empty message list and a fresh draft.
+ */
+export function ConversationView(props: ConversationViewProps) {
+  const { thread, onThreadUpdated, onMessagesChange } = props;
+  const { messages, isLoading, error: messagesError, reload } = useConversationMessages(thread, onThreadUpdated);
+  const [isRunLogOpen, setIsRunLogOpen] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const link = safeHttpUrl(thread.link);
+
+  useEffect(() => {
+    onMessagesChange?.(thread.id, messages);
+  }, [thread.id, messages, onMessagesChange]);
+
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [messages.length, thread.state, props.tasks.length]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ConversationHeader
         thread={thread}
-        project={project}
+        project={props.project}
         link={link}
-        isRailOpen={isRailOpen}
-        onToggleRail={onToggleRail}
-        onOpenDetails={onOpenDetails}
+        isRailOpen={props.isRailOpen}
+        onToggleRail={props.onToggleRail}
+        onOpenDetails={props.onOpenDetails}
         isRunLogOpen={isRunLogOpen}
-        onOpenRunLog={() => {
-          setIsRunLogOpen(true);
-        }}
-        onUpdateThread={onUpdateThread}
-        onDistill={onDistill}
-        onBack={onBack}
+        onOpenRunLog={() => { setIsRunLogOpen(true); }}
+        onUpdateThread={props.onUpdateThread}
+        onDistill={props.onDistill}
+        onBack={props.onBack}
       />
-
-      {isRunLogOpen && (
-        <ConversationRunLogDrawer
-          thread={thread}
-          onClose={() => {
-            setIsRunLogOpen(false);
-          }}
-        />
-      )}
-
+      {isRunLogOpen && <ConversationRunLogDrawer thread={thread} onClose={() => { setIsRunLogOpen(false); }} />}
       <ConversationSummary thread={thread} />
-
       {thread.projectId === undefined && (
-        <ProjectDraftPanel thread={thread} onThreadUpdated={onThreadUpdated} onProjectCreated={onProjectCreated} />
+        <ProjectDraftPanel thread={thread} onThreadUpdated={onThreadUpdated} onProjectCreated={props.onProjectCreated} />
       )}
-
-      {hasStopReason && (
-        <div
-          data-testid="conversation-stop-reason"
-          className="flex shrink-0 items-start gap-2 border-b border-danger/30 bg-danger-soft px-4 py-2 text-xs text-danger md:px-6"
-        >
-          <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
-          <span>{thread.stopReason}</span>
-        </div>
-      )}
-
+      {hasThreadStopReason(thread) && <StopReasonBanner reason={thread.stopReason} />}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
         <ConversationMessages
           thread={thread}
@@ -174,38 +216,11 @@ export function ConversationView({
           isLoading={isLoading}
           error={messagesError}
           link={link}
-          tasks={tasks}
-          renderTaskGroup={renderTaskGroup}
+          tasks={props.tasks}
+          renderTaskGroup={props.renderTaskGroup}
         />
       </div>
-
-      <ConversationComposer
-        id={`conversation-reply-${thread.id}`}
-        label={`Message for ${thread.title}`}
-        placeholder="Send the agent a follow-up…"
-        value={draft}
-        onChange={setDraft}
-        onSubmit={() => {
-          void send();
-        }}
-        submitLabel="Send"
-        isSubmitting={isSending}
-        submitDisabled={draft.trim() === "" || isOffline || isAgentBusy}
-        error={sendError}
-        notice={notice}
-        toolbar={
-          showPicker ? (
-            <T3ModelPicker
-              idSuffix={`conversation-${thread.id}`}
-              keepLabel={`Keep current model (${thread.model ?? "default model"})`}
-              capabilities={capabilities}
-              value={switchSelection}
-              onChange={setSelection}
-              disabled={isSending || !canSwitch}
-            />
-          ) : undefined
-        }
-      />
+      <ConversationReplyDock thread={thread} capabilities={props.capabilities} onThreadUpdated={onThreadUpdated} onSent={reload} />
     </div>
   );
 }

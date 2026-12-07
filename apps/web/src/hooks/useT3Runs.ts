@@ -6,7 +6,7 @@ import {
   type T3RunsLiveHostError,
   type T3RunsLiveResponse,
 } from "@bitig/core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { T3ApiError, fetchT3Runs } from "../services/t3";
 import { useRealtimeEvent } from "./useRealtime";
 
@@ -95,15 +95,83 @@ function upsertRunChild(children: readonly AgentRunChild[], child: AgentRunChild
   return next;
 }
 
-/**
- * Live T3 runs, active project sessions, and umbrella child rows from `/api/t3/runs`, kept current by
- * `agent_run.updated` and `agent_run_child.updated` realtime events and, optionally, by polling.
- */
-export function useT3Runs({ enabled = true, pollIntervalMs }: UseT3RunsOptions = {}): T3RunsState {
+interface T3RunsStore {
+  readonly runs: readonly AgentRun[];
+  readonly setRuns: Dispatch<SetStateAction<readonly AgentRun[]>>;
+  readonly activeSessions: readonly T3ProjectActiveSession[];
+  readonly setActiveSessions: Dispatch<SetStateAction<readonly T3ProjectActiveSession[]>>;
+  readonly umbrellaChildren: readonly AgentRunChild[];
+  readonly setUmbrellaChildren: Dispatch<SetStateAction<readonly AgentRunChild[]>>;
+  readonly hostErrors: readonly T3RunsLiveHostError[];
+  readonly setHostErrors: Dispatch<SetStateAction<readonly T3RunsLiveHostError[]>>;
+}
+
+function useT3RunsStore(): T3RunsStore {
   const [runs, setRuns] = useState<readonly AgentRun[]>([]);
   const [activeSessions, setActiveSessions] = useState<readonly T3ProjectActiveSession[]>([]);
   const [umbrellaChildren, setUmbrellaChildren] = useState<readonly AgentRunChild[]>([]);
   const [hostErrors, setHostErrors] = useState<readonly T3RunsLiveHostError[]>([]);
+  return {
+    runs,
+    setRuns,
+    activeSessions,
+    setActiveSessions,
+    umbrellaChildren,
+    setUmbrellaChildren,
+    hostErrors,
+    setHostErrors,
+  };
+}
+
+function applyActivityTimestamp(
+  sessions: readonly T3ProjectActiveSession[],
+  run: AgentRun,
+  timestamp: string,
+): T3ProjectActiveSession[] {
+  return sessions.map((session) =>
+    session.threadId === run.threadId &&
+    session.hostId === run.hostId &&
+    (session.updatedAt === undefined || Date.parse(timestamp) > Date.parse(session.updatedAt))
+      ? { ...session, updatedAt: timestamp, stale: false }
+      : session,
+  );
+}
+
+function useT3RunsPolling(enabled: boolean, pollIntervalMs: number | undefined, load: () => Promise<void>) {
+  useEffect(() => {
+    if (!enabled || pollIntervalMs === undefined || pollIntervalMs <= 0) return;
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void load();
+    }, pollIntervalMs);
+    return () => { clearInterval(timer); };
+  }, [enabled, pollIntervalMs, load]);
+}
+
+function useT3RunsRealtime(enabled: boolean, store: T3RunsStore) {
+  const { runs, setRuns, setActiveSessions, setUmbrellaChildren } = store;
+  useRealtimeEvent((event) => {
+    if (!enabled) return;
+    if (event.type === "agent_run.updated") {
+      setRuns((prev) => upsertRun(prev, event.run));
+      if (!isActiveAgentRunState(event.run.state)) {
+        setActiveSessions((prev) =>
+          prev.filter((session) => session.threadId !== event.run.threadId && session.taskId !== event.run.taskId),
+        );
+      }
+    } else if (event.type === "agent_run_child.updated") {
+      setUmbrellaChildren((prev) => upsertRunChild(prev, event.child));
+    } else if (event.type === "agent_run.activity" && event.activity) {
+      const run = runs.find((candidate) => candidate.id === event.runId);
+      if (!run) return;
+      const timestamp = event.activity.lastEventAt;
+      setActiveSessions((prev) => applyActivityTimestamp(prev, run, timestamp));
+    }
+  });
+}
+
+function useT3RunsLoader(enabled: boolean, store: ReturnType<typeof useT3RunsStore>) {
+  const { setRuns, setActiveSessions, setUmbrellaChildren, setHostErrors } = store;
   const [isLoading, setIsLoading] = useState(enabled);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +200,7 @@ export function useT3Runs({ enabled = true, pollIntervalMs }: UseT3RunsOptions =
         setIsLoading(false);
       },
     );
-  }, []);
+  }, [setRuns, setActiveSessions, setUmbrellaChildren, setHostErrors]);
 
   const refresh = useCallback(async (): Promise<void> => {
     setIsRefreshing(true);
@@ -146,43 +214,31 @@ export function useT3Runs({ enabled = true, pollIntervalMs }: UseT3RunsOptions =
   useEffect(() => {
     if (!enabled) return;
     void load();
-    return () => {
-      controllerRef.current?.abort();
-    };
+    return () => { controllerRef.current?.abort(); };
   }, [enabled, load]);
 
-  useEffect(() => {
-    if (!enabled || pollIntervalMs === undefined || pollIntervalMs <= 0) return;
-    const timer = setInterval(() => {
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      void load();
-    }, pollIntervalMs);
-    return () => {
-      clearInterval(timer);
-    };
-  }, [enabled, pollIntervalMs, load]);
+  return { isLoading, isRefreshing, error, load, refresh };
+}
 
-  useRealtimeEvent((event) => {
-    if (!enabled) return;
-    if (event.type === "agent_run.updated") {
-      setRuns((prev) => upsertRun(prev, event.run));
-      if (!isActiveAgentRunState(event.run.state)) {
-        setActiveSessions((prev) =>
-          prev.filter((session) => session.threadId !== event.run.threadId && session.taskId !== event.run.taskId),
-        );
-      }
-    } else if (event.type === "agent_run_child.updated") {
-      setUmbrellaChildren((prev) => upsertRunChild(prev, event.child));
-    } else if (event.type === "agent_run.activity" && event.activity) {
-      const run = runs.find((candidate) => candidate.id === event.runId);
-      const timestamp = event.activity.lastEventAt;
-      if (!run) return;
-      setActiveSessions((prev) => prev.map((session) =>
-        session.threadId === run.threadId && session.hostId === run.hostId &&
-        (session.updatedAt === undefined || Date.parse(timestamp) > Date.parse(session.updatedAt))
-          ? { ...session, updatedAt: timestamp, stale: false } : session));
-    }
-  });
+/**
+ * Live T3 runs, active project sessions, and umbrella child rows from `/api/t3/runs`, kept current by
+ * `agent_run.updated` and `agent_run_child.updated` realtime events and, optionally, by polling.
+ */
+export function useT3Runs({ enabled = true, pollIntervalMs }: UseT3RunsOptions = {}): T3RunsState {
+  const store = useT3RunsStore();
+  const { isLoading, isRefreshing, error, load, refresh } = useT3RunsLoader(enabled, store);
 
-  return { runs, activeSessions, umbrellaChildren, hostErrors, isLoading, isRefreshing, error, refresh };
+  useT3RunsPolling(enabled, pollIntervalMs, load);
+  useT3RunsRealtime(enabled, store);
+
+  return {
+    runs: store.runs,
+    activeSessions: store.activeSessions,
+    umbrellaChildren: store.umbrellaChildren,
+    hostErrors: store.hostErrors,
+    isLoading,
+    isRefreshing,
+    error,
+    refresh,
+  };
 }

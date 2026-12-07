@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {
   StorageError,
   compareAttachments,
@@ -20,11 +20,7 @@ function upsertAttachment(attachments: readonly Attachment[], incoming: Attachme
 
 export type AddAttachmentFileInput = Omit<CreateAttachmentInput, "taskId">;
 
-/**
- * One task's attachments, oldest first.
- * Mount it once per task (key the component by task ID): state is not reset when `taskId` changes.
- */
-export function useAttachments(storage: StorageProvider, taskId: string) {
+function useAttachmentsLoad(storage: StorageProvider, taskId: string) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [unsupported, setUnsupported] = useState(false);
@@ -48,11 +44,18 @@ export function useAttachments(storage: StorageProvider, taskId: string) {
         setError(err instanceof Error ? err.message : "Failed to load attachments");
         setIsLoading(false);
       });
-    return () => {
-      controller.abort();
-    };
+    return () => { controller.abort(); };
   }, [storage, taskId]);
 
+  return { attachments, setAttachments, isLoading, unsupported, error };
+}
+
+function useAttachmentsRealtime(
+  storage: StorageProvider,
+  taskId: string,
+  unsupported: boolean,
+  setAttachments: Dispatch<SetStateAction<Attachment[]>>,
+) {
   useRealtimeEvent((event) => {
     if (unsupported) return;
     switch (event.type) {
@@ -67,17 +70,22 @@ export function useAttachments(storage: StorageProvider, taskId: string) {
       case "sync":
         void storage
           .getAttachments(taskId)
-          .then((result) => {
-            setAttachments(result);
-          })
-          .catch((err: unknown) => {
-            console.warn("failed to resync attachments", err);
-          });
+          .then((result) => { setAttachments(result); })
+          .catch((err: unknown) => { console.warn("failed to resync attachments", err); });
         break;
       default:
         break;
     }
   });
+}
+
+/**
+ * One task's attachments, oldest first.
+ * Mount it once per task (key the component by task ID): state is not reset when `taskId` changes.
+ */
+export function useAttachments(storage: StorageProvider, taskId: string) {
+  const { attachments, setAttachments, isLoading, unsupported, error } = useAttachmentsLoad(storage, taskId);
+  useAttachmentsRealtime(storage, taskId, unsupported, setAttachments);
 
   const addAttachment = useCallback(
     async (input: AddAttachmentFileInput): Promise<Attachment> => {
@@ -86,7 +94,7 @@ export function useAttachments(storage: StorageProvider, taskId: string) {
       dispatchRealtimeEvent({ type: "attachment.created", attachment: added });
       return added;
     },
-    [storage, taskId],
+    [storage, taskId, setAttachments],
   );
 
   const deleteAttachment = useCallback(
@@ -95,7 +103,7 @@ export function useAttachments(storage: StorageProvider, taskId: string) {
       setAttachments((prev) => prev.filter((a) => a.id !== id));
       dispatchRealtimeEvent({ type: "attachment.deleted", id, taskId });
     },
-    [storage, taskId],
+    [storage, taskId, setAttachments],
   );
 
   const getAttachment = useCallback(
@@ -105,13 +113,5 @@ export function useAttachments(storage: StorageProvider, taskId: string) {
     [storage],
   );
 
-  return {
-    attachments,
-    isLoading,
-    unsupported,
-    error,
-    addAttachment,
-    deleteAttachment,
-    getAttachment,
-  };
+  return { attachments, isLoading, unsupported, error, addAttachment, deleteAttachment, getAttachment };
 }

@@ -48,6 +48,27 @@ function buildAttentionChips(progress: UmbrellaProgressSummary): AttentionChip[]
   return chips.slice(0, 2);
 }
 
+function umbrellaToneClass(progress: UmbrellaProgressSummary): string {
+  if (progress.running > 0) return "border-accent/30 bg-accent-soft text-accent-ink";
+  if (progress.merged === progress.total) return "border-ok/30 bg-ok-soft text-ok";
+  return "border-rule bg-paper-2 text-ink-2";
+}
+
+function buildUmbrellaTitle(progress: UmbrellaProgressSummary, label: string): string {
+  const parts = [`Umbrella children: ${label}`];
+  if (progress.inProgress > 0) parts.push(`${String(progress.inProgress)} in progress`);
+  if (progress.needsHuman > 0) parts.push(`${String(progress.needsHuman)} needs you`);
+  if (progress.blocked > 0) parts.push(`${String(progress.blocked)} blocked`);
+  if (progress.pendingApproval > 0) parts.push(`${String(progress.pendingApproval)} awaiting approval`);
+  return parts.join(" · ");
+}
+
+function AttentionChipIcon({ icon }: { readonly icon: AttentionChip["icon"] }) {
+  if (icon === "hand") return <Hand size={10} aria-hidden="true" className="shrink-0" />;
+  if (icon === "ban") return <Ban size={10} aria-hidden="true" className="shrink-0" />;
+  return <ShieldQuestionMark size={10} aria-hidden="true" className="shrink-0" />;
+}
+
 /**
  * Compact umbrella progress pill plus up to two attention roll-up chips (needs-you first)
  * for board cards, list rows, and umbrella headers (#BIT-191, #BIT-256).
@@ -58,33 +79,17 @@ export function UmbrellaProgressBadge({
   className = "",
   showAttention = true,
 }: UmbrellaProgressBadgeProps) {
-  if (!progress || progress.total === 0) {
-    return null;
-  }
+  if (!progress || progress.total === 0) return null;
 
   const label = formatUmbrellaProgress(progress);
-  const allMerged = progress.merged === progress.total;
-  const toneClass =
-    progress.running > 0
-      ? "border-accent/30 bg-accent-soft text-accent-ink"
-      : allMerged
-        ? "border-ok/30 bg-ok-soft text-ok"
-        : "border-rule bg-paper-2 text-ink-2";
+  const toneClass = umbrellaToneClass(progress);
   const attentionChips = showAttention ? buildAttentionChips(progress) : [];
-
-  const titleParts = [`Umbrella children: ${label}`];
-  if (progress.inProgress > 0) titleParts.push(`${String(progress.inProgress)} in progress`);
-  if (progress.needsHuman > 0) titleParts.push(`${String(progress.needsHuman)} needs you`);
-  if (progress.blocked > 0) titleParts.push(`${String(progress.blocked)} blocked`);
-  if (progress.pendingApproval > 0) {
-    titleParts.push(`${String(progress.pendingApproval)} awaiting approval`);
-  }
 
   return (
     <>
       <span
         data-testid="umbrella-progress-badge"
-        title={titleParts.join(" · ")}
+        title={buildUmbrellaTitle(progress, label)}
         className={`inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 font-mono text-2xs font-semibold ${toneClass} ${className}`.trim()}
       >
         {progress.running > 0 && (
@@ -104,13 +109,7 @@ export function UmbrellaProgressBadge({
           data-umbrella-attention={chip.kind}
           className={`inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-2xs font-semibold ${chip.className}`}
         >
-          {chip.icon === "hand" ? (
-            <Hand size={10} aria-hidden="true" className="shrink-0" />
-          ) : chip.icon === "ban" ? (
-            <Ban size={10} aria-hidden="true" className="shrink-0" />
-          ) : (
-            <ShieldQuestionMark size={10} aria-hidden="true" className="shrink-0" />
-          )}
+          <AttentionChipIcon icon={chip.icon} />
           <span>{chip.label}</span>
         </span>
       ))}

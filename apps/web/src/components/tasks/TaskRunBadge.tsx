@@ -17,24 +17,45 @@ const BADGE_CLASSES: Record<TaskRunBadgeKind, string> = {
   stopped: "border-rule bg-paper-3 text-ink-3",
 };
 
-/** Small run status for task cards and the task header: state plus optional activity age and thread link. */
-export function TaskRunBadge({
-  badge,
-  now = new Date(),
-  className = "",
-}: {
+interface TaskRunBadgeProps {
   readonly badge: TaskRunBadgeModel;
   readonly now?: Date | undefined;
   readonly className?: string | undefined;
-}) {
-  const live = useRunActivity(badge.runId);
-  if (badge.kind !== "paused" && badge.runId && live.ended) return null;
-  if (badge.kind !== "paused" && live.activity) return (
-    <span data-testid="task-run-badge" data-kind={live.activity.stuck ? "possibly_stuck" : "working"} className={`inline-flex max-w-full text-2xs font-semibold text-accent-ink ${className}`}>
-      <RunActivityLine activity={live.activity} now={now} />
-    </span>
+}
+
+function BadgeThreadLink({ href }: { readonly href: string }) {
+  return (
+    <>
+      <span aria-hidden="true">·</span>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Open T3 thread"
+        title="Open T3 thread"
+        className="inline-flex items-center gap-0.5 font-semibold text-accent-ink underline-offset-2 hover:underline focus-visible:outline-focus"
+      >
+        <span>T3</span>
+        <ExternalLink size={10} aria-hidden="true" className="shrink-0" />
+      </a>
+    </>
   );
+}
+
+function StaticTaskRunBadge({
+  badge,
+  now,
+  className,
+}: {
+  readonly badge: TaskRunBadgeModel;
+  readonly now: Date;
+  readonly className: string;
+}) {
   const { kind, label, tooltip, lastActivityAt, threadLink } = badge;
+  const dotClass =
+    kind === "turn_ended"
+      ? "size-1.5 shrink-0 rounded-full border border-current"
+      : "size-1.5 shrink-0 rounded-full bg-current";
   return (
     <span
       data-testid="task-run-badge"
@@ -42,14 +63,7 @@ export function TaskRunBadge({
       title={tooltip}
       className={`inline-flex max-w-full items-center gap-1.5 rounded-pill border px-2 py-0.5 text-2xs font-semibold ${BADGE_CLASSES[kind]} ${className}`}
     >
-      <span
-        className={
-          kind === "turn_ended"
-            ? "size-1.5 shrink-0 rounded-full border border-current"
-            : "size-1.5 shrink-0 rounded-full bg-current"
-        }
-        aria-hidden="true"
-      />
+      <span className={dotClass} aria-hidden="true" />
       <span>{label ?? TASK_RUN_BADGE_LABELS[kind]}</span>
       {lastActivityAt !== undefined && (
         <>
@@ -59,22 +73,26 @@ export function TaskRunBadge({
           </time>
         </>
       )}
-      {threadLink !== undefined && (
-        <>
-          <span aria-hidden="true">·</span>
-          <a
-            href={threadLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Open T3 thread"
-            title="Open T3 thread"
-            className="inline-flex items-center gap-0.5 font-semibold text-accent-ink underline-offset-2 hover:underline focus-visible:outline-focus"
-          >
-            <span>T3</span>
-            <ExternalLink size={10} aria-hidden="true" className="shrink-0" />
-          </a>
-        </>
-      )}
+      {threadLink !== undefined && <BadgeThreadLink href={threadLink} />}
     </span>
   );
+}
+
+/** Small run status for task cards and the task header: state plus optional activity age and thread link. */
+export function TaskRunBadge({ badge, now = new Date(), className = "" }: TaskRunBadgeProps) {
+  const live = useRunActivity(badge.runId);
+  const canUseLive = badge.kind !== "paused";
+  if (canUseLive && badge.runId && live.ended) return null;
+  if (canUseLive && live.activity) {
+    return (
+      <span
+        data-testid="task-run-badge"
+        data-kind={live.activity.stuck ? "possibly_stuck" : "working"}
+        className={`inline-flex max-w-full text-2xs font-semibold text-accent-ink ${className}`}
+      >
+        <RunActivityLine activity={live.activity} now={now} />
+      </span>
+    );
+  }
+  return <StaticTaskRunBadge badge={badge} now={now} className={className} />;
 }

@@ -45,28 +45,32 @@ function queueProgress(entries: readonly WorkQueueEntryView[]): QueueProgress {
   };
 }
 
+function EmptyQueueSummary() {
+  return (
+    <section
+      aria-labelledby="queue-summary-heading"
+      className="flex flex-col gap-3 rounded-lg border border-dashed border-rule bg-paper-2 p-4"
+    >
+      <h2 id="queue-summary-heading" className="m-0 font-display text-base font-semibold text-ink">
+        Queue
+      </h2>
+      <p className="m-0 text-sm text-ink-3">No queue running</p>
+      <Link
+        href={hrefFor({ name: "queue", focusPrompt: true })}
+        className="self-start text-sm font-semibold text-accent-ink hover:underline focus-visible:outline-focus"
+      >
+        Start work
+      </Link>
+    </section>
+  );
+}
+
 /** Compact card for the running queue on the Overview, or a prompt to start one. */
 export function QueueSummary({ queues }: QueueSummaryProps) {
   const queue = pickActiveQueue(queues);
 
   if (queue === undefined) {
-    return (
-      <section
-        aria-labelledby="queue-summary-heading"
-        className="flex flex-col gap-3 rounded-lg border border-dashed border-rule bg-paper-2 p-4"
-      >
-        <h2 id="queue-summary-heading" className="m-0 font-display text-base font-semibold text-ink">
-          Queue
-        </h2>
-        <p className="m-0 text-sm text-ink-3">No queue running</p>
-        <Link
-          href={hrefFor({ name: "queue", focusPrompt: true })}
-          className="self-start text-sm font-semibold text-accent-ink hover:underline focus-visible:outline-focus"
-        >
-          Start work
-        </Link>
-      </section>
-    );
+    return <EmptyQueueSummary />;
   }
 
   const progress = queueProgress(queue.entries);

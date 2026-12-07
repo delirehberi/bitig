@@ -28,37 +28,29 @@ export interface RowOverrideDraft {
   readonly selection?: T3ModelSelection;
 }
 
+const ROW_STATUS_FORMATTERS: Record<
+  WorkQueuePlanRow["classification"],
+  (row: WorkQueuePlanRow, related: string) => string
+> = {
+  ready: () => "Ready",
+  needs_approval: () => "Needs approval",
+  after_queued_task: (_row, related) => (related ? `After ${related}` : "Waits on a queued task"),
+  waits_on_unqueued_task: (_row, related) => `Waits on ${related} (not queued)`,
+  already_running: () => "Already running",
+  already_queued: () => "Already queued",
+  done: () => "Done, skipped",
+  not_found: (row) => `${row.code} doesn't exist`,
+  project_not_connected: (row) => `${projectKeyOf(row.code)} is not connected to a T3 project`,
+  needs_person: (_row, related) => (related ? `Waiting on you: ${related}` : "Waiting on you"),
+  unlisted_parent: (_row, related) => `Part of ${related}`,
+  folded: (_row, related) => `Runs under ${related}`,
+  dependency_cycle: (_row, related) => (related ? `Dependency cycle with ${related}` : "Dependency cycle"),
+};
+
 /** What a row says about its task, from the plan's classification. */
 export function describeRowStatus(row: WorkQueuePlanRow): string {
   const related = (row.related ?? []).join(", ");
-  switch (row.classification) {
-    case "ready":
-      return "Ready";
-    case "needs_approval":
-      return "Needs approval";
-    case "after_queued_task":
-      return related ? `After ${related}` : "Waits on a queued task";
-    case "waits_on_unqueued_task":
-      return `Waits on ${related} (not queued)`;
-    case "already_running":
-      return "Already running";
-    case "already_queued":
-      return "Already queued";
-    case "done":
-      return "Done, skipped";
-    case "not_found":
-      return `${row.code} doesn't exist`;
-    case "project_not_connected":
-      return `${projectKeyOf(row.code)} is not connected to a T3 project`;
-    case "needs_person":
-      return related ? `Waiting on you: ${related}` : "Waiting on you";
-    case "unlisted_parent":
-      return `Part of ${related}`;
-    case "folded":
-      return `Runs under ${related}`;
-    case "dependency_cycle":
-      return related ? `Dependency cycle with ${related}` : "Dependency cycle";
-  }
+  return ROW_STATUS_FORMATTERS[row.classification](row, related);
 }
 
 /** `BIT` for `BIT-92`. */

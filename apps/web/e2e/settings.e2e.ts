@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 test.use({ trace: "off", video: "off", screenshot: "off" });
 
@@ -8,6 +8,128 @@ function requireEnv(name: string): string {
     throw new Error(`${name} is not set; run this test with make e2e`);
   }
   return value;
+}
+
+interface HostMappingFixture {
+  projectId: string;
+  hostId: string;
+  t3ProjectId: string;
+  t3ProjectTitle: string;
+  workspaceRoot: string;
+  updatedAt: string;
+}
+
+function buildMockT3Hosts(now: string) {
+  return [
+    {
+      id: "host-laptop",
+      label: "Laptop",
+      mcpUrl: "https://laptop.example.com/mcp",
+      kind: "user",
+      projectsRoot: "~/www",
+      expiresAt: "2027-01-01T00:00:00.000Z",
+      expiresInDays: 30,
+      expiringSoon: false,
+      expired: false,
+      scope: "mcp:tools",
+      connectedAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "host-server",
+      label: "Build Server",
+      mcpUrl: "https://server.example.com/mcp",
+      kind: "container",
+      projectsRoot: "/var/www",
+      expiresAt: "2027-01-01T00:00:00.000Z",
+      expiresInDays: 5,
+      expiringSoon: true,
+      expired: false,
+      scope: "mcp:tools",
+      connectedAt: now,
+      updatedAt: now,
+    },
+  ];
+}
+
+function upsertMapping(
+  mappings: HostMappingFixture[],
+  projectId: string,
+  body: { workspaceRoot: string; hostId?: string },
+): HostMappingFixture {
+  const mapping: HostMappingFixture = {
+    projectId,
+    hostId: body.hostId ?? "host-laptop",
+    t3ProjectId: `t3-${projectId}`,
+    t3ProjectTitle: body.workspaceRoot,
+    workspaceRoot: body.workspaceRoot,
+    updatedAt: new Date().toISOString(),
+  };
+  const existingIdx = mappings.findIndex((m) => m.projectId === projectId);
+  if (existingIdx >= 0) mappings.splice(existingIdx, 1, mapping);
+  else mappings.push(mapping);
+  return mapping;
+}
+
+async function handleT3ProjectsRoute(route: Route, mappings: HostMappingFixture[]) {
+  const req = route.request();
+  const url = new URL(req.url());
+  if (req.method() === "GET" && url.pathname === "/api/t3/projects") {
+    await route.fulfill({ json: [] });
+    return;
+  }
+  const projectId = /^\/api\/t3\/projects\/([^/]+)\/host-folder$/u.exec(url.pathname)?.[1];
+  if (!projectId) {
+    await route.continue();
+    return;
+  }
+  if (req.method() === "PUT") {
+    const body = req.postDataJSON() as { workspaceRoot: string; hostId?: string };
+    const mapping = upsertMapping(mappings, projectId, body);
+    await route.fulfill({ status: 201, json: { mapping, created: true } });
+    return;
+  }
+  if (req.method() === "DELETE") {
+    const existingIdx = mappings.findIndex((m) => m.projectId === projectId);
+    if (existingIdx >= 0) mappings.splice(existingIdx, 1);
+    await route.fulfill({ json: { unregistered: true } });
+    return;
+  }
+  await route.continue();
+}
+
+async function installMultiHostMocks(page: Page) {
+  const hosts = buildMockT3Hosts(new Date().toISOString());
+  const mappings: HostMappingFixture[] = [];
+
+  await page.route("**/api/t3/hosts*", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (req.method() === "GET" && url.pathname === "/api/t3/hosts") {
+      await route.fulfill({ json: hosts });
+      return;
+    }
+    if (req.method() === "DELETE" && url.pathname === "/api/t3/hosts/host-server") {
+      await route.fulfill({
+        status: 409,
+        json: { error: "Cannot disconnect Build Server while 1 session is running on it.", code: "host_busy" },
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.route("**/api/t3/mappings", async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({ json: { mappings } });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.route("**/api/t3/projects*", async (route) => {
+    await handleT3ProjectsRoute(route, mappings);
+  });
 }
 
 test("generates a one-time client token and revokes it from Settings", async ({ page, request }) => {
@@ -43,7 +165,7 @@ test("generates a one-time client token and revokes it from Settings", async ({ 
   } finally {
     const response = await request.get("/api/mcp-tokens", { headers });
     expect(response.ok()).toBe(true);
-    const credentials = await response.json() as { id: string; label: string; revokedAt: string | null }[];
+    const credentials = (await response.json()) as { id: string; label: string; revokedAt: string | null }[];
     for (const credential of credentials.filter((item) => item.label === label && item.revokedAt === null)) {
       const revoked = await request.delete(`/api/mcp-tokens/${credential.id}`, { headers });
       expect(revoked.ok()).toBe(true);
@@ -59,110 +181,7 @@ test("manages multiple T3 hosts, creates host-bound projects with prefilled fold
   const login = await page.request.post("/api/auth/login", { data: { username, password } });
   expect(login.ok()).toBe(true);
 
-  const now = new Date().toISOString();
-  const hosts = [
-    {
-      id: "host-laptop",
-      label: "Laptop",
-      mcpUrl: "https://laptop.example.com/mcp",
-      kind: "user",
-      projectsRoot: "~/www",
-      expiresAt: "2027-01-01T00:00:00.000Z",
-      expiresInDays: 30,
-      expiringSoon: false,
-      expired: false,
-      scope: "mcp:tools",
-      connectedAt: now,
-      updatedAt: now,
-    },
-    {
-      id: "host-server",
-      label: "Build Server",
-      mcpUrl: "https://server.example.com/mcp",
-      kind: "container",
-      projectsRoot: "/var/www",
-      expiresAt: "2027-01-01T00:00:00.000Z",
-      expiresInDays: 5,
-      expiringSoon: true,
-      expired: false,
-      scope: "mcp:tools",
-      connectedAt: now,
-      updatedAt: now,
-    },
-  ];
-  const mappings: {
-    projectId: string;
-    hostId: string;
-    t3ProjectId: string;
-    t3ProjectTitle: string;
-    workspaceRoot: string;
-    updatedAt: string;
-  }[] = [];
-
-  await page.route("**/api/t3/hosts*", async (route) => {
-    const req = route.request();
-    const url = new URL(req.url());
-    if (req.method() === "GET" && url.pathname === "/api/t3/hosts") {
-      await route.fulfill({ json: hosts });
-      return;
-    }
-    if (req.method() === "DELETE" && url.pathname === "/api/t3/hosts/host-server") {
-      await route.fulfill({
-        status: 409,
-        json: {
-          error: "Cannot disconnect Build Server while 1 session is running on it.",
-          code: "host_busy",
-        },
-      });
-      return;
-    }
-    await route.continue();
-  });
-
-  await page.route("**/api/t3/mappings", async (route) => {
-    if (route.request().method() === "GET") {
-      await route.fulfill({ json: { mappings } });
-      return;
-    }
-    await route.continue();
-  });
-
-  await page.route("**/api/t3/projects*", async (route) => {
-    const req = route.request();
-    const url = new URL(req.url());
-    if (req.method() === "GET" && url.pathname === "/api/t3/projects") {
-      await route.fulfill({ json: [] });
-      return;
-    }
-    const match = /^\/api\/t3\/projects\/([^/]+)\/host-folder$/u.exec(url.pathname);
-    const projectId = match?.[1];
-    if (projectId && req.method() === "PUT") {
-      const body = req.postDataJSON() as { workspaceRoot: string; hostId?: string };
-      const mapping = {
-        projectId,
-        hostId: body.hostId ?? "host-laptop",
-        t3ProjectId: `t3-${projectId}`,
-        t3ProjectTitle: body.workspaceRoot,
-        workspaceRoot: body.workspaceRoot,
-        updatedAt: new Date().toISOString(),
-      };
-      const existingIdx = mappings.findIndex((m) => m.projectId === projectId);
-      if (existingIdx >= 0) {
-        mappings.splice(existingIdx, 1, mapping);
-      } else {
-        mappings.push(mapping);
-      }
-      await route.fulfill({ status: 201, json: { mapping, created: true } });
-      return;
-    }
-    if (projectId && req.method() === "DELETE") {
-      const existingIdx = mappings.findIndex((m) => m.projectId === projectId);
-      if (existingIdx >= 0) mappings.splice(existingIdx, 1);
-      await route.fulfill({ json: { unregistered: true } });
-      return;
-    }
-    await route.continue();
-  });
+  await installMultiHostMocks(page);
 
   // 1. Owner Settings view: multiple hosts, status/expiry, projects root, disconnect refused while busy
   await page.goto("/settings");

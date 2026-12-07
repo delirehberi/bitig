@@ -136,6 +136,7 @@ export type {
 export * from "./domain/work-queue";
 export * from "./domain/work-queue-plan";
 export { buildMentionIndex, dependencyLinks, hierarchyLinks, resolveParentLink } from "./domain/task-links";
+export type { MentionIndex } from "./domain/task-links";
 export {
   assertTaskContainment,
   assertTaskDeletable,

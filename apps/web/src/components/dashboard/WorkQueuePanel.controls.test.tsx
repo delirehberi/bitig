@@ -1,8 +1,7 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_RUN_PROFILES, RunProfilesContext } from "../../domain/run-profiles";
-import { dispatchRealtimeEvent } from "../../hooks/useRealtime";
 import {
   cancelWorkQueue,
   fetchWorkQueues,
@@ -93,7 +92,7 @@ async function renderLoaded(queues: WorkQueueView[] = [queue()]) {
   return await screen.findByRole("article", { name: PROMPT });
 }
 
-describe("WorkQueuePanel", () => {
+describe("WorkQueuePanel loading and controls", () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
@@ -242,131 +241,5 @@ describe("WorkQueuePanel", () => {
       await renderLoaded([queue({ entries: [entry("6", { state: "merged" })] })]);
       expect(within(itemRow("BIT-6")).queryByRole("button")).toBeNull();
     });
-  });
-
-  describe("realtime updates", () => {
-    it("moves an item to its new state when an item update arrives", async () => {
-      await renderLoaded();
-      const realtimeEntry = {
-        id: entry("2").id,
-        queueId: QUEUE_ID,
-        taskId: "task-2",
-        position: 0,
-        lane: LANE_BIT,
-        state: "running" as const,
-        waitingReason: null,
-        resolvedSelection: null,
-        umbrellaTaskId: null,
-        createdAt: CREATED_AT,
-        updatedAt: CREATED_AT,
-      };
-      act(() => {
-        dispatchRealtimeEvent({ type: "work_queue_item.updated", entry: realtimeEntry });
-      });
-      expect(within(itemRow("BIT-2")).getByText("Running")).toBeTruthy();
-      expect(within(itemRow("BIT-2")).getByRole("link", { name: "BIT-2" })).toBeTruthy();
-      expect(screen.getByRole("list", { name: "Lane progress" })).toHaveTextContent("BIT: 2 running, 1 waiting, 1 merged");
-    });
-
-    it("updates the queue's state when a queue update arrives", async () => {
-      await renderLoaded();
-      act(() => {
-        dispatchRealtimeEvent({
-          type: "work_queue.updated",
-          queue: {
-            id: QUEUE_ID,
-            orgId: "01940000-0000-7000-8000-0000000000aa",
-            createdBy: "Emre",
-            prompt: PROMPT,
-            state: "paused",
-            createdAt: CREATED_AT,
-            updatedAt: CREATED_AT,
-          },
-        });
-      });
-      expect(await screen.findByRole("button", { name: "Resume" })).toBeTruthy();
-      expect(screen.getByText("Paused")).toBeTruthy();
-    });
-
-    it("drops a queue from the list when it closes", async () => {
-      await renderLoaded();
-      act(() => {
-        dispatchRealtimeEvent({
-          type: "work_queue.updated",
-          queue: {
-            id: QUEUE_ID,
-            orgId: "01940000-0000-7000-8000-0000000000aa",
-            createdBy: "Emre",
-            prompt: PROMPT,
-            state: "done",
-            createdAt: CREATED_AT,
-            updatedAt: CREATED_AT,
-          },
-        });
-      });
-      expect(await screen.findByText(/No open work queues/)).toBeTruthy();
-    });
-
-    it("reloads the list when an update refers to a queue it does not have", async () => {
-      await renderLoaded();
-      vi.mocked(fetchWorkQueues).mockResolvedValue([queue({ id: "other", prompt: "Other queue" })]);
-      act(() => {
-        dispatchRealtimeEvent({
-          type: "work_queue_item.updated",
-          entry: {
-            id: "e-x",
-            queueId: "unknown-queue",
-            taskId: "task-x",
-            position: 0,
-            lane: LANE_BIT,
-            state: "waiting",
-            waitingReason: null,
-            resolvedSelection: null,
-            umbrellaTaskId: null,
-            createdAt: CREATED_AT,
-            updatedAt: CREATED_AT,
-          },
-        });
-      });
-      expect(await screen.findByRole("heading", { name: "Other queue" })).toBeTruthy();
-      expect(fetchWorkQueues).toHaveBeenCalledTimes(2);
-    });
-
-    it("ignores updates for other event types", async () => {
-      await renderLoaded();
-      act(() => {
-        dispatchRealtimeEvent({
-          type: "project.updated",
-          project: {
-            id: LANE_BIT,
-            name: "Bitig",
-            key: "BIT",
-            description: "",
-            kind: "open_source",
-            createdAt: CREATED_AT,
-            updatedAt: CREATED_AT,
-          },
-        });
-      });
-      expect(fetchWorkQueues).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole("article", { name: PROMPT })).toBeTruthy();
-    });
-  });
-
-  it("reloads after a failed load once a realtime change arrives", async () => {
-    vi.mocked(fetchWorkQueues).mockRejectedValueOnce(new Error("Could not load the work queues"));
-    renderPanel();
-    expect(await screen.findByRole("alert")).toBeTruthy();
-    vi.mocked(fetchWorkQueues).mockResolvedValue([queue()]);
-    act(() => {
-      dispatchRealtimeEvent({
-        type: "work_queue.updated",
-        queue: { id: "unknown", orgId: "o", createdBy: "x", prompt: "p", state: "active", createdAt: CREATED_AT, updatedAt: CREATED_AT },
-      });
-    });
-    await waitFor(() => {
-      expect(screen.getByRole("article", { name: PROMPT })).toBeTruthy();
-    });
-    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

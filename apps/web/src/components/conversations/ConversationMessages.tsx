@@ -16,31 +16,43 @@ export interface ConversationMessagesProps {
   readonly renderTaskGroup: (tasks: readonly Task[]) => ReactNode;
 }
 
-/** Messages of one conversation, with the agent-working indicator after the last message (#BIT-272). */
-export function ConversationMessages(props: ConversationMessagesProps) {
-  const { thread, messages, isLoading, error, link, tasks, renderTaskGroup } = props;
-  const isWorking = thread.state === "working";
-  const firstUserMessage = messages.find((msg) => msg.role === "user");
-  const injectedContext = firstUserMessage ? extractProjectT3PlanningContext(firstUserMessage.text) : undefined;
-
-  if (isLoading && messages.length === 0) {
-    return <p className="m-0 text-xs text-ink-3">Loading conversation…</p>;
+function EmptyConversationMessages({
+  isLoading,
+  error,
+  isWorking,
+}: {
+  readonly isLoading: boolean;
+  readonly error: string | null;
+  readonly isWorking: boolean;
+}) {
+  if (isLoading) {
+    return <p className="m-0 text-xs text-ink-3">Loading conversation{"\u2026"}</p>;
   }
-  if (error && messages.length === 0) {
+  if (error) {
     return (
       <p role="alert" className="m-0 text-xs text-danger">
         {error}
       </p>
     );
   }
+  return (
+    <p className="m-0 text-xs text-ink-3">
+      {isWorking ? "Waiting for the agent to reply\u2026" : "No messages in this conversation yet."}
+    </p>
+  );
+}
+
+/** Messages of one conversation, with the agent-working indicator after the last message (#BIT-272). */
+export function ConversationMessages(props: ConversationMessagesProps) {
+  const { thread, messages, isLoading, error, link, tasks, renderTaskGroup } = props;
+  const isWorking = thread.state === "working";
+
   if (messages.length === 0) {
-    return (
-      <p className="m-0 text-xs text-ink-3">
-        {isWorking ? "Waiting for the agent to reply…" : "No messages in this conversation yet."}
-      </p>
-    );
+    return <EmptyConversationMessages isLoading={isLoading} error={error} isWorking={isWorking} />;
   }
 
+  const firstUserMessage = messages.find((msg) => msg.role === "user");
+  const injectedContext = firstUserMessage ? extractProjectT3PlanningContext(firstUserMessage.text) : undefined;
   const placed = placeTasksByTurn(messages, tasks);
 
   return (
@@ -66,7 +78,7 @@ export function ConversationMessages(props: ConversationMessagesProps) {
       {isWorking && (
         <p role="status" className="m-0 flex items-center gap-2 text-xs text-ink-3">
           <span aria-hidden="true" className="inline-block size-1.5 animate-pulse rounded-full bg-accent" />
-          Agent is working…
+          Agent is working{"\u2026"}
         </p>
       )}
     </div>

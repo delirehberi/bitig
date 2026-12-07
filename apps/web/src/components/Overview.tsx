@@ -23,67 +23,39 @@ import { WhereYouLeftOff } from "./WhereYouLeftOff";
 interface OverviewProps {
   readonly mode: StorageMode;
   /** Projects shown on the dashboard (not archived). */
-  readonly projects?: readonly Project[];
-  readonly tasks?: readonly Task[];
-  readonly onArchiveTask?: (task: Task) => void;
+  readonly projects?: readonly Project[] | undefined;
+  readonly tasks?: readonly Task[] | undefined;
+  readonly onArchiveTask?: ((task: Task) => void) | undefined;
   /** Approves a Backlog task from the Awaiting approval group (the task view's Approve action). */
-  readonly onApproveTask?: (task: Task) => void;
+  readonly onApproveTask?: ((task: Task) => void) | undefined;
   /** Overrides the T3 launch from the Stalled group; defaults to the Worker API in `cloudflare` mode. */
-  readonly onStartT3Thread?: (task: Task) => Promise<void>;
+  readonly onStartT3Thread?: ((task: Task) => Promise<void>) | undefined;
   /** Overrides dispatching a queued run from Agents working now; defaults to the Worker API in `cloudflare` mode. */
-  readonly onDispatchQueuedRun?: (taskId: string) => Promise<void>;
+  readonly onDispatchQueuedRun?: ((taskId: string) => Promise<void>) | undefined;
   /** Overrides cancelling a queued run from Agents working now; defaults to the Worker API in `cloudflare` mode. */
-  readonly onCancelQueuedRun?: (taskId: string) => Promise<void>;
+  readonly onCancelQueuedRun?: ((taskId: string) => Promise<void>) | undefined;
   /** Overrides stopping a possibly stuck run from Agents working now; defaults to the Worker API in `cloudflare` mode. */
-  readonly onStopRun?: (taskId: string) => Promise<void>;
+  readonly onStopRun?: ((taskId: string) => Promise<void>) | undefined;
   /** T3 runs and sessions supplied by the caller (tests); the dashboard loads them itself otherwise. */
-  readonly agentRuns?: readonly AgentRun[];
-  readonly activeSessions?: readonly T3ProjectActiveSession[];
+  readonly agentRuns?: readonly AgentRun[] | undefined;
+  readonly activeSessions?: readonly T3ProjectActiveSession[] | undefined;
   /** Conversations supplied by the caller (tests); DashboardConversations loads them otherwise (#BIT-274). */
-  readonly conversations?: readonly ProjectT3Thread[];
+  readonly conversations?: readonly ProjectT3Thread[] | undefined;
   /** Work queues supplied by the caller (tests); the dashboard loads them itself otherwise. */
-  readonly queues?: readonly WorkQueueView[];
+  readonly queues?: readonly WorkQueueView[] | undefined;
   /** The current time; tests pass a fixed one. */
-  readonly now?: Date;
+  readonly now?: Date | undefined;
   /** T3 connection state supplied by the caller (tests); the dashboard and its conversations card check it themselves otherwise. */
-  readonly t3Connected?: boolean;
+  readonly t3Connected?: boolean | undefined;
 }
 
-/**
- * The worker reconciles thread states with the T3 host only when runs are read, so the dashboard
- * polls to notice a thread that starts waiting on the person.
- */
 const DASHBOARD_T3_POLL_INTERVAL_MS = 30_000;
 
-export function Overview({
-  mode,
-  projects = [],
-  tasks = [],
-  onArchiveTask,
-  onApproveTask,
-  onStartT3Thread,
-  onDispatchQueuedRun,
-  onCancelQueuedRun,
-  onStopRun,
-  agentRuns,
-  activeSessions,
-  conversations,
-  queues,
-  now = new Date(),
-  t3Connected,
-}: OverviewProps) {
-  const t3Available = mode === "cloudflare";
-  const suppliedRuns = agentRuns !== undefined || activeSessions !== undefined;
-  const t3Runs = useT3Runs({
-    enabled: t3Available && !suppliedRuns,
-    pollIntervalMs: DASHBOARD_T3_POLL_INTERVAL_MS,
-  });
-  const runs = agentRuns ?? t3Runs.runs;
-  const sessionsInput = activeSessions ?? t3Runs.activeSessions;
-
-  const connection = useT3Connected(t3Available, t3Connected);
-
-  const queuesSupplied = queues !== undefined;
+function useOverviewWorkQueues(
+  t3Available: boolean,
+  suppliedQueues: readonly WorkQueueView[] | undefined,
+): readonly WorkQueueView[] {
+  const queuesSupplied = suppliedQueues !== undefined;
   const [loadedQueues, setLoadedQueues] = useState<readonly WorkQueueView[]>([]);
   useEffect(() => {
     if (!t3Available || queuesSupplied) return;
@@ -93,37 +65,27 @@ export function Overview({
         if (!controller.signal.aborted) setLoadedQueues(loaded);
       })
       .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        console.warn("Could not load the work queues", error);
+        if (!controller.signal.aborted) console.warn("Could not load the work queues", error);
       });
     return () => {
       controller.abort();
     };
   }, [t3Available, queuesSupplied]);
-  const workQueues = queues ?? loadedQueues;
+  return suppliedQueues ?? loadedQueues;
+}
 
-  const sessions = useMemo(
-    () => resolveWorkspaceActiveSessions(projects, tasks, runs, sessionsInput),
-    [projects, tasks, runs, sessionsInput],
-  );
-  const dashboardInput = useMemo(() => ({ projects, tasks, runs, sessions }), [projects, tasks, runs, sessions]);
-  const attention = useMemo(() => buildAttentionItems(dashboardInput), [dashboardInput]);
-  const working = useMemo(() => workingSessions(sessions), [sessions]);
-  const nowTime = now.getTime();
-  const stalled = useMemo(() => findStalledTasks(dashboardInput, new Date(nowTime)), [dashboardInput, nowTime]);
-  const needsYouCounts = useMemo(() => countNeedsYou(attention, stalled), [attention, stalled]);
-
-  const { startT3Thread, dispatchQueuedRun, cancelQueuedRun, stopRun } = useDashboardRunActions({
-    mode,
-    onStartT3Thread,
-    onDispatchQueuedRun,
-    onCancelQueuedRun,
-    onStopRun,
-  });
-
+function OverviewHeader({
+  t3Available,
+  disconnected,
+  hasProjects,
+}: {
+  readonly t3Available: boolean;
+  readonly disconnected: boolean;
+  readonly hasProjects: boolean;
+}) {
   return (
-    <div className="flex flex-col gap-8">
-      {t3Available && connection === "disconnected" && (
+    <>
+      {t3Available && disconnected && (
         <section
           aria-label="T3 connection"
           className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule bg-accent-soft px-4 py-2 text-sm text-ink-2"
@@ -137,10 +99,9 @@ export function Overview({
           </Link>
         </section>
       )}
-
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="m-0 font-display text-display font-bold tracking-tight text-ink leading-tight">Overview</h1>
-        {t3Available && projects.length > 0 && (
+        {t3Available && hasProjects && (
           <Link
             href={hrefFor({ name: "queue", focusPrompt: true })}
             className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-paper transition-colors hover:bg-accent-ink focus-visible:outline-focus"
@@ -149,63 +110,95 @@ export function Overview({
           </Link>
         )}
       </div>
+    </>
+  );
+}
 
+function NoProjectsSection() {
+  return (
+    <section aria-labelledby="projects-heading" className="flex flex-col gap-3 rounded-lg bg-accent-soft px-6 py-6">
+      <h2 id="projects-heading" className="m-0 font-display text-xl font-semibold text-ink">
+        No projects yet
+      </h2>
+      <p className="m-0 text-ink-2">
+        Ask your agent over MCP to run <code>create_project</code>, or open{" "}
+        <Link href={hrefFor({ name: "projects" })} className="font-semibold text-accent-ink hover:underline">
+          Projects
+        </Link>{" "}
+        to create one manually.
+      </p>
+    </section>
+  );
+}
+
+function useOverviewData(props: {
+  readonly t3Available: boolean;
+  readonly projects: readonly Project[];
+  readonly tasks: readonly Task[];
+  readonly agentRuns: readonly AgentRun[] | undefined;
+  readonly activeSessions: readonly T3ProjectActiveSession[] | undefined;
+  readonly now: Date;
+}) {
+  const { t3Available, projects, tasks, agentRuns, activeSessions, now } = props;
+  const suppliedRuns = agentRuns !== undefined || activeSessions !== undefined;
+  const t3Runs = useT3Runs({ enabled: t3Available && !suppliedRuns, pollIntervalMs: DASHBOARD_T3_POLL_INTERVAL_MS });
+  const runs = agentRuns ?? t3Runs.runs;
+  const sessionsInput = activeSessions ?? t3Runs.activeSessions;
+  const sessions = useMemo(
+    () => resolveWorkspaceActiveSessions(projects, tasks, runs, sessionsInput),
+    [projects, tasks, runs, sessionsInput],
+  );
+  const dashboardInput = useMemo(() => ({ projects, tasks, runs, sessions }), [projects, tasks, runs, sessions]);
+  const attention = useMemo(() => buildAttentionItems(dashboardInput), [dashboardInput]);
+  const working = useMemo(() => workingSessions(sessions), [sessions]);
+  const nowTime = now.getTime();
+  const stalled = useMemo(() => findStalledTasks(dashboardInput, new Date(nowTime)), [dashboardInput, nowTime]);
+  const needsYouCounts = useMemo(() => countNeedsYou(attention, stalled), [attention, stalled]);
+  return {
+    attention,
+    working,
+    stalled,
+    needsYouCounts,
+    isLoading: !suppliedRuns && t3Runs.isLoading,
+    error: suppliedRuns ? null : t3Runs.error,
+    hostErrors: suppliedRuns ? [] : t3Runs.hostErrors,
+    refreshRuns: t3Runs.refresh,
+  };
+}
+
+export function Overview(props: OverviewProps) {
+  const { mode, projects = [], tasks = [], conversations, queues, now = new Date(), t3Connected } = props;
+  const t3Available = mode === "cloudflare";
+  const connection = useT3Connected(t3Available, t3Connected);
+  const workQueues = useOverviewWorkQueues(t3Available, queues);
+  const data = useOverviewData({ t3Available, projects, tasks, agentRuns: props.agentRuns, activeSessions: props.activeSessions, now });
+  const actions = useDashboardRunActions({
+    mode, onStartT3Thread: props.onStartT3Thread, onDispatchQueuedRun: props.onDispatchQueuedRun,
+    onCancelQueuedRun: props.onCancelQueuedRun, onStopRun: props.onStopRun,
+  });
+
+  return (
+    <div className="flex flex-col gap-8">
+      <OverviewHeader t3Available={t3Available} disconnected={connection === "disconnected"} hasProjects={projects.length > 0} />
       {projects.length === 0 ? (
-        <section
-          aria-labelledby="projects-heading"
-          className="flex flex-col gap-3 rounded-lg bg-accent-soft px-6 py-6"
-        >
-          <h2 id="projects-heading" className="m-0 font-display text-xl font-semibold text-ink">
-            No projects yet
-          </h2>
-          <p className="m-0 text-ink-2">
-            Ask your agent over MCP to run <code>create_project</code>, or open{" "}
-            <Link href={hrefFor({ name: "projects" })} className="font-semibold text-accent-ink hover:underline">
-              Projects
-            </Link>{" "}
-            to create one manually.
-          </p>
-        </section>
+        <NoProjectsSection />
       ) : (
         <>
-          <StatusChips needsYou={needsYouCounts} working={working.length} queues={workQueues} />
-          {/* DOM order is the mobile order: Needs you, Working, Queue summary, then Recent. */}
+          <StatusChips needsYou={data.needsYouCounts} working={data.working.length} queues={workQueues} />
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
             <div className="flex min-w-0 flex-col gap-8">
-              <NeedsYou
-                items={attention}
-                stalled={stalled}
-                now={now}
-                onArchiveTask={onArchiveTask}
-                onApproveTask={onApproveTask}
-                onStartT3Thread={startT3Thread}
-              />
+              <NeedsYou items={data.attention} stalled={data.stalled} now={now} onArchiveTask={props.onArchiveTask} onApproveTask={props.onApproveTask} onStartT3Thread={actions.startT3Thread} />
             </div>
             {t3Available && (
               <div className="flex min-w-0 flex-col gap-8">
                 <WorkingNow
-                  sessions={working}
-                  projects={projects}
-                  tasks={tasks}
-                  now={now}
-                  isLoading={!suppliedRuns && t3Runs.isLoading}
-                  error={suppliedRuns ? null : t3Runs.error}
-                  hostErrors={suppliedRuns ? [] : t3Runs.hostErrors}
-                  onRetry={() => {
-                    void t3Runs.refresh();
-                  }}
-                  onDispatchQueuedRun={dispatchQueuedRun}
-                  onCancelQueuedRun={cancelQueuedRun}
-                  onStopRun={stopRun}
+                  sessions={data.working} projects={projects} tasks={tasks} now={now}
+                  isLoading={data.isLoading} error={data.error} hostErrors={data.hostErrors}
+                  onRetry={() => { void data.refreshRuns(); }}
+                  onDispatchQueuedRun={actions.dispatchQueuedRun} onCancelQueuedRun={actions.cancelQueuedRun} onStopRun={actions.stopRun}
                 />
                 <QueueSummary queues={workQueues} />
-                <DashboardConversations
-                  enabled={t3Available}
-                  projects={projects}
-                  t3Connected={t3Connected}
-                  threads={conversations}
-                  now={now}
-                />
+                <DashboardConversations enabled={t3Available} projects={projects} t3Connected={t3Connected} threads={conversations} now={now} />
               </div>
             )}
           </div>

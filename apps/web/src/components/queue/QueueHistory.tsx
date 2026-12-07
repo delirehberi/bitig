@@ -13,6 +13,33 @@ function errorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message : HISTORY_LOAD_FAILURE;
 }
 
+function QueueHistoryList({ queues }: { readonly queues: readonly WorkQueueView[] }) {
+  return (
+    <ul aria-label="Finished queues" className="m-0 flex list-none flex-col gap-3 p-0">
+      {queues.map((queue) => (
+        <li key={queue.id} className="flex flex-col gap-2 border-t border-rule pt-3 first:border-t-0 first:pt-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="min-w-0 break-words text-sm font-semibold text-ink">{queueTitle(queue.prompt)}</span>
+            <span className={BADGE_CLASS}>{QUEUE_STATE_LABELS[queue.state]}</span>
+          </div>
+          <ul aria-label="Queued tasks" className="m-0 flex list-none flex-wrap gap-2 p-0 text-xs">
+            {representativeWorkQueueEntries(queue.entries).map((entry) => {
+              const taskRef = entry.taskCode ?? entry.taskId;
+              return (
+                <li key={entry.id}>
+                  <Link href={taskHref(taskRef)} className="font-mono font-semibold text-accent-ink hover:underline">
+                    {taskRef}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Queue page history (#BIT-342): finished and cancelled queues, in the order the worker lists them.
  * Reloads when a queue changes state, so a queue that just finished moves here.
@@ -61,31 +88,7 @@ export function QueueHistory() {
       )}
       {queues === null && !loadError && <p className="m-0 text-sm text-ink-2">Loading history…</p>}
       {queues?.length === 0 && <p className="m-0 text-sm text-ink-2">No finished or cancelled queues yet.</p>}
-
-      {queues && queues.length > 0 && (
-        <ul aria-label="Finished queues" className="m-0 flex list-none flex-col gap-3 p-0">
-          {queues.map((queue) => (
-            <li key={queue.id} className="flex flex-col gap-2 border-t border-rule pt-3 first:border-t-0 first:pt-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 break-words text-sm font-semibold text-ink">{queueTitle(queue.prompt)}</span>
-                <span className={BADGE_CLASS}>{QUEUE_STATE_LABELS[queue.state]}</span>
-              </div>
-              <ul aria-label="Queued tasks" className="m-0 flex list-none flex-wrap gap-2 p-0 text-xs">
-                {representativeWorkQueueEntries(queue.entries).map((entry) => {
-                  const taskRef = entry.taskCode ?? entry.taskId;
-                  return (
-                    <li key={entry.id}>
-                      <Link href={taskHref(taskRef)} className="font-mono font-semibold text-accent-ink hover:underline">
-                        {taskRef}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      )}
+      {queues && queues.length > 0 && <QueueHistoryList queues={queues} />}
     </section>
   );
 }
