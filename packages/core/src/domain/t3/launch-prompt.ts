@@ -1,7 +1,7 @@
 import type { Checkpoint, Comment, Task } from "../types";
 import {
+  formatCommentAttachmentContext,
   formatLaunchPromptAttachmentSections,
-  formatT3CommentAttachmentContext,
   type PromptAttachment,
   type T3CommentAttachmentInfo,
 } from "../attachments";
@@ -134,7 +134,7 @@ function formatFollowUpSection(
   followUpComment: BuildT3LaunchPromptInput["followUpComment"],
 ): string | undefined {
   if (!followUpComment) return undefined;
-  const attachmentContext = formatT3CommentAttachmentContext(followUpComment.body, followUpComment.attachments);
+  const attachmentContext = formatCommentAttachmentContext(followUpComment.body, followUpComment.attachments);
   return [
     "## Follow-Up Instruction (Fresh T3 Session)",
     "",

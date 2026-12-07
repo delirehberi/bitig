@@ -14,9 +14,9 @@ import { T3ModelSelectionSchema } from "./t3";
 // ---------------------------------------------------------------------------
 
 export const WORK_QUEUE_PROMPT_MAX = 10_000;
-export const WORK_QUEUE_CREATED_BY_MAX = 200;
+const WORK_QUEUE_CREATED_BY_MAX = 200;
 export const WORK_QUEUE_WAITING_REASON_MAX = 500;
-export const WORK_QUEUE_LANE_MAX = 200;
+const WORK_QUEUE_LANE_MAX = 200;
 
 /** Run cap per T3 host when the host has no explicit `max_parallel_runs`. */
 export const DEFAULT_HOST_MAX_PARALLEL_RUNS = 3;
@@ -29,7 +29,7 @@ export const HOST_MAX_PARALLEL_RUNS_MAX = 20;
 
 export const WORK_QUEUE_STATES = ["planning", "active", "paused", "done", "cancelled"] as const;
 export type WorkQueueState = (typeof WORK_QUEUE_STATES)[number];
-export const WorkQueueStateSchema = z.enum(WORK_QUEUE_STATES);
+const WorkQueueStateSchema = z.enum(WORK_QUEUE_STATES);
 
 /** Queues that can still start or hold work. */
 export const OPEN_WORK_QUEUE_STATES = ["planning", "active", "paused"] as const satisfies readonly WorkQueueState[];
@@ -65,7 +65,7 @@ export const WORK_QUEUE_ENTRY_STATES = [
   "cancelled",
 ] as const;
 export type WorkQueueEntryState = (typeof WORK_QUEUE_ENTRY_STATES)[number];
-export const WorkQueueEntryStateSchema = z.enum(WORK_QUEUE_ENTRY_STATES);
+const WorkQueueEntryStateSchema = z.enum(WORK_QUEUE_ENTRY_STATES);
 
 /**
  * Entries in these states occupy their task: a task may have at most one of

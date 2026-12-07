@@ -10,7 +10,7 @@ import { withTaskCodes } from "./ticket-codes";
 import type { Task, TaskStatus } from "./types";
 
 /** Statuses a task can only move to once every dependency is finished (and, for agents, once approved). */
-export const GATED_STATUSES: ReadonlySet<TaskStatus> = new Set<TaskStatus>(["in_progress", "done"]);
+const GATED_STATUSES: ReadonlySet<TaskStatus> = new Set<TaskStatus>(["in_progress", "done"]);
 
 export const AWAITING_APPROVAL_MESSAGE =
   "Task is awaiting human approval. A person must approve it in Bitig before it can be started or completed.";

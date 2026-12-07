@@ -13,19 +13,19 @@ import { T3ModelSelectionSchema, type T3ModelSelection } from "./t3";
 // Constants & Limits
 // ---------------------------------------------------------------------------
 
-export const RUN_LEVEL_KEY_MIN = 1;
+const RUN_LEVEL_KEY_MIN = 1;
 export const RUN_LEVEL_KEY_MAX = 64;
 export const RUN_LEVEL_KEY_PATTERN = /^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$/;
-export const RUN_LEVEL_LABEL_MAX = 120;
-export const RUN_LEVEL_DESCRIPTION_MAX = 1000;
-export const RUN_LEVELS_MAX_COUNT = 50;
+const RUN_LEVEL_LABEL_MAX = 120;
+const RUN_LEVEL_DESCRIPTION_MAX = 1000;
+const RUN_LEVELS_MAX_COUNT = 50;
 
-export const RUN_PROFILE_SOURCES = ["manual", "agent", "router"] as const;
+const RUN_PROFILE_SOURCES = ["manual", "agent", "router"] as const;
 export type RunProfileSource = (typeof RUN_PROFILE_SOURCES)[number];
 
-export const RUN_PROFILE_TOUCHES_MAX_COUNT = 100;
-export const RUN_PROFILE_PATH_GLOB_MAX = 512;
-export const RUN_PROFILE_REASON_MAX = 1000;
+const RUN_PROFILE_TOUCHES_MAX_COUNT = 100;
+const RUN_PROFILE_PATH_GLOB_MAX = 512;
+const RUN_PROFILE_REASON_MAX = 1000;
 
 export const DEFAULT_MAX_PARALLEL_CHILDREN = 3;
 
@@ -78,8 +78,6 @@ export const RunLevelMapSchema = z
   .refine((levels) => new Set(levels.map((level) => level.key)).size === levels.length, {
     message: "Run level keys must be unique",
   });
-
-export type RunLevelMap = readonly RunLevel[];
 
 /**
  * Default run levels (`cheap`, `standard`, `strong`) with default "when to use"
@@ -141,7 +139,7 @@ export function nextLevelUp(levels: Iterable<RunLevel>, key: string): RunLevel |
 // Task Run Profile Types & Schemas
 // ---------------------------------------------------------------------------
 
-export const RunProfileSourceSchema = z.enum(RUN_PROFILE_SOURCES);
+const RunProfileSourceSchema = z.enum(RUN_PROFILE_SOURCES);
 
 /**
  * Normalize a relative repository path or glob pattern:
@@ -158,7 +156,7 @@ export function normalizePathGlob(glob: string): string {
     .replace(/\/{2,}/g, "/");
 }
 
-export const RunProfilePathGlobSchema = z
+const RunProfilePathGlobSchema = z
   .string()
   .transform(normalizePathGlob)
   .pipe(
@@ -203,7 +201,6 @@ export const TaskRunProfileSchema = z.strictObject({
 });
 
 export type TaskRunProfile = z.output<typeof TaskRunProfileSchema>;
-export type TaskRunProfileInput = z.input<typeof TaskRunProfileSchema>;
 
 /**
  * Agent-facing input schema for `runProfile` on `add_task` / `update_task`, where `source`
@@ -219,8 +216,6 @@ export const UpsertTaskRunProfileInputSchema = z.strictObject({
   reason: RunProfileReasonSchema.exactOptional(),
   confidence: RunProfileConfidenceSchema.exactOptional(),
 });
-
-export type UpsertTaskRunProfileInput = z.input<typeof UpsertTaskRunProfileInputSchema>;
 
 /** Whether changing a task's run profile from `existing` to `incoming` is allowed (`manual` is never overwritten by `agent` or `router`). */
 export function canOverwriteRunProfile(
@@ -238,37 +233,26 @@ export function canOverwriteRunProfile(
 // Model Selection Resolution
 // ---------------------------------------------------------------------------
 
-export const RUN_SELECTION_SOURCES = [
-  "explicit",
-  "explicit_level",
-  "profile_override",
-  "profile_level",
-  "project_default_level",
-  "default",
-] as const;
+export type RunSelectionSource =
+  | "explicit"
+  | "explicit_level"
+  | "profile_override"
+  | "profile_level"
+  | "project_default_level"
+  | "default";
 
-export type RunSelectionSource = (typeof RUN_SELECTION_SOURCES)[number];
-export const RunSelectionSourceSchema = z.enum(RUN_SELECTION_SOURCES);
+type RunSelectionSkipRule = "explicit_level" | "profile_level" | "project_default_level";
 
-export const RUN_SELECTION_SKIP_RULES = [
-  "explicit_level",
-  "profile_level",
-  "project_default_level",
-] as const;
+type RunSelectionSkipReason = "unknown_level" | "unmapped_level";
 
-export type RunSelectionSkipRule = (typeof RUN_SELECTION_SKIP_RULES)[number];
-
-export const RUN_SELECTION_SKIP_REASONS = ["unknown_level", "unmapped_level"] as const;
-export type RunSelectionSkipReason = (typeof RUN_SELECTION_SKIP_REASONS)[number];
-
-export interface SkippedRunSelectionRule {
+interface SkippedRunSelectionRule {
   readonly rule: RunSelectionSkipRule;
   readonly levelKey: string;
   readonly reason: RunSelectionSkipReason;
   readonly message: string;
 }
 
-export interface ExplicitRunModelInput {
+interface ExplicitRunModelInput {
   readonly providerInstanceId?: string | undefined;
   readonly model: string;
   readonly options?: T3ModelSelection["options"] | undefined;
@@ -613,7 +597,7 @@ function globSegmentsOverlap(a: readonly string[], b: readonly string[]): boolea
 }
 
 /** Whether two individual path globs can match a common file path. */
-export function globPairOverlaps(patternA: string, patternB: string): boolean {
+function globPairOverlaps(patternA: string, patternB: string): boolean {
   const expandedA = expandBraces(patternA);
   const expandedB = expandBraces(patternB);
   for (const a of expandedA) {
@@ -724,20 +708,17 @@ export interface PickParallelBatchOptions {
   readonly serialPaths?: Iterable<string> | null | undefined;
 }
 
-export const PARALLEL_SKIP_REASONS = [
-  "already_running",
-  "unapproved",
-  "blocked",
-  "cap_reached",
-  "running_solo_sibling",
-  "no_touches",
-  "not_parallel_safe",
-  "touches_serial_path",
-  "overlaps_running",
-  "overlaps_picked",
-] as const;
-
-export type ParallelSkipReason = (typeof PARALLEL_SKIP_REASONS)[number];
+export type ParallelSkipReason =
+  | "already_running"
+  | "unapproved"
+  | "blocked"
+  | "cap_reached"
+  | "running_solo_sibling"
+  | "no_touches"
+  | "not_parallel_safe"
+  | "touches_serial_path"
+  | "overlaps_running"
+  | "overlaps_picked";
 
 export interface SkippedParallelCandidate<T extends ParallelBatchCandidate = ParallelBatchCandidate> {
   readonly task: T;
@@ -1071,7 +1052,7 @@ export const AiRouterApiStyleSchema = z.enum(AI_ROUTER_API_STYLES);
 
 export const AI_ROUTER_BASE_URL_MAX = 1024;
 export const AI_ROUTER_MODEL_MAX = 200;
-export const AI_ROUTER_TOKEN_LAST4_LENGTH = 4;
+const AI_ROUTER_TOKEN_LAST4_LENGTH = 4;
 
 export const OrgAiRouterSettingsSchema = z.strictObject({
   orgId: z.string().trim().min(1),
@@ -1118,7 +1099,7 @@ export const UpsertProjectRunSettingsInputSchema = z.strictObject({
 
 export type UpsertProjectRunSettingsInput = z.input<typeof UpsertProjectRunSettingsInputSchema>;
 
-export const AGENT_RUN_CHILD_STATES = [
+const AGENT_RUN_CHILD_STATES = [
   "running",
   "done",
   "failed",

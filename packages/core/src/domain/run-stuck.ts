@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const DEFAULT_RUN_IDLE_MS = 10 * 60_000;
-export const StuckReasonSchema = z.enum(["idle", "command_loop", "edit_loop", "slow_step"]);
+const StuckReasonSchema = z.enum(["idle", "command_loop", "edit_loop", "slow_step"]);
 export const RunStuckSchema = z.strictObject({
   reason: StuckReasonSchema,
   summary: z.string().trim().min(1).max(500),

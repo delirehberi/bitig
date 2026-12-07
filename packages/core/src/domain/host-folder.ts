@@ -20,7 +20,7 @@ import {
  * segments that would let two spellings name the same folder.
  */
 export const HOST_FOLDER_PATH_MAX = 1024;
-export const HOST_FOLDER_HOME_PREFIX = "~/";
+const HOST_FOLDER_HOME_PREFIX = "~/";
 export const HOST_PROJECTS_ROOT_CONTAINER = "/var/www";
 export const HOST_PROJECTS_ROOT_USER = "~/www";
 
@@ -119,7 +119,6 @@ export const RegisterHostFolderInputSchema = z.strictObject({
   workspaceRoot: HostFolderPathSchema,
   hostId: z.string().trim().min(1).max(200).exactOptional(),
 });
-export type RegisterHostFolderInput = z.input<typeof RegisterHostFolderInputSchema>;
 
 export const UnregisterHostFolderInputSchema = z.strictObject({
   /**
@@ -128,10 +127,8 @@ export const UnregisterHostFolderInputSchema = z.strictObject({
    */
   force: z.boolean().exactOptional(),
 });
-export type UnregisterHostFolderInput = z.input<typeof UnregisterHostFolderInputSchema>;
 
-export const CheckHostFolderInputSchema = RegisterHostFolderInputSchema;
-export type CheckHostFolderInput = RegisterHostFolderInput;
+export const CheckHostFolderInputSchema = z.strictObject(RegisterHostFolderInputSchema.shape);
 
 const HOST_ID_MAX = 200;
 
@@ -149,7 +146,6 @@ export const CreateHostBoundProjectInputSchema = z
     path: ["workspaceRoot"],
     message: "workspaceRoot is required when hostId is set",
   });
-export type CreateHostBoundProjectInput = z.input<typeof CreateHostBoundProjectInputSchema>;
 
 /**
  * Input for updating a Bitig project on REST (`PATCH /api/projects/:id`) or MCP (`update_project`),
@@ -197,7 +193,6 @@ export const UpdateHostBoundProjectInputSchema = z
       });
     }
   });
-export type UpdateHostBoundProjectInput = z.input<typeof UpdateHostBoundProjectInputSchema>;
 
 /**
  * What Bitig can tell about a folder before registering it. T3 has no tool that only checks

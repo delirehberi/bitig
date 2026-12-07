@@ -6,7 +6,7 @@ const T3_MODEL_OPTION_VALUES_MAX = 50;
 const T3_MODEL_OPTIONS_MAX = 20;
 
 /** One model option value from `orchestrator_capabilities` (e.g. an effort level, or a fast-mode flag). */
-export const T3ModelOptionValueSchema = z.union([z.string().trim().min(1).max(T3_MODEL_OPTION_VALUE_MAX), z.boolean()]);
+const T3ModelOptionValueSchema = z.union([z.string().trim().min(1).max(T3_MODEL_OPTION_VALUE_MAX), z.boolean()]);
 export type T3ModelOptionValue = z.output<typeof T3ModelOptionValueSchema>;
 
 /** A model option a T3 provider offers, e.g. `{ id: "effort", values: ["low", "high"], default: "low" }`. */
@@ -15,10 +15,9 @@ export const T3ModelOptionSchema = z.strictObject({
   values: z.array(T3ModelOptionValueSchema).max(T3_MODEL_OPTION_VALUES_MAX),
   default: T3ModelOptionValueSchema.exactOptional(),
 });
-export type T3ModelOption = z.output<typeof T3ModelOptionSchema>;
 
 /** A chosen option value, in the `[{ id, value }]` shape T3 uses for `modelSelection.options`. */
-export const T3ModelSelectionOptionSchema = z.strictObject({
+const T3ModelSelectionOptionSchema = z.strictObject({
   id: z.string().trim().min(1).max(T3_MODEL_OPTION_ID_MAX),
   value: T3ModelOptionValueSchema,
 });

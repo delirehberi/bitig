@@ -25,7 +25,7 @@ export const T3_ALLOWED_MCP_TOOLS = [
 
 export type T3AllowedMcpTool = (typeof T3_ALLOWED_MCP_TOOLS)[number];
 
-export const T3_EXPIRY_WARNING_DAYS = 5;
+const T3_EXPIRY_WARNING_DAYS = 5;
 export const MS_PER_DAY = 24 * 60 * 60 * 1000;
 export const T3_EXPIRY_WARNING_MS = T3_EXPIRY_WARNING_DAYS * MS_PER_DAY;
 export const T3_PROMPT_COMMENTS_LIMIT = 5;

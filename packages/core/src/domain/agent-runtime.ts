@@ -59,7 +59,7 @@ export interface LaunchedRun extends RunHandle {
   readonly gitMetadata?: T3GitMetadata | undefined;
 }
 
-export interface RuntimeFailure {
+interface RuntimeFailure {
   /** The runtime's own failure class, e.g. `usage_limit`. */
   readonly class: string;
   /** ISO 8601 time the provider says it is available again. */

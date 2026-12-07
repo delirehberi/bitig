@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { IdSchema } from "../schemas";
 
-export const T3_GIT_TEXT_MAX = 256;
-export const T3_PR_URL_MAX = 2048;
-export const T3_PR_COUNT_MAX = 100;
+const T3_GIT_TEXT_MAX = 256;
+const T3_PR_URL_MAX = 2048;
+const T3_PR_COUNT_MAX = 100;
 export const T3_SHORT_SHA_LENGTH = 7;
 export const T3PullRequestUrlSchema = z.url({ protocol: /^https?$/ }).max(T3_PR_URL_MAX);
-export const T3DiffStatSchema = z.strictObject({
+const T3DiffStatSchema = z.strictObject({
   filesChanged: z.number().int().nonnegative(),
   insertions: z.number().int().nonnegative(),
   deletions: z.number().int().nonnegative(),

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { InMemoryStorage } from "../memory/memory-storage";
 import { createTestRuntime } from "../testing/fixtures";
+import { formatT3CommentAttachmentContext } from "../index";
 import {
   PROMPT_ATTACHMENT_INLINE_MAX_BYTES,
   encodeUtf8,
@@ -8,7 +9,6 @@ import {
   formatCommentAttachmentContext,
   formatLaunchPromptAttachmentSections,
   formatPromptAttachmentsSection,
-  formatT3CommentAttachmentContext,
   loadLaunchPromptAttachments,
   type PromptAttachment,
 } from "./attachments";

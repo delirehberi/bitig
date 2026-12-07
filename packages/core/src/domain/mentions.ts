@@ -7,7 +7,7 @@ import { formatTaskCode, parseTaskCode } from "./ticket-codes";
 import type { Task } from "./types";
 
 /** Where one mention sits in the text: `start` is the `#`, `end` is exclusive. */
-export interface MentionRange {
+interface MentionRange {
   readonly start: number;
   readonly end: number;
 }

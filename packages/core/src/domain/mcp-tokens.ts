@@ -3,8 +3,8 @@ import { z } from "zod";
 export const MCP_TOKEN_LABEL_MAX_LENGTH = 80;
 export const MCP_TOKEN_ACTIVE_LIMIT = 100;
 export const MCP_TOKEN_LIST_LIMIT = 200;
-export const MCP_TOKEN_TRANSPORTS = ["bearer", "query"] as const;
-export const McpTokenTransportSchema = z.enum(MCP_TOKEN_TRANSPORTS);
+const MCP_TOKEN_TRANSPORTS = ["bearer", "query"] as const;
+const McpTokenTransportSchema = z.enum(MCP_TOKEN_TRANSPORTS);
 export type McpTokenTransport = z.output<typeof McpTokenTransportSchema>;
 
 export const CreateMcpTokenSchema = z.strictObject({
