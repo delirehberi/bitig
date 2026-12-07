@@ -10,6 +10,7 @@ import {
   resolveEffectiveRole,
   type OrgRoleRecord,
   type OrgRoleView,
+  type RoleAutonomy,
   type RoleTemplate,
   type UpdateOrgRoleInput,
 } from "@bitig/core";
@@ -28,6 +29,7 @@ export interface RunRole {
   readonly toolAllowlist: readonly string[];
   readonly handoffTargets: readonly string[];
   readonly slug: string;
+  readonly autonomy: RoleAutonomy;
 }
 
 interface RoleEntry {
@@ -89,6 +91,7 @@ export async function loadRunRole(
     toolAllowlist: effective.content.toolAllowlist,
     handoffTargets: effective.content.handoffTargets,
     slug: effective.slug,
+    autonomy: effective.autonomy,
   };
 }
 

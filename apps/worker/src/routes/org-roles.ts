@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 import {
   DEFAULT_ROLE_ROUTING_SETTINGS,
+  DEFAULT_ROLE_TRANSITION_SETTINGS,
   ROLE_TEMPLATE_SEEDS,
   RoleRoutingSettingsSchema,
+  RoleTransitionSettingsSchema,
   UpdateOrgRoleInputSchema,
 } from "@bitig/core";
 import { D1OrgRoleStore } from "@bitig/storage-d1";
@@ -90,5 +92,26 @@ orgRolesRouter.put("/:id/role-routing", async (c) => {
   const org = await resolveOwnedOrg(c, c.req.param("id"), user.id);
   const store = new D1OrgRoleStore(c.env.DB, org.id);
   await store.saveRoleRouting(parsed.data, user.id, Date.now());
+  return c.json(parsed.data);
+});
+
+/** Automatic handoffs and the hop limit (#BIT-238). Members read them; owners change them. */
+orgRolesRouter.get("/:id/role-transitions", async (c) => {
+  const user = c.get("user");
+  if (!user) return c.json({ error: "unauthorized" }, 401);
+  const { org } = await resolveScopedOrg(c, c.req.param("id"), user.id);
+  const saved = await new D1OrgRoleStore(c.env.DB, org.id).getRoleTransitions();
+  return c.json(saved ?? DEFAULT_ROLE_TRANSITION_SETTINGS);
+});
+
+orgRolesRouter.put("/:id/role-transitions", async (c) => {
+  const user = c.get("user");
+  if (!user) return c.json({ error: "unauthorized" }, 401);
+  const parsed = RoleTransitionSettingsSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) {
+    return c.json({ error: "validation_error", details: parsed.error.issues }, 400);
+  }
+  const org = await resolveOwnedOrg(c, c.req.param("id"), user.id);
+  await new D1OrgRoleStore(c.env.DB, org.id).saveRoleTransitions(parsed.data, user.id, Date.now());
   return c.json(parsed.data);
 });

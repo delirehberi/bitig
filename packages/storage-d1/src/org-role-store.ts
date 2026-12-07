@@ -5,12 +5,13 @@ import {
   defaultIdGenerator,
   type OrgRoleRecord,
   type RoleRoutingSettings,
+  type RoleTransitionSettings,
   type RoleOverrides,
   type RoleTemplate,
   type RoleTemplateContent,
   type RoleTemplateSeed,
 } from "@bitig/core";
-import { orgRoleRouting, orgRoles, roleTemplateVersions, roleTemplates } from "./org-role-schema";
+import { orgRoleRouting, orgRoleTransitions, orgRoles, roleTemplateVersions, roleTemplates } from "./org-role-schema";
 
 type RoleTemplateRow = typeof roleTemplates.$inferSelect;
 type OrgRoleRow = typeof orgRoles.$inferSelect;
@@ -155,5 +156,20 @@ export class D1OrgRoleStore {
       .insert(orgRoleRouting)
       .values({ orgId: this.orgId, ...values })
       .onConflictDoUpdate({ target: orgRoleRouting.orgId, set: values });
+  }
+
+  /** This organisation's transition settings, or undefined when it never saved any (#BIT-238). */
+  async getRoleTransitions(): Promise<RoleTransitionSettings | undefined> {
+    const row = await this.db.select().from(orgRoleTransitions).where(eq(orgRoleTransitions.orgId, this.orgId)).get();
+    if (!row) return undefined;
+    return { automatic: row.automatic, maxHops: row.maxHops };
+  }
+
+  async saveRoleTransitions(settings: RoleTransitionSettings, actor: string, now: number): Promise<void> {
+    const values = { automatic: settings.automatic, maxHops: settings.maxHops, updatedBy: actor, updatedAt: now };
+    await this.db
+      .insert(orgRoleTransitions)
+      .values({ orgId: this.orgId, ...values })
+      .onConflictDoUpdate({ target: orgRoleTransitions.orgId, set: values });
   }
 }

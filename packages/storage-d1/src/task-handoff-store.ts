@@ -43,11 +43,13 @@ export class D1TaskHandoffStore {
     return row ? toHandoff(row) : undefined;
   }
 
+  /** `nextRoleId` on an unconfirmed handoff is the router's proposal (#BIT-238). */
   async add(input: {
     taskId: string;
     runId: string;
     sourceRoleId: string;
     packet: HandoffPacket;
+    nextRoleId?: string | undefined;
   }): Promise<TaskHandoff> {
     const task = await this.db
       .select({ id: tasks.id })

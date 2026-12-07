@@ -954,7 +954,8 @@
             "delete_files",
             "change_plan",
             "add_dependencies",
-            "run_commands"
+            "run_commands",
+            "deploy"
           ]
         },
         "action": {

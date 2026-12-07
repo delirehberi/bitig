@@ -12,7 +12,7 @@ import { applyProviderAvailability } from "../provider-availability";
 import type { T3ServiceDeps } from "./deps";
 import type { LaunchTarget, LaunchTaskInT3Options } from "./launch-target";
 import { loadPromptContext } from "./prompt-context";
-import { type RunRoleFields, runRoleFields, withRolePrompt } from "./run-role";
+import { type RunRoleFields, roleApprovalGates, runRoleFields, withRolePrompt } from "./run-role";
 import {
   type LaunchSelection,
   launchSelectionColumns,
@@ -118,6 +118,7 @@ export function planLaunch(
   const { title, prompt, clientRequestId } = buildT3LaunchPrompt({
     ...resolved.promptContext,
     ...(resolved.handoffPacket ? { comments: [] } : {}),
+    approvalGates: roleApprovalGates(resolved.role, resolved.promptContext.approvalGates),
     gitMetadataRunId: runId,
     childBranch: branch,
   });

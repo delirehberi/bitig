@@ -1,4 +1,38 @@
+import { ROLE_ROUTER_ACTOR, handoffNextRoleSlug, type TaskHandoff } from "@bitig/core";
 import { useTaskHandoffs } from "../../hooks/useTaskHandoffs";
+
+interface NextRoleProps {
+  readonly handoff: TaskHandoff;
+  readonly isLatest: boolean;
+  readonly isConfirming: boolean;
+  readonly onConfirm: () => void;
+}
+
+function NextRole({ handoff, isLatest, isConfirming, onConfirm }: NextRoleProps) {
+  const nextRole = handoffNextRoleSlug(handoff);
+  if (handoff.confirmedAt) {
+    return handoff.confirmedBy === ROLE_ROUTER_ACTOR ? (
+      <p>Routed automatically to {nextRole}.</p>
+    ) : (
+      <p>Confirmed: {nextRole}. Start a new run to continue.</p>
+    );
+  }
+  if (!nextRole) return <p>No next role requested</p>;
+  if (!isLatest) return <p>Superseded</p>;
+  return (
+    <div className="space-y-2">
+      <p>Next role: {nextRole}. Confirming does not start a run.</p>
+      <button
+        type="button"
+        disabled={isConfirming}
+        onClick={onConfirm}
+        className="rounded-md border px-3 py-1 disabled:opacity-50"
+      >
+        {isConfirming ? "Confirming…" : `Confirm ${nextRole}`}
+      </button>
+    </div>
+  );
+}
 
 export function TaskHandoffs({ taskId }: { readonly taskId: string }) {
   const { handoffs, error, isLoading, isConfirming, confirm } = useTaskHandoffs(taskId);
@@ -44,28 +78,14 @@ export function TaskHandoffs({ taskId }: { readonly taskId: string }) {
               ))}
             </details>
           )}
-          {handoff.confirmedAt ? (
-            <p>Confirmed: {handoff.packet.suggested_next_role}. Start a new run to continue.</p>
-          ) : handoff.packet.suggested_next_role && index === 0 ? (
-            <div className="space-y-2">
-              <p>
-                Suggested next role: {handoff.packet.suggested_next_role}. Human confirmation is required; this does not
-                start a run.
-              </p>
-              <button
-                type="button"
-                disabled={isConfirming}
-                onClick={() => {
-                  void confirm(handoff);
-                }}
-                className="rounded-md border px-3 py-1 disabled:opacity-50"
-              >
-                {isConfirming ? "Confirming…" : `Confirm ${handoff.packet.suggested_next_role}`}
-              </button>
-            </div>
-          ) : (
-            <p>{handoff.packet.suggested_next_role ? "Superseded" : "No next role requested"}</p>
-          )}
+          <NextRole
+            handoff={handoff}
+            isLatest={index === 0}
+            isConfirming={isConfirming}
+            onConfirm={() => {
+              void confirm(handoff);
+            }}
+          />
         </article>
       ))}
     </section>

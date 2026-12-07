@@ -12,6 +12,7 @@ import {
 import { useRunProfiles } from "../../domain/run-profiles";
 import { AiRouterSection } from "./AiRouterSection";
 import { RoleRoutingSection } from "./RoleRoutingSection";
+import { RoleTransitionsSection } from "./RoleTransitionsSection";
 import { ModelLevelsSection } from "./model-levels/ModelLevelsSection";
 import { OrgDeleteSection, OrgExportSection, OrgGeneralSection } from "./OrgSettingsSections";
 import { RolesSection } from "./roles/RolesSection";
@@ -194,6 +195,7 @@ function OrgRunSections({ slug, isOwner, isActiveOrg }: OrgRunSectionsProps) {
       {isOwner && <ModelLevelsSection key={levelsRevision} orgSlug={slug} isActiveOrg={isActiveOrg} />}
       {isOwner && <AiRouterSection orgSlug={slug} />}
       {isOwner && <RoleRoutingSection orgSlug={slug} />}
+      {isOwner && <RoleTransitionsSection orgSlug={slug} />}
     </>
   );
 }

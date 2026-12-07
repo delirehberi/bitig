@@ -1,4 +1,4 @@
-import { TaskHandoffSchema, type TaskHandoff } from "@bitig/core";
+import { TaskHandoffSchema, handoffNextRoleSlug, type TaskHandoff } from "@bitig/core";
 import { request } from "./run-orchestration";
 
 function isHistory(body: unknown): body is { handoffs: TaskHandoff[] } {
@@ -42,7 +42,7 @@ export async function confirmTaskHandoff(
       withActiveOrg: true,
       signal,
       fallback: "Could not confirm handoff",
-      body: { handoffId: handoff.id, nextRole: handoff.packet.suggested_next_role },
+      body: { handoffId: handoff.id, nextRole: handoffNextRoleSlug(handoff) },
     },
     isConfirmed,
   );

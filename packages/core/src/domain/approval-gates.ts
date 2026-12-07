@@ -5,8 +5,9 @@
  */
 import { z } from "zod";
 import { NEEDS_HUMAN_MAX } from "./constants";
+import type { RoleAutonomy } from "./org-roles";
 
-export const APPROVAL_GATES = ["delete_files", "change_plan", "add_dependencies", "run_commands"] as const;
+export const APPROVAL_GATES = ["delete_files", "change_plan", "add_dependencies", "run_commands", "deploy"] as const;
 const ApprovalGateSchema = z.enum(APPROVAL_GATES);
 export type ApprovalGate = z.output<typeof ApprovalGateSchema>;
 
@@ -15,6 +16,7 @@ export const APPROVAL_GATE_LABELS: Readonly<Record<ApprovalGate, string>> = {
   change_plan: "Ask before changing a person-written plan",
   add_dependencies: "Ask before adding dependencies or migrations",
   run_commands: "Ask before running commands outside the project's known checks",
+  deploy: "Ask before deploying or changing production",
 };
 
 /** What each gate covers, as written into the run prompt. */
@@ -25,6 +27,8 @@ const APPROVAL_GATE_RULES: Readonly<Record<ApprovalGate, string>> = {
   add_dependencies: "Adding or upgrading a package dependency, or adding or editing a database migration.",
   run_commands:
     "Running a command other than the project's known checks (its Makefile targets or package scripts) and read-only inspection (e.g. git status, git diff, ls, rg).",
+  deploy:
+    "Deploying, publishing or releasing, running a migration against a remote database, or changing production configuration or infrastructure.",
 };
 
 /**
@@ -50,6 +54,11 @@ export function resolveApprovalGates(
   task: ApprovalGateSettings | undefined,
 ): ApprovalGate[] {
   return APPROVAL_GATES.filter((gate) => task?.[gate] ?? project?.[gate] ?? false);
+}
+
+/** A role run that is not `autonomous` always asks before deploying, whatever the settings say (#BIT-238). */
+export function applyRoleAutonomyGates(autonomy: RoleAutonomy, gates: readonly ApprovalGate[]): ApprovalGate[] {
+  return APPROVAL_GATES.filter((gate) => gates.includes(gate) || (gate === "deploy" && autonomy !== "autonomous"));
 }
 
 const APPROVAL_ACTION_MAX = 500;

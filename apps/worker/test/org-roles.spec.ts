@@ -43,7 +43,9 @@ async function roleFor(slug: string): Promise<RoleResponse> {
   return role;
 }
 
-/** Publishes version 2 of the reviewer template, as a deploy with a bumped seed would. */
+const REVIEWER_VERSION = ROLE_TEMPLATE_SEEDS.find((seed) => seed.slug === REVIEWER_SLUG)?.version ?? 0;
+
+/** Publishes the reviewer template's next version, as a deploy with a bumped seed would. */
 async function bumpReviewerTemplate(): Promise<void> {
   const seeds: RoleTemplateSeed[] = ROLE_TEMPLATE_SEEDS.map((seed) =>
     seed.slug === REVIEWER_SLUG
@@ -113,7 +115,7 @@ describe("organisation roles (BIT-229)", () => {
     await bumpReviewerTemplate();
 
     const pending = await roleFor(REVIEWER_SLUG);
-    expect(pending).toMatchObject({ updateAvailable: true, forkedFromVersion: 2 });
+    expect(pending).toMatchObject({ updateAvailable: true, forkedFromVersion: REVIEWER_VERSION });
     expect(pending.updateChanges).toEqual([
       expect.objectContaining({ field: "systemPrompt", overridden: true }),
       expect.objectContaining({ field: "capabilities", overridden: false }),
@@ -123,7 +125,7 @@ describe("organisation roles (BIT-229)", () => {
     expect(merged.status).toBe(200);
     expect(await roleFor(REVIEWER_SLUG)).toMatchObject({
       updateAvailable: false,
-      forkedFromVersion: 3,
+      forkedFromVersion: REVIEWER_VERSION + 1,
       overriddenFields: ["systemPrompt"],
       content: { systemPrompt: "Review strictly." },
     });

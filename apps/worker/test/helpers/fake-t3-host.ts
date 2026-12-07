@@ -12,6 +12,8 @@ export interface FakeT3Host {
   fetch: typeof fetch;
   /** Ends the thread's turn as failed with `text` as the error T3 reports. */
   stop(text: string): void;
+  /** Ends the thread's turn successfully; the next launch or message starts a new one. */
+  finish(): void;
   launchedModels(): FakeModel[];
   switchedModels(): FakeModel[];
   sentMessages(): string[];
@@ -46,6 +48,7 @@ function initialized(id: JsonRpcRequest["id"], headers: Record<string, string>):
 export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
   const calls: { name: string; arguments: Record<string, unknown> }[] = [];
   let stopText: string | undefined;
+  let finished = false;
   const failingTools = new Set<string>();
 
   const called = (name: string): Record<string, unknown>[] =>
@@ -61,13 +64,13 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
   });
 
   const threadRead = (): Record<string, unknown> => {
-    const status = stopText ? "failed" : "running";
+    const status = stopText ? "failed" : finished ? "completed" : "running";
     const items = stopText ? [{ position: 0, type: "error", title: "Turn failed", text: stopText }] : [];
     return {
       thread: {
         id: THREAD_ID,
         status,
-        activeRunId: stopText ? null : "run-1",
+        activeRunId: stopText || finished ? null : "run-1",
         pendingRequestCount: 0,
         itemCount: items.length,
       },
@@ -80,6 +83,7 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
   /** Launching or messaging the thread starts a new turn, so the earlier stop is over. */
   const restarted = (result: Record<string, unknown>): Record<string, unknown> => {
     stopText = undefined;
+    finished = false;
     return result;
   };
 
@@ -124,6 +128,9 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
     },
     stop: (text) => {
       stopText = text;
+    },
+    finish: () => {
+      finished = true;
     },
     launchedModels: () => called("t3_thread_launch").map((args) => modelOf(args.modelSelection)),
     switchedModels: () =>

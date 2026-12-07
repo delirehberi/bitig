@@ -20,7 +20,8 @@ import {
 } from "./reply-target";
 import { deliverQueuedRequests, requirePersistedRun } from "./queued-dispatch";
 import { isQueuedThreadId, type QueuedLaunchPayload, queuedThreadId } from "./queue-payloads";
-import { loadRoleProjectBrief, requireTaskRunRole, runRoleFields, withRolePrompt } from "./run-role";
+import { loadRoleProjectBrief, requireTaskRunRole, roleApprovalGates, runRoleFields, withRolePrompt } from "./run-role";
+import type { RunRole } from "../../org-roles";
 import { loadPromptContext } from "./prompt-context";
 import { addModelSwitchComment, describeModelSwitch } from "./model-switch";
 import type { T3ServiceDeps } from "./deps";
@@ -83,7 +84,7 @@ async function resolveFreshSessionModel(
 /** Adds the reply to the task and builds the prompt that seeds the fresh session with it. */
 async function buildFreshSessionPrompt(
   deps: T3ServiceDeps,
-  { task, run, handoffPacket }: ReplyTarget,
+  { task, run, handoffPacket, role }: ReplyTarget & { readonly role: RunRole | undefined },
   input: ReplyToTaskT3RunInput,
   runId: string,
 ): Promise<{ readonly comment: Comment; readonly built: BuiltT3LaunchPrompt }> {
@@ -101,6 +102,7 @@ async function buildFreshSessionPrompt(
   const built = buildT3LaunchPrompt({
     ...context,
     ...(handoffPacket ? { comments: [] } : {}),
+    approvalGates: roleApprovalGates(role, context.approvalGates),
     gitMetadataRunId: runId,
     task,
     taskCode: code,
@@ -126,10 +128,8 @@ export async function replyInFreshSession(
   const { task, run, hostId, now } = target;
   const { mcpClient, selection, switchComment } = await resolveFreshSessionModel(deps, target, input);
   const runId = defaultIdGenerator();
-  const { comment, built } = await buildFreshSessionPrompt(deps, target, input, runId);
-
   const role = await requireTaskRunRole(deps, task, now);
-
+  const { comment, built } = await buildFreshSessionPrompt(deps, { ...target, role }, input, runId);
   const projectBrief = await loadRoleProjectBrief(deps, role, task.projectId);
 
   await deps.store.requests.cancel(task.id, now);

@@ -1,4 +1,4 @@
-import { composeRunPrompt, NotFoundError, type Task } from "@bitig/core";
+import { applyRoleAutonomyGates, composeRunPrompt, NotFoundError, type ApprovalGate, type Task } from "@bitig/core";
 import { loadRunRole, type RunRole } from "../../org-roles";
 import type { T3ServiceDeps } from "./deps";
 
@@ -45,6 +45,14 @@ export function withRolePrompt(
   context: { readonly projectBrief?: string | undefined; readonly handoffPacket?: string | undefined },
 ): string {
   return role ? composeRunPrompt({ ...context, role, taskPrompt }) : taskPrompt;
+}
+
+/** The approval gates a run's prompt lists, tightened by its role's autonomy (#BIT-238). */
+export function roleApprovalGates(
+  role: RunRole | undefined,
+  gates: readonly ApprovalGate[] = [],
+): readonly ApprovalGate[] {
+  return role ? applyRoleAutonomyGates(role.autonomy, gates) : gates;
 }
 
 /** Only a role-bound run's prompt starts with the project brief (#BIT-239). */

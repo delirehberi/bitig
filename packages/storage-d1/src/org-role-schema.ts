@@ -83,6 +83,17 @@ export const orgRoles = sqliteTable(
   (table) => [uniqueIndex("org_roles_org_template_unique").on(table.orgId, table.templateId)],
 );
 
+/** One organisation's automatic handoff switch and hop limit (#BIT-238). Absent rows mean the defaults. */
+export const orgRoleTransitions = sqliteTable("org_role_transitions", {
+  orgId: text("org_id")
+    .primaryKey()
+    .references(() => organisations.id, { onDelete: "cascade" }),
+  automatic: integer("automatic", { mode: "boolean" }).notNull(),
+  maxHops: integer("max_hops").notNull(),
+  updatedBy: text("updated_by").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
 /** One organisation's role routing rules and confidence threshold (#BIT-236). Absent rows mean the defaults. */
 export const orgRoleRouting = sqliteTable("org_role_routing", {
   orgId: text("org_id")

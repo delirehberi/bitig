@@ -2,6 +2,7 @@ import type { AgentRun, AgentRunState } from "@bitig/core";
 import { dispatchWorkQueuesForT3 } from "../../work-queue/dispatcher";
 import { ignoreMissingT3Table } from "../provider-availability";
 import { recordRunSummary } from "../run-milestones";
+import { advanceHandoff } from "../../role-transitions";
 import { handBackEndedChildRun } from "./child-handback";
 import { reconcileUmbrellaAfterChildNeedsHumanResolved } from "./child-needs-human";
 import { ENDED_CHILD_RUN_STATES } from "./child-state";
@@ -23,6 +24,14 @@ async function reconcileResumedChild(deps: T3ServiceDeps, run: AgentRun): Promis
       taskId: run.taskId,
       error,
     });
+  }
+}
+
+async function advanceFinishedHandoff(deps: T3ServiceDeps, run: AgentRun): Promise<void> {
+  try {
+    await advanceHandoff(deps, run);
+  } catch (error) {
+    console.error("advancing a finished run's handoff failed", { taskId: run.taskId, error });
   }
 }
 
@@ -67,6 +76,7 @@ export async function afterRunStateChange(
   await recordRunSummary(deps, updated);
   if (updated.state === "working") await reconcileResumedChild(deps, updated);
   await dispatchWorkQueuesForT3(deps);
+  if (updated.state === "finished") await advanceFinishedHandoff(deps, updated);
   await handBackIfEnded(deps, updated, options.stopReason);
   return updated;
 }
