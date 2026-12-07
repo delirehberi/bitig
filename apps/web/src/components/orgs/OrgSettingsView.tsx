@@ -12,6 +12,7 @@ import {
 import { useRunProfiles } from "../../domain/run-profiles";
 import { AiRouterSection } from "./AiRouterSection";
 import { RoleRoutingSection } from "./RoleRoutingSection";
+import { RoleMetricsSection } from "./RoleMetricsSection";
 import { RoleTransitionsSection } from "./RoleTransitionsSection";
 import { ModelLevelsSection } from "./model-levels/ModelLevelsSection";
 import { RolesSection } from "./roles/RolesSection";
@@ -224,6 +225,8 @@ export function OrgSettingsView({ slug }: OrgSettingsViewProps) {
       )}
 
       <RolesSection orgSlug={slug} canEdit={isOwner} />
+
+      <RoleMetricsSection orgSlug={slug} />
 
       {isOwner && <ModelLevelsSection key={levelsRevision} orgSlug={slug} isActiveOrg={isActiveOrg} />}
 
