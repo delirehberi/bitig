@@ -28,6 +28,36 @@ export interface NodeFileSystemOptions {
   readonly rootDir: string;
 }
 
+function isMissing(err: unknown): boolean {
+  return typeof err === "object" && err !== null && "code" in err && err.code === "ENOENT";
+}
+
+function ioError(action: string, relPath: string, err: unknown): StorageError {
+  return new StorageError("io", `Failed to ${action}: ${err instanceof Error ? err.message : String(err)}`, {
+    location: relPath,
+    cause: err,
+  });
+}
+
+/** Rejects symlinks, non-regular files and files over the read limit. */
+async function assertReadableFile(target: string, relPath: string): Promise<void> {
+  const stat = await fs.lstat(target);
+  if (stat.isSymbolicLink()) {
+    throw new StorageError("corrupt", "Symbolic link encountered", { location: relPath });
+  }
+  if (!stat.isFile()) {
+    throw new StorageError("io", "Target is not a regular file", { location: relPath });
+  }
+  if (stat.size > MAX_READ_BYTES) {
+    throw new StorageError("corrupt", `File exceeds max size (${String(MAX_READ_BYTES)} bytes)`, { location: relPath });
+  }
+}
+
+function entryKind(entry: { isFile(): boolean; isDirectory(): boolean }): DirEntryKind {
+  if (entry.isFile()) return "file";
+  return entry.isDirectory() ? "directory" : "other";
+}
+
 export class NodeFileSystem implements FileSystemPort {
   readonly #rootDir: string;
 
@@ -55,27 +85,13 @@ export class NodeFileSystem implements FileSystemPort {
     throwIfAborted(opts?.signal);
     const target = this.#resolvePath(relPath);
     try {
-      const stat = await fs.lstat(target);
-      if (stat.isSymbolicLink()) {
-        throw new StorageError("corrupt", "Symbolic link encountered", { location: relPath });
-      }
-      if (!stat.isFile()) {
-        throw new StorageError("io", "Target is not a regular file", { location: relPath });
-      }
-      if (stat.size > MAX_READ_BYTES) {
-        throw new StorageError("corrupt", `File exceeds max size (${String(MAX_READ_BYTES)} bytes)`, { location: relPath });
-      }
+      await assertReadableFile(target, relPath);
       throwIfAborted(opts?.signal);
       return await fs.readFile(target, { encoding: "utf8" });
     } catch (err: unknown) {
       if (err instanceof StorageError) throw err;
-      if (typeof err === "object" && err !== null && "code" in err && err.code === "ENOENT") {
-        return null;
-      }
-      throw new StorageError("io", `Failed to read file: ${err instanceof Error ? err.message : String(err)}`, {
-        location: relPath,
-        cause: err,
-      });
+      if (isMissing(err)) return null;
+      throw ioError("read file", relPath, err);
     }
   }
 
@@ -105,10 +121,7 @@ export class NodeFileSystem implements FileSystemPort {
         // ignore cleanup error
       }
       if (err instanceof StorageError) throw err;
-      throw new StorageError("io", `Failed to write file atomically: ${err instanceof Error ? err.message : String(err)}`, {
-        location: relPath,
-        cause: err,
-      });
+      throw ioError("write file atomically", relPath, err);
     }
   }
 
@@ -116,28 +129,14 @@ export class NodeFileSystem implements FileSystemPort {
     throwIfAborted(opts?.signal);
     const target = this.#resolvePath(relPath);
     try {
-      const stat = await fs.lstat(target);
-      if (stat.isSymbolicLink()) {
-        throw new StorageError("corrupt", "Symbolic link encountered", { location: relPath });
-      }
-      if (!stat.isFile()) {
-        throw new StorageError("io", "Target is not a regular file", { location: relPath });
-      }
-      if (stat.size > MAX_READ_BYTES) {
-        throw new StorageError("corrupt", `File exceeds max size (${String(MAX_READ_BYTES)} bytes)`, { location: relPath });
-      }
+      await assertReadableFile(target, relPath);
       throwIfAborted(opts?.signal);
       const buffer = await fs.readFile(target);
       return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
     } catch (err: unknown) {
       if (err instanceof StorageError) throw err;
-      if (typeof err === "object" && err !== null && "code" in err && err.code === "ENOENT") {
-        return null;
-      }
-      throw new StorageError("io", `Failed to read file: ${err instanceof Error ? err.message : String(err)}`, {
-        location: relPath,
-        cause: err,
-      });
+      if (isMissing(err)) return null;
+      throw ioError("read file", relPath, err);
     }
   }
 
@@ -163,10 +162,7 @@ export class NodeFileSystem implements FileSystemPort {
         // ignore cleanup error
       }
       if (err instanceof StorageError) throw err;
-      throw new StorageError("io", `Failed to write file atomically: ${err instanceof Error ? err.message : String(err)}`, {
-        location: relPath,
-        cause: err,
-      });
+      throw ioError("write file atomically", relPath, err);
     }
   }
 
@@ -175,22 +171,10 @@ export class NodeFileSystem implements FileSystemPort {
     const target = this.#resolvePath(relPath);
     try {
       const entries = await fs.readdir(target, { withFileTypes: true });
-      const result: DirEntry[] = [];
-      for (const entry of entries) {
-        let kind: DirEntryKind = "other";
-        if (entry.isFile()) kind = "file";
-        else if (entry.isDirectory()) kind = "directory";
-        result.push({ name: entry.name, kind });
-      }
-      return result;
+      return entries.map((entry) => ({ name: entry.name, kind: entryKind(entry) }));
     } catch (err: unknown) {
-      if (typeof err === "object" && err !== null && "code" in err && err.code === "ENOENT") {
-        return null;
-      }
-      throw new StorageError("io", `Failed to list directory: ${err instanceof Error ? err.message : String(err)}`, {
-        location: relPath,
-        cause: err,
-      });
+      if (isMissing(err)) return null;
+      throw ioError("list directory", relPath, err);
     }
   }
 
@@ -200,10 +184,7 @@ export class NodeFileSystem implements FileSystemPort {
     try {
       await fs.mkdir(target, { mode: DIR_MODE });
     } catch (err: unknown) {
-      throw new StorageError("io", `Failed to create directory: ${err instanceof Error ? err.message : String(err)}`, {
-        location: relPath,
-        cause: err,
-      });
+      throw ioError("create directory", relPath, err);
     }
   }
 
@@ -213,13 +194,8 @@ export class NodeFileSystem implements FileSystemPort {
     try {
       await fs.unlink(target);
     } catch (err: unknown) {
-      if (typeof err === "object" && err !== null && "code" in err && err.code === "ENOENT") {
-        return;
-      }
-      throw new StorageError("io", `Failed to remove file: ${err instanceof Error ? err.message : String(err)}`, {
-        location: relPath,
-        cause: err,
-      });
+      if (isMissing(err)) return;
+      throw ioError("remove file", relPath, err);
     }
   }
 
@@ -229,10 +205,7 @@ export class NodeFileSystem implements FileSystemPort {
     try {
       await fs.rm(target, { recursive: true, force: true });
     } catch (err: unknown) {
-      throw new StorageError("io", `Failed to remove directory: ${err instanceof Error ? err.message : String(err)}`, {
-        location: relPath,
-        cause: err,
-      });
+      throw ioError("remove directory", relPath, err);
     }
   }
 

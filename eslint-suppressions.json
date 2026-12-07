@@ -1463,26 +1463,5 @@
     "max-depth": {
       "count": 1
     }
-  },
-  "packages/mcp-tools/src/plan-tools.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/storage-markdown/src/node/file-lock.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/storage-markdown/src/node/node-fs.ts": {
-    "complexity": {
-      "count": 3
-    }
   }
 }

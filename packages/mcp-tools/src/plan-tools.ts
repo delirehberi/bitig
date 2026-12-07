@@ -29,8 +29,11 @@ export interface PlanToolsContext {
 }
 
 export function registerPlanTools(context: PlanToolsContext): void {
-  const { server, storage, taskRef, resolveActor, withCode, recordRunMilestones } = context;
-  // set_plan
+  registerSetPlan(context);
+  registerSetPlanStep(context);
+}
+
+function registerSetPlan({ server, storage, taskRef, withCode, recordRunMilestones }: PlanToolsContext): void {
   server.registerTool(
     "set_plan",
     {
@@ -70,8 +73,10 @@ export function registerPlanTools(context: PlanToolsContext): void {
       }
     },
   );
+}
 
-  // set_plan_step
+function registerSetPlanStep(context: PlanToolsContext): void {
+  const { server, storage, taskRef, resolveActor, withCode, recordRunMilestones } = context;
   server.registerTool(
     "set_plan_step",
     {

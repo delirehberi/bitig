@@ -30,6 +30,10 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function hasCode(err: unknown, code: string): boolean {
+  return typeof err === "object" && err !== null && "code" in err && err.code === code;
+}
+
 export class FileLock implements LockPort {
   readonly #lockPath: string;
   readonly #fallbackLockPath: string | undefined;
@@ -59,18 +63,7 @@ export class FileLock implements LockPort {
 
   async #acquire(opts?: LockOptions): Promise<void> {
     const startTime = Date.now();
-    this.#activeLockPath = this.#lockPath;
-    let lockDir = path.dirname(this.#activeLockPath);
-
-    try {
-      await fs.mkdir(lockDir, { recursive: true, mode: 0o700 });
-    } catch {
-      if (this.#fallbackLockPath !== undefined) {
-        this.#activeLockPath = this.#fallbackLockPath;
-        lockDir = path.dirname(this.#activeLockPath);
-        await fs.mkdir(lockDir, { recursive: true, mode: 0o700 });
-      }
-    }
+    await this.#prepareLockDirectory();
 
     const payload: LockPayload = {
       pid: process.pid,
@@ -81,38 +74,56 @@ export class FileLock implements LockPort {
 
     while (Date.now() - startTime < this.#timeoutMs) {
       throwIfAborted(opts?.signal);
-      try {
-        const handle = await fs.open(this.#activeLockPath, "wx", 0o600);
-        try {
-          await handle.writeFile(content, { encoding: "utf8" });
-        } finally {
-          await handle.close();
-        }
-        return; // Lock acquired
-      } catch (err: unknown) {
-        if (typeof err === "object" && err !== null && "code" in err && err.code === "EEXIST") {
-          // Lock exists, check if stale
-          const isStale = await this.#checkIfStale();
-          if (isStale) {
-            try {
-              await fs.unlink(this.#activeLockPath);
-            } catch {
-              // Ignore unlink error if someone else cleaned it up
-            }
-            continue; // Retry immediately
-          }
-          // Wait and retry
-          await sleep(LOCK_POLL_INTERVAL_MS);
-          continue;
-        }
-        throw new StorageError("lock", `Failed to create lock file: ${err instanceof Error ? err.message : String(err)}`, {
-          location: this.#activeLockPath,
-          cause: err,
-        });
-      }
+      if (await this.#tryCreate(content)) return;
+      // A stale lock is removed and retried immediately; a live one is waited on.
+      if (!(await this.#removeIfStale())) await sleep(LOCK_POLL_INTERVAL_MS);
     }
 
-    // Timeout exceeded
+    throw await this.#timeoutError();
+  }
+
+  /** Creates the primary lock directory, falling back to the fallback location when that fails. */
+  async #prepareLockDirectory(): Promise<void> {
+    this.#activeLockPath = this.#lockPath;
+    try {
+      await fs.mkdir(path.dirname(this.#activeLockPath), { recursive: true, mode: 0o700 });
+    } catch {
+      if (this.#fallbackLockPath === undefined) return;
+      this.#activeLockPath = this.#fallbackLockPath;
+      await fs.mkdir(path.dirname(this.#activeLockPath), { recursive: true, mode: 0o700 });
+    }
+  }
+
+  /** Writes the lock file exclusively; `false` when another holder already has it. */
+  async #tryCreate(content: string): Promise<boolean> {
+    try {
+      const handle = await fs.open(this.#activeLockPath, "wx", 0o600);
+      try {
+        await handle.writeFile(content, { encoding: "utf8" });
+      } finally {
+        await handle.close();
+      }
+      return true;
+    } catch (err: unknown) {
+      if (hasCode(err, "EEXIST")) return false;
+      throw new StorageError("lock", `Failed to create lock file: ${err instanceof Error ? err.message : String(err)}`, {
+        location: this.#activeLockPath,
+        cause: err,
+      });
+    }
+  }
+
+  async #removeIfStale(): Promise<boolean> {
+    if (!(await this.#checkIfStale())) return false;
+    try {
+      await fs.unlink(this.#activeLockPath);
+    } catch {
+      // Ignore unlink error if someone else cleaned it up
+    }
+    return true;
+  }
+
+  async #timeoutError(): Promise<StorageError> {
     let holderInfo = "unknown holder";
     try {
       const raw = await fs.readFile(this.#activeLockPath, "utf8");
@@ -122,7 +133,7 @@ export class FileLock implements LockPort {
       // ignore
     }
 
-    throw new StorageError("lock", `Lock acquisition timed out after ${String(this.#timeoutMs)}ms (${holderInfo})`, {
+    return new StorageError("lock", `Lock acquisition timed out after ${String(this.#timeoutMs)}ms (${holderInfo})`, {
       location: this.#activeLockPath,
     });
   }
@@ -138,10 +149,7 @@ export class FileLock implements LockPort {
         process.kill(parsed.pid, 0);
         return false; // Process is still alive
       } catch (err: unknown) {
-        if (typeof err === "object" && err !== null && "code" in err && err.code === "ESRCH") {
-          return true; // No such process -> stale!
-        }
-        return false;
+        return hasCode(err, "ESRCH"); // No such process -> stale!
       }
     } catch {
       return false;
