@@ -21,6 +21,9 @@ export default defineConfig({
   },
   plugins: [
     cloudflareTest({
+      // Workers AI and Vectorize bindings require Cloudflare auth when remote;
+      // unit tests inject fakes instead so CI and offline runs stay local.
+      remoteBindings: false,
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
         bindings: {
