@@ -34,6 +34,11 @@ function modelOf(selection: unknown): FakeModel {
   return { providerInstanceId: instanceId, model };
 }
 
+function initialized(id: JsonRpcRequest["id"], headers: Record<string, string>): Response {
+  const result = { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "fake-t3", version: "1" } };
+  return Response.json({ jsonrpc: "2.0", id, result }, { headers });
+}
+
 export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
   const calls: { name: string; arguments: Record<string, unknown> }[] = [];
   let stopText: string | undefined;
@@ -42,46 +47,46 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
   const called = (name: string): Record<string, unknown>[] =>
     calls.filter((call) => call.name === name).map((call) => call.arguments);
 
-  function answer(name: string, args: Record<string, unknown>): Record<string, unknown> {
+  const capabilities = (): Record<string, unknown> => ({
+    providers: models.map((entry) => ({
+      providerInstanceId: entry.providerInstanceId,
+      driverKind: entry.providerInstanceId === "codex" ? "codex" : "claude",
+      canRunChildTask: true,
+      models: [{ id: entry.model }],
+    })),
+  });
+
+  const threadRead = (): Record<string, unknown> => {
     const status = stopText ? "failed" : "running";
-    switch (name) {
-      case "orchestrator_capabilities":
-        return {
-          providers: models.map((entry) => ({
-            providerInstanceId: entry.providerInstanceId,
-            driverKind: entry.providerInstanceId === "codex" ? "codex" : "claude",
-            canRunChildTask: true,
-            models: [{ id: entry.model }],
-          })),
-        };
-      case "t3_thread_launch":
-        stopText = undefined;
-        return { threadId: THREAD_ID };
-      case "t3_thread_send":
-        stopText = undefined;
-        return { ok: true };
-      case "t3_thread_list":
-        // Nothing is listed, so every run is read from its thread.
-        return { threads: [] };
-      case "t3_thread_read": {
-        const items = stopText ? [{ position: 0, type: "error", title: "Turn failed", text: stopText }] : [];
-        return {
-          thread: { id: THREAD_ID, status, activeRunId: stopText ? null : "run-1", pendingRequestCount: 0, itemCount: items.length },
-          recentRuns: [{ status }],
-          items,
-          hasMore: false,
-        };
-      }
-      case "t3_pending_request":
-        return { requestIds: [] };
-      case "t3_worktree_list":
-        return { refs: [] };
-      case "t3_thread_configure":
-        return { threadId: args.threadId, modelSelection: args.modelSelection };
-      default:
-        return { ok: true };
-    }
-  }
+    const items = stopText ? [{ position: 0, type: "error", title: "Turn failed", text: stopText }] : [];
+    return {
+      thread: { id: THREAD_ID, status, activeRunId: stopText ? null : "run-1", pendingRequestCount: 0, itemCount: items.length },
+      recentRuns: [{ status }],
+      items,
+      hasMore: false,
+    };
+  };
+
+  /** Launching or messaging the thread starts a new turn, so the earlier stop is over. */
+  const restarted = (result: Record<string, unknown>): Record<string, unknown> => {
+    stopText = undefined;
+    return result;
+  };
+
+  const answers: Record<string, (args: Record<string, unknown>) => Record<string, unknown>> = {
+    orchestrator_capabilities: capabilities,
+    t3_thread_launch: () => restarted({ threadId: THREAD_ID }),
+    t3_thread_send: () => restarted({ ok: true }),
+    // Nothing is listed, so every run is read from its thread.
+    t3_thread_list: () => ({ threads: [] }),
+    t3_thread_read: threadRead,
+    t3_pending_request: () => ({ requestIds: [] }),
+    t3_worktree_list: () => ({ refs: [] }),
+    t3_thread_configure: (args) => ({ threadId: args.threadId, modelSelection: args.modelSelection }),
+  };
+
+  const answerTo = (name: string, args: Record<string, unknown>): Record<string, unknown> =>
+    answers[name]?.(args) ?? { ok: true };
 
   return {
     fetch: async (input, init) => {
@@ -91,23 +96,14 @@ export function createFakeT3Host(models: readonly FakeModel[]): FakeT3Host {
       const body = await request.json<JsonRpcRequest>();
       const headers = { "mcp-session-id": MCP_SESSION };
       if (body.method === "notifications/initialized") return new Response(null, { status: 202, headers });
-      if (body.method === "initialize") {
-        return Response.json(
-          {
-            jsonrpc: "2.0",
-            id: body.id,
-            result: { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "fake-t3", version: "1" } },
-          },
-          { headers },
-        );
-      }
+      if (body.method === "initialize") return initialized(body.id, headers);
       const name = body.params?.name ?? "";
       const args = body.params?.arguments ?? {};
       calls.push({ name, arguments: args });
       if (failingTools.has(name)) {
         return Response.json({ jsonrpc: "2.0", id: body.id, error: { code: -32000, message: `${name} failed` } }, { headers });
       }
-      const payload = answer(name, args);
+      const payload = answerTo(name, args);
       return Response.json(
         { jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: JSON.stringify(payload) }] } },
         { headers },
