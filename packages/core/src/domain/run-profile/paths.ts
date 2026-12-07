@@ -147,7 +147,7 @@ function matchGlobSegments(
 }
 
 /** Whether two individual path globs can match a common file path. */
-function globPairOverlaps(patternA: string, patternB: string): boolean {
+export function globPairOverlaps(patternA: string, patternB: string): boolean {
   const expandedA = expandBraces(patternA);
   const expandedB = expandBraces(patternB);
   for (const a of expandedA) {

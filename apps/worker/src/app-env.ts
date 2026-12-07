@@ -2,6 +2,7 @@ import type { AgentRun, OrganisationRole, StorageProvider, User } from "@bitig/c
 import type { AppConfig } from "./config";
 import type { Mailer } from "./mailer";
 import type { NostrProfileFetcher } from "./nostr-profile";
+import type { ProjectMemoryVectorBindings } from "./project-memory/vector-index";
 
 export interface AppEnv {
   Bindings: Env;
@@ -12,6 +13,7 @@ export interface AppEnv {
     t3Fetch: typeof fetch | undefined;
     mailer: Mailer;
     nostrProfileFetcher: NostrProfileFetcher;
+    projectMemoryVectors: Pick<ProjectMemoryVectorBindings, "ai" | "index"> | undefined;
     user: User | undefined;
     sessionId: string | undefined;
     orgId: string | undefined;

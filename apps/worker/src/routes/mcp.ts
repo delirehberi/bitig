@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { BITIG_SERVER_INSTRUCTIONS, registerBitigTools } from "@bitig/mcp-tools";
 import { registerOrgRoleTools } from "../mcp-org-role-tools";
+import { registerProjectMemoryTools } from "../mcp-project-memory-tools";
 import { authorizeMcpToolRequest } from "../mcp-tool-authorization";
 import type { AppEnv } from "../index";
 import type { McpRequest } from "./mcp/context";
@@ -40,6 +41,7 @@ function createServer(c: Context<AppEnv>): McpServer {
     fallbackActor: request.clientName,
   });
   registerOrgRoleTools(server, c);
+  registerProjectMemoryTools(server, c);
   return server;
 }
 

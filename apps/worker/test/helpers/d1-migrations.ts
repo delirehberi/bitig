@@ -115,8 +115,10 @@ export async function applyD1Migrations(db: D1Database): Promise<void> {
   for (const migration of MIGRATIONS) await runStatements(db, migration);
 }
 
+// FTS5 shadow tables (`*_fts_*`) are left out: dropping their virtual table removes them.
 const USER_TABLES =
-  "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'";
+  "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' " +
+  "AND name NOT LIKE '%\\_fts\\_%' ESCAPE '\\'";
 
 /** Table names ordered so that every table is dropped before the tables its foreign keys point at. */
 async function tablesInDropOrder(db: D1Database): Promise<string[]> {

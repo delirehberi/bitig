@@ -50,40 +50,69 @@ describe("project memory vectors", () => {
     const fake = fakeBindings();
     await upsertProjectMemoryVector(fake.bindings, entry);
 
-    expect(fake.run).toHaveBeenCalledWith(PROJECT_MEMORY_EMBEDDING_MODEL, { text: [expect.stringContaining("Worker entry")] });
-    expect(fake.upsert).toHaveBeenCalledWith([{
-      id: "entry-1",
-      namespace: "project-a",
-      values: vector,
-      metadata: { entry_id: "entry-1", kind: "architecture", status: "active", role_scope: "all" },
-    }]);
+    expect(fake.run).toHaveBeenCalledWith(PROJECT_MEMORY_EMBEDDING_MODEL, {
+      text: [expect.stringContaining("Worker entry")],
+    });
+    expect(fake.upsert).toHaveBeenCalledWith([
+      {
+        id: "entry-1",
+        namespace: "project-a",
+        values: vector,
+        metadata: { entry_id: "entry-1", kind: "architecture", status: "active", role_scope: "all" },
+      },
+    ]);
   });
 
   it("filters search to live entries in the project namespace", async () => {
     const fake = fakeBindings();
-    const ids = await searchProjectMemoryIds(fake.bindings, "project-a", "how are routes wired", 5, { kind: "architecture" });
+    const ids = await searchProjectMemoryIds(fake.bindings, "project-a", "how are routes wired", 5, {
+      kind: "architecture",
+    });
 
     expect(ids).toEqual(["entry-1"]);
-    expect(fake.query).toHaveBeenCalledWith(vector, expect.objectContaining({
-      topK: 5,
-      namespace: "project-a",
-      filter: {
-        status: { $ne: "superseded" },
-        kind: { $eq: "architecture" },
-      },
-    }));
+    expect(fake.query).toHaveBeenCalledWith(
+      vector,
+      expect.objectContaining({
+        topK: 5,
+        namespace: "project-a",
+        filter: {
+          status: { $ne: "superseded" },
+          kind: { $eq: "architecture" },
+        },
+      }),
+    );
   });
 
   it("limits role-scoped search to that role and entries for all roles", async () => {
     const fake = fakeBindings();
     await searchProjectMemoryIds(fake.bindings, "project-a", "deploy", 5, { roleScope: "developer" });
 
-    expect(fake.query).toHaveBeenCalledWith(vector, expect.objectContaining({
-      filter: {
-        status: { $ne: "superseded" },
-        role_scope: { $in: ["developer", "all"] },
-      },
-    }));
+    expect(fake.query).toHaveBeenCalledWith(
+      vector,
+      expect.objectContaining({
+        filter: {
+          status: { $ne: "superseded" },
+          role_scope: { $in: ["developer", "all"] },
+        },
+      }),
+    );
+  });
+
+  it("supports multiple role scope identifiers alongside all-roles", async () => {
+    const fake = fakeBindings();
+    await searchProjectMemoryIds(fake.bindings, "project-a", "deploy", 5, {
+      roleScope: ["code-reviewer", "01a30000-0000-7000-8000-000000000003"],
+    });
+
+    expect(fake.query).toHaveBeenCalledWith(
+      vector,
+      expect.objectContaining({
+        filter: {
+          status: { $ne: "superseded" },
+          role_scope: { $in: ["code-reviewer", "01a30000-0000-7000-8000-000000000003", "all"] },
+        },
+      }),
+    );
   });
 
   it("deletes the vector by entry ID", async () => {

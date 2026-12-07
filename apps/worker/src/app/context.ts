@@ -27,6 +27,7 @@ function setServices(c: Context<AppEnv>, options: CreateAppOptions | undefined):
   const config = options?.config ?? parseConfig(c.env);
   c.set("config", config);
   c.set("customStorageFactory", Boolean(options?.storageFactory));
+  c.set("projectMemoryVectors", options?.projectMemoryVectors);
   c.set(
     "mailer",
     options?.mailer ??

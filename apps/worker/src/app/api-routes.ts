@@ -9,6 +9,7 @@ import { taskRunMilestonesRouter } from "../routes/run-milestones";
 import { projectApprovalGatesRouter, taskApprovalGatesRouter } from "../routes/approval-gates";
 import { taskRunControlsRouter } from "../routes/run-controls";
 import { projectsRouter } from "../routes/projects";
+import { projectMemoryRouter } from "../routes/project-memory";
 import { tasksRouter } from "../routes/tasks";
 import { taskHandoffsRouter } from "../routes/task-handoffs";
 import { commentsRouter } from "../routes/comments";
@@ -53,6 +54,7 @@ function registerResourceRoutes(app: Hono<AppEnv>): void {
   app.route("/api/projects", projectsRouter);
   app.route("/api/projects", projectFeedbackFormsRouter);
   app.route("/api/projects", projectApprovalGatesRouter);
+  app.route("/api/projects", projectMemoryRouter);
   app.route("/api/feedback-forms", feedbackFormsRouter);
   app.route("/api/tasks", tasksRouter);
   app.route("/api/tasks", taskHandoffsRouter);

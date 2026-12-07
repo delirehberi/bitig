@@ -11,6 +11,7 @@ import { runScheduledActiveRunReconciliation, runScheduledWorkQueues } from "./b
 import type { AppConfig } from "./config";
 import type { Mailer } from "./mailer";
 import type { NostrProfileFetcher } from "./nostr-profile";
+import type { ProjectMemoryVectorBindings } from "./project-memory/vector-index";
 import { runScheduledFeedbackCleanup } from "./routes/feedback";
 
 export type { AppEnv } from "./app-env";
@@ -36,6 +37,7 @@ export interface CreateAppOptions {
   t3Fetch?: typeof fetch;
   mailer?: Mailer;
   nostrProfileFetcher?: NostrProfileFetcher;
+  projectMemoryVectors?: Pick<ProjectMemoryVectorBindings, "ai" | "index">;
 }
 
 export function createApp(options?: CreateAppOptions): Hono<AppEnv> {
