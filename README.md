@@ -272,6 +272,7 @@ node packages/cli/dist/index.js disconnect --yes
 
 Generated from `packages/mcp-tools/src/register.ts` (`pnpm --filter @bitig/mcp-tools run generate-docs`, verified by `make test`):
 
+<!-- prettier-ignore-start -->
 <!-- BEGIN GENERATED MCP TOOLS -->
 1. `list_projects` - List projects in Bitig storage, optionally filtered by archived status.
 2. `create_project` - Create a new project, optionally bound to an existing folder on a selected T3 Code host.
@@ -313,6 +314,7 @@ Generated from `packages/mcp-tools/src/register.ts` (`pnpm --filter @bitig/mcp-t
 38. `queue_tasks` - Queue the listed tasks as a work queue, from ticket codes (e.g. BIT-92) you plan or choose.
 39. `list_work_queues` - List work queues with their entries (position, lane, status, task code and title).
 <!-- END GENERATED MCP TOOLS -->
+<!-- prettier-ignore-end -->
 
 Host-backed orchestration, run-timeline, AI-router, and work-queue tools (`report_checks`, `request_approval`, `report_t3_git_metadata`, `report_child_merge`, `start_t3_thread`, `start_ready_children`, `suggest_run_profile`, `plan_work_queue`, `queue_tasks`, `list_work_queues`, and `workspaceRoot` host binding on `create_project`/`update_project`) require Cloudflare `/mcp` with the corresponding runtime callbacks configured; see [`docs/run-orchestration.md`](./docs/run-orchestration.md).
 

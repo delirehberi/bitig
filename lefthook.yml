@@ -1,0 +1,14 @@
+glob_matcher: doublestar
+
+pre-commit:
+  piped: true
+  jobs:
+    - name: prettier
+      run: >-
+        bash -e -o pipefail -c 'if [ -z "$CI" ] && [ -s "$HOME/.nvm/nvm.sh" ]; then source "$HOME/.nvm/nvm.sh" && nvm use --silent; fi; exec pnpm exec prettier --write --ignore-unknown "$@"' _ {staged_files}
+      stage_fixed: true
+
+    - name: eslint
+      glob: "**/*.{js,mjs,cjs,ts,tsx}"
+      run: >-
+        bash -e -o pipefail -c 'if [ -z "$CI" ] && [ -s "$HOME/.nvm/nvm.sh" ]; then source "$HOME/.nvm/nvm.sh" && nvm use --silent; fi; exec pnpm exec eslint --max-warnings=0 --no-warn-ignored "$@"' _ {staged_files}

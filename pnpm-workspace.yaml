@@ -6,4 +6,5 @@ packages:
 # needed by wrangler and the Workers test runtime).
 allowBuilds:
   esbuild: true
+  lefthook: false
   workerd: true

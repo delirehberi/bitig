@@ -17,10 +17,11 @@
     "dev": "pnpm --parallel --filter @bitig/worker --filter @bitig/web run dev",
     "build": "pnpm -r --filter=!@bitig/worker run build && pnpm --filter @bitig/worker run build",
     "test": "pnpm --filter '!bitig' -r run test && pnpm run test:scripts",
+    "format": "prettier --write --ignore-unknown .",
     "lint": "eslint . --max-warnings=0",
     "knip": "knip",
     "typecheck": "tsc -b",
-    "prepare": "node scripts/generate-build-info.mjs",
+    "prepare": "node scripts/generate-build-info.mjs && (test -n \"$CI\" || ! git rev-parse --git-dir >/dev/null 2>&1 || lefthook install)",
     "test:scripts": "node --test 'scripts/release/*.test.mjs'"
   },
   "devDependencies": {
@@ -31,6 +32,8 @@
     "eslint-plugin-react-refresh": "^0.5.7",
     "globals": "^17.13.0",
     "knip": "^6.52.0",
+    "lefthook": "^2.3.1",
+    "prettier": "^3.10.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.71.1"
   }

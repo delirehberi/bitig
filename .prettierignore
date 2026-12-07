@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+eslint-suppressions.json
+**/worker-configuration.d.ts
+packages/storage-d1/migrations/**
+**/__snapshots__/**
+CHANGELOG.md

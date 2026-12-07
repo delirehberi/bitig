@@ -17,7 +17,7 @@ NODE_ENV_SETUP := if [ -z "$$CI" ] && [ -s "$(NVM_SCRIPT)" ]; then source "$(NVM
 # Local Worker credentials; the browser tests sign in with them.
 WORKER_DEV_VARS := apps/worker/.dev.vars
 
-.PHONY: help install lockfile version bump-major bump-minor bump-patch release-major release-minor release-patch dev migrate-local migrate-remote build test e2e lint lint-prune knip typecheck check deploy clean
+.PHONY: help install lockfile version bump-major bump-minor bump-patch release-major release-minor release-patch dev migrate-local migrate-remote build test e2e format lint lint-prune knip typecheck check deploy clean
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -71,6 +71,9 @@ e2e: ## Run browser lifecycle tests against the local dev stack
 	@$(NODE_ENV_SETUP) set -a && source "$(WORKER_DEV_VARS)" && set +a && \
 	pnpm --filter @bitig/web exec playwright install chromium && \
 	pnpm --filter @bitig/web exec playwright test
+
+format: ## Format the whole workspace with Prettier
+	@$(NODE_ENV_SETUP) pnpm run format
 
 lint: ## Lint the whole workspace
 	@$(NODE_ENV_SETUP) pnpm run lint

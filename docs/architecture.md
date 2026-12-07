@@ -138,6 +138,7 @@ Bitig exposes unified MCP tools (`packages/mcp-tools/src/register.ts`) across tw
 
 Generated from `packages/mcp-tools` (`node scripts/generate-mcp-docs.mjs`):
 
+<!-- prettier-ignore-start -->
 <!-- BEGIN GENERATED MCP TOOLS -->
 - **Projects:** `list_projects`, `create_project`, `update_project`, `delete_project`
 - **Tasks, Plans & Run Timeline:** `list_tasks`, `next_task`, `get_task`, `add_task`, `update_task`, `set_plan`, `set_plan_step`, `report_checks`, `request_approval`, `complete_task`, `delete_task`, `backfill_ticket_codes`
@@ -148,6 +149,7 @@ Generated from `packages/mcp-tools` (`node scripts/generate-mcp-docs.mjs`):
 - **Run Profiles:** `list_run_levels`, `suggest_run_profile`
 - **Work Queues:** `plan_work_queue`, `queue_tasks`, `list_work_queues`
 <!-- END GENERATED MCP TOOLS -->
+<!-- prettier-ignore-end -->
 
 > Note: Explicit legacy hierarchy import (`POST /api/tasks/hierarchy/import`) is an HTTP REST endpoint for human review (`editor+`), not an MCP tool; MCP exposes only the read-only `list_legacy_hierarchy_inventory` inspection tool.
 
