@@ -93,15 +93,19 @@ export class D1MemoryCurationStore {
   async merge(key: CurationItemKey, entry: ProjectMemoryEntry, patch: CurationMergePatch): Promise<CurationRecord> {
     const record: CurationRecord = { outcome: "merged", entryId: entry.id, supersededId: null };
     const condition = unchanged(entry, { allowAuthoritative: false });
+    const now = this.now();
     // The entry update comes last: it changes updated_at, which the other statements' condition reads.
     return this.guarded(entry, record, [
       this.recordStatement(key, record, condition),
       this.d1.prepare(`DELETE FROM memory_anchors WHERE entry_id = ? AND ${condition.sql}`)
         .bind(entry.id, ...condition.values),
       ...anchorStatements(this.d1, entry.id, patch.anchors, condition),
-      this.d1.prepare(`UPDATE project_memory SET title = ?, body = ?, tags = ?, updated_at = ?
+      // A correction to a needs_verify entry is the verification: it clears the flag (#BIT-240). The
+      // CASE reads the status before this statement changes it.
+      this.d1.prepare(`UPDATE project_memory SET title = ?, body = ?, tags = ?, status = 'active',
+        verified_at = CASE WHEN status = 'needs_verify' THEN ? ELSE verified_at END, updated_at = ?
         WHERE id = ? AND ${condition.sql}`)
-        .bind(patch.title, patch.body, JSON.stringify(patch.tags), this.now(), entry.id, ...condition.values),
+        .bind(patch.title, patch.body, JSON.stringify(patch.tags), now, now, entry.id, ...condition.values),
     ]);
   }
 

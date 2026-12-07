@@ -23,11 +23,16 @@ function nonBlank(section: string | undefined): string | undefined {
   return trimmed && trimmed.length > 0 ? trimmed : undefined;
 }
 
+/** Every role gets this rule: memory is advisory, so code wins and corrections are reported (#BIT-240). */
+export const PROJECT_MEMORY_TRUST_SECTION =
+  "## Project memory\n\nProject memory is a strong hint, not truth. If code contradicts it, trust the code and report the correction in `learnings`.";
+
 export function composeRunPrompt(input: ComposeRunPromptInput): string {
   const roleSection = `## Role: ${input.role.name}\n\n${input.role.systemPrompt.trim()}`;
   const sections = [
     nonBlank(input.orgBasePrompt),
     roleSection,
+    PROJECT_MEMORY_TRUST_SECTION,
     nonBlank(input.projectBrief),
     nonBlank(input.taskPrompt),
     nonBlank(input.handoffPacket),

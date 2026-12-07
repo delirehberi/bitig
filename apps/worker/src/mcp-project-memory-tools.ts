@@ -27,6 +27,7 @@ import {
   resolveProjectMemoryVectorBindings,
   searchProjectMemory,
 } from "./project-memory/search";
+import { upsertProjectMemoryVector } from "./project-memory/vector-index";
 
 interface MemoryContextRefs {
   readonly runId?: string | undefined;
@@ -230,6 +231,46 @@ export function registerProjectMemoryTools(server: McpServer, context: Context<A
           args.id,
           { allowedRoleScopes },
         );
+        return formatSuccessResult(entry);
+      } catch (error) {
+        return formatErrorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "memory_verify",
+    {
+      description:
+        "Confirm a project memory entry you read still matches the code. Clears needs_verify and records verified_at. Only confirm what you checked in the code; if the code contradicts the entry, do not verify it: report the correction in learnings so the curator updates it.",
+      inputSchema: {
+        id: z
+          .string()
+          .trim()
+          .min(1)
+          .max(PROJECT_MEMORY_REFERENCE_MAX)
+          .describe("Project memory entry ID to mark verified."),
+        runId: OPTIONAL_RUN_ID,
+        taskId: OPTIONAL_TASK_ID,
+      },
+    },
+    async (args, extra) => {
+      try {
+        const orgRole = context.get("orgRole");
+        if (!orgRole || !hasMinimumOrgRole(orgRole, "editor")) {
+          throw new ForbiddenRoleError("Forbidden: editor role required to verify project memory");
+        }
+        const { projectId, allowedRoleScopes } = await resolveMemoryMcpContext(
+          context,
+          { runId: args.runId, taskId: args.taskId },
+          extra.signal,
+        );
+        const store = new D1ProjectMemoryStore(context.env.DB);
+        // Reading through getProjectMemoryEntry applies the caller's role scope before any write.
+        await getProjectMemoryEntry({ store }, projectId, args.id, { allowedRoleScopes });
+        const entry = await store.markVerified(projectId, args.id);
+        const vectors = resolveProjectMemoryVectorBindings(context);
+        if (vectors) await upsertProjectMemoryVector(vectors, entry);
         return formatSuccessResult(entry);
       } catch (error) {
         return formatErrorResult(error);
