@@ -8,7 +8,7 @@ import {
   type RunContinuationContext,
   type RuntimeModelSelection,
 } from "@bitig/core";
-import type { FailoverDeps } from "./continue";
+import type { FailoverDeps } from "./continue/deps";
 
 const RECENT_MESSAGE_LIMIT = 6;
 const MESSAGE_MAX_CHARS = 4_000;
