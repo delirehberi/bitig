@@ -113,6 +113,10 @@ export const RealtimeEventSchema = z.discriminatedUnion("type", [
     type: z.literal("task_run_profile.updated"),
     taskId: IdSchema,
   }),
+  /** Someone's notification list changed (#BIT-317). Carries nothing: each client reads its own. */
+  z.strictObject({
+    type: z.literal("notifications.changed"),
+  }),
   z.strictObject({
     type: z.literal("sync"),
   }),

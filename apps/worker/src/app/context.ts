@@ -20,7 +20,9 @@ function requestStorage(env: Env, options: CreateAppOptions | undefined): Storag
   const baseStorage = options?.storageFactory
     ? options.storageFactory(env)
     : new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS });
-  return withRealtimeBroadcast(baseStorage, (event) => publishRealtimeEvent(env, event));
+  return withRealtimeBroadcast(baseStorage, (event, previous) =>
+    publishRealtimeEvent(env, event, undefined, { previous }),
+  );
 }
 
 function setServices(c: Context<AppEnv>, options: CreateAppOptions | undefined): void {

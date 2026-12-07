@@ -16,6 +16,7 @@ import {
   type NotificationPreferences,
   type NotificationSupport,
 } from "../services/notifications";
+import { announcePopupShown } from "../services/popup-events";
 import { useRealtimeEvent } from "./useRealtime";
 
 const TEST_NOTIFICATION_TAG = "bitig:test";
@@ -151,7 +152,8 @@ export function useNotificationDispatcher({
 }
 
 function showTaskNotification(intent: NotificationIntent): void {
-  showBrowserNotification(intent, () => {
+  const shown = showBrowserNotification(intent, () => {
     navigate(taskHref(intent.taskRef));
   });
+  if (shown !== null) announcePopupShown(intent.taskRef, intent.trigger);
 }

@@ -16,6 +16,8 @@ export function isUserOrAdminPath(path: string): boolean {
 export function requiredWorkspaceRole(method: string, path: string): OrganisationRole {
   if (path === "/api/backup/restore") return "owner";
   if (path === "/api/backup" || /^\/api\/projects\/[^/]+\/export$/.test(path)) return "editor";
+  // Marking your own notifications read changes nothing in the workspace, so viewers may.
+  if (path.startsWith("/api/notifications/")) return "viewer";
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return "viewer";
   return "editor";
 }

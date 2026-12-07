@@ -224,26 +224,29 @@ describe("RealtimeHub Durable Object broadcasts", () => {
     expect(events.map((e) => e.type)).toEqual([
       "project.created",
       "task.created",
+      "notifications.changed", // the new task awaits approval
       "task.updated",
       "task.updated",
       "task.updated",
+      "notifications.changed", // the task was completed
       "comment.created",
       "comment.deleted",
       "task.deleted",
       "project.deleted",
     ]);
 
-    expect(events[1]).toMatchObject({
+    const mutations = events.filter((e) => e.type !== "notifications.changed");
+    expect(mutations[1]).toMatchObject({
       type: "task.created",
       task: { id: createdTask.id, status: "todo", title: "Realtime Update in web ui", pendingApproval: true },
     });
-    expect(events[2]).toMatchObject({ type: "task.updated", task: { id: createdTask.id, status: "todo" } });
-    expect(events[2]).not.toHaveProperty("task.pendingApproval");
-    expect(events[3]).toMatchObject({
+    expect(mutations[2]).toMatchObject({ type: "task.updated", task: { id: createdTask.id, status: "todo" } });
+    expect(mutations[2]).not.toHaveProperty("task.pendingApproval");
+    expect(mutations[3]).toMatchObject({
       type: "task.updated",
       task: { id: createdTask.id, status: "in_progress" },
     });
-    expect(events[4]).toMatchObject({
+    expect(mutations[4]).toMatchObject({
       type: "task.updated",
       task: { id: createdTask.id, status: "done" },
     });

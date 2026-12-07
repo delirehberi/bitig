@@ -1,6 +1,7 @@
-import type { RealtimeEvent, StorageProvider } from "@bitig/core";
+import type { RealtimeEvent, StorageProvider, Task } from "@bitig/core";
 
-type Notify = (event: RealtimeEvent) => Promise<void>;
+/** `previous` is the task before an update, so the receiver can tell what changed. */
+type Notify = (event: RealtimeEvent, previous?: Task) => Promise<void>;
 
 type ProjectMethods = Pick<
   StorageProvider,
@@ -43,8 +44,9 @@ function taskMethods(storage: StorageProvider, notify: Notify): TaskMethods {
       return task;
     },
     updateTask: async (id, patch, opts) => {
+      const previous = await storage.getTask(id, opts);
       const task = await storage.updateTask(id, patch, opts);
-      await notify({ type: "task.updated", task });
+      await notify({ type: "task.updated", task }, previous ?? undefined);
       return task;
     },
     deleteTask: async (id, opts) => {
@@ -52,8 +54,9 @@ function taskMethods(storage: StorageProvider, notify: Notify): TaskMethods {
       await notify({ type: "task.deleted", id });
     },
     completeTask: async (id, opts) => {
+      const previous = await storage.getTask(id, opts);
       const task = await storage.completeTask(id, opts);
-      await notify({ type: "task.updated", task });
+      await notify({ type: "task.updated", task }, previous ?? undefined);
       return task;
     },
   };

@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { DEFAULT_ORGANISATION_ID, type RealtimeEvent } from "@bitig/core";
 import type { AppEnv } from "./index";
+import type { NotificationContext } from "./notifications/drafts";
+import { recordNotifications } from "./notifications/record";
 
 export { withRealtimeBroadcast } from "./realtime/broadcast";
 
@@ -8,20 +10,29 @@ const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_UPGRADE_REQUIRED = 426;
 
-/**
- * Publishes a realtime mutation event to the organisation's Durable Object. Fails
- * open so an unavailable Durable Object never aborts a completed storage write.
- */
-export async function publishRealtimeEvent(
-  env: Env,
-  event: RealtimeEvent,
-  orgId: string = DEFAULT_ORGANISATION_ID,
-): Promise<void> {
+/** Fails open so an unavailable Durable Object never aborts a completed storage write. */
+async function broadcast(env: Env, event: RealtimeEvent, orgId: string): Promise<void> {
   try {
     const stub = env.REALTIME_HUB.get(env.REALTIME_HUB.idFromName(orgId));
     await stub.publish(event, orgId);
   } catch (error) {
     console.error("realtime hub unavailable, event not broadcast", { type: event.type, orgId, error });
+  }
+}
+
+/**
+ * Publishes a realtime mutation event to the organisation's Durable Object and keeps the
+ * notifications it raises (#BIT-317).
+ */
+export async function publishRealtimeEvent(
+  env: Env,
+  event: RealtimeEvent,
+  orgId: string = DEFAULT_ORGANISATION_ID,
+  context: NotificationContext = {},
+): Promise<void> {
+  await broadcast(env, event, orgId);
+  if (await recordNotifications(env.DB, event, { ...context, orgId })) {
+    await broadcast(env, { type: "notifications.changed" }, orgId);
   }
 }
 

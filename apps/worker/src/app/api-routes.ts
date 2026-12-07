@@ -17,6 +17,7 @@ import { commentsRouter } from "../routes/comments";
 import { attachmentsRouter } from "../routes/attachments";
 import { backupRouter } from "../routes/backup";
 import { mcpTokensRouter } from "../routes/mcp-tokens";
+import { notificationsRouter } from "../routes/notifications";
 import { sessionRouter } from "../routes/session";
 import { meRouter } from "../routes/me";
 import { invitationsAcceptRouter, invitationsPublicRouter, orgsRouter } from "../routes/orgs";
@@ -69,6 +70,7 @@ function registerResourceRoutes(app: Hono<AppEnv>): void {
   app.route("/api/attachments", attachmentsRouter);
   app.route("/api/webhooks", webhooksApiRouter);
   app.route("/api/backup", backupRouter);
+  app.route("/api/notifications", notificationsRouter);
   app.route("/api/realtime", realtimeRouter);
   app.route("/api/t3", t3ApiRouter);
   app.route("/api/mcp-tokens", mcpTokensRouter);

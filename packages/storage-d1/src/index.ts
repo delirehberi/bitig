@@ -13,6 +13,7 @@ export * from "./approval-gate-schema";
 export { D1ProjectMemoryStore, type ProjectMemoryListFilters } from "./project-memory-store";
 export { D1OrgRoleStore } from "./org-role-store";
 export { D1TaskHandoffStore } from "./task-handoff-store";
+export { D1NotificationStore, purgeNotificationsBefore } from "./notification-store";
 export { D1RunOutcomeStore } from "./run-outcome-store";
 export { D1MemoryCurationStore, type CurationItemKey, type CurationRecord } from "./memory-curation-store";
 export { D1ProjectBriefStore } from "./project-brief-store";

@@ -7,6 +7,7 @@ import { useFeatureFlags } from "../hooks/useFeatureFlags";
 import type { HealthState } from "../hooks/useHealth";
 import { HeaderUserControls } from "./header/HeaderUserControls";
 import { NewOrganisationModal } from "./header/NewOrganisationModal";
+import { NotificationCenter } from "./notifications/NotificationCenter";
 
 interface HeaderProps {
   readonly mode: StorageMode;
@@ -87,13 +88,17 @@ export function Header({ mode, health, searchQuery, onSearchChange, onExpandRail
       <HeaderSearchInput value={searchQuery} onChange={onSearchChange} />
       <WorkerHealthDot mode={mode} health={health} />
       {passwordLogin && auth.status === "authenticated" && auth.user && (
-        <HeaderUserControls
-          auth={auth}
-          user={auth.user}
-          onOpenNewOrg={() => {
-            setNewOrgOpen(true);
-          }}
-        />
+        <>
+          {/* Keyed so that switching organisation starts from an empty list. */}
+          <NotificationCenter key={auth.currentOrg?.id} />
+          <HeaderUserControls
+            auth={auth}
+            user={auth.user}
+            onOpenNewOrg={() => {
+              setNewOrgOpen(true);
+            }}
+          />
+        </>
       )}
       {newOrgOpen && (
         <NewOrganisationModal

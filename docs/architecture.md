@@ -184,6 +184,16 @@ Bitig (Turkic for "record/document") is a flexible, edge-ready task and project 
 
 ---
 
+### Notification center (Cloudflare mode)
+
+The header bell lists notifications kept per member in the D1 `notifications` table, outside `StorageProvider`. `publishRealtimeEvent` writes them, so web, MCP, webhook, feedback and cron changes are all covered; a failed write is logged and never fails the change.
+
+- **Events:** run finished, failed or waiting for approval; task needs a human, awaits approval or is completed; comments written by people. A `silent` notification level records nothing.
+- **Recipients:** every active member of the organisation, except the author of a comment and the person who made a task change from a signed-in web session.
+- **Delivery:** a content-free `notifications.changed` event tells clients to reload their own list. New entries also show as an in-app toast, which needs no browser permission, unless a browser popup was already shown for them.
+- **API:** `GET /api/notifications?before=`, `POST /api/notifications/:id/read` and `POST /api/notifications/read-all`, limited to the caller in the active organisation. Viewers may mark their own entries read.
+- **Retention:** the daily cron deletes entries older than 90 days.
+
 ## 6. Domain Model
 
 - `Project`: `id`, `name`, `description`, `kind`, `createdAt`, `updatedAt`, plus optional `key` (2–10 uppercase characters for ticket codes), `resources` (`repository | issue_tracker | design | documentation | other`), and `archived`.

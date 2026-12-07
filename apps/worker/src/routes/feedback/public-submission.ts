@@ -33,8 +33,8 @@ function resolveSubmissionStorage(c: Context<AppEnv>, orgId: string): StoragePro
   if (c.get("customStorageFactory")) {
     return c.get("storage");
   }
-  return withRealtimeBroadcast(new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }), (event) =>
-    publishRealtimeEvent(c.env, event, orgId),
+  return withRealtimeBroadcast(new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }), (event, previous) =>
+    publishRealtimeEvent(c.env, event, orgId, { previous }),
   );
 }
 

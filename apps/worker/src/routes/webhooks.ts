@@ -119,8 +119,8 @@ async function storageForToken(c: Context<AppEnv>, token: string) {
   const lookup = new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS });
   const orgId = await lookup.findWebhookOrgId(token);
   if (!orgId) return null;
-  return withRealtimeBroadcast(new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }), (event) =>
-    publishRealtimeEvent(c.env, event, orgId),
+  return withRealtimeBroadcast(new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }), (event, previous) =>
+    publishRealtimeEvent(c.env, event, orgId, { previous }),
   );
 }
 

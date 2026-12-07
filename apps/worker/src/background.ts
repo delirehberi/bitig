@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { ACTIVE_AGENT_RUN_STATES, type StorageProvider } from "@bitig/core";
+import { ACTIVE_AGENT_RUN_STATES, type RealtimeEvent, type StorageProvider, type Task } from "@bitig/core";
 import type { AppEnv } from "./index";
 import { D1Storage, T3D1Store } from "@bitig/storage-d1";
 import { parseConfig, type AppConfig } from "./config";
@@ -47,8 +47,8 @@ export async function runScheduledWorkQueues(env: Env): Promise<void> {
         })
       : fetch;
   for (const { org_id: orgId } of organisations.results) {
-    const publishRealtime: NonNullable<T3ServiceDeps["publishRealtime"]> = (event) =>
-      publishRealtimeEvent(env, event, orgId);
+    const publishRealtime: (event: RealtimeEvent, previous?: Task) => Promise<void> = (event, previous) =>
+      publishRealtimeEvent(env, event, orgId, { previous });
     const t3: T3ServiceDeps = {
       store: new T3D1Store(env.DB, orgId),
       storage: withRealtimeBroadcast(new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId }), publishRealtime),
@@ -121,8 +121,8 @@ export async function runScheduledActiveRunReconciliation(
   const fetchFn = options.fetchFn ?? resolveScheduledT3Fetch(config);
   const reconcile = options.reconcile ?? reconcileOrgLiveRuns;
   for (const { org_id: orgId } of organisations.results) {
-    const publishRealtime: NonNullable<T3ServiceDeps["publishRealtime"]> = (event) =>
-      publishRealtimeEvent(env, event, orgId);
+    const publishRealtime: (event: RealtimeEvent, previous?: Task) => Promise<void> = (event, previous) =>
+      publishRealtimeEvent(env, event, orgId, { previous });
     const t3: T3ServiceDeps = {
       store: new T3D1Store(env.DB, orgId),
       storage: withRealtimeBroadcast(new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId }), publishRealtime),

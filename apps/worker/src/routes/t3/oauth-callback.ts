@@ -1,6 +1,6 @@
 import { type Context, Hono } from "hono";
 import type { AppEnv } from "../../index";
-import { NotFoundError, type RealtimeEvent } from "@bitig/core";
+import { NotFoundError, type RealtimeEvent, type Task } from "@bitig/core";
 import { D1Storage, T3D1Store } from "@bitig/storage-d1";
 import { publishRealtimeEvent, withRealtimeBroadcast } from "../../realtime";
 import { exchangeT3OAuthCode } from "../../t3/client/oauth";
@@ -62,7 +62,8 @@ async function connectHost(
 
 /** Launches the runs that were waiting for the host. Failures leave them queued. */
 async function drainOrgQueue(c: Context<AppEnv>, orgId: string, encryptionKey: string): Promise<void> {
-  const publishRealtime = (event: RealtimeEvent) => publishRealtimeEvent(c.env, event, orgId);
+  const publishRealtime = (event: RealtimeEvent, previous?: Task) =>
+    publishRealtimeEvent(c.env, event, orgId, { previous });
   const storage = c.get("customStorageFactory")
     ? c.get("storage")
     : withRealtimeBroadcast(new D1Storage({ db: c.env.DB, bucket: c.env.ATTACHMENTS, orgId }), publishRealtime);
