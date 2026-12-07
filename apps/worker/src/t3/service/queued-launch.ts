@@ -108,6 +108,10 @@ async function prepareDelivery(
   }
 }
 
+function queuedRoleFields({ roleId, roleTemplateVersion, roleForkedFromVersion }: QueuedLaunchPayload) {
+  return roleId ? { roleId, roleTemplateVersion, roleForkedFromVersion } : {};
+}
+
 async function startQueuedThread(
   deps: T3ServiceDeps,
   payload: QueuedLaunchPayload,
@@ -149,13 +153,7 @@ async function startQueuedThread(
     workspaceStrategy,
     parentTaskId,
     hierarchyMode: payload.hierarchyMode ?? deps.hierarchyMode ?? DEFAULT_HIERARCHY_MODE,
-    ...(payload.roleId
-      ? {
-          roleId: payload.roleId,
-          roleTemplateVersion: payload.roleTemplateVersion,
-          roleForkedFromVersion: payload.roleForkedFromVersion,
-        }
-      : {}),
+    ...queuedRoleFields(payload),
     startedBy: payload.actor,
     startedAt: now,
     updatedAt: now,

@@ -8,6 +8,9 @@ import {
   ProjectMemorySearchInputSchema,
   ResolveProjectMemoryContradictionInputSchema,
   UpdateProjectMemoryInputSchema,
+  type ProjectMemoryEntry,
+} from "./project-memory";
+import {
   buildProjectMemoryEmbeddingText,
   buildProjectMemorySnippet,
   buildProjectMemoryVectorMetadata,
@@ -16,8 +19,7 @@ import {
   matchesProjectMemoryRoleScope,
   reciprocalRankFusion,
   toProjectMemorySearchSummary,
-  type ProjectMemoryEntry,
-} from "./project-memory";
+} from "./project-memory-search";
 
 const entry: ProjectMemoryEntry = {
   id: "entry-1",

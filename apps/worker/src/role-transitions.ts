@@ -12,6 +12,7 @@ import {
   type AgentRun,
   type RoleTransitionDecision,
   type RoleTransitionSettings,
+  type Task,
   type TaskHandoff,
   type TransitionTarget,
 } from "@bitig/core";
@@ -59,16 +60,18 @@ export async function recordRoleTransition(
   if (decision.kind === "proceed") await comment(deps, taskId, `${decision.reason} It starts when this turn ends.`);
 }
 
+/** Launching checks approval only when a task starts, so a revoked approval is checked here. */
+function isAwaitingRouter(task: Task, run: AgentRun): boolean {
+  return task.status === "in_progress" && !task.pendingApproval && !task.needsHuman && task.roleId === run.roleId;
+}
+
 /** The finished run's handoff, when the task is still waiting for the router to act on it. */
 async function findPendingHandoff(deps: T3ServiceDeps, run: AgentRun): Promise<TaskHandoff | undefined> {
   if (run.state !== "finished" || !run.roleId || run.awaitingApproval) return undefined;
   const handoff = await deps.store.handoffs.latest(run.taskId);
   if (handoff?.runId !== run.id || handoff.confirmedAt) return undefined;
   const task = await deps.storage.getTask(run.taskId);
-  // Launching checks approval only when a task starts, so a revoked approval is checked here.
-  const waiting =
-    task?.status === "in_progress" && !task.pendingApproval && !task.needsHuman && task.roleId === run.roleId;
-  return waiting ? handoff : undefined;
+  return task && isAwaitingRouter(task, run) ? handoff : undefined;
 }
 
 async function startNextRun(deps: T3ServiceDeps, previous: AgentRun): Promise<void> {

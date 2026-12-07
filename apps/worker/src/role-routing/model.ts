@@ -83,12 +83,21 @@ async function askRoleModel(
   const body = clefSelector
     ? buildClefBody(clefSelector, options.task, roles)
     : buildChatBody(config, options.task, roles, slugs);
+  const sent = await postToRouter(options, endpoint, body);
+  if (!sent.ok) return sent;
+  return clefSelector ? parseClefAnswer(sent.json, slugs) : parseChatAnswer(sent.json, config.apiStyle);
+}
 
+async function postToRouter(
+  options: RoleModelOptions & { readonly fetchFn: typeof fetch; readonly timeoutMs: number },
+  endpoint: string,
+  body: object,
+): Promise<{ readonly ok: true; readonly json: unknown } | { readonly ok: false; readonly reason: string }> {
   let response: Response;
   try {
     response = await options.fetchFn(endpoint, {
       method: "POST",
-      headers: { Authorization: `Bearer ${config.apiToken}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${options.config.apiToken}`, "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(options.timeoutMs),
     });
@@ -100,13 +109,11 @@ async function askRoleModel(
     return { ok: false, reason: `http ${String(response.status)}` };
   }
 
-  let json: unknown;
   try {
-    json = await response.json();
+    return { ok: true, json: await response.json() };
   } catch {
     return { ok: false, reason: "invalid json" };
   }
-  return clefSelector ? parseClefAnswer(json, slugs) : parseChatAnswer(json, config.apiStyle);
 }
 
 function isTimeout(error: unknown): boolean {
@@ -191,19 +198,19 @@ function parseChatAnswer(json: unknown, apiStyle: AiRouterApiStyle): ModelRoleOu
 }
 
 /** Reads `{ answers: { role: { type, choice, confidence, probabilities } } }`, optionally inside `{ result }`. */
-function parseClefAnswer(raw: unknown, slugs: readonly string[]): ModelRoleOutcome {
-  if (!isPlainRecord(raw) || raw.success === false) {
-    return { ok: false, reason: "invalid answer" };
-  }
+function readClefChoice(raw: unknown): (Record<string, unknown> & { readonly choice: string }) | undefined {
+  if (!isPlainRecord(raw) || raw.success === false) return undefined;
   const payload = isPlainRecord(raw.result) && "answers" in raw.result ? raw.result : raw;
   const answers = payload.answers;
-  if (!isPlainRecord(answers)) {
-    return { ok: false, reason: "invalid answer" };
-  }
+  if (!isPlainRecord(answers)) return undefined;
   const answer = answers[ROLE_ROUTING_CLEF_QUESTION_ID];
-  if (!isPlainRecord(answer) || answer.type !== "choice" || typeof answer.choice !== "string") {
-    return { ok: false, reason: "invalid answer" };
-  }
+  if (!isPlainRecord(answer) || answer.type !== "choice" || typeof answer.choice !== "string") return undefined;
+  return { ...answer, choice: answer.choice };
+}
+
+function parseClefAnswer(raw: unknown, slugs: readonly string[]): ModelRoleOutcome {
+  const answer = readClefChoice(raw);
+  if (!answer) return { ok: false, reason: "invalid answer" };
   const probabilities = isPlainRecord(answer.probabilities) ? answer.probabilities : {};
   const probability = probabilities[answer.choice];
   const percent = typeof probability === "number" ? Math.round(probability * PERCENT) : undefined;

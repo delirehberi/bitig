@@ -14,7 +14,11 @@ import {
 import type { D1ProjectMemoryStore } from "@bitig/storage-d1";
 import type { Context } from "hono";
 import type { AppEnv } from "../app-env";
-import { searchProjectMemoryIds, type ProjectMemoryVectorBindings } from "./vector-index";
+import {
+  searchProjectMemoryIds,
+  type ProjectMemorySearchFilters,
+  type ProjectMemoryVectorBindings,
+} from "./vector-index";
 
 export interface HybridProjectMemorySearchDeps {
   readonly store: Pick<D1ProjectMemoryStore, "searchKeyword" | "getMany" | "get">;
@@ -36,6 +40,23 @@ export function resolveProjectMemoryVectorBindings(
   return { ai, index };
 }
 
+/** Vectorize candidates, or none when the bindings are missing or the query fails. */
+async function semanticCandidates(
+  vectors: HybridProjectMemorySearchDeps["vectors"],
+  projectId: string,
+  query: string,
+  filters: ProjectMemorySearchFilters,
+): Promise<string[]> {
+  if (!vectors) return [];
+  try {
+    const search = { query, topK: PROJECT_MEMORY_HYBRID_CANDIDATE_LIMIT };
+    return await searchProjectMemoryIds(vectors, projectId, search, filters);
+  } catch (error: unknown) {
+    console.warn("project memory semantic search unavailable; falling back to keyword results", { projectId, error });
+    return [];
+  }
+}
+
 /**
  * Hybrid search over one project's memory (#BIT-233):
  * 1. D1 FTS5 MATCH -> top 20 by bm25.
@@ -55,18 +76,7 @@ export async function searchProjectMemory(
 
   const [keywordEntries, semanticIds] = await Promise.all([
     deps.store.searchKeyword(projectId, parsed.query, PROJECT_MEMORY_HYBRID_CANDIDATE_LIMIT),
-    deps.vectors
-      ? searchProjectMemoryIds(deps.vectors, projectId, parsed.query, PROJECT_MEMORY_HYBRID_CANDIDATE_LIMIT, {
-          kind: parsed.kind,
-          roleScope: allowedRoleScopes,
-        }).catch((error: unknown) => {
-          console.warn("project memory semantic search unavailable; falling back to keyword results", {
-            projectId,
-            error,
-          });
-          return [] as string[];
-        })
-      : Promise.resolve([] as string[]),
+    semanticCandidates(deps.vectors, projectId, parsed.query, { kind: parsed.kind, roleScope: allowedRoleScopes }),
   ]);
 
   const keywordIds = keywordEntries.map((entry) => entry.id);

@@ -61,8 +61,13 @@ export function draftError(draft: RoleDraft): string | null {
   return null;
 }
 
-function sameList(left: readonly string[], right: readonly string[]): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
+/** The template fields whose edited value differs from the role as shown. */
+function changedContent(next: RoleTemplateContent, current: RoleTemplateContent): Partial<RoleTemplateContent> {
+  const before = new Map<string, unknown>(Object.entries(current));
+  const changed = Object.entries(next).filter(
+    ([field, value]) => JSON.stringify(value) !== JSON.stringify(before.get(field)),
+  );
+  return Object.fromEntries(changed);
 }
 
 /**
@@ -79,16 +84,11 @@ export function patchFromDraft(draft: RoleDraft, role: OrgRoleView): UpdateOrgRo
     defaultRunProfile: draft.defaultRunProfile.trim(),
     handoffTargets: parseList(draft.handoffTargets),
   };
-  const patch: { -readonly [Key in keyof UpdateOrgRoleInput]: UpdateOrgRoleInput[Key] } = {};
-  if (next.name !== role.content.name) patch.name = next.name;
-  if (next.description !== role.content.description) patch.description = next.description;
-  if (next.systemPrompt !== role.content.systemPrompt) patch.systemPrompt = next.systemPrompt;
-  if (!sameList(next.capabilities, role.content.capabilities)) patch.capabilities = next.capabilities;
-  if (!sameList(next.toolAllowlist, role.content.toolAllowlist)) patch.toolAllowlist = next.toolAllowlist;
-  if (next.defaultRunProfile !== role.content.defaultRunProfile) patch.defaultRunProfile = next.defaultRunProfile;
-  if (!sameList(next.handoffTargets, role.content.handoffTargets)) patch.handoffTargets = next.handoffTargets;
-  if (draft.autonomy !== role.autonomy) patch.autonomy = draft.autonomy;
   const budget = parseBudget(draft.budgetTokens);
-  if (budget !== undefined && budget !== role.budgetTokens) patch.budgetTokens = budget;
+  const patch: UpdateOrgRoleInput = {
+    ...changedContent(next, role.content),
+    ...(draft.autonomy !== role.autonomy ? { autonomy: draft.autonomy } : {}),
+    ...(budget !== undefined && budget !== role.budgetTokens ? { budgetTokens: budget } : {}),
+  };
   return Object.keys(patch).length > 0 ? patch : null;
 }

@@ -52,6 +52,10 @@ orgRolesRouter.get("/:id/role-metrics", async (c) => {
   });
 });
 
+function roleScope(db: D1Database, orgId: string) {
+  return { store: new D1OrgRoleStore(db, orgId), orgId, now: Date.now() };
+}
+
 orgRolesRouter.patch("/:id/roles/:slug", async (c) => {
   const user = c.get("user");
   if (!user) return c.json({ error: "unauthorized" }, 401);
@@ -60,13 +64,7 @@ orgRolesRouter.patch("/:id/roles/:slug", async (c) => {
     return c.json({ error: "validation_error", details: parsed.error.issues }, 400);
   }
   const org = await resolveOwnedOrg(c, c.req.param("id"), user.id);
-  const role = await updateOrgRole(
-    new D1OrgRoleStore(c.env.DB, org.id),
-    org.id,
-    c.req.param("slug"),
-    parsed.data,
-    Date.now(),
-  );
+  const role = await updateOrgRole(roleScope(c.env.DB, org.id), c.req.param("slug"), parsed.data);
   return c.json({ role });
 });
 
@@ -76,13 +74,7 @@ orgRolesRouter.post("/:id/roles/:slug/:action", async (c) => {
   const action = OrgRoleActionSchema.safeParse(c.req.param("action"));
   if (!action.success) return c.json({ error: "not_found" }, 404);
   const org = await resolveOwnedOrg(c, c.req.param("id"), user.id);
-  const role = await runOrgRoleAction(
-    new D1OrgRoleStore(c.env.DB, org.id),
-    org.id,
-    c.req.param("slug"),
-    action.data,
-    Date.now(),
-  );
+  const role = await runOrgRoleAction(roleScope(c.env.DB, org.id), c.req.param("slug"), action.data);
   return c.json({ role });
 });
 

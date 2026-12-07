@@ -65,9 +65,14 @@ describe("project memory vectors", () => {
 
   it("filters search to live entries in the project namespace", async () => {
     const fake = fakeBindings();
-    const ids = await searchProjectMemoryIds(fake.bindings, "project-a", "how are routes wired", 5, {
-      kind: "architecture",
-    });
+    const ids = await searchProjectMemoryIds(
+      fake.bindings,
+      "project-a",
+      { query: "how are routes wired", topK: 5 },
+      {
+        kind: "architecture",
+      },
+    );
 
     expect(ids).toEqual(["entry-1"]);
     expect(fake.query).toHaveBeenCalledWith(
@@ -85,7 +90,7 @@ describe("project memory vectors", () => {
 
   it("limits role-scoped search to that role and entries for all roles", async () => {
     const fake = fakeBindings();
-    await searchProjectMemoryIds(fake.bindings, "project-a", "deploy", 5, { roleScope: "developer" });
+    await searchProjectMemoryIds(fake.bindings, "project-a", { query: "deploy", topK: 5 }, { roleScope: "developer" });
 
     expect(fake.query).toHaveBeenCalledWith(
       vector,
@@ -100,9 +105,14 @@ describe("project memory vectors", () => {
 
   it("supports multiple role scope identifiers alongside all-roles", async () => {
     const fake = fakeBindings();
-    await searchProjectMemoryIds(fake.bindings, "project-a", "deploy", 5, {
-      roleScope: ["code-reviewer", "01a30000-0000-7000-8000-000000000003"],
-    });
+    await searchProjectMemoryIds(
+      fake.bindings,
+      "project-a",
+      { query: "deploy", topK: 5 },
+      {
+        roleScope: ["code-reviewer", "01a30000-0000-7000-8000-000000000003"],
+      },
+    );
 
     expect(fake.query).toHaveBeenCalledWith(
       vector,

@@ -51,6 +51,7 @@ export * from "./domain/role-transitions";
 export * from "./domain/run-prompt";
 export * from "./domain/task-handoff";
 export * from "./domain/project-memory";
+export * from "./domain/project-memory-search";
 export * from "./domain/project-brief";
 export * from "./domain/memory-curation";
 export * from "./domain/role-template-seeds";

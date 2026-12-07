@@ -9,6 +9,7 @@ import {
   type AgentRun,
   type HandoffPacket,
   type RoleTransitionDecision,
+  type Task,
   type TaskHandoff,
 } from "@bitig/core";
 import { ForbiddenRoleError } from "./auth";
@@ -53,16 +54,26 @@ async function routeSuggestion(
   return undefined;
 }
 
-export async function submitTaskHandoff(
+interface SubmitOptions {
+  run?: AgentRun | undefined;
+  signal: AbortSignal;
+  curationQueue?: CurationQueue | undefined;
+}
+
+async function requireTask(deps: T3ServiceDeps, ref: string, options: SubmitOptions): Promise<Task> {
+  const task = await deps.storage.getTask(await resolveTaskRef(deps.storage, ref, options), options);
+  if (!task) throw new NotFoundError("task", ref);
+  return task;
+}
+
+/** The task's current active role-assigned run, when its role may hand off. */
+async function requireHandoffRun(
   deps: T3ServiceDeps,
-  input: { taskId: string; packet: HandoffPacket },
-  options: { run?: AgentRun | undefined; signal: AbortSignal; curationQueue?: CurationQueue | undefined },
-): Promise<TaskHandoff> {
-  options.signal.throwIfAborted();
-  const packet = HandoffPacketSchema.parse(input.packet);
-  const taskId = await resolveTaskRef(deps.storage, input.taskId, options);
-  const task = await deps.storage.getTask(taskId, options);
-  if (!task) throw new NotFoundError("task", input.taskId);
+  ref: string,
+  options: SubmitOptions,
+): Promise<{ taskId: string; run: AgentRun & { roleId: string }; role: RunRole }> {
+  const task = await requireTask(deps, ref, options);
+  const taskId = task.id;
   const run = await deps.store.getAgentRunByTaskId(taskId);
   if (options.run && options.run.id !== run?.id) throw new ForbiddenRoleError("Cannot hand off another task's run");
   if (!run?.roleId || !isActiveAgentRunState(run.state) || task.roleId !== run.roleId) {
@@ -70,26 +81,40 @@ export async function submitTaskHandoff(
   }
   const role = await loadRunRole(deps.store.orgRoles, deps.store.orgId, run.roleId, Date.now());
   if (!role?.toolAllowlist.includes("handoff_task")) throw new ForbiddenRoleError("Role does not allow handoff_task");
+  return { taskId, run: { ...run, roleId: run.roleId }, role };
+}
+
+/** The bounced work is the run that produced the handoff before this review. */
+async function recordReviewBounce(
+  deps: T3ServiceDeps,
+  previous: TaskHandoff | null | undefined,
+  handoff: { readonly taskId: string; readonly runId: string; readonly sourceRoleId: string; packet: HandoffPacket },
+): Promise<void> {
+  if (!previous || previous.runId === handoff.runId) return;
+  if (!isReviewBounce(handoff.packet, handoff.sourceRoleId)) return;
+  const marked = await deps.store.runOutcomes.markBounced(previous.runId, handoff.packet.summary);
+  if (marked) return;
+  console.error("review bounce not recorded: the bounced run has no outcome yet", {
+    taskId: handoff.taskId,
+    runId: previous.runId,
+  });
+}
+
+export async function submitTaskHandoff(
+  deps: T3ServiceDeps,
+  input: { taskId: string; packet: HandoffPacket },
+  options: SubmitOptions,
+): Promise<TaskHandoff> {
+  options.signal.throwIfAborted();
+  const packet = HandoffPacketSchema.parse(input.packet);
+  const { taskId, run, role } = await requireHandoffRun(deps, input.taskId, options);
   const decision = await routeSuggestion(deps, { taskId, role, suggestedSlug: packet.suggested_next_role });
   options.signal.throwIfAborted();
   const nextRoleId = decision && decision.kind !== "none" ? decision.target?.roleId : undefined;
   const previous = await deps.store.handoffs.latest(taskId);
-  const handoff = await deps.store.handoffs.add({
-    taskId,
-    runId: run.id,
-    sourceRoleId: run.roleId,
-    packet,
-    nextRoleId,
-  });
-  // The bounced work is the run that produced the handoff before this review.
-  if (previous && previous.runId !== run.id && isReviewBounce(packet, run.roleId)) {
-    const marked = await deps.store.runOutcomes.markBounced(previous.runId, packet.summary);
-    if (!marked)
-      console.error("review bounce not recorded: the bounced run has no outcome yet", {
-        taskId,
-        runId: previous.runId,
-      });
-  }
+  const added = { taskId, runId: run.id, sourceRoleId: run.roleId, packet };
+  const handoff = await deps.store.handoffs.add({ ...added, nextRoleId });
+  await recordReviewBounce(deps, previous, added);
   if (decision) await recordRoleTransition(deps, taskId, decision);
   if (options.curationQueue) {
     await enqueueCuration(options.curationQueue, handoff, {
@@ -101,6 +126,31 @@ export async function submitTaskHandoff(
   return handoff;
 }
 
+/** The role a person may confirm: the packet's suggestion, still allowed by the source role. */
+async function requireConfirmableRole(deps: T3ServiceDeps, latest: TaskHandoff, nextRole: string) {
+  const role = await loadRunRole(deps.store.orgRoles, deps.store.orgId, latest.sourceRoleId, Date.now());
+  if (handoffNextRoleSlug(latest) !== nextRole || !role?.handoffTargets.includes(nextRole)) {
+    throw new HandoffConflict("Next role must match the packet and current handoff_targets");
+  }
+  const roles = await listOrgRoles(deps.store.orgRoles, deps.store.orgId, Date.now());
+  const target = roles.find((candidate) => candidate.slug === nextRole);
+  if (!target) throw new NotFoundError("org_role", nextRole);
+  return target;
+}
+
+/** Confirming answers what a stopped transition asked for; any other needsHuman stays. */
+async function publishConfirmedTask(
+  deps: T3ServiceDeps,
+  taskId: string,
+  options: { actor: string; signal: AbortSignal },
+): Promise<void> {
+  let task = await deps.storage.getTask(taskId, options);
+  if (task?.needsHuman?.startsWith(ROLE_TRANSITION_ESCALATION_PREFIX)) {
+    task = await deps.storage.updateTask(taskId, { needsHuman: null }, { actor: options.actor });
+  }
+  if (task) await deps.publishRealtime?.({ type: "task.updated", task });
+}
+
 export async function confirmTaskHandoff(
   deps: T3ServiceDeps,
   input: { taskId: string; handoffId: string; nextRole: string },
@@ -110,24 +160,13 @@ export async function confirmTaskHandoff(
   const latest = await deps.store.handoffs.latest(taskId);
   if (latest?.id !== input.handoffId || latest.confirmedAt)
     throw new HandoffConflict("Handoff is stale or already confirmed");
-  const role = await loadRunRole(deps.store.orgRoles, deps.store.orgId, latest.sourceRoleId, Date.now());
-  if (handoffNextRoleSlug(latest) !== input.nextRole || !role?.handoffTargets.includes(input.nextRole)) {
-    throw new HandoffConflict("Next role must match the packet and current handoff_targets");
-  }
-  const roles = await listOrgRoles(deps.store.orgRoles, deps.store.orgId, Date.now());
-  const target = roles.find((candidate) => candidate.slug === input.nextRole);
-  if (!target) throw new NotFoundError("org_role", input.nextRole);
+  const target = await requireConfirmableRole(deps, latest, input.nextRole);
   options.signal.throwIfAborted();
   if (!(await deps.store.handoffs.confirm({ handoff: latest, nextRoleId: target.templateId, actor: options.actor }))) {
     throw new HandoffConflict("The task role or latest handoff changed; reload before confirming");
   }
   const confirmed = await deps.store.handoffs.latest(taskId);
   if (!confirmed) throw new HandoffConflict("Confirmed handoff is no longer available");
-  let task = await deps.storage.getTask(taskId, options);
-  // Confirming answers what a stopped transition asked for; any other needsHuman stays.
-  if (task?.needsHuman?.startsWith(ROLE_TRANSITION_ESCALATION_PREFIX)) {
-    task = await deps.storage.updateTask(taskId, { needsHuman: null }, { actor: options.actor });
-  }
-  if (task) await deps.publishRealtime?.({ type: "task.updated", task });
+  await publishConfirmedTask(deps, taskId, options);
   return confirmed;
 }

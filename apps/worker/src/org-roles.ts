@@ -95,12 +95,17 @@ export async function loadRunRole(
   };
 }
 
+/** The organisation whose roles are being changed, and when. */
+interface OrgRoleScope {
+  readonly store: D1OrgRoleStore;
+  readonly orgId: string;
+  readonly now: number;
+}
+
 export async function updateOrgRole(
-  store: D1OrgRoleStore,
-  orgId: string,
+  { store, orgId, now }: OrgRoleScope,
   slug: string,
   patch: UpdateOrgRoleInput,
-  now: number,
 ): Promise<OrgRoleView> {
   const entry = requireEntry(await loadRoleEntries(store, orgId, now), slug);
   const saved = await store.saveRecord(applyRoleEdit(entry.record, entry.template, patch), now);
@@ -108,11 +113,9 @@ export async function updateOrgRole(
 }
 
 export async function runOrgRoleAction(
-  store: D1OrgRoleStore,
-  orgId: string,
+  { store, orgId, now }: OrgRoleScope,
   slug: string,
   action: OrgRoleAction,
-  now: number,
 ): Promise<OrgRoleView> {
   const entry = requireEntry(await loadRoleEntries(store, orgId, now), slug);
   const { template, record } = entry;

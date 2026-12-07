@@ -14,7 +14,7 @@ interface AppendActivityOptions {
   readonly nextStatus: Task["status"];
   readonly actor: string | undefined;
   readonly timestamp: string;
-  readonly overrideBlockedBy: readonly string[] | undefined;
+  readonly overrideBlockedBy?: readonly string[] | undefined;
   readonly user?: ActorUserContext | undefined;
 }
 export interface ActorUserContext {

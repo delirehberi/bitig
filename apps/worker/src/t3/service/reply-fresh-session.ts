@@ -99,6 +99,7 @@ async function buildFreshSessionPrompt(
   const context = await loadPromptContext(deps, task, project ?? undefined, parent);
   const comment = await addReplyComment(deps, task.id, input);
   const code = taskCode(task, project ?? undefined);
+  const projectBrief = await loadRoleProjectBrief(deps, role, task.projectId);
   const built = buildT3LaunchPrompt({
     ...context,
     ...(handoffPacket ? { comments: [] } : {}),
@@ -116,7 +117,19 @@ async function buildFreshSessionPrompt(
     },
     clientRequestId: `${code ?? task.id}:${runId}`,
   });
-  return { comment, built };
+  return { comment, built: { ...built, prompt: withRolePrompt(role, built.prompt, { projectBrief, handoffPacket }) } };
+}
+
+/** What the replacement run keeps from the run it settles. */
+function freshSessionColumns(deps: T3ServiceDeps, { run, hostId }: ReplyTarget, role: RunRole | undefined) {
+  return {
+    ...runRoleFields(role),
+    hostId,
+    t3ProjectId: run.t3ProjectId,
+    workspaceStrategy: run.workspaceStrategy ?? "worktree",
+    parentTaskId: run.parentTaskId,
+    hierarchyMode: preservedHierarchyMode(deps, run),
+  };
 }
 
 /** Settles the run's thread and starts a checkpoint-seeded one with the reply (#BIT-165). */
@@ -130,21 +143,11 @@ export async function replyInFreshSession(
   const runId = defaultIdGenerator();
   const role = await requireTaskRunRole(deps, task, now);
   const { comment, built } = await buildFreshSessionPrompt(deps, { ...target, role }, input, runId);
-  const projectBrief = await loadRoleProjectBrief(deps, role, task.projectId);
-
   await deps.store.requests.cancel(task.id, now);
-  const session = {
-    ...runRoleFields(role),
-    hostId,
-    t3ProjectId: run.t3ProjectId,
-    workspaceStrategy: run.workspaceStrategy ?? "worktree",
-    parentTaskId: run.parentTaskId,
-    hierarchyMode: preservedHierarchyMode(deps, run),
-  };
+  const session = freshSessionColumns(deps, target, role);
   const launchPayload: QueuedLaunchPayload = {
     ...session,
     ...built,
-    prompt: withRolePrompt(role, built.prompt, { projectBrief, handoffPacket: target.handoffPacket }),
     ...omitFalsy({
       providerInstanceId: selection.providerInstanceId,
       model: selection.model,

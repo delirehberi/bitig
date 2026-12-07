@@ -1,186 +1,24 @@
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  DEFAULT_ORGANISATION_ID,
-  ROLE_TEMPLATE_SEEDS,
-  defaultIdGenerator,
-  type ProjectMemoryEntry,
-  type ProjectMemorySearchResponse,
-} from "@bitig/core";
-import { D1ProjectMemoryStore, D1Storage, T3D1Store } from "@bitig/storage-d1";
+import { beforeEach, describe, expect, it } from "vitest";
+import { DEFAULT_ORGANISATION_ID, type ProjectMemoryEntry, type ProjectMemorySearchResponse } from "@bitig/core";
 import { applyD1Migrations } from "../test/helpers/d1-migrations";
-import { TEST_AUTH_HEADER, TEST_MCP_AUTH_HEADER, TEST_T3_ENCRYPTION_KEY } from "../test/constants";
-import { createApp } from "./index";
-import { mintMcpRunToken } from "./mcp-run-token";
-import { PROJECT_MEMORY_EMBEDDING_DIMENSIONS, type ProjectMemoryVectorBindings } from "./project-memory/vector-index";
-
-const DUMMY_VECTOR = Array.from({ length: PROJECT_MEMORY_EMBEDDING_DIMENSIONS }, () => 0.5);
-
-function requireRoleSeed(slug: string) {
-  const seed = ROLE_TEMPLATE_SEEDS.find((role) => role.slug === slug);
-  if (!seed) throw new Error(`Expected seeded role "${slug}" to be present`);
-  return seed;
-}
-
-const devSeed = requireRoleSeed("junior-web-developer");
-const opsSeed = requireRoleSeed("devops-engineer");
-
-function createFakeVectors(
-  matchesByNamespaceAndQuery: Record<string, readonly string[]>,
-): Pick<ProjectMemoryVectorBindings, "ai" | "index"> {
-  let lastQuery = "";
-  const run = vi.fn((_model: string, input: { text: string[] }) => {
-    lastQuery = input.text[0] ?? "";
-    return Promise.resolve({ data: [DUMMY_VECTOR] });
-  });
-  const query = vi.fn((_vector: number[], options?: VectorizeQueryOptions) => {
-    const key = `${options?.namespace ?? ""}::${lastQuery}`;
-    const ids = matchesByNamespaceAndQuery[key] ?? [];
-    return Promise.resolve({
-      count: ids.length,
-      matches: ids.map((id, index) => ({ id, score: 1 - index * 0.05 })),
-    });
-  });
-  const upsert = vi.fn(() => Promise.resolve(undefined));
-  return {
-    ai: { run },
-    index: { query, upsert },
-  } as unknown as Pick<ProjectMemoryVectorBindings, "ai" | "index">;
-}
-
-function parseMcpToolResult(responseText: string): { readonly isError: boolean; readonly data: unknown } {
-  const dataLine = responseText.split(/\r?\n/).find((line) => line.startsWith("data: "));
-  const payload = JSON.parse(dataLine ? dataLine.slice("data: ".length) : responseText) as {
-    result: { isError?: boolean; content: { text: string }[] };
-  };
-  const text = payload.result.content[0]?.text ?? "";
-  return {
-    isError: payload.result.isError === true,
-    data: payload.result.isError ? text : (JSON.parse(text) as unknown),
-  };
-}
-
-async function callMcpTool(
-  app: ReturnType<typeof createApp>,
-  name: string,
-  args: Record<string, unknown>,
-  authorization: string,
-): Promise<{ readonly status: number; readonly raw: string }> {
-  const response = await app.request(
-    "https://bitig.test/mcp",
-    {
-      method: "POST",
-      headers: {
-        Authorization: authorization,
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
-      },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
-    },
-    env,
-  );
-  return { status: response.status, raw: await response.text() };
-}
+import {
+  callMcpTool,
+  devSeed,
+  memoryStore,
+  parseMcpToolResult,
+  seedMemoryFixture,
+} from "../test/helpers/project-memory-mcp";
+import { TEST_AUTH_HEADER, TEST_MCP_AUTH_HEADER } from "../test/constants";
 
 describe("memory_search and memory_get MCP tools and REST endpoints (#BIT-233)", () => {
-  const storage = new D1Storage({ db: env.DB, orgId: DEFAULT_ORGANISATION_ID });
-  const t3Store = new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID);
-  const memoryStore = new D1ProjectMemoryStore(env.DB);
-
   beforeEach(async () => {
     await applyD1Migrations(env.DB);
     await env.DB.batch([env.DB.prepare("DELETE FROM projects"), env.DB.prepare("DELETE FROM org_roles")]);
   });
 
-  async function seedFixture() {
-    const projectA = await storage.createProject({ name: "Bitig Core", key: "CORE" });
-    const projectB = await storage.createProject({ name: "Other App", key: "OTH" });
-
-    const devTask = await storage.saveTask({
-      projectId: projectA.id,
-      title: "Fix worker tests",
-      roleId: devSeed.id,
-    });
-    const otherProjectTask = await storage.saveTask({
-      projectId: projectB.id,
-      title: "Other project task",
-    });
-
-    const devRun = await t3Store.saveAgentRun({
-      id: defaultIdGenerator(),
-      taskId: devTask.id,
-      t3ProjectId: "t3-proj-a",
-      threadId: "thread-dev",
-      state: "working",
-      roleId: devSeed.id,
-      startedAt: Date.now(),
-      updatedAt: Date.now(),
-    });
-    const devRunToken = await mintMcpRunToken(
-      { runId: devRun.id, orgId: DEFAULT_ORGANISATION_ID },
-      TEST_T3_ENCRYPTION_KEY,
-    );
-
-    const cmdEntry = await memoryStore.create(projectA.id, {
-      kind: "command",
-      title: "Local worker migrations",
-      body: "Run make migrate-local to apply pending D1 SQL migrations.",
-      tags: ["d1", "migrations"],
-      roleScope: "all",
-      sourceTaskId: devTask.id,
-      sourceRoleId: devSeed.id,
-      sourceCommit: "9c359c4",
-      anchors: ["Makefile", "packages/storage-d1/migrations"],
-    });
-    const devGotcha = await memoryStore.create(projectA.id, {
-      kind: "gotcha",
-      title: "Vitest offline bindings",
-      body: "Worker tests disable remote bindings so Vectorize fakes are injected.",
-      tags: ["vitest", "d1"],
-      roleScope: devSeed.slug,
-      anchors: ["apps/worker/vitest.config.ts"],
-    });
-    await memoryStore.update(projectA.id, devGotcha.id, { status: "needs_verify" });
-
-    const opsEntry = await memoryStore.create(projectA.id, {
-      kind: "command",
-      title: "Production Wrangler secrets",
-      body: "Run make migrate-local only locally; use wrangler secret put in production.",
-      tags: ["d1", "secrets"],
-      roleScope: opsSeed.slug,
-      anchors: ["apps/worker/wrangler.jsonc"],
-    });
-    const projectBEntry = await memoryStore.create(projectB.id, {
-      kind: "command",
-      title: "Beta migrations",
-      body: "Run make migrate-local in Beta.",
-      tags: ["d1", "migrations"],
-      roleScope: "all",
-    });
-
-    const vectors = createFakeVectors({
-      [`${projectA.id}::how do I update local database tables?`]: [cmdEntry.id, devGotcha.id, opsEntry.id],
-      [`${projectA.id}::make migrate-local`]: [cmdEntry.id, opsEntry.id],
-    });
-    const app = createApp({ projectMemoryVectors: vectors });
-
-    return {
-      app,
-      projectA,
-      projectB,
-      devTask,
-      otherProjectTask,
-      devRun,
-      devRunAuth: `Bearer ${devRunToken}`,
-      cmdEntry,
-      devGotcha,
-      opsEntry,
-      projectBEntry,
-    };
-  }
-
   it("lets a role-bound agent find entries by exact command and paraphrased meaning while enforcing project and role isolation", async () => {
-    const fx = await seedFixture();
+    const fx = await seedMemoryFixture();
 
     // 1. Exact command name (keyword + vector): finds cmdEntry, hides opsEntry (wrong role) and projectBEntry (wrong project).
     const keywordRes = await callMcpTool(fx.app, "memory_search", { query: "make migrate-local" }, fx.devRunAuth);
@@ -235,7 +73,7 @@ describe("memory_search and memory_get MCP tools and REST endpoints (#BIT-233)",
   });
 
   it("supports regular MCP tokens with taskId context and rejects calls without run or task context", async () => {
-    const fx = await seedFixture();
+    const fx = await seedMemoryFixture();
 
     const missingContext = await callMcpTool(
       fx.app,
@@ -259,7 +97,7 @@ describe("memory_search and memory_get MCP tools and REST endpoints (#BIT-233)",
   });
 
   it("allows memory_search/memory_get even when an org customizes a role allowlist, while still blocking inactive runs", async () => {
-    const fx = await seedFixture();
+    const fx = await seedMemoryFixture();
 
     // Customize junior-web-developer to only allow get_task; memory_search must remain allowed per BIT-228.
     const patchRes = await fx.app.request(
@@ -283,7 +121,7 @@ describe("memory_search and memory_get MCP tools and REST endpoints (#BIT-233)",
   });
 
   it("exposes matching REST search and get endpoints for the web UI with project isolation and validation", async () => {
-    const fx = await seedFixture();
+    const fx = await seedMemoryFixture();
 
     const searchRes = await fx.app.request(
       `https://bitig.test/api/projects/${fx.projectA.id}/memory/search?q=${encodeURIComponent("how do I update local database tables?")}&tags=d1&roleScope=${devSeed.slug}`,
@@ -350,7 +188,7 @@ describe("memory_search and memory_get MCP tools and REST endpoints (#BIT-233)",
   });
 
   it("flags the entries anchored to files a git metadata report changed, and search shows the flag (#BIT-240)", async () => {
-    const fx = await seedFixture();
+    const fx = await seedMemoryFixture();
 
     const reported = await callMcpTool(
       fx.app,
@@ -368,7 +206,7 @@ describe("memory_search and memory_get MCP tools and REST endpoints (#BIT-233)",
   });
 
   it("lets a role-bound agent confirm a needs_verify entry it can read, clearing the flag, and refuses entries outside its role (#BIT-240)", async () => {
-    const fx = await seedFixture();
+    const fx = await seedMemoryFixture();
 
     const confirmed = parseMcpToolResult(
       (await callMcpTool(fx.app, "memory_verify", { id: fx.devGotcha.id }, fx.devRunAuth)).raw,
@@ -384,7 +222,7 @@ describe("memory_search and memory_get MCP tools and REST endpoints (#BIT-233)",
   });
 
   it("lets only a human editor pin, read and unpin the project brief (#BIT-239)", async () => {
-    const fx = await seedFixture();
+    const fx = await seedMemoryFixture();
     const briefUrl = `https://bitig.test/api/projects/${fx.projectA.id}/brief`;
     const jsonHeaders = { "Content-Type": "application/json" };
 

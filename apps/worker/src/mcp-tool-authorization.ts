@@ -5,7 +5,7 @@ import { D1Storage, T3D1Store } from "@bitig/storage-d1";
 import { isActiveAgentRunState, type AgentRun } from "@bitig/core";
 import type { AppEnv } from "./index";
 import { loadMcpAgentRun } from "./mcp-run-token";
-import { loadRunRole } from "./org-roles";
+import { loadRunRole, type RunRole } from "./org-roles";
 
 const HTTP_FORBIDDEN = 403;
 const HTTP_OK = 200;
@@ -36,43 +36,60 @@ async function rejectCall(context: Context<AppEnv>, run: AgentRun, message: stri
   throw new Error(message);
 }
 
-async function authorizeCall(
+interface ToolCall {
+  readonly toolName: string;
+  readonly suppliedRunId: unknown;
+}
+
+/** The authenticated run, else the run an organisation token names; undefined when the call has none. */
+async function findCallRun(
   context: Context<AppEnv>,
-  toolName: string,
-  args: Record<string, unknown> | undefined,
-): Promise<void> {
+  orgId: string,
+  { toolName, suppliedRunId }: ToolCall,
+): Promise<AgentRun | undefined> {
   const authenticatedRun = context.get("agentRun");
+  if (authenticatedRun) return authenticatedRun;
+  if (suppliedRunId === undefined) return undefined;
+  if (typeof suppliedRunId !== "string") throw new Error(`Tool "${toolName}" rejected: runId must be a string`);
+  const run = await loadMcpAgentRun(context.env.DB, { orgId, runId: suppliedRunId });
+  if (!run) {
+    throw new Error(
+      `Tool "${toolName}" rejected: runId does not match the current run for this task or is outside this organisation`,
+    );
+  }
+  return run;
+}
+
+/** Why a role-bound run may not make the call, or undefined when it may. */
+function rolePolicyViolation(run: AgentRun, role: RunRole | undefined, toolName: string): string | undefined {
+  if (!isActiveAgentRunState(run.state)) return "run is inactive.";
+  if (!role) return "role could not be resolved.";
+  if (ALWAYS_ALLOWED_RUN_TOOLS.has(toolName) || role.toolAllowlist.includes(toolName)) return undefined;
+  return "tool is not in the effective role tool_allowlist.";
+}
+
+async function findRunRole(
+  context: Context<AppEnv>,
+  orgId: string,
+  roleId: string | undefined,
+): Promise<RunRole | undefined> {
+  if (!roleId) return undefined;
+  return loadRunRole(new T3D1Store(context.env.DB, orgId).orgRoles, orgId, roleId, Date.now());
+}
+
+async function authorizeCall(context: Context<AppEnv>, call: ToolCall): Promise<void> {
   const orgId = context.get("orgId");
   if (!orgId) throw new Error("Forbidden: organisation context and editor role required for run authorization");
-  const suppliedRunId = args?.runId;
-  if (!authenticatedRun && suppliedRunId !== undefined && typeof suppliedRunId !== "string") {
-    throw new Error(`Tool "${toolName}" rejected: runId must be a string`);
-  }
-  const run =
-    authenticatedRun ??
-    (typeof suppliedRunId !== "string"
-      ? undefined
-      : await loadMcpAgentRun(context.env.DB, { orgId, runId: suppliedRunId }));
-  if (!run) {
-    if (suppliedRunId !== undefined)
-      throw new Error(
-        `Tool "${toolName}" rejected: runId does not match the current run for this task or is outside this organisation`,
-      );
-    return;
-  }
-  const role = run.roleId
-    ? await loadRunRole(new T3D1Store(context.env.DB, orgId).orgRoles, orgId, run.roleId, Date.now())
-    : undefined;
-  const label = `Tool "${toolName}" rejected for role "${role?.name ?? run.roleId ?? "unbound"}" on run "${run.id}"`;
-  if (suppliedRunId !== undefined && suppliedRunId !== run.id) {
+  const run = await findCallRun(context, orgId, call);
+  if (!run) return;
+  const role = await findRunRole(context, orgId, run.roleId);
+  const label = `Tool "${call.toolName}" rejected for role "${role?.name ?? run.roleId ?? "unbound"}" on run "${run.id}"`;
+  if (call.suppliedRunId !== undefined && call.suppliedRunId !== run.id) {
     return rejectCall(context, run, `${label}: supplied runId does not match the authenticated run.`);
   }
   if (!run.roleId) return;
-  if (!isActiveAgentRunState(run.state)) return rejectCall(context, run, `${label}: run is inactive.`);
-  if (!role) return rejectCall(context, run, `${label}: role could not be resolved.`);
-  if (!ALWAYS_ALLOWED_RUN_TOOLS.has(toolName) && !role.toolAllowlist.includes(toolName)) {
-    return rejectCall(context, run, `${label}: tool is not in the effective role tool_allowlist.`);
-  }
+  const violation = rolePolicyViolation(run, role, call.toolName);
+  if (violation) return rejectCall(context, run, `${label}: ${violation}`);
 }
 
 async function authorizeMessage(
@@ -84,7 +101,8 @@ async function authorizeMessage(
   if (!parsed.success) return undefined;
   const requestId = typeof body === "object" && body !== null && "id" in body ? body.id : undefined;
   try {
-    await authorizeCall(context, parsed.data.params.name, parsed.data.params.arguments);
+    const { name, arguments: args } = parsed.data.params;
+    await authorizeCall(context, { toolName: name, suppliedRunId: args?.runId });
     return undefined;
   } catch (error) {
     const result = formatErrorResult(error);

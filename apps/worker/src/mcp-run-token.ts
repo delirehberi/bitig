@@ -28,18 +28,20 @@ export async function mintMcpRunToken(identity: McpRunIdentity, secret: string):
   return `${MCP_RUN_TOKEN_PREFIX}${payload}${SIGNATURE_SEPARATOR}${await signatureFor(payload, secret)}`;
 }
 
-export async function verifyMcpRunToken(token: string, secret: string): Promise<McpRunIdentity | undefined> {
-  if (
-    !token.startsWith(MCP_RUN_TOKEN_PREFIX) ||
-    token.length > MAX_TOKEN_LENGTH ||
-    secret.length < MIN_SIGNING_SECRET_LENGTH
-  )
-    return undefined;
+/** The payload and signature of a well-formed token, before the signature is checked. */
+function splitRunToken(token: string): { payload: string; signature: string } | undefined {
+  if (!token.startsWith(MCP_RUN_TOKEN_PREFIX) || token.length > MAX_TOKEN_LENGTH) return undefined;
   const [payload, signature, extra] = token.slice(MCP_RUN_TOKEN_PREFIX.length).split(SIGNATURE_SEPARATOR);
   if (!payload || !signature || extra !== undefined) return undefined;
-  if (!(await timingSafeEqualString(signature, await signatureFor(payload, secret)))) return undefined;
+  return { payload, signature };
+}
+
+export async function verifyMcpRunToken(token: string, secret: string): Promise<McpRunIdentity | undefined> {
+  const parts = splitRunToken(token);
+  if (!parts || secret.length < MIN_SIGNING_SECRET_LENGTH) return undefined;
+  if (!(await timingSafeEqualString(parts.signature, await signatureFor(parts.payload, secret)))) return undefined;
   try {
-    const parsed = RunIdentitySchema.safeParse(JSON.parse(atob(payload)));
+    const parsed = RunIdentitySchema.safeParse(JSON.parse(atob(parts.payload)));
     return parsed.success ? parsed.data : undefined;
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof DOMException) return undefined;

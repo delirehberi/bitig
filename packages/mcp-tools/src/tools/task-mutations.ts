@@ -4,6 +4,7 @@
 import {
   ChecklistSchema,
   CreateTaskInputSchema,
+  type CreateTaskInput,
   DueDateSchema,
   NeedsHumanSchema,
   RoleTemplateIdSchema,
@@ -59,6 +60,15 @@ const addTaskInput = {
   roleId: RoleTemplateIdSchema.optional().describe(ROLE_ID_DESCRIPTION),
 };
 
+/** The host may replace the save, e.g. to route the new task to a role first (#BIT-236). */
+function createNewTask(
+  { storage, options }: ToolContext,
+  input: CreateTaskInput,
+  opts: OperationOptions,
+): Promise<Task> {
+  return options?.createTask ? options.createTask(input, opts) : storage.saveTask(input, opts);
+}
+
 async function addTask(context: ToolContext, args: ToolArgs<typeof addTaskInput>, extra: ToolExtra) {
   const { storage, withCode } = context;
   const actor = context.actorFor(extra);
@@ -78,8 +88,7 @@ async function addTask(context: ToolContext, args: ToolArgs<typeof addTaskInput>
     ...(parentId !== undefined ? { parentId } : {}),
     ...(dependsOn.length > 0 ? { dependsOn } : {}),
   });
-  const createTask = context.options?.createTask;
-  const task = createTask ? await createTask(parsed, opts) : await storage.saveTask(parsed, opts);
+  const task = await createNewTask(context, parsed, opts);
   const savedProfile =
     runProfile !== undefined
       ? await context.saveRunProfileForTask(task.id, runProfile, { actor, context: "add_task" })

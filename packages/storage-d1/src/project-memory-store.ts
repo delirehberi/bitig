@@ -2,61 +2,29 @@ import {
   CreateProjectMemoryInputSchema,
   NotFoundError,
   ProjectMemoryContradictionSchema,
-  ProjectMemoryEntrySchema,
   ResolveProjectMemoryContradictionInputSchema,
   UpdateProjectMemoryInputSchema,
-  ValidationError,
   defaultIdGenerator,
   type CreateProjectMemoryInput,
   type IdGenerator,
   type ProjectMemoryContradiction,
   type ProjectMemoryEntry,
-  type ProjectMemoryKind,
-  type ProjectMemoryStatus,
   type ResolveProjectMemoryContradictionInput,
   type UpdateProjectMemoryInput,
 } from "@bitig/core";
+import { invalidMemory, patchColumns, planContradictionResolution } from "./project-memory-changes";
+import { listEntries, loadEntries, toIso, type ProjectMemoryListFilters } from "./project-memory-rows";
 import { anchorStatements, insertEntryStatements, liveEntry } from "./project-memory-statements";
 
-export const PROJECT_MEMORY_SEARCH_DEFAULT_LIMIT = 10;
-export const PROJECT_MEMORY_SEARCH_MAX_LIMIT = 50;
-export const PROJECT_MEMORY_SEARCH_MAX_TERMS = 20;
-/** D1 caps bound parameters per statement at 100; callers never load more than this in one call. */
-export const PROJECT_MEMORY_GET_MANY_MAX = 50;
+export type { ProjectMemoryListFilters } from "./project-memory-rows";
 
-const ENTRY_COLUMNS = `id, project_id, kind, title, body, tags, role_scope, status, source_task_id,
-  source_role_id, source_commit, superseded_by, verified_at, updated_at, authoritative, contradiction`;
-
-interface EntryRow {
-  id: string;
-  project_id: string;
-  kind: string;
-  title: string;
-  body: string;
-  tags: string;
-  role_scope: string;
-  status: string;
-  source_task_id: string | null;
-  source_role_id: string | null;
-  source_commit: string | null;
-  superseded_by: string | null;
-  verified_at: number | null;
-  updated_at: number;
-  authoritative: number;
-  contradiction: string | null;
-}
+const SEARCH_DEFAULT_LIMIT = 10;
+const SEARCH_MAX_LIMIT = 50;
+const SEARCH_MAX_TERMS = 20;
 
 interface ProjectMemoryStoreOptions {
   generateId?: IdGenerator;
   now?: () => number;
-}
-
-export interface ProjectMemoryListFilters {
-  readonly kind?: ProjectMemoryKind | undefined;
-  readonly status?: ProjectMemoryStatus | undefined;
-  readonly tag?: string | undefined;
-  readonly roleScope?: string | undefined;
-  readonly hasContradiction?: boolean | undefined;
 }
 
 export interface ResolveContradictionResult {
@@ -72,37 +40,6 @@ function rowsMatched(result: D1Result | undefined): boolean {
   return (result?.meta.changes ?? 0) > 0;
 }
 
-function toIso(milliseconds: number): string {
-  return new Date(milliseconds).toISOString();
-}
-
-function parseContradiction(raw: string | null): ProjectMemoryContradiction | null {
-  if (raw === null) return null;
-  return ProjectMemoryContradictionSchema.parse(JSON.parse(raw) as unknown);
-}
-
-function toEntry(row: EntryRow, anchors: readonly string[]): ProjectMemoryEntry {
-  return ProjectMemoryEntrySchema.parse({
-    id: row.id,
-    projectId: row.project_id,
-    kind: row.kind,
-    title: row.title,
-    body: row.body,
-    tags: JSON.parse(row.tags) as unknown,
-    roleScope: row.role_scope,
-    status: row.status,
-    sourceTaskId: row.source_task_id,
-    sourceRoleId: row.source_role_id,
-    sourceCommit: row.source_commit,
-    supersededBy: row.superseded_by,
-    verifiedAt: row.verified_at === null ? null : toIso(row.verified_at),
-    updatedAt: toIso(row.updated_at),
-    anchors: [...anchors],
-    authoritative: row.authoritative === 1,
-    contradiction: parseContradiction(row.contradiction),
-  });
-}
-
 /**
  * Turns free text into an FTS5 query of quoted terms joined with AND. Quoting keeps user input
  * from being read as FTS5 operators (NEAR, OR, column filters, unbalanced quotes).
@@ -111,7 +48,7 @@ function toFtsQuery(query: string): string {
   const terms = query
     .split(/\s+/)
     .filter((term) => term.length > 0)
-    .slice(0, PROJECT_MEMORY_SEARCH_MAX_TERMS);
+    .slice(0, SEARCH_MAX_TERMS);
   return terms.map((term) => `"${term.replaceAll('"', '""')}"`).join(" ");
 }
 
@@ -138,65 +75,10 @@ export class D1ProjectMemoryStore {
   /** Edits a live entry. Superseded entries are history and cannot be edited. */
   async update(projectId: string, id: string, input: UpdateProjectMemoryInput): Promise<ProjectMemoryEntry> {
     const patch = UpdateProjectMemoryInputSchema.parse(input);
-    const current = await this.get(projectId, id);
-    if (!current) throw new NotFoundError("project_memory", id);
-    if (current.status === "superseded") {
-      throw new ValidationError("project memory update", [
-        {
-          code: "custom",
-          message: "superseded entries cannot be edited",
-          path: ["status"],
-        },
-      ]);
-    }
-
-    const assignments: string[] = ["updated_at = ?"];
-    const values: (string | number | null)[] = [this.now()];
-    const assign = (column: string, value: string | number | null): void => {
-      assignments.push(`${column} = ?`);
-      values.push(value);
-    };
-    if (patch.kind !== undefined) assign("kind", patch.kind);
-    if (patch.title !== undefined) assign("title", patch.title);
-    if (patch.body !== undefined) assign("body", patch.body);
-    if (patch.tags !== undefined) assign("tags", JSON.stringify(patch.tags));
-    if (patch.roleScope !== undefined) assign("role_scope", patch.roleScope);
-    if (patch.status !== undefined) assign("status", patch.status);
-    if (patch.sourceCommit !== undefined) assign("source_commit", patch.sourceCommit);
-    if (patch.verifiedAt !== undefined) {
-      assign("verified_at", patch.verifiedAt === null ? null : Date.parse(patch.verifiedAt));
-    }
-    if (patch.authoritative !== undefined) {
-      assign("authoritative", patch.authoritative ? 1 : 0);
-    }
-    if (patch.contradiction !== undefined) {
-      assign("contradiction", patch.contradiction === null ? null : JSON.stringify(patch.contradiction));
-    }
-
-    const statements = [
-      this.d1
-        .prepare(
-          `UPDATE project_memory SET ${assignments.join(", ")}
-         WHERE id = ? AND project_id = ? AND status != 'superseded'`,
-        )
-        .bind(...values, id, projectId),
-    ];
-    if (patch.anchors !== undefined) {
-      const live = liveEntry(projectId, id);
-      statements.push(
-        this.d1.prepare(`DELETE FROM memory_anchors WHERE entry_id = ? AND ${live.sql}`).bind(id, ...live.values),
-      );
-      statements.push(...anchorStatements(this.d1, id, patch.anchors, live));
-    }
-    const [updated] = await this.d1.batch(statements);
+    await this.requireLive(projectId, id, ["project memory update", "superseded entries cannot be edited"]);
+    const [updated] = await this.d1.batch(this.updateStatements(projectId, id, patch));
     if (!rowsMatched(updated)) {
-      throw new ValidationError("project memory update", [
-        {
-          code: "custom",
-          message: "entry was superseded while it was being edited",
-          path: ["status"],
-        },
-      ]);
+      throw invalidMemory("project memory update", "entry was superseded while it was being edited", "status");
     }
     return this.getOrThrow(projectId, id);
   }
@@ -212,17 +94,7 @@ export class D1ProjectMemoryStore {
     options: { readonly clearContradiction?: boolean; readonly markVerified?: boolean } = {},
   ): Promise<{ superseded: ProjectMemoryEntry; replacement: ProjectMemoryEntry }> {
     const parsed = CreateProjectMemoryInputSchema.parse(replacement);
-    const old = await this.get(projectId, supersededId);
-    if (!old) throw new NotFoundError("project_memory", supersededId);
-    if (old.status === "superseded") {
-      throw new ValidationError("project memory supersede", [
-        {
-          code: "custom",
-          message: "entry is already superseded",
-          path: ["status"],
-        },
-      ]);
-    }
+    await this.requireLive(projectId, supersededId, ["project memory supersede", "entry is already superseded"]);
 
     const newId = this.generateId();
     const now = this.now();
@@ -242,13 +114,7 @@ export class D1ProjectMemoryStore {
       .bind(newId, now, supersededId, projectId);
     const results = await this.d1.batch([...insertReplacement, markSuperseded]);
     if (!rowsMatched(results.at(-1))) {
-      throw new ValidationError("project memory supersede", [
-        {
-          code: "custom",
-          message: "entry was superseded concurrently",
-          path: ["status"],
-        },
-      ]);
+      throw invalidMemory("project memory supersede", "entry was superseded concurrently", "status");
     }
     return {
       superseded: await this.getOrThrow(projectId, supersededId),
@@ -258,43 +124,7 @@ export class D1ProjectMemoryStore {
 
   /** Lists project memory entries ordered by most recently updated, with optional filters. */
   async list(projectId: string, filters: ProjectMemoryListFilters = {}): Promise<ProjectMemoryEntry[]> {
-    const clauses: string[] = ["project_id = ?"];
-    const values: (string | number)[] = [projectId];
-    if (filters.kind !== undefined) {
-      clauses.push("kind = ?");
-      values.push(filters.kind);
-    }
-    if (filters.status !== undefined) {
-      clauses.push("status = ?");
-      values.push(filters.status);
-    }
-    if (filters.roleScope !== undefined) {
-      clauses.push("role_scope = ?");
-      values.push(filters.roleScope);
-    }
-    if (filters.hasContradiction === true) {
-      clauses.push("contradiction IS NOT NULL");
-    } else if (filters.hasContradiction === false) {
-      clauses.push("contradiction IS NULL");
-    }
-
-    const { results: rows } = await this.d1
-      .prepare(
-        `SELECT ${ENTRY_COLUMNS} FROM project_memory
-       WHERE ${clauses.join(" AND ")}
-       ORDER BY updated_at DESC, id ASC`,
-      )
-      .bind(...values)
-      .all<EntryRow>();
-
-    const anchorsById = await this.loadAnchorsByEntryId(
-      projectId,
-      rows.map((row) => row.id),
-    );
-    const entries = rows.map((row) => toEntry(row, anchorsById.get(row.id) ?? []));
-    const tagFilter = filters.tag?.trim().toLowerCase();
-    if (!tagFilter) return entries;
-    return entries.filter((entry) => entry.tags.some((tag) => tag.toLowerCase() === tagFilter));
+    return listEntries(this.d1, projectId, filters);
   }
 
   /** Deletes an entry (cascading its anchors and syncing FTS5 via trigger). */
@@ -322,90 +152,29 @@ export class D1ProjectMemoryStore {
     return this.update(projectId, id, { contradiction: parsed });
   }
 
-  /**
-   * Resolves a flagged contradiction on a live entry. Human resolutions always mark the resulting
-   * entry authoritative and verified so the curator will never overwrite the decision.
-   */
+  /** Resolves a flagged contradiction on a live entry with a person's decision. */
   async resolveContradiction(
     projectId: string,
     id: string,
     input: ResolveProjectMemoryContradictionInput,
   ): Promise<ResolveContradictionResult> {
     const parsed = ResolveProjectMemoryContradictionInputSchema.parse(input);
-    const current = await this.get(projectId, id);
-    if (!current) throw new NotFoundError("project_memory", id);
-    if (current.status === "superseded") {
-      throw new ValidationError("project memory contradiction", [
-        {
-          code: "custom",
-          message: "superseded entries cannot resolve contradictions",
-          path: ["status"],
-        },
-      ]);
-    }
+    const context = "project memory contradiction";
+    const current = await this.requireLive(projectId, id, [
+      context,
+      "superseded entries cannot resolve contradictions",
+    ]);
     const flagged = current.contradiction;
-    if (!flagged) {
-      throw new ValidationError("project memory contradiction", [
-        {
-          code: "custom",
-          message: "entry has no flagged contradiction",
-          path: ["contradiction"],
-        },
-      ]);
+    if (!flagged) throw invalidMemory(context, "entry has no flagged contradiction", "contradiction");
+
+    const resolution = planContradictionResolution(parsed, { current, flagged }, toIso(this.now()));
+    if (resolution.type === "update") {
+      return { entry: await this.update(projectId, id, resolution.patch), superseded: null };
     }
-
-    const verifiedAt = toIso(this.now());
-    if (parsed.action === "keep_existing") {
-      const updated = await this.update(projectId, id, {
-        ...(parsed.title !== undefined ? { title: parsed.title } : {}),
-        ...(parsed.body !== undefined ? { body: parsed.body } : {}),
-        ...(parsed.tags !== undefined ? { tags: parsed.tags } : {}),
-        ...(parsed.anchors !== undefined ? { anchors: parsed.anchors } : {}),
-        status: "active",
-        verifiedAt,
-        authoritative: true,
-        contradiction: null,
-      });
-      return { entry: updated, superseded: null };
-    }
-
-    const nextTitle = parsed.title ?? flagged.proposedTitle;
-    const nextBody = parsed.body ?? flagged.proposedBody;
-    const nextTags = parsed.tags ?? flagged.proposedTags;
-    const nextAnchors = parsed.anchors ?? flagged.proposedAnchors;
-
-    if (parsed.action === "apply_proposed") {
-      const updated = await this.update(projectId, id, {
-        title: nextTitle,
-        body: nextBody,
-        tags: nextTags,
-        anchors: nextAnchors,
-        ...(flagged.sourceCommit !== null ? { sourceCommit: flagged.sourceCommit } : {}),
-        status: "active",
-        verifiedAt,
-        authoritative: true,
-        contradiction: null,
-      });
-      return { entry: updated, superseded: null };
-    }
-
-    const result = await this.supersede(
-      projectId,
-      id,
-      {
-        kind: current.kind,
-        title: nextTitle,
-        body: nextBody,
-        tags: nextTags,
-        roleScope: current.roleScope,
-        sourceTaskId: flagged.sourceTaskId ?? current.sourceTaskId,
-        sourceRoleId: flagged.sourceRoleId ?? current.sourceRoleId,
-        sourceCommit: flagged.sourceCommit ?? current.sourceCommit,
-        anchors: nextAnchors,
-        authoritative: true,
-      },
-      { clearContradiction: true, markVerified: true },
-    );
+    const result = await this.supersede(projectId, id, resolution.replacement, {
+      clearContradiction: true,
+      markVerified: true,
+    });
     return { entry: result.replacement, superseded: result.superseded };
   }
 
@@ -417,23 +186,7 @@ export class D1ProjectMemoryStore {
 
   /** Loads entries in the order given, skipping IDs that are missing or belong to another project. */
   async getMany(projectId: string, ids: readonly string[]): Promise<ProjectMemoryEntry[]> {
-    if (ids.length === 0) return [];
-    if (ids.length > PROJECT_MEMORY_GET_MANY_MAX) {
-      throw new RangeError(
-        `getMany accepts at most ${String(PROJECT_MEMORY_GET_MANY_MAX)} ids, got ${String(ids.length)}`,
-      );
-    }
-    const placeholders = ids.map(() => "?").join(", ");
-    const { results: rows } = await this.d1
-      .prepare(`SELECT ${ENTRY_COLUMNS} FROM project_memory WHERE project_id = ? AND id IN (${placeholders})`)
-      .bind(projectId, ...ids)
-      .all<EntryRow>();
-    const anchorsById = await this.loadAnchorsByEntryId(projectId, ids);
-    const rowsById = new Map(rows.map((row) => [row.id, row]));
-    return ids.flatMap((id) => {
-      const row = rowsById.get(id);
-      return row ? [toEntry(row, anchorsById.get(id) ?? [])] : [];
-    });
+    return loadEntries(this.d1, projectId, ids);
   }
 
   /**
@@ -443,11 +196,11 @@ export class D1ProjectMemoryStore {
   async searchKeyword(
     projectId: string,
     query: string,
-    limit: number = PROJECT_MEMORY_SEARCH_DEFAULT_LIMIT,
+    limit: number = SEARCH_DEFAULT_LIMIT,
   ): Promise<ProjectMemoryEntry[]> {
     const ftsQuery = toFtsQuery(query);
     if (ftsQuery.length === 0) return [];
-    const boundedLimit = Math.min(Math.max(1, Math.trunc(limit)), PROJECT_MEMORY_SEARCH_MAX_LIMIT);
+    const boundedLimit = Math.min(Math.max(1, Math.trunc(limit)), SEARCH_MAX_LIMIT);
     const { results } = await this.d1
       .prepare(
         `SELECT project_memory_fts.entry_id AS id FROM project_memory_fts
@@ -463,27 +216,36 @@ export class D1ProjectMemoryStore {
     );
   }
 
-  private async loadAnchorsByEntryId(projectId: string, ids: readonly string[]): Promise<Map<string, string[]>> {
-    const anchorsById = new Map<string, string[]>();
-    for (let offset = 0; offset < ids.length; offset += PROJECT_MEMORY_GET_MANY_MAX) {
-      const chunk = ids.slice(offset, offset + PROJECT_MEMORY_GET_MANY_MAX);
-      const placeholders = chunk.map(() => "?").join(", ");
-      const { results: anchorRows } = await this.d1
+  private async requireLive(
+    projectId: string,
+    id: string,
+    [context, message]: readonly [context: string, message: string],
+  ): Promise<ProjectMemoryEntry> {
+    const current = await this.get(projectId, id);
+    if (!current) throw new NotFoundError("project_memory", id);
+    if (current.status === "superseded") throw invalidMemory(context, message, "status");
+    return current;
+  }
+
+  /** The guarded column update, plus the anchor replacement when the edit names anchors. */
+  private updateStatements(projectId: string, id: string, patch: UpdateProjectMemoryInput): D1PreparedStatement[] {
+    const columns = [["updated_at", this.now()] as const, ...patchColumns(patch)];
+    const assignments = columns.map(([column]) => `${column} = ?`).join(", ");
+    const statements = [
+      this.d1
         .prepare(
-          `SELECT memory_anchors.entry_id, memory_anchors.path FROM memory_anchors
-         JOIN project_memory ON project_memory.id = memory_anchors.entry_id
-         WHERE project_memory.project_id = ? AND memory_anchors.entry_id IN (${placeholders})
-         ORDER BY memory_anchors.path`,
+          `UPDATE project_memory SET ${assignments}
+         WHERE id = ? AND project_id = ? AND status != 'superseded'`,
         )
-        .bind(projectId, ...chunk)
-        .all<{ entry_id: string; path: string }>();
-      for (const anchorRow of anchorRows) {
-        const paths = anchorsById.get(anchorRow.entry_id) ?? [];
-        paths.push(anchorRow.path);
-        anchorsById.set(anchorRow.entry_id, paths);
-      }
-    }
-    return anchorsById;
+        .bind(...columns.map(([, value]) => value), id, projectId),
+    ];
+    if (patch.anchors === undefined) return statements;
+    const live = liveEntry(projectId, id);
+    return [
+      ...statements,
+      this.d1.prepare(`DELETE FROM memory_anchors WHERE entry_id = ? AND ${live.sql}`).bind(id, ...live.values),
+      ...anchorStatements(this.d1, id, patch.anchors, live),
+    ];
   }
 
   private async getOrThrow(projectId: string, id: string): Promise<ProjectMemoryEntry> {

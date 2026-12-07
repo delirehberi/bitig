@@ -6,11 +6,6 @@ import type {
   UpsertProjectRunSettingsInput,
   UpsertT3IdeasWorkspaceInput,
 } from "@bitig/core";
-import { D1ApprovalGateStore } from "./approval-gate-store";
-import { D1ProviderFailoverStore } from "./provider-failover-store";
-import { D1RunControlStore } from "./run-control-store";
-import { D1RunMilestoneStore } from "./run-milestone-store";
-import { T3RequestStore } from "./t3-request-store";
 import {
   type AddAgentRunChildInput,
   AgentRunChildStore,
@@ -27,9 +22,6 @@ import {
   T3ConnectionStore,
   type UpdateT3ConnectionInput,
 } from "./t3/connections";
-import { D1OrgRoleStore } from "./org-role-store";
-import { D1TaskHandoffStore } from "./task-handoff-store";
-import { D1RunOutcomeStore } from "./run-outcome-store";
 import { type SaveDecisionNoteInput, T3PlanningStore } from "./t3/planning";
 import { type SaveT3ProjectMappingInput, T3ProjectMappingStore } from "./t3/project-mappings";
 import { ProjectRunSettingsStore } from "./t3/project-run-settings";
@@ -47,6 +39,7 @@ import { RunLevelSaveStore, type SaveRunLevelsInput } from "./t3/run-level-save"
 import { RunLevelSeedStore } from "./t3/run-level-seed";
 import { type ListRunLevelsOptions, RunLevelStore, type UpsertRunLevelInput } from "./t3/run-levels";
 import { T3StoreScope } from "./t3/scope";
+import { T3SharedStores } from "./t3/shared-stores";
 import { type SaveTaskRunProfileInput, TaskRunProfileStore } from "./t3/task-run-profiles";
 
 export type { SaveT3ConnectionInput, UpdateT3ConnectionInput, SaveT3OauthStateInput } from "./t3/connections";
@@ -65,19 +58,7 @@ export type { AddAgentRunChildInput, UpdateAgentRunChildInput } from "./t3/agent
  * and `agent_runs`. Kept separate from `StorageProvider` so local, API, and
  * Markdown storage adapters remain untouched. Each method delegates to the sub-store method of the same name in `./t3`.
  */
-export class T3D1Store {
-  readonly requests: T3RequestStore;
-  readonly milestones: D1RunMilestoneStore;
-  readonly controls: D1RunControlStore;
-  readonly approvalGates: D1ApprovalGateStore;
-  /** Provider health, model levels and failover order for the same organisation. */
-  readonly providerFailover: D1ProviderFailoverStore;
-  /** Role templates and this organisation's role overrides (#BIT-231). */
-  readonly orgRoles: D1OrgRoleStore;
-  readonly handoffs: D1TaskHandoffStore;
-  /** Per-run outcomes for the organisation metrics (#BIT-241). */
-  readonly runOutcomes: D1RunOutcomeStore;
-  readonly orgId: string;
+export class T3D1Store extends T3SharedStores {
   private readonly connections: T3ConnectionStore;
   private readonly mappings: T3ProjectMappingStore;
   private readonly runs: AgentRunStore;
@@ -96,17 +77,9 @@ export class T3D1Store {
 
   constructor(d1: D1Database, orgId?: string) {
     const scope = new T3StoreScope(d1, orgId);
+    super(d1, scope.orgId);
     const seed = new RunLevelSeedStore(scope);
     const references = new RunLevelReferenceStore(scope);
-    this.requests = new T3RequestStore(d1, scope.orgId);
-    this.milestones = new D1RunMilestoneStore(d1);
-    this.controls = new D1RunControlStore(d1);
-    this.approvalGates = new D1ApprovalGateStore(d1);
-    this.providerFailover = new D1ProviderFailoverStore(d1, scope.orgId);
-    this.orgRoles = new D1OrgRoleStore(d1, scope.orgId);
-    this.handoffs = new D1TaskHandoffStore(d1, scope.orgId);
-    this.runOutcomes = new D1RunOutcomeStore(d1, scope.orgId);
-    this.orgId = scope.orgId;
     this.connections = new T3ConnectionStore(scope);
     this.runs = new AgentRunStore(scope, this.connections);
     this.runGit = new AgentRunGitStore(scope);

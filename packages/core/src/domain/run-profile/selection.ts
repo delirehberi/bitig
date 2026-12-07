@@ -93,10 +93,7 @@ function isValidSelection(selection: T3ModelSelection | null | undefined): selec
  */
 export function resolveRunSelection(input: ResolveRunSelectionInput): ResolvedRunSelection {
   const skipped: SkippedRunSelectionRule[] = [];
-  const levelsByKey = new Map<string, RunLevel>();
-  for (const level of input.levels ?? []) {
-    levelsByKey.set(level.key.trim().toLowerCase(), level);
-  }
+  const levelsByKey = indexLevels(input.levels);
   const context = { skipped, levelsByKey };
   const explicit = resolveExplicitSelection(input.explicit, levelsByKey);
   const selected = explicit ??
@@ -107,6 +104,10 @@ export function resolveRunSelection(input: ResolveRunSelectionInput): ResolvedRu
     tryLevelRule(input.projectDefaultLevel, "project_default_level", context) ?? { source: "default" as const };
   const firstSkip = skipped[0];
   return { ...selected, skipped, ...(firstSkip ? { skippedReason: firstSkip.message } : {}) };
+}
+
+function indexLevels(levels: ResolveRunSelectionInput["levels"]): ReadonlyMap<string, RunLevel> {
+  return new Map(Array.from(levels ?? [], (level) => [level.key.trim().toLowerCase(), level]));
 }
 
 type SelectionResult = Omit<ResolvedRunSelection, "skipped" | "skippedReason">;

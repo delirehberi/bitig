@@ -70,8 +70,7 @@ export async function deleteProjectMemoryVector(
 export async function searchProjectMemoryIds(
   bindings: Pick<ProjectMemoryVectorBindings, "ai" | "index">,
   projectId: string,
-  query: string,
-  topK: number,
+  { query, topK }: { readonly query: string; readonly topK: number },
   filters: ProjectMemorySearchFilters = {},
 ): Promise<string[]> {
   const values = await embedProjectMemoryText(bindings.ai, query);

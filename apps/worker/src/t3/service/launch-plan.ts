@@ -98,6 +98,21 @@ function umbrellaWorktree({ run }: UmbrellaParent) {
   return { baseRef: run.branch ?? run.headSha ?? undefined, startFromOrigin: false };
 }
 
+/** A relaunch of a task that already has a run needs its own request ID. */
+function clientRequestIdFor(ids: {
+  readonly reservation: { readonly clientRequestId: string } | undefined;
+  readonly requested: string | undefined;
+  readonly built: string;
+  readonly runId: string;
+}): LaunchPlan["clientRequestId"] {
+  return (existingRun) =>
+    ids.reservation?.clientRequestId ?? ids.requested ?? (existingRun ? `${ids.built}:${ids.runId}` : ids.built);
+}
+
+function launchActor(actor: string | undefined): string {
+  return (actor?.trim() ?? "") || "t3";
+}
+
 export function planLaunch(
   target: LaunchTarget,
   options: LaunchTaskInT3Options,
@@ -122,11 +137,12 @@ export function planLaunch(
     gitMetadataRunId: runId,
     childBranch: branch,
   });
+  const requestIds = { reservation, requested: options.clientRequestId, built: clientRequestId, runId };
   return {
     target,
     options,
     runId,
-    actor: (options.actor?.trim() ?? "") || "t3",
+    actor: launchActor(options.actor),
     selection,
     role: runRoleFields(resolved.role),
     thread: {
@@ -137,10 +153,7 @@ export function planLaunch(
       branch,
     },
     queueReserved: reservation !== undefined,
-    clientRequestId: (existingRun) =>
-      reservation?.clientRequestId ??
-      options.clientRequestId ??
-      (existingRun ? `${clientRequestId}:${runId}` : clientRequestId),
+    clientRequestId: clientRequestIdFor(requestIds),
   };
 }
 

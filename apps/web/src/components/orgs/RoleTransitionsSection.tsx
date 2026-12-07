@@ -8,8 +8,7 @@ interface Draft {
   readonly maxHops: string;
 }
 
-/** Organisation role transitions (#BIT-238, owners only): automatic handoffs and the hop limit. */
-export function RoleTransitionsSection({ orgSlug }: { readonly orgSlug: string }) {
+function useRoleTransitions(orgSlug: string) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,8 +35,7 @@ export function RoleTransitionsSection({ orgSlug }: { readonly orgSlug: string }
     setNotice(null);
   }
 
-  function handleSave(event: SyntheticEvent<HTMLFormElement>, current: Draft) {
-    event.preventDefault();
+  function save(current: Draft) {
     setNotice(null);
     const parsed = RoleTransitionSettingsSchema.safeParse({
       automatic: current.automatic,
@@ -61,6 +59,68 @@ export function RoleTransitionsSection({ orgSlug }: { readonly orgSlug: string }
       });
   }
 
+  return { draft, isBusy, error, notice, edit, save };
+}
+
+interface TransitionsFormProps {
+  readonly draft: Draft;
+  readonly isBusy: boolean;
+  readonly notice: string | null;
+  readonly onEdit: (next: Draft) => void;
+  readonly onSave: (event: SyntheticEvent<HTMLFormElement>) => void;
+}
+
+function TransitionsForm({ draft, isBusy, notice, onEdit, onSave }: TransitionsFormProps) {
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        onSave(event);
+      }}
+      className="grid gap-4"
+    >
+      <label className="flex items-center gap-2 text-xs text-ink-2">
+        <input
+          type="checkbox"
+          checked={draft.automatic}
+          onChange={(event) => {
+            onEdit({ ...draft, automatic: event.target.checked });
+          }}
+        />
+        Start the next role automatically after a handoff
+      </label>
+      <label className="grid max-w-xs gap-1 text-xs text-ink-2">
+        Max hops per task
+        <input
+          type="number"
+          min={1}
+          max={ROLE_TRANSITION_MAX_HOPS_LIMIT}
+          value={draft.maxHops}
+          onChange={(event) => {
+            onEdit({ ...draft, maxHops: event.target.value });
+          }}
+          className="rounded border border-rule bg-paper px-2 py-1 text-sm text-ink"
+        />
+      </label>
+      {notice ? <p className="m-0 text-xs text-ink-3">{notice}</p> : null}
+      <div>
+        <button
+          type="submit"
+          disabled={isBusy}
+          className="inline-flex items-center gap-2 rounded bg-ink px-3 py-1.5 text-xs text-paper disabled:opacity-50"
+        >
+          <Save size={14} aria-hidden="true" />
+          Save transitions
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Organisation role transitions (#BIT-238, owners only): automatic handoffs and the hop limit. */
+export function RoleTransitionsSection({ orgSlug }: { readonly orgSlug: string }) {
+  const { draft, isBusy, error, notice, edit, save } = useRoleTransitions(orgSlug);
+
   return (
     <section className="mb-6 rounded-lg border border-rule bg-paper p-6 shadow-xs">
       <h2 className="m-0 mb-2 font-display text-base font-bold text-ink">Role transitions</h2>
@@ -74,48 +134,16 @@ export function RoleTransitionsSection({ orgSlug }: { readonly orgSlug: string }
         </p>
       ) : null}
       {draft ? (
-        <form
-          noValidate
-          onSubmit={(event) => {
-            handleSave(event, draft);
+        <TransitionsForm
+          draft={draft}
+          isBusy={isBusy}
+          notice={notice}
+          onEdit={edit}
+          onSave={(event) => {
+            event.preventDefault();
+            save(draft);
           }}
-          className="grid gap-4"
-        >
-          <label className="flex items-center gap-2 text-xs text-ink-2">
-            <input
-              type="checkbox"
-              checked={draft.automatic}
-              onChange={(event) => {
-                edit({ ...draft, automatic: event.target.checked });
-              }}
-            />
-            Start the next role automatically after a handoff
-          </label>
-          <label className="grid max-w-xs gap-1 text-xs text-ink-2">
-            Max hops per task
-            <input
-              type="number"
-              min={1}
-              max={ROLE_TRANSITION_MAX_HOPS_LIMIT}
-              value={draft.maxHops}
-              onChange={(event) => {
-                edit({ ...draft, maxHops: event.target.value });
-              }}
-              className="rounded border border-rule bg-paper px-2 py-1 text-sm text-ink"
-            />
-          </label>
-          {notice ? <p className="m-0 text-xs text-ink-3">{notice}</p> : null}
-          <div>
-            <button
-              type="submit"
-              disabled={isBusy}
-              className="inline-flex items-center gap-2 rounded bg-ink px-3 py-1.5 text-xs text-paper disabled:opacity-50"
-            >
-              <Save size={14} aria-hidden="true" />
-              Save transitions
-            </button>
-          </div>
-        </form>
+        />
       ) : !error ? (
         <p className="m-0 text-xs text-ink-3">Loading role transitions…</p>
       ) : null}

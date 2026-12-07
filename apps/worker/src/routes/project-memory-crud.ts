@@ -4,15 +4,13 @@ import {
   CreateProjectMemoryInputSchema,
   NotFoundError,
   ProjectBriefEditInputSchema,
-  ProjectMemoryKindSchema,
-  ProjectMemoryStatusSchema,
   ResolveProjectMemoryContradictionInputSchema,
   UpdateProjectMemoryInputSchema,
   hasMinimumOrgRole,
   isProjectBriefStale,
   type ProjectMemoryEntry,
 } from "@bitig/core";
-import { D1ProjectBriefStore, D1ProjectMemoryStore, type ProjectMemoryListFilters } from "@bitig/storage-d1";
+import { D1ProjectBriefStore, D1ProjectMemoryStore } from "@bitig/storage-d1";
 import type { AppEnv } from "../app-env";
 import { ForbiddenRoleError } from "../auth";
 import {
@@ -20,6 +18,7 @@ import {
   upsertProjectMemoryVector,
   type ProjectMemoryVectorBindings,
 } from "../project-memory/vector-index";
+import { ListQuerySchema, listFilters, matchesFilters } from "./project-memory-list";
 
 const HTTP_CREATED = 201;
 const HTTP_NO_CONTENT = 204;
@@ -118,17 +117,6 @@ async function resolveTaskCodes(
   return codes;
 }
 
-function matchesFilters(entry: ProjectMemoryEntry, filters: ProjectMemoryListFilters): boolean {
-  if (filters.kind !== undefined && entry.kind !== filters.kind) return false;
-  if (filters.status !== undefined && entry.status !== filters.status) return false;
-  if (filters.roleScope !== undefined && entry.roleScope !== filters.roleScope) return false;
-  if (filters.hasContradiction === true && !entry.contradiction) return false;
-  if (filters.hasContradiction === false && entry.contradiction) return false;
-  const tag = filters.tag?.trim().toLowerCase();
-  if (tag && !entry.tags.some((candidate) => candidate.toLowerCase() === tag)) return false;
-  return true;
-}
-
 /**
  * Project memory CRUD, verification, and contradiction resolution routes (#BIT-234).
  * Intentionally omits `GET /:id/memory/:entryId` so it never shadows `GET /:id/memory/search`.
@@ -137,41 +125,16 @@ export const projectMemoryCrudRouter = new Hono<AppEnv>()
   .get("/:id/memory", async (c) => {
     const projectId = c.req.param("id");
     const project = await requireProject(c, projectId);
-    const kindParam = c.req.query("kind");
-    const statusParam = c.req.query("status");
-    const tagParam = c.req.query("tag");
-    const roleScopeParam = c.req.query("roleScope");
-    const hasContradictionParam = c.req.query("hasContradiction");
-    const q = c.req.query("q")?.trim() ?? "";
+    const query = ListQuerySchema.safeParse(c.req.query());
+    if (!query.success) return c.json({ error: "validation_error", details: query.error.issues }, HTTP_BAD_REQUEST);
 
-    const parsedKind = kindParam ? ProjectMemoryKindSchema.safeParse(kindParam) : null;
-    if (parsedKind && !parsedKind.success) {
-      return c.json({ error: "validation_error", details: parsedKind.error.issues }, HTTP_BAD_REQUEST);
-    }
-    const parsedStatus = statusParam ? ProjectMemoryStatusSchema.safeParse(statusParam) : null;
-    if (parsedStatus && !parsedStatus.success) {
-      return c.json({ error: "validation_error", details: parsedStatus.error.issues }, HTTP_BAD_REQUEST);
-    }
-
-    const filters: ProjectMemoryListFilters = {
-      ...(parsedKind?.success ? { kind: parsedKind.data } : {}),
-      ...(parsedStatus?.success ? { status: parsedStatus.data } : {}),
-      ...(tagParam && tagParam.trim().length > 0 ? { tag: tagParam.trim() } : {}),
-      ...(roleScopeParam && roleScopeParam.trim().length > 0 ? { roleScope: roleScopeParam.trim() } : {}),
-      ...(hasContradictionParam === "true"
-        ? { hasContradiction: true }
-        : hasContradictionParam === "false"
-          ? { hasContradiction: false }
-          : {}),
-    };
-
+    const filters = listFilters(query.data);
     const store = new D1ProjectMemoryStore(c.env.DB);
-    const entries =
-      q.length > 0
-        ? (await store.searchKeyword(projectId, q, KEYWORD_FALLBACK_LIMIT)).filter((entry) =>
-            matchesFilters(entry, filters),
-          )
-        : await store.list(projectId, filters);
+    const entries = query.data.q
+      ? (await store.searchKeyword(projectId, query.data.q, KEYWORD_FALLBACK_LIMIT)).filter((entry) =>
+          matchesFilters(entry, filters),
+        )
+      : await store.list(projectId, filters);
     const taskCodes = await resolveTaskCodes(c, projectId, project.key, entries);
     return c.json({ entries, taskCodes });
   })
