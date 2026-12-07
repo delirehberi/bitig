@@ -141,11 +141,7 @@ function TasksViewUpperSection(props: {
   );
 }
 
-function TasksViewDialogsBlock({
-  props,
-  c,
-  viewTask,
-}: {
+function TasksViewDialogsBlock({ props, c, viewTask }: {
   readonly props: TasksViewProps;
   readonly c: TasksViewController;
   readonly viewTask: Task | null;

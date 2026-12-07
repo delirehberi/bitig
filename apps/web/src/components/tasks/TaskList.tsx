@@ -193,6 +193,11 @@ function useTaskListDerived(props: TaskListProps) {
   return { allTasksById, resolvedUmbrellaIndex };
 }
 
+function nextSortState(prev: SortState | null, column: SortColumn): SortState {
+  if (prev?.column !== column) return { column, direction: "asc" };
+  return { column, direction: prev.direction === "asc" ? "desc" : "asc" };
+}
+
 export function TaskList(props: TaskListProps) {
   const { showProject = true } = props;
   const [sort, setSort] = useState<SortState | null>(null);
@@ -211,20 +216,11 @@ export function TaskList(props: TaskListProps) {
   const runsByTaskId = new Map((props.agentRuns ?? []).map((r) => [r.taskId, r]));
   const sortedTasks = sortTasksByColumn(activeTasks, projectsById, sort, showProject);
   const effectiveNow = props.now ?? new Date();
-  const sessions = props.activeSessions ?? [];
-
-  function handleSort(column: SortColumn) {
-    setSort((prev) =>
-      prev?.column === column
-        ? { column, direction: prev.direction === "asc" ? "desc" : "asc" }
-        : { column, direction: "asc" },
-    );
-  }
 
   return (
     <div className="overflow-x-auto rounded-lg border border-rule bg-paper shadow-xs">
       <table className="w-full text-left text-xs">
-        <TaskListHead sort={sort} showProject={showProject} onSort={handleSort} />
+        <TaskListHead sort={sort} showProject={showProject} onSort={(column) => { setSort((prev) => nextSortState(prev, column)); }} />
         <tbody className="divide-y divide-rule font-body">
           {sortedTasks.map((task) => (
             <TaskListRow
@@ -234,7 +230,7 @@ export function TaskList(props: TaskListProps) {
               projectsById={projectsById}
               allTasksById={allTasksById}
               agentRun={runsByTaskId.get(task.id)}
-              activeSessions={sessions}
+              activeSessions={props.activeSessions ?? []}
               effectiveNow={effectiveNow}
               umbrellaProgress={resolvedUmbrellaIndex.progressFor(task.id)}
               showProject={showProject}

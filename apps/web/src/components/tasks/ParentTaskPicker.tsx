@@ -214,9 +214,7 @@ export function ParentTaskPicker({
         <ChosenParentChip
           selected={selected}
           disabled={disabled}
-          onClear={() => {
-            onChange("");
-          }}
+          onClear={() => { onChange(""); }}
         />
       )}
       <ParentSearchInput

@@ -129,13 +129,8 @@ export function TaskAttachments({ storage, taskId }: TaskAttachmentsProps) {
   return (
     <section
       aria-labelledby="task-detail-attachments"
-      onDragOver={(e) => {
-        e.preventDefault();
-        setIsDragging(true);
-      }}
-      onDragLeave={() => {
-        setIsDragging(false);
-      }}
+      onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+      onDragLeave={() => { setIsDragging(false); }}
       onDrop={(e) => {
         e.preventDefault();
         setIsDragging(false);

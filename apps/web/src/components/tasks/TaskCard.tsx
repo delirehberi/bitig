@@ -159,6 +159,25 @@ function TaskCardActiveExtras({ task, agentRun }: { readonly task: Task; readonl
   );
 }
 
+function computeCardRunBadge(args: {
+  readonly task: Task;
+  readonly agentRun: TaskCardProps["agentRun"];
+  readonly threadUpdatedAt: TaskCardProps["threadUpdatedAt"];
+  readonly isArchived: boolean;
+  readonly effectiveNow: Date;
+}) {
+  if (args.isArchived) return undefined;
+  return taskRunBadge({
+    run: args.agentRun,
+    threadUpdatedAt: args.threadUpdatedAt,
+    taskUpdatedAt: args.task.updatedAt,
+    taskStatus: args.task.status,
+    taskNeedsHuman: args.task.needsHuman,
+    taskPendingApproval: args.task.pendingApproval,
+    now: args.effectiveNow,
+  });
+}
+
 export function TaskCard(props: TaskCardProps) {
   const { task, projects, agentRun, threadUpdatedAt, now, showProject = true } = props;
   const project = projects.find((p) => p.id === task.projectId);
@@ -167,17 +186,7 @@ export function TaskCard(props: TaskCardProps) {
   const isDone = task.status === "done";
   const isArchived = task.status === "archived";
   const effectiveNow = now ?? new Date();
-  const runBadge = isArchived
-    ? undefined
-    : taskRunBadge({
-        run: agentRun,
-        threadUpdatedAt,
-        taskUpdatedAt: task.updatedAt,
-        taskStatus: task.status,
-        taskNeedsHuman: task.needsHuman,
-        taskPendingApproval: task.pendingApproval,
-        now: effectiveNow,
-      });
+  const runBadge = computeCardRunBadge({ task, agentRun, threadUpdatedAt, isArchived, effectiveNow });
 
   return (
     <article
@@ -185,11 +194,7 @@ export function TaskCard(props: TaskCardProps) {
     >
       <div>
         <TaskCardHeader
-          task={task}
-          project={project}
-          showProject={showProject}
-          reviewControls={reviewControls}
-          parentTask={props.parentTask}
+          task={task} project={project} showProject={showProject} reviewControls={reviewControls} parentTask={props.parentTask}
           onViewParent={props.onViewParent}
           umbrellaProgress={props.umbrellaProgress}
           runBadge={runBadge}
@@ -198,24 +203,14 @@ export function TaskCard(props: TaskCardProps) {
           onEdit={props.onEdit}
           onDelete={props.onDelete}
         />
-        <TaskCardTitleRow
-          task={task}
-          isCompleted={isDone || isArchived}
-          onView={props.onView}
-          onComplete={props.onComplete}
-          onStatusChange={props.onStatusChange}
-        />
+        <TaskCardTitleRow task={task} isCompleted={isDone || isArchived} onView={props.onView} onComplete={props.onComplete} onStatusChange={props.onStatusChange} />
         <TaskCardApprovalBlock
           task={task}
           reviewControls={reviewControls}
           onApprove={props.onApprove}
           onDelete={props.onDelete}
         />
-        {task.needsHuman !== undefined && (
-          <div className="mt-3">
-            <NeedsHumanNote reason={task.needsHuman} compact />
-          </div>
-        )}
+        {task.needsHuman !== undefined && <div className="mt-3"><NeedsHumanNote reason={task.needsHuman} compact /></div>}
         {!isArchived && <TaskCardActiveExtras task={task} agentRun={agentRun} />}
       </div>
 

@@ -262,13 +262,7 @@ function ModelOverrideField({
  * the profile as set by you, which an agent or the router never overwrites.
  */
 export function TaskRunProfileControl({
-  taskId,
-  levels,
-  capabilities,
-  profile,
-  routerEnabled,
-  disabled = false,
-  onChange,
+  taskId, levels, capabilities, profile, routerEnabled, disabled = false, onChange,
 }: TaskRunProfileControlProps) {
   const ctrl = useTaskRunProfileController({ taskId, levels, profile, onChange });
   const isLocked = disabled || ctrl.isBusy;

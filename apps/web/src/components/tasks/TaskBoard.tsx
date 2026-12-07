@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   TASK_STATUSES,
   buildUmbrellaIndex,
@@ -21,7 +21,7 @@ import {
   type TaskMove,
 } from "./task-board/board-helpers";
 import { ArchivedSection, BacklogSection } from "./task-board/BoardSections";
-import { ActiveStatusColumn } from "./task-board/ActiveStatusColumn";
+import { ActiveBoardColumnItem } from "./task-board/ActiveBoardColumnItem";
 import { BoardDraggableCard, type BoardCardContext } from "./task-board/BoardDraggableCard";
 
 export type { TaskMove };
@@ -112,60 +112,6 @@ function buildBoardCardContext(
   };
 }
 
-function ActiveBoardColumnItem(props: {
-  readonly status: TaskStatus;
-  readonly colTasks: readonly Task[];
-  readonly tasks: readonly Task[];
-  readonly archivedCount: number;
-  readonly showArchived: boolean;
-  readonly onToggleArchived: () => void;
-  readonly draggedId: string | null;
-  readonly dropTarget: DropTarget | null;
-  readonly onSetDropTarget: (target: DropTarget | null) => void;
-  readonly onMoveToStatus: (task: Task, status: TaskStatus, index: number) => void;
-  readonly onStatusChange: (task: Task, status: TaskStatus) => void;
-  readonly onEndDrag: () => void;
-  readonly cardContext: BoardCardContext;
-  readonly onReorderInColumn: (task: Task, index: number) => void;
-}) {
-  return (
-    <ActiveStatusColumn
-      status={props.status}
-      colTasks={props.colTasks}
-      allVisibleTasks={props.tasks}
-      archivedCount={props.archivedCount}
-      showArchived={props.showArchived}
-      onToggleArchived={props.onToggleArchived}
-      draggedId={props.draggedId}
-      dropTarget={props.dropTarget}
-      onSetDropTarget={props.onSetDropTarget}
-      onMoveToStatus={props.onMoveToStatus}
-      onArchiveAllDone={() => {
-        for (const t of props.colTasks) props.onStatusChange(t, "archived");
-      }}
-      onDropToArchived={() => {
-        const task = props.tasks.find((t) => t.id === props.draggedId);
-        if (task) props.onMoveToStatus(task, "archived", props.archivedCount);
-        props.onEndDrag();
-      }}
-      onEndDrag={props.onEndDrag}
-      renderCard={(task, indicatorBefore) => (
-        <BoardDraggableCard
-          key={task.id}
-          task={task}
-          ctx={props.cardContext}
-          includeRunState
-          indicatorBefore={indicatorBefore}
-          onReorder={(dir) => {
-            const index = props.colTasks.indexOf(task) + dir;
-            if (index >= 0 && index < props.colTasks.length) props.onReorderInColumn(task, index);
-          }}
-        />
-      )}
-    />
-  );
-}
-
 function useBoardState(props: TaskBoardProps, idx: ReturnType<typeof useBoardIndexes>) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -210,22 +156,78 @@ function useBoardState(props: TaskBoardProps, idx: ReturnType<typeof useBoardInd
   };
 }
 
+type BoardState = ReturnType<typeof useBoardState>;
+
+interface BoardSectionsProps {
+  readonly tasks: readonly Task[];
+  readonly board: BoardState;
+  readonly cardContext: BoardCardContext;
+  readonly refocusId: RefObject<string | null>;
+  readonly onStatusChange: (task: Task, status: TaskStatus) => void;
+}
+
+function BacklogBoardSection({ tasks, board, cardContext, refocusId }: BoardSectionsProps) {
+  return (
+    <BacklogSection
+      backlogTasks={board.backlogTasks}
+      allVisibleTasks={tasks}
+      draggedId={board.draggedId}
+      dropTarget={board.dropTarget}
+      onSetDropTarget={board.setDropTarget}
+      onReorderBacklog={board.reorderBacklog}
+      onEndDrag={board.endDrag}
+      renderCard={(task) => (
+        <BoardDraggableCard
+          key={task.id}
+          task={task}
+          ctx={cardContext}
+          includeRunState
+          onReorder={(dir) => {
+            const index = board.backlogTasks.indexOf(task) + dir;
+            if (index < 0 || index >= board.backlogTasks.length) return;
+            refocusId.current = task.id;
+            board.reorderBacklog(task, index);
+          }}
+        />
+      )}
+    />
+  );
+}
+
+function ActiveColumnsGrid({ tasks, board, cardContext, refocusId, onStatusChange }: BoardSectionsProps) {
+  return (
+    <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+      {ACTIVE_STATUSES.map((status) => (
+        <ActiveBoardColumnItem
+          key={status}
+          status={status}
+          colTasks={board.columns.get(status) ?? []}
+          tasks={tasks}
+          archivedCount={board.archivedTasks.length}
+          showArchived={board.showArchived}
+          onToggleArchived={() => {
+            board.setShowArchived((prev) => !prev);
+          }}
+          draggedId={board.draggedId}
+          dropTarget={board.dropTarget}
+          onSetDropTarget={board.setDropTarget}
+          onMoveToStatus={board.move}
+          onStatusChange={onStatusChange}
+          onEndDrag={board.endDrag}
+          cardContext={cardContext}
+          onReorderInColumn={(task, index) => {
+            refocusId.current = task.id;
+            board.move(task, status, index);
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function TaskBoard(props: TaskBoardProps) {
   const idx = useBoardIndexes(props);
-  const {
-    draggedId,
-    setDraggedId,
-    dropTarget,
-    setDropTarget,
-    showArchived,
-    setShowArchived,
-    columns,
-    backlogTasks,
-    archivedTasks,
-    move,
-    reorderBacklog,
-    endDrag,
-  } = useBoardState(props, idx);
+  const board = useBoardState(props, idx);
   const refocusId = useRef<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
 
@@ -239,67 +241,27 @@ export function TaskBoard(props: TaskBoardProps) {
   }, [props.tasks]);
 
   const cardContext = buildBoardCardContext(props, idx, {
-    draggedId,
-    onStartDrag: setDraggedId,
-    onEndDrag: endDrag,
+    draggedId: board.draggedId,
+    onStartDrag: board.setDraggedId,
+    onEndDrag: board.endDrag,
   });
+  const sectionProps: BoardSectionsProps = {
+    tasks: props.tasks,
+    board,
+    cardContext,
+    refocusId,
+    onStatusChange: props.onStatusChange,
+  };
 
   return (
     <div ref={boardRef} className="flex flex-col gap-5">
-      <BacklogSection
-        backlogTasks={backlogTasks}
-        allVisibleTasks={props.tasks}
-        draggedId={draggedId}
-        dropTarget={dropTarget}
-        onSetDropTarget={setDropTarget}
-        onReorderBacklog={reorderBacklog}
-        onEndDrag={endDrag}
-        renderCard={(task) => (
-          <BoardDraggableCard
-            key={task.id}
-            task={task}
-            ctx={cardContext}
-            includeRunState
-            onReorder={(dir) => {
-              const index = backlogTasks.indexOf(task) + dir;
-              if (index < 0 || index >= backlogTasks.length) return;
-              refocusId.current = task.id;
-              reorderBacklog(task, index);
-            }}
-          />
-        )}
-      />
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        {ACTIVE_STATUSES.map((status) => (
-          <ActiveBoardColumnItem
-            key={status}
-            status={status}
-            colTasks={columns.get(status) ?? []}
-            tasks={props.tasks}
-            archivedCount={archivedTasks.length}
-            showArchived={showArchived}
-            onToggleArchived={() => {
-              setShowArchived((prev) => !prev);
-            }}
-            draggedId={draggedId}
-            dropTarget={dropTarget}
-            onSetDropTarget={setDropTarget}
-            onMoveToStatus={move}
-            onStatusChange={props.onStatusChange}
-            onEndDrag={endDrag}
-            cardContext={cardContext}
-            onReorderInColumn={(task, index) => {
-              refocusId.current = task.id;
-              move(task, status, index);
-            }}
-          />
-        ))}
-      </div>
-      {showArchived && (
+      <BacklogBoardSection {...sectionProps} />
+      <ActiveColumnsGrid {...sectionProps} />
+      {board.showArchived && (
         <ArchivedSection
-          archivedTasks={archivedTasks}
+          archivedTasks={board.archivedTasks}
           onClose={() => {
-            setShowArchived(false);
+            board.setShowArchived(false);
           }}
           renderCard={(task) => (
             <BoardDraggableCard key={task.id} task={task} ctx={cardContext} includeRunState={false} />

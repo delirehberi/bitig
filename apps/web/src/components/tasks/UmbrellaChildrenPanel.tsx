@@ -1,22 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { Play, Square } from "lucide-react";
 import type { Task, UmbrellaChildrenStatusResponse } from "@bitig/core";
-import { useRealtimeEvent } from "../../hooks/useRealtime";
 import { useLocationHref } from "../../routing/router";
-import {
-  fetchUmbrellaChildren,
-  startUmbrellaReadyChildren,
-  stopAllUmbrellaChildren,
-  stopTaskT3Run,
-  T3ApiError,
-} from "../../services/t3";
 import { UmbrellaProgressBadge } from "./UmbrellaProgressBadge";
 import { UmbrellaBatchConfirmBox } from "./umbrella/UmbrellaBatchConfirmBox";
 import { UmbrellaChildRow } from "./umbrella/UmbrellaChildRow";
-import {
-  applyChildRealtimePatch,
-  classifyUmbrellaRealtimeEvent,
-} from "./umbrella/umbrella-children-model";
+import { useUmbrellaActions, type UmbrellaActions } from "./umbrella/use-umbrella-actions";
+import { useUmbrellaStatusLoader } from "./umbrella/use-umbrella-status-loader";
 
 export interface UmbrellaChildrenPanelProps {
   readonly task: Task;
@@ -38,113 +28,10 @@ function computeUmbrellaLoadFlags(
   };
 }
 
-function useUmbrellaStatusLoader(taskId: string, shouldLoad: boolean, strictErrors: boolean) {
-  const [status, setStatus] = useState<UmbrellaChildrenStatusResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [confirmingBatch, setConfirmingBatch] = useState(false);
-  const controllerRef = useRef<AbortController | null>(null);
-
-  const load = useCallback(
-    (options: { readonly quiet?: boolean | undefined } = {}): Promise<void> => {
-      controllerRef.current?.abort();
-      const controller = new AbortController();
-      controllerRef.current = controller;
-      return fetchUmbrellaChildren(taskId, controller.signal).then(
-        (next) => {
-          if (controller.signal.aborted || !Array.isArray(next.children)) return;
-          setStatus(next);
-          setError(null);
-          if (next.readyBatch.length === 0) setConfirmingBatch(false);
-        },
-        (err: unknown) => {
-          if (controller.signal.aborted || options.quiet) return;
-          if (err instanceof T3ApiError && strictErrors) setError(err.message);
-        },
-      );
-    },
-    [strictErrors, taskId],
-  );
-
-  useEffect(() => {
-    if (!shouldLoad) return;
-    void load();
-    return () => {
-      controllerRef.current?.abort();
-    };
-  }, [load, shouldLoad]);
-
-  useRealtimeEvent((event) => {
-    if (!shouldLoad) return;
-    const action = classifyUmbrellaRealtimeEvent(event, taskId, status);
-    if (action.patch) {
-      const childPatch = action.patch;
-      setStatus((prev) => applyChildRealtimePatch(prev, childPatch));
-    }
-    if (action.reload) void load({ quiet: true });
-  });
-
-  return { status, error, setError, confirmingBatch, setConfirmingBatch, load };
-}
-
-function useUmbrellaActions(
-  taskId: string,
-  load: (options?: { readonly quiet?: boolean | undefined }) => Promise<void>,
-  setError: (err: string | null) => void,
-  setConfirmingBatch: (value: boolean) => void,
-) {
-  const [isStartingBatch, setIsStartingBatch] = useState(false);
-  const [stoppingTaskId, setStoppingTaskId] = useState<string | null>(null);
-  const [isStoppingAll, setIsStoppingAll] = useState(false);
-
-  async function handleConfirmStartReady() {
-    setIsStartingBatch(true);
-    setError(null);
-    try {
-      await startUmbrellaReadyChildren(taskId);
-      setConfirmingBatch(false);
-      await load({ quiet: true });
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Could not start ready children.");
-    } finally {
-      setIsStartingBatch(false);
-    }
-  }
-
-  async function handleStopChild(childTaskId: string) {
-    setStoppingTaskId(childTaskId);
-    setError(null);
-    try {
-      await stopTaskT3Run(childTaskId);
-      await load({ quiet: true });
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Could not stop child T3 session.");
-    } finally {
-      setStoppingTaskId(null);
-    }
-  }
-
-  async function handleStopAll() {
-    setIsStoppingAll(true);
-    setError(null);
-    try {
-      await stopAllUmbrellaChildren(taskId);
-      await load({ quiet: true });
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Could not stop running children.");
-    } finally {
-      setIsStoppingAll(false);
-    }
-  }
-
-  return {
-    isStartingBatch,
-    stoppingTaskId,
-    isStoppingAll,
-    anyActionBusy: isStartingBatch || isStoppingAll || stoppingTaskId !== null,
-    handleConfirmStartReady,
-    handleStopChild,
-    handleStopAll,
-  };
+function readyBatchTitle(readyCount: number): string {
+  if (readyCount === 0) return "No ready children can start right now";
+  const noun = readyCount === 1 ? "child" : "children";
+  return `Preview batch of ${String(readyCount)} ready ${noun}`;
 }
 
 interface UmbrellaPanelHeaderProps {
@@ -167,10 +54,6 @@ function UmbrellaPanelHeader({
   onStopAll,
 }: UmbrellaPanelHeaderProps) {
   const readyCount = status.readyBatch.length;
-  const runTitle =
-    readyCount === 0
-      ? "No ready children can start right now"
-      : `Preview batch of ${String(readyCount)} ready ${readyCount === 1 ? "child" : "children"}`;
 
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -185,7 +68,7 @@ function UmbrellaPanelHeader({
         <button
           type="button"
           disabled={readyCount === 0 || anyActionBusy}
-          title={runTitle}
+          title={readyBatchTitle(readyCount)}
           onClick={onToggleConfirm}
           className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-focus"
         >
@@ -212,6 +95,138 @@ function UmbrellaPanelHeader({
   );
 }
 
+function UmbrellaErrorPanel({ className, error }: { readonly className: string; readonly error: string }) {
+  return (
+    <section
+      aria-label="Children"
+      data-testid="umbrella-children-panel"
+      className={`mb-5 rounded-md border border-rule bg-paper-2/50 p-3.5 ${className}`.trim()}
+    >
+      <div role="alert" className="rounded border border-danger/30 bg-danger-soft px-2.5 py-2 text-xs text-danger">
+        {error}
+      </div>
+    </section>
+  );
+}
+
+function UmbrellaChildList({
+  status,
+  locationHref,
+  actions,
+}: {
+  readonly status: UmbrellaChildrenStatusResponse;
+  readonly locationHref: string;
+  readonly actions: UmbrellaActions;
+}) {
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      {status.children.map((child) => (
+        <UmbrellaChildRow
+          key={child.taskId}
+          child={child}
+          locationHref={locationHref}
+          anyActionBusy={actions.anyActionBusy}
+          isStoppingThis={actions.stoppingTaskId === child.taskId}
+          onStopChild={(childTaskId) => {
+            void actions.handleStopChild(childTaskId);
+          }}
+        />
+      ))}
+    </ul>
+  );
+}
+
+function UmbrellaStatusNotices({
+  status,
+  error,
+  confirmingBatch,
+  setConfirmingBatch,
+  actions,
+}: {
+  readonly status: UmbrellaChildrenStatusResponse;
+  readonly error: string | null;
+  readonly confirmingBatch: boolean;
+  readonly setConfirmingBatch: Dispatch<SetStateAction<boolean>>;
+  readonly actions: UmbrellaActions;
+}) {
+  return (
+    <>
+      {error && (
+        <div role="alert" className="mb-3 rounded border border-danger/30 bg-danger-soft px-2.5 py-2 text-xs font-medium text-danger">
+          {error}
+        </div>
+      )}
+
+      {confirmingBatch && status.readyBatch.length > 0 && (
+        <UmbrellaBatchConfirmBox
+          status={status}
+          isStartingBatch={actions.isStartingBatch}
+          onCancel={() => {
+            setConfirmingBatch(false);
+          }}
+          onConfirm={() => {
+            void actions.handleConfirmStartReady();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function UmbrellaStatusPanel({
+  task,
+  status,
+  error,
+  confirmingBatch,
+  setConfirmingBatch,
+  actions,
+  locationHref,
+  className,
+}: {
+  readonly task: Task;
+  readonly status: UmbrellaChildrenStatusResponse;
+  readonly error: string | null;
+  readonly confirmingBatch: boolean;
+  readonly setConfirmingBatch: Dispatch<SetStateAction<boolean>>;
+  readonly actions: UmbrellaActions;
+  readonly locationHref: string;
+  readonly className: string;
+}) {
+  const headingId = `umbrella-children-heading-${task.id}`;
+
+  return (
+    <section
+      aria-labelledby={headingId}
+      data-testid="umbrella-children-panel"
+      className={`mb-5 rounded-md border border-rule bg-paper-2/40 p-3.5 ${className}`.trim()}
+    >
+      <UmbrellaPanelHeader
+        headingId={headingId}
+        status={status}
+        hasRunning={status.children.some((child) => child.isRunning)}
+        anyActionBusy={actions.anyActionBusy}
+        isStoppingAll={actions.isStoppingAll}
+        onToggleConfirm={() => {
+          setConfirmingBatch((prev) => !prev);
+        }}
+        onStopAll={() => {
+          void actions.handleStopAll();
+        }}
+      />
+
+      <UmbrellaStatusNotices
+        status={status}
+        error={error}
+        confirmingBatch={confirmingBatch}
+        setConfirmingBatch={setConfirmingBatch}
+        actions={actions}
+      />
+
+      <UmbrellaChildList status={status} locationHref={locationHref} actions={actions} />
+    </section>
+  );
+}
+
 /**
  * Umbrella task Children panel (#BIT-191): lists each child task with state, tier & model,
  * branch, diff stat, merge state, and waiting skip reason, plus batch confirmation for
@@ -233,75 +248,19 @@ export function UmbrellaChildrenPanel({
 
   if (!status || status.children.length === 0) {
     if (!error) return null;
-    return (
-      <section
-        aria-label="Children"
-        data-testid="umbrella-children-panel"
-        className={`mb-5 rounded-md border border-rule bg-paper-2/50 p-3.5 ${className}`.trim()}
-      >
-        <div role="alert" className="rounded border border-danger/30 bg-danger-soft px-2.5 py-2 text-xs text-danger">
-          {error}
-        </div>
-      </section>
-    );
+    return <UmbrellaErrorPanel className={className} error={error} />;
   }
 
-  const headingId = `umbrella-children-heading-${task.id}`;
-  const hasRunning = status.children.some((child) => child.isRunning);
-
   return (
-    <section
-      aria-labelledby={headingId}
-      data-testid="umbrella-children-panel"
-      className={`mb-5 rounded-md border border-rule bg-paper-2/40 p-3.5 ${className}`.trim()}
-    >
-      <UmbrellaPanelHeader
-        headingId={headingId}
-        status={status}
-        hasRunning={hasRunning}
-        anyActionBusy={actions.anyActionBusy}
-        isStoppingAll={actions.isStoppingAll}
-        onToggleConfirm={() => {
-          setConfirmingBatch((prev) => !prev);
-        }}
-        onStopAll={() => {
-          void actions.handleStopAll();
-        }}
-      />
-
-      {error && (
-        <div role="alert" className="mb-3 rounded border border-danger/30 bg-danger-soft px-2.5 py-2 text-xs font-medium text-danger">
-          {error}
-        </div>
-      )}
-
-      {confirmingBatch && status.readyBatch.length > 0 && (
-        <UmbrellaBatchConfirmBox
-          status={status}
-          isStartingBatch={actions.isStartingBatch}
-          onCancel={() => {
-            setConfirmingBatch(false);
-          }}
-          onConfirm={() => {
-            void actions.handleConfirmStartReady();
-          }}
-        />
-      )}
-
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {status.children.map((child) => (
-          <UmbrellaChildRow
-            key={child.taskId}
-            child={child}
-            locationHref={locationHref}
-            anyActionBusy={actions.anyActionBusy}
-            isStoppingThis={actions.stoppingTaskId === child.taskId}
-            onStopChild={(childTaskId) => {
-              void actions.handleStopChild(childTaskId);
-            }}
-          />
-        ))}
-      </ul>
-    </section>
+    <UmbrellaStatusPanel
+      task={task}
+      status={status}
+      error={error}
+      confirmingBatch={confirmingBatch}
+      setConfirmingBatch={setConfirmingBatch}
+      actions={actions}
+      locationHref={locationHref}
+      className={className}
+    />
   );
 }
