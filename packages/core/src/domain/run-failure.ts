@@ -34,6 +34,19 @@ export const PROVIDER_LABELS: Readonly<Record<ProviderFamily, string>> = {
 const ENTITY_NOT_FOUND_PATTERN = /requested entity was not found/i;
 const ENTITY_NOT_FOUND_MESSAGE_PATTERN = /^requested entity was not found\.?$/i;
 
+/** A duration as a limit notice writes it: "4 days", "10 hours", "45 minutes", "2h", "13m". */
+const NOTICE_DURATION = String.raw`\d+\s*(?:days?|hours?|hrs?|h|minutes?|mins?|m)\b`;
+/**
+ * The whole notice a provider ends a turn with when it is out of usage, e.g. "Usage Limit Reached" and
+ * "Your limit will reset in 4 days, 10 hours". Anchored at both ends, so a reply that only mentions a
+ * limit inside longer prose does not match.
+ */
+const USAGE_LIMIT_NOTICE_PATTERN = new RegExp(
+  String.raw`^(?:usage|rate) limit reached\.?` +
+    String.raw`(?:\s+your (?:usage )?limit will reset in ${NOTICE_DURATION}(?:[\s,]+(?:and\s+)?${NOTICE_DURATION})*\.?)?$`,
+  "i",
+);
+
 /**
  * Whether `text` is the provider's `NOT_FOUND` message and nothing else. Stricter than the stop-text
  * pattern: it is applied to the last message of a turn that reports success, where an agent may well
@@ -41,6 +54,14 @@ const ENTITY_NOT_FOUND_MESSAGE_PATTERN = /^requested entity was not found\.?$/i;
  */
 export function isProviderEntityNotFoundMessage(text: string): boolean {
   return ENTITY_NOT_FOUND_MESSAGE_PATTERN.test(text.trim());
+}
+
+/**
+ * Whether `text` is a provider usage-limit notice and nothing else (#BIT-421). Applied to the last
+ * message of a turn that reports success, so only the whole notice counts, never a sentence about limits.
+ */
+export function isProviderUsageLimitMessage(text: string): boolean {
+  return USAGE_LIMIT_NOTICE_PATTERN.test(text.trim());
 }
 
 interface StopPattern {
@@ -59,7 +80,10 @@ const FAMILY_PATTERNS: Readonly<Record<ProviderFamily, readonly StopPattern[]>> 
     { class: "credit", pattern: /insufficient_quota|exceeded your current quota|billing hard limit/i },
   ],
   gemini: [
-    { class: "usage_limit", pattern: /quota (?:exhausted|exceeded)|rate limit (?:reached|exceeded)/i },
+    {
+      class: "usage_limit",
+      pattern: /usage limit reached|quota (?:exhausted|exceeded)|rate limit (?:reached|exceeded)/i,
+    },
     { class: "credit", pattern: /out of credits|credit balance (?:is )?(?:too low|exhausted)/i },
   ],
 };
@@ -87,15 +111,16 @@ const SHARED_PATTERNS: readonly StopPattern[] = [
 ];
 
 const MODEL_NAME_PATTERN = /\bmodel\s*[`"']([^`"']+)[`"']/i;
-/** "resets in 2h 13m", "resets in 45m", "try again in 2h". */
+/** "resets in 4 days, 10 hours", "resets in 2h 13m", "resets in 45m", "try again in 2h". */
 const RELATIVE_RESET_PATTERN =
-  /\b(?:resets?|try again)\s+in\s+(?:(\d+)\s*h(?:ours?|rs?)?\s*)?(?:(\d+)\s*m(?:in(?:utes?)?)?\b)?/i;
+  /\b(?:resets?|try again)\s+in\s+(?:(\d+)\s*d(?:ays?)?\b[\s,]*)?(?:(\d+)\s*h(?:ours?|rs?)?\b[\s,]*)?(?:(\d+)\s*m(?:in(?:utes?)?)?\b)?/i;
 /** "resets 3pm (Europe/Istanbul)", "resets at 18:00 UTC", "try again at 3:15 PM (America/New_York)". */
 const CLOCK_RESET_PATTERN =
   /\b(?:resets?|try again at)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\)|\s*(UTC|GMT)\b)?/i;
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_HOUR = 60 * MS_PER_MINUTE;
+const MS_PER_DAY = 24 * MS_PER_HOUR;
 const HOURS_PER_HALF_DAY = 12;
 const LAST_HOUR_OF_DAY = 23;
 const LAST_MINUTE_OF_HOUR = 59;
@@ -209,14 +234,12 @@ function parseResetAt(text: string, now: Date): string | undefined {
 
 function parseRelativeResetAt(text: string, now: Date): string | undefined {
   const relative = RELATIVE_RESET_PATTERN.exec(text);
-  if (relative) {
-    const hours = Number(relative[1] ?? 0);
-    const minutes = Number(relative[2] ?? 0);
-    if (hours + minutes > 0) {
-      return new Date(now.getTime() + hours * MS_PER_HOUR + minutes * MS_PER_MINUTE).toISOString();
-    }
-  }
-  return undefined;
+  if (!relative) return undefined;
+  const days = Number(relative[1] ?? 0);
+  const hours = Number(relative[2] ?? 0);
+  const minutes = Number(relative[3] ?? 0);
+  const total = days * MS_PER_DAY + hours * MS_PER_HOUR + minutes * MS_PER_MINUTE;
+  return total > 0 ? new Date(now.getTime() + total).toISOString() : undefined;
 }
 
 function describeClass(cls: StopTextRunFailureClass, family: ProviderFamily, model: string | undefined): string {

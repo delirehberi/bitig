@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyRunStop, isProviderEntityNotFoundMessage } from "./run-failure";
+import { classifyRunStop, isProviderEntityNotFoundMessage, isProviderUsageLimitMessage } from "./run-failure";
 
 const MORNING_UTC = new Date("2026-12-03T10:00:00.000Z");
 const AFTERNOON_UTC = new Date("2026-12-03T13:00:00.000Z");
@@ -158,6 +158,46 @@ describe("classifyRunStop: provider NOT_FOUND (BIT-336)", () => {
   it("matches a completed turn's reply only when it is the message and nothing else", () => {
     expect(isProviderEntityNotFoundMessage(" Requested entity was not found. ")).toBe(true);
     expect(isProviderEntityNotFoundMessage('I fixed the "Requested entity was not found." handling.')).toBe(false);
+  });
+});
+
+describe("classifyRunStop: observed Antigravity limit notice (#BIT-421)", () => {
+  const OBSERVED_NOTICE = "Usage Limit Reached\nYour limit will reset in 4 days, 10 hours";
+
+  it("classifies the notice as a usage limit and places its reset after four days and ten hours", () => {
+    expect(classifyRunStop(OBSERVED_NOTICE, "gemini", MORNING_UTC)).toEqual({
+      class: "usage_limit",
+      message: "Antigravity has hit its usage limit.",
+      resetAt: "2026-12-07T20:00:00.000Z",
+    });
+  });
+
+  it("reads a day-only reset", () => {
+    expect(classifyRunStop("Usage limit reached. Your limit will reset in 1 day.", "gemini", MORNING_UTC).resetAt).toBe(
+      "2026-12-04T10:00:00.000Z",
+    );
+  });
+
+  it("keeps the existing hours-and-minutes reset", () => {
+    expect(classifyRunStop("Usage limit reached. Try again in 2h 13m.", "gemini", MORNING_UTC).resetAt).toBe(
+      "2026-12-03T12:13:00.000Z",
+    );
+  });
+
+  it("recognises the notice as a whole completed-turn reply", () => {
+    expect(isProviderUsageLimitMessage(OBSERVED_NOTICE)).toBe(true);
+    expect(isProviderUsageLimitMessage("Usage Limit Reached. Your limit will reset in 4 days, 10 hours.")).toBe(true);
+    expect(isProviderUsageLimitMessage("Usage limit reached")).toBe(true);
+  });
+
+  it("does not take ordinary discussion of a usage limit for a provider failure", () => {
+    expect(isProviderUsageLimitMessage("Usage limit reached is a common problem. Here is how I would debug it.")).toBe(
+      false,
+    );
+    expect(isProviderUsageLimitMessage("I added handling for the usage limit reached state.\nThe tests pass.")).toBe(
+      false,
+    );
+    expect(isProviderUsageLimitMessage("The rate limit reached 3 retries in the docs.")).toBe(false);
   });
 });
 

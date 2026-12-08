@@ -1,9 +1,11 @@
-import type {
-  AgentRun,
-  AgentRunFailoverReason,
-  AgentRunProviderVisit,
-  PickAvailableModelResult,
-  RunStopClassification,
+import {
+  listUnconfiguredCandidates,
+  type AgentRun,
+  type AgentRunFailoverReason,
+  type AgentRunProviderVisit,
+  type PickAvailableModelResult,
+  type RunStopClassification,
+  type UnconfiguredModelCandidate,
 } from "@bitig/core";
 import { CONTINUATION_LEASE_MS, DEGRADED_COOLDOWN_MS, MAX_TRANSIENT_FAILOVERS, UNKNOWN_RESET_MS } from "./constants";
 import { iso, requireHuman, reread, type FailoverDeps, type PlacedRun } from "./deps";
@@ -68,11 +70,34 @@ async function giveUp(
   return undefined;
 }
 
-/** Every provider at the level and one up is out: Bitig owns the run until the nearest reset (#BIT-299). */
+/** The comment that proposes unconfigured models to a person. Nothing is launched on them (#BIT-421). */
+function proposalText(candidates: readonly UnconfiguredModelCandidate[]): string {
+  if (candidates.length === 0) return "";
+  const listed = candidates.map((candidate) => `${candidate.label} (${candidate.providerInstanceId})`).join(", ");
+  const [proposed] = candidates;
+  return (
+    ` Host-available models with no confirmed level, not launched (cost and suitability unknown): ${listed}.` +
+    ` Proposed: ${proposed?.label ?? ""}. To use one, confirm it at a run level in the model-level grid;` +
+    " Bitig then picks it through the normal failover."
+  );
+}
+
+/**
+ * Every provider at the level and one up is out: Bitig owns the run until the nearest reset (#BIT-299).
+ * The pause stays on configured models; unconfigured host models are only proposed in the comment (#BIT-421).
+ */
 async function pauseUntilReset(
   deps: FailoverDeps,
   run: PlacedRun,
-  { departure, picked }: { departure: Departure; picked: Extract<PickAvailableModelResult, { available: false }> },
+  {
+    departure,
+    picked,
+    candidates,
+  }: {
+    departure: Departure;
+    picked: Extract<PickAvailableModelResult, { available: false }>;
+    candidates: readonly UnconfiguredModelCandidate[];
+  },
 ): Promise<AgentRun> {
   const { history, visit, reason, until, transientFailures, now } = departure;
   const resumeAt = picked.until ?? until;
@@ -88,7 +113,8 @@ async function pauseUntilReset(
     author: deps.commentAuthor,
     body:
       `${describeLeaving(visit, reason)} (available again ${until}). No provider has a confirmed model at level ` +
-      `${picked.levelKey} or one level up right now, so the run is paused until ${resumeAt}. Bitig resumes it then.`,
+      `${picked.levelKey} or one level up right now, so the run is paused until ${resumeAt}. Bitig resumes it then.` +
+      proposalText(candidates),
   });
   return paused;
 }
@@ -153,6 +179,14 @@ export async function leaveProvider(
   }
 
   const picked = pickNextProvider(pickInput, visit, history);
-  if (!picked.available) return pauseUntilReset(deps, run, { departure, picked });
+  if (!picked.available) {
+    const candidates = listUnconfiguredCandidates({
+      catalog: pickInput.catalog ?? [],
+      modelLevels: pickInput.modelLevels,
+      unavailable: pickInput.unavailable,
+      providerOrder: pickInput.providerOrder,
+    });
+    return pauseUntilReset(deps, run, { departure, picked, candidates });
+  }
   return moveToPicked(deps, run, { departure, picked });
 }

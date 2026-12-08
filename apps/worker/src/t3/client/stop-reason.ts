@@ -1,4 +1,9 @@
-import { isProviderEntityNotFoundMessage, T3_STOP_REASON_MAX, type T3ThreadSummary } from "@bitig/core";
+import {
+  isProviderEntityNotFoundMessage,
+  isProviderUsageLimitMessage,
+  T3_STOP_REASON_MAX,
+  type T3ThreadSummary,
+} from "@bitig/core";
 import { parseThreadSummary } from "./thread-summary";
 import type { T3CallTool } from "./session";
 import { firstStringField, positionOrUndefined } from "../records";
@@ -62,15 +67,16 @@ function latestTurnOf(rawItems: unknown): { items: Record<string, unknown>[]; st
 }
 
 /**
- * The provider `NOT_FOUND` message a turn ended on, if that is its last message (#BIT-336). T3 reports
- * such a turn as `completed`, with the error as the assistant's reply.
+ * The provider failure a turn ended on, if that is its last message: the `NOT_FOUND` message (#BIT-336)
+ * or a usage-limit notice (#BIT-421). T3 reports such a turn as `completed`, with the failure as the
+ * assistant's reply.
  */
-export function parseTurnEntityNotFound(rawItems: unknown): string | undefined {
+export function parseTurnProviderFailure(rawItems: unknown): string | undefined {
   const last = latestTurnOf(rawItems).items.findLast(
     (record) => record.type === "assistant_message" || record.type === "error",
   );
   const text = typeof last?.text === "string" ? last.text.trim() : "";
-  return isProviderEntityNotFoundMessage(text) ? text : undefined;
+  return isProviderEntityNotFoundMessage(text) || isProviderUsageLimitMessage(text) ? text : undefined;
 }
 
 /**

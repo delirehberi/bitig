@@ -9,7 +9,7 @@ import {
   type T3ThreadSummary,
 } from "@bitig/core";
 import { parseRecentRuns, parseThreadSummary, readRunUsageReadout } from "./thread-summary";
-import { fetchActivityTail, isTurnWithoutWork, parseThreadStopReason, parseTurnEntityNotFound } from "./stop-reason";
+import { fetchActivityTail, isTurnWithoutWork, parseThreadStopReason, parseTurnProviderFailure } from "./stop-reason";
 import type { T3CallTool } from "./session";
 import { parseThreadGitMetadata, readWorktreeBranch } from "./git-metadata";
 import { firstTextField, parseItems } from "../records";
@@ -60,7 +60,7 @@ export async function readPendingQuestions(callTool: T3CallTool, threadId: strin
 interface TurnOutcome {
   readonly stopReason?: string | undefined;
   readonly failedOnResume?: boolean;
-  /** A turn T3 calls completed that ended on the provider's NOT_FOUND message is a failed run (#BIT-336). */
+  /** A turn T3 calls completed that ended on a provider failure (NOT_FOUND, #BIT-336; usage limit, #BIT-421) is a failed run. */
   readonly completedWithError?: boolean;
 }
 
@@ -79,7 +79,7 @@ async function readTurnOutcome(
   if (!isFinished && input.liveState !== "failed" && input.liveState !== "stopped") return {};
   const tail = await fetchActivityTail(callTool, threadId, input.thread);
   const stopReason = isFinished
-    ? parseTurnEntityNotFound(tail)
+    ? parseTurnProviderFailure(tail)
     : (parseThreadStopReason(tail) ?? parseThreadStopReason(input.fallbackItems));
   if (stopReason === undefined) return {};
   return {
