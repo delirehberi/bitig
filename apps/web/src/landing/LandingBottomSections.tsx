@@ -4,11 +4,11 @@ import {
   CARD,
   CLOUD_HOST_FEATURES,
   CONTAINER,
-  DOCS_URL,
   FOOTER_LINKS,
   FREE_MCP_REQUESTS,
   PLANS,
   REGISTER_HREF,
+  SELF_HOSTING_DOCS_HREF,
   SETTINGS_HREF,
 } from "./landing-content";
 import { ButtonLink, CheckList, SectionHeading, Tag } from "./LandingPrimitives";
@@ -69,7 +69,7 @@ function SelfHostedCard() {
           </li>
         ))}
       </ul>
-      <ButtonLink href={DOCS_URL} variant="secondary" external className="mt-auto">
+      <ButtonLink href={SELF_HOSTING_DOCS_HREF} variant="secondary" className="mt-auto">
         Read the self-hosting guide
       </ButtonLink>
     </article>

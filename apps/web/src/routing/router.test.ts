@@ -153,3 +153,39 @@ describe("task links", () => {
     expect(hrefFor({ name: "admin_users" })).toBe("/admin/users");
   });
 });
+
+describe("docs links (BIT-413)", () => {
+  it("parses the docs index and unversioned section pages", () => {
+    expect(parseRoute("/docs", "")).toEqual({ name: "docs" });
+    expect(parseRoute("/docs/", "")).toEqual({ name: "docs" });
+    expect(parseRoute("/docs/tutorials/self-host-on-cloudflare", "")).toEqual({
+      name: "docs",
+      slug: "tutorials/self-host-on-cloudflare",
+    });
+  });
+
+  it("parses explicit major versions with and without a page", () => {
+    expect(parseRoute("/docs/v0", "")).toEqual({ name: "docs", version: "v0" });
+    expect(parseRoute("/docs/v1/features/tasks", "")).toEqual({
+      name: "docs",
+      version: "v1",
+      slug: "features/tasks",
+    });
+  });
+
+  it("does not treat version-looking segments that are not majors as versions", () => {
+    expect(parseRoute("/docs/v1.2/features", "")).toEqual({ name: "docs", slug: "v1.2/features" });
+  });
+
+  it("builds versioned hrefs for explicit major links", () => {
+    expect(parseRoute("/docs/features/tasks", "")).toEqual({ name: "docs", slug: "features/tasks" });
+    expect(hrefFor({ name: "docs", version: "v1", slug: "features/tasks" })).toBe("/docs/v1/features/tasks");
+  });
+
+  it("builds canonical hrefs that round-trip through the parser", () => {
+    const href = hrefFor({ name: "docs", slug: "reference/a b" });
+    expect(href).toBe("/docs/reference/a%20b");
+    expect(parseRoute(href, "")).toEqual({ name: "docs", slug: "reference/a b" });
+    expect(hrefFor({ name: "docs" })).toBe("/docs");
+  });
+});
