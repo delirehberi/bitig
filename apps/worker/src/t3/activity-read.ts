@@ -1,4 +1,10 @@
-import { type AgentRunState, type ChecklistItem, deriveLiveAgentRunState, type RunActivity } from "@bitig/core";
+import {
+  type AgentRunState,
+  type ChecklistItem,
+  deriveLiveAgentRunState,
+  isPullRequestWatchBackgroundTaskId,
+  type RunActivity,
+} from "@bitig/core";
 import { z } from "zod";
 import { parsePendingBackgroundTasks, type T3McpClient } from "./client";
 import { streamItems, type StuckEvent, stuckEvents } from "./stuck-events";
@@ -84,6 +90,11 @@ function describeAction(
   return { key, kind, label: ACTION_LABELS[kind] };
 }
 
+/** Awaited background work is live activity, so a quiet test run is not silent. PR watches never count (BIT-393). */
+function hasAwaitedBackground(tasks: readonly BackgroundTask[] | undefined): boolean {
+  return (tasks ?? []).some((task) => task.awaited !== false && !isPullRequestWatchBackgroundTaskId(task.taskId));
+}
+
 export function parseActivityReadout(payload: Record<string, unknown>, now: number): ActivityReadout {
   const thread = ThreadSchema.parse(payload.thread);
   const pendingBackgroundTasks = parsePendingBackgroundTasks(
@@ -107,7 +118,7 @@ export function parseActivityReadout(payload: Record<string, unknown>, now: numb
       kind,
       label,
       startedAt: background ? nowIso : (createdAt ?? updatedAt),
-      lastEventAt: pendingBackgroundTasks?.length ? nowIso : timestamp,
+      lastEventAt: hasAwaitedBackground(pendingBackgroundTasks) ? nowIso : timestamp,
     },
   };
 }

@@ -1,9 +1,9 @@
 import {
   type AgentRun,
-  type ApprovalDecision,
   approvalDecisionPrompt,
   approvalNeedsHuman,
   defaultIdGenerator,
+  isRunSilent,
   NotFoundError,
   resolveTaskRef,
   type RunControlInput,
@@ -12,6 +12,15 @@ import {
   type T3TaskRunLiveResponse,
 } from "@bitig/core";
 import { ignoreMissingT3Table } from "./provider-availability";
+import { RunControlConflict } from "./run-control-conflict";
+import { ACTIVE_STATES } from "./run-control-states";
+import {
+  approvalDecision,
+  type ApprovalControl,
+  checkApprovalState,
+  findAnsweredApproval,
+  isApprovalControl,
+} from "./run-approval-controls";
 import {
   createActiveT3McpClient,
   reconcileUmbrellaAfterChildNeedsHumanResolved,
@@ -19,8 +28,8 @@ import {
   type T3ServiceDeps,
 } from "./service";
 import { currentTime } from "./service/deps";
+import { restartSilentRun } from "./run-restart";
 
-const ACTIVE_STATES = new Set<AgentRun["state"]>(["working", "waiting_for_approval", "waiting_subagent"]);
 const PAUSED_STATES = new Set<AgentRun["state"]>(["finished", "stopped"]);
 const CONTROL_TIMEOUT_MS = 20_000;
 const CONTROL_MILESTONE_KINDS = {
@@ -30,32 +39,8 @@ const CONTROL_MILESTONE_KINDS = {
   stop: "stopped",
   approve: "blocked",
   reject: "blocked",
+  restart: "resumed",
 } as const satisfies Record<RunControlInput["action"], RunMilestoneDetail["kind"]>;
-
-export class RunControlConflict extends Error {}
-
-type ApprovalControl = Extract<RunControlInput, { action: "approve" | "reject" }>;
-
-function isApprovalControl(input: RunControlInput): input is ApprovalControl {
-  return input.action === "approve" || input.action === "reject";
-}
-
-function checkApprovalState(run: AgentRun, input: ApprovalControl): void {
-  if (run.awaitingApproval?.id !== input.approvalId) {
-    throw new RunControlConflict("This approval has already been answered or is no longer pending.");
-  }
-  // A finished turn is the usual case: the agent asked, then ended its turn to wait.
-  if (ACTIVE_STATES.has(run.state) || run.state === "finished") return;
-  throw new RunControlConflict(`Cannot ${input.action} while the run is ${run.state}.`);
-}
-
-function approvalDecision(input: ApprovalControl, actor: string): ApprovalDecision {
-  return {
-    outcome: input.action === "approve" ? "approved" : "rejected",
-    actor,
-    ...(input.note ? { note: input.note } : {}),
-  };
-}
 
 function isResumable(run: AgentRun): boolean {
   return run.pauseRequested === true && PAUSED_STATES.has(run.state);
@@ -66,10 +51,20 @@ function isSteerable(run: AgentRun): boolean {
   return run.pauseRequested !== true && ACTIVE_STATES.has(run.state);
 }
 
+/** A restart only interrupts a run whose turn has gone silent; a live turn is never cut off (BIT-393). */
+function checkRestartState(run: AgentRun): void {
+  if (isRunSilent(run)) return;
+  throw new RunControlConflict("Only a working run that has gone silent can be restarted.");
+}
+
 function checkControlState(run: AgentRun, input: RunControlInput): void {
   if (run.id !== input.runId) throw new RunControlConflict("The task has a newer run. Refresh before controlling it.");
   if (input.action === "stop" && isControllableStop(run)) return;
   if (run.threadId.startsWith("queued:")) throw new RunControlConflict("The thread has not started yet.");
+  if (input.action === "restart") {
+    checkRestartState(run);
+    return;
+  }
   if (isApprovalControl(input)) {
     checkApprovalState(run, input);
     return;
@@ -105,7 +100,7 @@ function milestoneDetail(input: RunControlInput, run: AgentRun, actor: string): 
   const common = { requestId: input.requestId, actor };
   if (input.action === "steer") return { ...common, kind: "steered", text: input.text };
   if (input.action === "pause") return { ...common, kind: "pause_requested" };
-  if (input.action === "resume") return { ...common, kind: "resumed" };
+  if (input.action === "resume" || input.action === "restart") return { ...common, kind: "resumed" };
   return { ...common, kind: "stopped" };
 }
 
@@ -231,6 +226,10 @@ async function dispatchControl(
   options: { actor: string; signal: AbortSignal },
 ): Promise<AgentRun> {
   if (isApprovalControl(input)) return dispatchApproval(deps, run, input, options);
+  if (input.action === "restart") {
+    await restartSilentRun(deps, run, { requestId: input.requestId, signal: options.signal });
+    return (await deps.store.getAgentRunByTaskId(run.taskId)) ?? run;
+  }
   if (input.action === "stop") {
     // The flag is cleared first so the normal stop handling runs.
     await withPauseRequested(deps, run, false, () => stopRun(deps, run, options.actor));
@@ -252,21 +251,6 @@ async function publishControl(deps: T3ServiceDeps, run: AgentRun, milestone: Run
   } catch (error) {
     console.error("Publishing accepted run control failed", { taskId: run.taskId, error });
   }
-}
-
-async function findAnsweredApproval(
-  deps: T3ServiceDeps,
-  taskId: string,
-  input: ApprovalControl,
-  actor: string,
-): Promise<RunMilestone | undefined> {
-  const answered = await deps.store.milestones.getApproval(taskId, input.runId, input.approvalId);
-  const decision = answered?.detail.kind === "blocked" ? answered.detail.approval?.decision : undefined;
-  if (!decision) return undefined;
-  if (decision.outcome !== approvalDecision(input, actor).outcome) {
-    throw new RunControlConflict("This approval has already been answered differently.");
-  }
-  return answered;
 }
 
 /** The milestone of a control already applied with this request (or, for an answer, this approval). */

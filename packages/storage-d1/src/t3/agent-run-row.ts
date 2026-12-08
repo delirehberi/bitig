@@ -10,7 +10,7 @@ import {
   toTimestamp,
 } from "@bitig/core";
 import type { AgentRunRecord } from "../schema";
-import { omitNullish, parseModelOptions } from "./values";
+import { omitNullish, optionalTimestamp, parseModelOptions } from "./values";
 
 const ProviderHistorySchema = AgentRunProviderVisitSchema.array().min(1);
 
@@ -114,6 +114,8 @@ export function toAgentRun(row: AgentRunRecord): AgentRun {
       roleTemplateVersion: row.roleTemplateVersion,
       roleForkedFromVersion: row.roleForkedFromVersion,
       elapsedMs: row.elapsedMs,
+      lastActivityAt: optionalTimestamp(row.lastActivityAt),
+      silentSince: optionalTimestamp(row.silentSince),
       startedBy: row.startedBy,
     }),
     ...failoverFromRow(row),

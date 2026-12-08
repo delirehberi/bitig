@@ -6,7 +6,7 @@ import { Link } from "../routing/Link";
 import { hrefFor } from "../routing/router";
 import { fetchWorkQueues, type WorkQueueView } from "../services/work-queue";
 import { DashboardConversations } from "./dashboard/DashboardConversations";
-import { buildAttentionItems, countNeedsYou, findStalledTasks, workingSessions } from "./dashboard/dashboard-model";
+import { buildAttentionItems, countNeedsYou, findStalledTasks, workingNowSessions } from "./dashboard/dashboard-model";
 import { NeedsYou } from "./dashboard/NeedsYou";
 import { QueueSummary } from "./dashboard/QueueSummary";
 import { StatusChips } from "./dashboard/StatusChips";
@@ -144,9 +144,9 @@ function useOverviewData(props: {
     [projects, tasks, runs, sessionsInput],
   );
   const dashboardInput = useMemo(() => ({ projects, tasks, runs, sessions }), [projects, tasks, runs, sessions]);
-  const attention = useMemo(() => buildAttentionItems(dashboardInput), [dashboardInput]);
-  const working = useMemo(() => workingSessions(sessions), [sessions]);
   const nowTime = now.getTime();
+  const attention = useMemo(() => buildAttentionItems(dashboardInput), [dashboardInput]);
+  const working = useMemo(() => workingNowSessions(sessions, attention), [sessions, attention]);
   const stalled = useMemo(() => findStalledTasks(dashboardInput, new Date(nowTime)), [dashboardInput, nowTime]);
   const needsYouCounts = useMemo(() => countNeedsYou(attention, stalled), [attention, stalled]);
   return {
@@ -203,6 +203,17 @@ function OverviewCloudflareColumn({
   );
 }
 
+interface OverviewProjectsBodyProps {
+  readonly props: OverviewProps;
+  readonly projects: readonly Project[];
+  readonly tasks: readonly Task[];
+  readonly now: Date;
+  readonly t3Available: boolean;
+  readonly workQueues: ReturnType<typeof useOverviewWorkQueues>;
+  readonly data: ReturnType<typeof useOverviewData>;
+  readonly actions: ReturnType<typeof useDashboardRunActions>;
+}
+
 function OverviewProjectsBody({
   props,
   projects,
@@ -212,16 +223,7 @@ function OverviewProjectsBody({
   workQueues,
   data,
   actions,
-}: {
-  readonly props: OverviewProps;
-  readonly projects: readonly Project[];
-  readonly tasks: readonly Task[];
-  readonly now: Date;
-  readonly t3Available: boolean;
-  readonly workQueues: ReturnType<typeof useOverviewWorkQueues>;
-  readonly data: ReturnType<typeof useOverviewData>;
-  readonly actions: ReturnType<typeof useDashboardRunActions>;
-}) {
+}: OverviewProjectsBodyProps) {
   return (
     <>
       <StatusChips needsYou={data.needsYouCounts} working={data.working.length} queues={workQueues} />
@@ -233,6 +235,7 @@ function OverviewProjectsBody({
             now={now}
             onArchiveTask={props.onArchiveTask}
             onApproveTask={props.onApproveTask}
+            onRestartRun={actions.restartRun}
             onStartT3Thread={actions.startT3Thread}
           />
         </div>

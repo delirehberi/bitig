@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import {
   RunMilestoneDetailSchema,
@@ -121,11 +121,10 @@ export class D1RunMilestoneStore {
   }
 
   async listStuck(taskId: string, runId: string): Promise<RunMilestone[]> {
-    const keys = ["idle", "command_loop", "edit_loop", "slow_step"].map((reason) => `stuck:${reason}`);
     const rows = await this.db
       .select()
       .from(runMilestones)
-      .where(and(eq(runMilestones.taskId, taskId), eq(runMilestones.runId, runId), inArray(runMilestones.key, keys)))
+      .where(and(eq(runMilestones.taskId, taskId), eq(runMilestones.runId, runId), like(runMilestones.key, "stuck:%")))
       .orderBy(asc(runMilestones.createdAt));
     return rows.map(toRunMilestone);
   }

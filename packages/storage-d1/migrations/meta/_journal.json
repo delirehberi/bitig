@@ -372,6 +372,13 @@
       "when": 1796685264335,
       "tag": "0052_new_oracle",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1796697847542,
+      "tag": "0053_young_yellowjacket",
+      "breakpoints": true
     }
   ]
 }

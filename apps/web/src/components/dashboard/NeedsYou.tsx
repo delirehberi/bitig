@@ -12,6 +12,8 @@ interface NeedsYouProps {
   readonly now: Date;
   readonly onArchiveTask?: ((task: Task) => void) | undefined;
   readonly onApproveTask?: ((task: Task) => void) | undefined;
+  /** Restarts a silent run in place (BIT-393). */
+  readonly onRestartRun?: ((taskId: string, runId: string) => Promise<void>) | undefined;
   /** Starts a T3 thread for a stalled task that never had one. */
   readonly onStartT3Thread?: ((task: Task) => Promise<void>) | undefined;
 }
@@ -27,10 +29,20 @@ interface AttentionGroupProps {
   readonly now: Date;
   readonly onArchiveTask?: ((task: Task) => void) | undefined;
   readonly onApproveTask?: ((task: Task) => void) | undefined;
+  readonly onRestartRun?: ((taskId: string, runId: string) => Promise<void>) | undefined;
 }
 
 /** One Needs you group of attention rows, with its own "Show more". Renders nothing when empty. */
-function AttentionGroup({ headingId, title, count, items, now, onArchiveTask, onApproveTask }: AttentionGroupProps) {
+function AttentionGroup({
+  headingId,
+  title,
+  count,
+  items,
+  now,
+  onArchiveTask,
+  onApproveTask,
+  onRestartRun,
+}: AttentionGroupProps) {
   const locationHref = useLocationHref();
   const [showAll, setShowAll] = useState(false);
   if (items.length === 0) return null;
@@ -55,6 +67,7 @@ function AttentionGroup({ headingId, title, count, items, now, onArchiveTask, on
             locationHref={locationHref}
             onArchiveTask={onArchiveTask}
             onApproveTask={onApproveTask}
+            onRestartRun={onRestartRun}
           />
         ))}
       </ul>
@@ -73,8 +86,30 @@ function AttentionGroup({ headingId, title, count, items, now, onArchiveTask, on
   );
 }
 
+function NeedsYouHeading({ total }: { readonly total: number }) {
+  return (
+    <div className="flex items-center gap-2">
+      <Inbox size={18} className="text-accent-ink" aria-hidden="true" />
+      <h2 id="needs-you-heading" className="m-0 font-display text-lg font-semibold text-ink">
+        Needs you
+      </h2>
+      <span className="rounded-pill bg-accent-soft px-2 py-0.5 font-mono text-xs font-semibold text-accent-ink">
+        {total}
+      </span>
+    </div>
+  );
+}
+
 /** Everything that waits on the person, grouped: Waiting on you, Awaiting approval, Stalled. */
-export function NeedsYou({ items, stalled, now, onArchiveTask, onApproveTask, onStartT3Thread }: NeedsYouProps) {
+export function NeedsYou({
+  items,
+  stalled,
+  now,
+  onArchiveTask,
+  onApproveTask,
+  onRestartRun,
+  onStartT3Thread,
+}: NeedsYouProps) {
   const counts = countNeedsYou(items, stalled);
   const total = counts.waitingOnYou + counts.awaitingApproval + counts.stalled;
   const waitingItems = items.filter((item) => item.reason !== "awaiting_approval");
@@ -85,15 +120,7 @@ export function NeedsYou({ items, stalled, now, onArchiveTask, onApproveTask, on
       aria-labelledby="needs-you-heading"
       className="flex flex-col gap-4 rounded-lg border border-rule bg-paper p-6 shadow-xs"
     >
-      <div className="flex items-center gap-2">
-        <Inbox size={18} className="text-accent-ink" aria-hidden="true" />
-        <h2 id="needs-you-heading" className="m-0 font-display text-lg font-semibold text-ink">
-          Needs you
-        </h2>
-        <span className="rounded-pill bg-accent-soft px-2 py-0.5 font-mono text-xs font-semibold text-accent-ink">
-          {total}
-        </span>
-      </div>
+      <NeedsYouHeading total={total} />
       {total === 0 ? (
         <p className="m-0 rounded-md border border-dashed border-rule bg-paper-2 p-4 text-sm text-ink-3">
           Nothing needs you right now.
@@ -107,6 +134,7 @@ export function NeedsYou({ items, stalled, now, onArchiveTask, onApproveTask, on
             items={waitingItems}
             now={now}
             onArchiveTask={onArchiveTask}
+            onRestartRun={onRestartRun}
           />
           <AttentionGroup
             headingId="needs-you-approval-heading"

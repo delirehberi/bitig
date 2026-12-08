@@ -25,6 +25,8 @@ export const RUN_STATEMENTS = [
     \`role_template_version\` integer,
     \`role_forked_from_version\` integer,
     \`elapsed_ms\` integer,
+    \`last_activity_at\` integer,
+    \`silent_since\` integer,
     \`resume_at\` integer,
     \`failover_attempt\` integer DEFAULT 0 NOT NULL,
     \`pause_requested\` integer DEFAULT 0 NOT NULL,

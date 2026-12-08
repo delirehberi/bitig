@@ -111,11 +111,17 @@ export function approvalMilestoneKey(approvalId: string): string {
   return `blocked:approval:${approvalId}`;
 }
 
+/** An idle stuck milestone is keyed by the silent period it began in (BIT-393); other reasons by reason alone. */
+function stuckMilestoneKey(detail: Extract<RunMilestoneDetail, { kind: "stuck" }>): string {
+  const base = `stuck:${detail.reason}`;
+  return detail.since === undefined ? base : `${base}:${detail.since}`;
+}
+
 /** The identity of a milestone within its run; saving the same key again replaces it. */
 export function runMilestoneKey(detail: RunMilestoneDetail): string {
   switch (detail.kind) {
     case "stuck":
-      return `${detail.kind}:${detail.reason}`;
+      return stuckMilestoneKey(detail);
     case "steered":
     case "pause_requested":
     case "resumed":

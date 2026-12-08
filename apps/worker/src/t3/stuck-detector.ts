@@ -100,6 +100,7 @@ function idleRun({ state, activity }: ActivityReadout, now: number, idleMs: numb
     reason: "idle",
     summary: "No T3 events while the run is running",
     lines: [`Last event: ${activity.lastEventAt}`, activity.label],
+    since: activity.lastEventAt,
   };
 }
 

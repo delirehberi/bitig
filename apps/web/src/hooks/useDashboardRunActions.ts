@@ -1,5 +1,6 @@
 import type { StorageMode, Task } from "@bitig/core";
 import { useMemo } from "react";
+import { sendRunControl } from "../services/run-controls";
 import { dispatchTaskT3Run, startTaskT3Run, stopTaskT3Run } from "../services/t3";
 import { dispatchRealtimeEvent } from "./useRealtime";
 
@@ -20,6 +21,7 @@ export interface DashboardRunActions {
   readonly dispatchQueuedRun: ((taskId: string) => Promise<void>) | undefined;
   readonly cancelQueuedRun: ((taskId: string) => Promise<void>) | undefined;
   readonly stopRun: ((taskId: string) => Promise<void>) | undefined;
+  readonly restartRun: ((taskId: string, runId: string) => Promise<void>) | undefined;
 }
 
 async function startT3ThreadFromDashboard(task: Task): Promise<void> {
@@ -51,6 +53,20 @@ async function stopRunFromDashboard(taskId: string): Promise<void> {
   }
 }
 
+/** Restarts a silent run. The control response reaches every view through `sendRunControl`'s realtime events. */
+async function restartRunFromDashboard(taskId: string, runId: string): Promise<void> {
+  await sendRunControl(
+    taskId,
+    { action: "restart", runId, requestId: crypto.randomUUID() },
+    new AbortController().signal,
+  );
+}
+
+/** A caller-supplied action, else the Worker API default in `cloudflare` mode. */
+function orDefault<Action>(override: Action | undefined, fallback: Action, t3Available: boolean): Action | undefined {
+  return override ?? (t3Available ? fallback : undefined);
+}
+
 /**
  * Resolves the dashboard's T3 run actions (#BIT-344), preferring caller-supplied overrides (tests)
  * and falling back to the Worker API in `cloudflare` mode.
@@ -65,10 +81,11 @@ export function useDashboardRunActions({
   const t3Available = mode === "cloudflare";
   return useMemo(
     () => ({
-      startT3Thread: onStartT3Thread ?? (t3Available ? startT3ThreadFromDashboard : undefined),
-      dispatchQueuedRun: onDispatchQueuedRun ?? (t3Available ? dispatchQueuedRunFromDashboard : undefined),
-      cancelQueuedRun: onCancelQueuedRun ?? (t3Available ? cancelQueuedRunFromDashboard : undefined),
-      stopRun: onStopRun ?? (t3Available ? stopRunFromDashboard : undefined),
+      startT3Thread: orDefault(onStartT3Thread, startT3ThreadFromDashboard, t3Available),
+      dispatchQueuedRun: orDefault(onDispatchQueuedRun, dispatchQueuedRunFromDashboard, t3Available),
+      cancelQueuedRun: orDefault(onCancelQueuedRun, cancelQueuedRunFromDashboard, t3Available),
+      stopRun: orDefault(onStopRun, stopRunFromDashboard, t3Available),
+      restartRun: t3Available ? restartRunFromDashboard : undefined,
     }),
     [t3Available, onStartT3Thread, onDispatchQueuedRun, onCancelQueuedRun, onStopRun],
   );

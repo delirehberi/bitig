@@ -25,6 +25,8 @@ function runRow(overrides: Partial<AgentRunRecord>): AgentRunRecord {
     diffStat: null,
     pullRequestUrls: null,
     elapsedMs: null,
+    lastActivityAt: null,
+    silentSince: null,
     resumeAt: null,
     failoverAttempt: 0,
     transientFailures: 0,
