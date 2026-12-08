@@ -123,6 +123,16 @@ export {
   type SendProjectT3MessageInput,
 } from "./project-thread";
 export {
+  PROJECT_T3_PROPOSED_TASKS_MAX,
+  PROJECT_T3_PROPOSAL_ERROR_MAX,
+  ProposedRunProfileSchema,
+  ProposedTaskSchema,
+  CreateT3TaskDraftsInputSchema,
+  type ProposedTask,
+  type ProjectT3TaskProposal,
+  type CreateT3TaskDraftsInput,
+} from "./task-proposal";
+export {
   PROJECT_T3_CONTEXT_MAX_CHARS,
   buildProjectT3PlanningContext,
   type ProjectPlanningKnowledgeEntry,

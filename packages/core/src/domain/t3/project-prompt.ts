@@ -9,12 +9,12 @@ function formatProjectT3Label(project: { readonly name: string; readonly key?: s
 
 const PROJECT_PLANNING_INSTRUCTIONS =
   "Answer as a planning partner: read the code and docs freely, never edit files or run destructive commands, " +
-  "and use Bitig MCP to read tasks (`list_tasks`, `get_task`, `list_comments`) and to draft tasks with `add_task` " +
-  "(drafted tasks stay pending approval — do not start, complete, or delete tasks).";
+  "and use Bitig MCP only to read tasks (`list_tasks`, `get_task`, `list_comments`). Propose new tasks in your reply; " +
+  "never call a task-writing tool. A person presses Distill in Bitig to review them and create drafts.";
 
 /** Tells a planning agent which conversation its drafts belong to (#BIT-275). */
 function planningConversationLine(conversationId: string): string {
-  return `This Bitig conversation id is ${conversationId}. Pass it as \`sourceThreadId\` every time you call \`add_task\`, so the drafts appear in this conversation for review.`;
+  return `This Bitig conversation id is ${conversationId}. Bitig associates any drafts created from this conversation with it.`;
 }
 
 /**
@@ -54,15 +54,15 @@ export function buildProjectT3LaunchPrompt(input: {
 const IDEA_PLANNING_HEADER_LINE = "Planning conversation without a Bitig project.";
 const IDEA_PLANNING_INSTRUCTIONS =
   "Answer as a planning partner for a new idea: ask questions, compare options and shape the scope. Never edit files " +
-  "or run destructive commands. There is no Bitig project yet, so do not create, update, or complete Bitig tasks " +
-  "until the person has created a project from this conversation.";
+  "or run destructive commands or call task-writing tools. Propose tasks in your reply; a person can create drafts " +
+  "after a project is attached to this conversation.";
 
 /** The first prompt of a conversation without a project (#BIT-277). */
 export function buildIdeaT3LaunchPrompt(input: { readonly prompt: string; readonly conversationId: string }): string {
   return [
     IDEA_PLANNING_HEADER_LINE,
     IDEA_PLANNING_INSTRUCTIONS,
-    `This Bitig conversation id is ${input.conversationId}. Once a project exists, pass it as \`sourceThreadId\` every time you call \`add_task\`.`,
+    `This Bitig conversation id is ${input.conversationId}. Bitig associates any drafts created from this conversation with it.`,
     "",
     input.prompt.trim(),
   ].join("\n");
@@ -79,8 +79,9 @@ export function buildProjectT3ModelSwitchNotice(to: string): string {
 const PROJECT_LAUNCH_PROMPT_HEADER_PATTERN =
   /^Project-level message from Bitig project [^\n]+\nThere is no Bitig task for this thread: do not create, update, or complete Bitig tasks unless asked to\.\n\n/;
 
+/** Also matches the wording before #BIT-395, which told the agent to call `add_task`. */
 const PROJECT_PLANNING_LAUNCH_PROMPT_HEADER_PATTERN =
-  /^Planning conversation for Bitig project [^\n]+\nAnswer as a planning partner: read the code and docs freely, never edit files or run destructive commands, and use Bitig MCP to read tasks \(`list_tasks`, `get_task`, `list_comments`\) and to draft tasks with `add_task` \(drafted tasks stay pending approval — do not start, complete, or delete tasks\)\.\n(?:This Bitig conversation id is [^\n]+\n)?\n/;
+  /^Planning conversation for Bitig project [^\n]+\nAnswer as a planning partner: read the code and docs freely, never edit files or run destructive commands, and use Bitig MCP [^\n]+\n(?:This Bitig conversation id is [^\n]+\n)?\n/;
 
 const PROJECT_PLANNING_CONTEXT_BLOCK_PATTERN = /^<bitig-project-context>\n([\s\S]*?)\n<\/bitig-project-context>\n\n/;
 

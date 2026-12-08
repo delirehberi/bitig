@@ -1,5 +1,6 @@
 import type {
   CreateProjectFromConversationInput,
+  CreateT3TaskDraftsInput,
   DistillProjectT3ThreadInput,
   IdeaT3ThreadsResponse,
   Project,
@@ -206,7 +207,7 @@ export async function sendProjectT3Message(
 }
 
 /**
- * Asks the agent to distill a project thread into a summary, decision notes and draft tasks; with
+ * Asks the agent to distill a project thread into a summary, decision notes and proposed tasks; with
  * `archive`, the thread is archived once the reply arrives (#BIT-276).
  */
 export async function distillProjectT3Thread(
@@ -225,6 +226,27 @@ export async function distillProjectT3Thread(
   });
   if (!response.ok) {
     throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not distill conversation"));
+  }
+  return (await response.json()) as ProjectT3Thread;
+}
+
+/** Creates the reviewed tasks of a distillation as drafts waiting for approval; safe to repeat (#BIT-395). */
+export async function createT3TaskDrafts(
+  projectId: string | undefined,
+  threadId: string,
+  input: CreateT3TaskDraftsInput,
+  options?: ThreadRequestOptions,
+): Promise<ProjectT3Thread> {
+  const url = `${projectThreadsPath(projectId)}/${encodeURIComponent(threadId)}/task-drafts${hostQueryFor(options?.hostId)}`;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: jsonHeaders(),
+    credentials: "same-origin",
+    body: JSON.stringify(input),
+    ...(options?.signal ? { signal: options.signal } : {}),
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not create the drafts"));
   }
   return (await response.json()) as ProjectT3Thread;
 }

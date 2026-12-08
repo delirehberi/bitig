@@ -32,6 +32,7 @@ export { launchProjectThreadInT3, launchIdeaThreadInT3 } from "./project-thread-
 export { requestProjectDraft, createProjectFromConversation } from "./project-draft";
 export { sendProjectT3Message } from "./project-thread-message";
 export { distillProjectT3Thread } from "./project-thread-distill";
+export { createT3TaskDrafts } from "./task-drafts";
 export { listProjectT3ThreadsLive } from "./project-threads-live";
 export { readProjectT3ThreadMessages } from "./project-thread-messages";
 export { resolveTaskRunProfileWithSelection } from "./run-profile";

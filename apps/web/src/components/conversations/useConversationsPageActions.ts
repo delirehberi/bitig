@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { extractTaskMentions, type Project, type ProjectT3Thread, type UpdateProjectT3ThreadInput } from "@bitig/core";
 import { hrefFor, navigate, type ConversationsRoute } from "../../routing/router";
-import { distillProjectT3Thread, updateProjectT3Thread } from "../../services/t3";
+import { createT3TaskDrafts, distillProjectT3Thread, updateProjectT3Thread } from "../../services/t3";
 import {
   conversationHref,
   NO_PROJECT_FILTER,
@@ -121,6 +121,13 @@ export function createConversationsPageActions(ctx: PageActionContext) {
     return updated;
   }
 
+  async function handleCreateTaskDrafts(row: ConversationRow, distilledAt: string): Promise<void> {
+    const { thread } = row;
+    ctx.threads.upsertThread(
+      await createT3TaskDrafts(row.project?.id, thread.threadId, { distilledAt }, { hostId: thread.hostId }),
+    );
+  }
+
   return {
     goToList,
     handleProjectSelect: (nextValue: string) => {
@@ -136,5 +143,6 @@ export function createConversationsPageActions(ctx: PageActionContext) {
     },
     handleUpdateThread,
     handleDistillThread,
+    handleCreateTaskDrafts,
   };
 }

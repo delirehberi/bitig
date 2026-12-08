@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../../index";
 import {
+  CreateT3TaskDraftsInputSchema,
   DistillProjectT3ThreadInputSchema,
   ProjectProposalSchema,
   StartIdeaT3ThreadInputSchema,
@@ -8,6 +9,7 @@ import {
 } from "@bitig/core";
 import {
   createProjectFromConversation,
+  createT3TaskDrafts,
   distillProjectT3Thread,
   launchIdeaThreadInT3,
   launchProjectThreadInT3,
@@ -126,6 +128,17 @@ export const threadsRouter = new Hono<AppEnv>()
           archive: input.archive,
         },
       );
+      return c.json(thread);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
+  .post("/projects/:projectId/threads/:threadId/task-drafts", jsonBody(CreateT3TaskDraftsInputSchema), async (c) => {
+    try {
+      const thread = await createT3TaskDrafts(buildServiceDeps(c), c.req.param("projectId"), c.req.param("threadId"), {
+        distilledAt: c.req.valid("json").distilledAt,
+        hostId: readHostIdQuery(c.req.query("hostId")),
+      });
       return c.json(thread);
     } catch (err) {
       return handleT3RouteError(err, c);

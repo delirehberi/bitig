@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { PROJECT_T3_DISTILL_SUMMARY_MAX, type T3ThreadMessage } from "@bitig/core";
+import {
+  PROJECT_T3_DISTILL_SUMMARY_MAX,
+  PROJECT_T3_PROPOSED_TASKS_MAX,
+  type RunLevel,
+  type T3ThreadMessage,
+} from "@bitig/core";
 
 /** Fenced code block language the agent must use for its distillation reply (#BIT-276). */
 const DISTILL_RESULT_FENCE_LANGUAGE = "json";
@@ -27,20 +32,43 @@ const DistillResultSchema = z.object({
     .transform((text) => text.slice(0, PROJECT_T3_DISTILL_SUMMARY_MAX)),
   decisions: z.array(DistillItemSchema).max(DISTILL_ITEMS_MAX),
   openQuestions: z.array(DistillItemSchema).max(DISTILL_ITEMS_MAX),
+  /** Read by `resolveTaskProposal`, so one bad task does not lose the summary (#BIT-395). */
+  tasks: z.unknown(),
 });
 
 export type DistillResult = z.output<typeof DistillResultSchema>;
 
-/** Builds the fixed follow-up sent to the thread when a person presses Distill (#BIT-276). */
-export function buildDistillFollowUp(input: { conversationId: string; requestedAt: string }): string {
+export interface DistillFollowUpInput {
+  readonly requestedAt: string;
+  readonly runLevels: readonly Pick<RunLevel, "key" | "description">[];
+  /** Titles of the tasks this conversation already drafted. */
+  readonly draftedTitles: readonly string[];
+}
+
+const TASK_SHAPE =
+  '{"key": "api", "title": "...", "description": "...", "priority": "medium", "labels": ["..."], "parent": "umbrella", ' +
+  '"dependsOn": ["schema", "BIT-12"], "runProfile": {"level": "...", "touches": ["src/api/**"], "parallelSafe": true, "reason": "..."}}';
+
+/**
+ * Builds the fixed follow-up sent to the thread when a person presses Distill (#BIT-276). The agent
+ * only proposes tasks: in plan mode a Bitig write can wait on a permission Bitig cannot show (#BIT-395).
+ */
+export function buildDistillFollowUp({ requestedAt, runLevels, draftedTitles }: DistillFollowUpInput): string {
+  const levels = runLevels.map((level) => `${level.key} (${level.description})`).join("; ");
   return [
-    "Distill this conversation. Do not edit files.",
+    "Distill this conversation. Do not edit files, run commands or call any tool that writes: a person reviews the tasks you propose and Bitig creates them. " +
+      "Answer with an ordinary message now. Do not submit a plan for approval, leave plan mode or ask a question.",
     "",
-    `1. For every idea that is not yet a task, call \`add_task\` with \`sourceThreadId\` set to \`${input.conversationId}\`. Skip ideas that already exist as tasks. Drafts stay pending approval; do not start, complete, or delete tasks.`,
-    `2. Then reply with exactly one fenced \`\`\`${DISTILL_RESULT_FENCE_LANGUAGE} block and nothing after it, shaped as {"requestedAt": "${input.requestedAt}", "summary": "...", "decisions": ["..."], "openQuestions": ["..."]}.`,
-    "   - summary: at most three sentences on what was decided and what is still open.",
-    "   - decisions: the concrete choices made in this conversation.",
-    "   - openQuestions: the questions still unresolved.",
+    `Reply with exactly one fenced \`\`\`${DISTILL_RESULT_FENCE_LANGUAGE} block and nothing after it, shaped as {"requestedAt": "${requestedAt}", "summary": "...", "decisions": ["..."], "openQuestions": ["..."], "tasks": [${TASK_SHAPE}]}. Do not use code fences inside the JSON.`,
+    "- summary: at most three sentences on what was decided and what is still open.",
+    "- decisions: the concrete choices made in this conversation.",
+    "- openQuestions: the questions still unresolved.",
+    `- tasks: every idea that is not a Bitig task yet, at most ${String(PROJECT_T3_PROPOSED_TASKS_MAX)}, with short descriptions; [] when there are none. key is a short name unique in this list. ` +
+      "parent and dependsOn name other keys in this list or existing tasks of this project by code. Only key and title are required.",
+    ...(levels ? [`- runProfile.level: one of ${levels}.`] : []),
+    ...(draftedTitles.length > 0
+      ? [`- Already drafted from this conversation, so leave these out: ${JSON.stringify(draftedTitles)}.`]
+      : []),
   ].join("\n");
 }
 
