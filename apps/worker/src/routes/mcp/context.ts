@@ -11,8 +11,8 @@ export type ToolHooks = NonNullable<Parameters<typeof registerBitigTools>[2]>;
 export interface McpRequest {
   readonly c: Context<AppEnv>;
   readonly t3Deps: ReturnType<typeof buildServiceDeps>;
-  /** The most recently initialised MCP client, used to attribute agent actions. */
-  readonly clientName: () => string | undefined;
+  /** Resolves the acting MCP client from the current request only. */
+  readonly actor: () => string;
 }
 
 export function requireRole(c: Context<AppEnv>, minimum: OrganisationRole, purpose: string): void {

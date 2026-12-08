@@ -182,8 +182,8 @@ export interface RegisterBitigToolsOptions {
   readonly reportChildMerge?:
     ((input: ReportChildMergeInput, signal: AbortSignal) => Promise<AgentRunChild>) | undefined;
   /**
-   * Optional fallback actor name (or getter) when the MCP transport is stateless
-   * and `server.server.getClientVersion()` is not populated on the per-request server instance.
+   * Optional request-scoped fallback actor name (e.g. the managed MCP token's label)
+   * used when neither agent headers nor the current request's clientInfo name is present.
    */
   readonly fallbackActor?: string | (() => string | undefined) | undefined;
   /**
