@@ -74,6 +74,8 @@ export interface T3TaskRunLiveResponse {
   readonly task?: Task | undefined;
   readonly pendingRequestId?: string | undefined;
   readonly pendingQuestions: T3PendingQuestion[];
+  /** T3 did not answer, so empty `pendingQuestions` do not mean a permission request (#BIT-394). */
+  readonly pendingRequestUnreadable?: boolean | undefined;
   /** Why the thread stopped or failed (e.g. usage limit, credit exhaustion, runtime error, #BIT-132). */
   readonly stopReason?: string | undefined;
   /**

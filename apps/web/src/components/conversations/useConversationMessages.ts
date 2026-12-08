@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import type { ProjectT3Thread, ProjectT3ThreadMessagesResponse, T3ThreadMessage } from "@bitig/core";
+import type { ProjectT3Thread, ProjectT3ThreadMessagesResponse, T3ThreadMessage, T3PendingQuestion } from "@bitig/core";
 import { fetchProjectT3ThreadMessages } from "../../services/t3";
 import { errorMessage } from "./conversation-model";
 
@@ -26,6 +26,7 @@ interface ThreadTarget {
 }
 
 interface LoadedMessageBatch {
+  readonly pending?: ProjectT3ThreadMessagesResponse | undefined;
   readonly collected: readonly T3ThreadMessage[];
   readonly cursor: number | undefined;
   readonly latestThread: ProjectT3Thread | undefined;
@@ -55,6 +56,7 @@ async function fetchMessagePages(
 ): Promise<LoadedMessageBatch> {
   let cursor = startCursor;
   let latestThread: ProjectT3Thread | undefined;
+  let pending: ProjectT3ThreadMessagesResponse | undefined;
   const collected: T3ThreadMessage[] = [];
 
   for (let page = 0; page < MAX_CONVERSATION_PAGES; page++) {
@@ -65,6 +67,7 @@ async function fetchMessagePages(
     });
     if (signal?.aborted) return { collected, cursor, latestThread, aborted: true };
     latestThread = reconcileLoadedThread(res);
+    pending = res;
     collected.push(...res.messages);
 
     const step = resolveNextCursor(res, cursor);
@@ -72,7 +75,7 @@ async function fetchMessagePages(
     if (!res.hasMore || !step.advanced) break;
   }
 
-  return { collected, cursor, latestThread, aborted: Boolean(signal?.aborted) };
+  return { collected, cursor, latestThread, pending, aborted: Boolean(signal?.aborted) };
 }
 
 function applyLoadedBatch(options: {
@@ -106,7 +109,29 @@ function usePollingEffect(isWorking: boolean, onTick: (signal: AbortSignal) => v
   }, [isWorking, onTick]);
 }
 
+/** What a waiting thread asks for. */
+export interface ConversationRequest {
+  readonly id: string | undefined;
+  readonly questions: readonly T3PendingQuestion[];
+  /** The request was not read yet, or T3 could not read it. */
+  readonly isUnknown: boolean;
+}
+
+/** Whether the thread waits on something that cannot be answered in Bitig. */
+export function needsAnswerInT3(thread: ProjectT3Thread, request: ConversationRequest): boolean {
+  return thread.state === "waiting_for_approval" && (!request.id || request.questions.length === 0);
+}
+
+function toConversationRequest(loaded: ProjectT3ThreadMessagesResponse | undefined): ConversationRequest {
+  return {
+    id: loaded?.pendingRequestId,
+    questions: loaded?.pendingQuestions ?? [],
+    isUnknown: !loaded || loaded.pendingRequestUnreadable === true,
+  };
+}
+
 export interface ConversationMessagesState {
+  readonly request: ConversationRequest;
   readonly messages: readonly T3ThreadMessage[];
   /** True only for the first load, before any message arrived. */
   readonly isLoading: boolean;
@@ -116,6 +141,7 @@ export interface ConversationMessagesState {
 }
 
 function useMessageLoader(thread: ProjectT3Thread, onThreadUpdated: (updated: ProjectT3Thread) => void) {
+  const [pending, setPending] = useState<ProjectT3ThreadMessagesResponse>();
   const [messages, setMessages] = useState<T3ThreadMessage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -136,6 +162,7 @@ function useMessageLoader(thread: ProjectT3Thread, onThreadUpdated: (updated: Pr
         const startCursor = options.initial ? undefined : lastPositionRef.current;
         const batch = await fetchMessagePages({ projectId, threadId, hostId }, startCursor, options.signal);
         if (!batch.aborted) {
+          setPending(batch.pending);
           applyLoadedBatch({
             batch,
             initial: options.initial,
@@ -156,7 +183,7 @@ function useMessageLoader(thread: ProjectT3Thread, onThreadUpdated: (updated: Pr
     [projectId, threadId, hostId],
   );
 
-  return { messages, isLoading, error, hasLoadedInitialRef, load };
+  return { messages, isLoading, error, hasLoadedInitialRef, load, request: toConversationRequest(pending) };
 }
 
 /**
@@ -168,7 +195,7 @@ export function useConversationMessages(
   thread: ProjectT3Thread,
   onThreadUpdated: (updated: ProjectT3Thread) => void,
 ): ConversationMessagesState {
-  const { messages, isLoading, error, hasLoadedInitialRef, load } = useMessageLoader(thread, onThreadUpdated);
+  const { messages, isLoading, error, hasLoadedInitialRef, load, request } = useMessageLoader(thread, onThreadUpdated);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -184,11 +211,11 @@ export function useConversationMessages(
     },
     [load],
   );
-  usePollingEffect(thread.state === "working", poll);
+  usePollingEffect(thread.state === "working" || thread.state === "waiting_for_approval", poll);
 
   const reload = useCallback(() => {
     void load({ initial: false });
   }, [load]);
 
-  return { messages, isLoading, error, reload };
+  return { messages, isLoading, error, reload, request };
 }

@@ -1,6 +1,11 @@
 import { type Context, Hono } from "hono";
 import type { AppEnv } from "../../index";
-import { SendProjectT3MessageInputSchema, UpdateProjectT3ThreadInputSchema } from "@bitig/core";
+import {
+  RespondT3PendingRequestInputSchema,
+  SendProjectT3MessageInputSchema,
+  UpdateProjectT3ThreadInputSchema,
+} from "@bitig/core";
+import { respondToProjectT3Request } from "../../t3/service/project-thread-requests";
 import { readProjectT3ThreadRunLogPage } from "../../t3/run-log";
 import {
   readProjectT3ThreadMessages,
@@ -54,6 +59,23 @@ function parseAfterPositionQuery(
  * (#BIT-277); a missing `:projectId` selects the latter.
  */
 export const conversationRouter = new Hono<AppEnv>()
+  .post("/:threadId/respond", jsonBody(RespondT3PendingRequestInputSchema), async (c) => {
+    try {
+      return c.json(
+        await respondToProjectT3Request(
+          buildServiceDeps(c),
+          {
+            projectId: c.req.param("projectId") ?? null,
+            threadId: c.req.param("threadId"),
+            hostId: readHostIdQuery(c.req.query("hostId")),
+          },
+          c.req.valid("json"),
+        ),
+      );
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
+  })
   .patch("/:threadId", jsonBody(UpdateProjectT3ThreadInputSchema), async (c) => {
     const input = c.req.valid("json");
     try {

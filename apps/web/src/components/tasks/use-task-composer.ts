@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { appendAttachmentsToCommentBody, type Comment, type StorageProvider, type T3ModelSelection } from "@bitig/core";
+import {
+  appendAttachmentsToCommentBody,
+  T3_PERMISSION_SEND_WARNING,
+  type Comment,
+  type StorageProvider,
+  type T3ModelSelection,
+} from "@bitig/core";
 import { useRunControl } from "../../hooks/useRunControl";
 import { agentNameForT3, type TaskCommentsT3Context } from "./t3-run-state";
 import { sendTaskT3Reply, useStagedCommentAttachments } from "./comment-attachments";
@@ -44,6 +50,7 @@ async function deliverComposerPayload(args: {
 }
 
 interface ComposerSubmitOptions {
+  readonly hasPendingRequest: boolean;
   readonly taskId: string;
   readonly draft: string;
   readonly canSubmit: boolean;
@@ -63,6 +70,7 @@ interface ComposerSubmitOptions {
 function createComposerSubmit(options: ComposerSubmitOptions): () => Promise<void> {
   return async () => {
     if (!options.canSubmit) return;
+    if (options.hasPendingRequest && !window.confirm(T3_PERMISSION_SEND_WARNING)) return;
     options.setIsSaving(true);
     options.setSaveError(null);
     try {
@@ -125,6 +133,7 @@ function useComposerSubmitFlow(options: {
   const { props, s, attachments, flags, canSubmit } = options;
   const { control } = useRunControl(props.taskId, props.t3?.run);
   return createComposerSubmit({
+    hasPendingRequest: props.t3?.run.state === "waiting_for_approval" && props.t3.hasPermissionRequest === true,
     taskId: props.taskId,
     draft: s.draft,
     canSubmit,

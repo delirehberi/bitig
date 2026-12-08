@@ -1,4 +1,10 @@
-import { type AgentRunState, formatT3PendingQuestionsNeedsHuman, type T3PendingQuestion, type Task } from "@bitig/core";
+import {
+  type AgentRunState,
+  formatT3PendingQuestionsNeedsHuman,
+  T3_PERMISSION_REQUIRED_MESSAGE,
+  type T3PendingQuestion,
+  type Task,
+} from "@bitig/core";
 import { recordRunMilestones } from "../run-milestones";
 import { handBackNeedsHumanChildTask } from "./child-handback";
 import { reconcileUmbrellaAfterChildNeedsHumanResolved } from "./child-needs-human";
@@ -10,6 +16,7 @@ interface PendingRequestSync {
   taskId: string;
   previousState: AgentRunState;
   nextState: AgentRunState;
+  /** `undefined` when T3 could not read them; an empty list means the thread waits on a permission. */
   pendingQuestions?: readonly T3PendingQuestion[] | undefined;
   existingTask?: Task | undefined;
   now: number;
@@ -54,11 +61,24 @@ async function clearAnsweredQuestion(deps: T3ServiceDeps, task: Task, now: numbe
   return updatedTask;
 }
 
+/**
+ * What the thread asks a person for. `undefined` when T3 could not be read, or when a permission
+ * request would replace a note Bitig did not write (#BIT-394).
+ */
+function requestForPerson(questions: readonly T3PendingQuestion[] | undefined, task: Task): string | undefined {
+  if (!questions) return undefined;
+  const question = formatT3PendingQuestionsNeedsHuman(questions);
+  if (question) return question;
+  const hasOwnNote = task.needsHuman !== undefined && task.updatedBy !== T3_BITIG_COMMENT_AUTHOR;
+  return hasOwnNote ? undefined : T3_PERMISSION_REQUIRED_MESSAGE;
+}
+
 /** Whether T3 resumed on its own after a question that Bitig itself put on the task. */
 function wasAnsweredInT3({ previousState, nextState }: PendingRequestSync, task: Task): boolean {
   return (
     previousState === "waiting_for_approval" &&
-    nextState === "working" &&
+    nextState !== "waiting_for_approval" &&
+    nextState !== "offline" &&
     task.needsHuman !== undefined &&
     task.updatedBy === T3_BITIG_COMMENT_AUTHOR
   );
@@ -67,9 +87,8 @@ function wasAnsweredInT3({ previousState, nextState }: PendingRequestSync, task:
 /**
  * Syncs interactive T3 pending questions into `task.needsHuman` so Bitig surfaces them on the
  * board, in Needs you, in realtime/notifications, in work queues, and in umbrella batches without
- * anyone opening the task (#BIT-255). Only sets `needsHuman` when T3 returns interactive questions
- * (leaving non-question approval prompts untouched), and only auto-clears `needsHuman` on an
- * external T3 resume (`waiting_for_approval` -> `working`) when Bitig itself authored it.
+ * anyone opening the task (#BIT-255). Unreadable permissions direct the person to T3. Only
+ * auto-clears a resolved request when Bitig itself authored the task's waiting message.
  */
 export async function syncPendingRequestNeedsHuman(
   deps: T3ServiceDeps,
@@ -81,7 +100,7 @@ export async function syncPendingRequestNeedsHuman(
   }
 
   if (input.nextState === "waiting_for_approval") {
-    const question = formatT3PendingQuestionsNeedsHuman(input.pendingQuestions ?? []);
+    const question = requestForPerson(input.pendingQuestions, task);
     if (!question || task.needsHuman === question) return { task, changed: false };
     return { task: await askPerson(deps, task, question), changed: true };
   }

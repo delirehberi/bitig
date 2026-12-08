@@ -4,6 +4,7 @@ import type { AgentRun, AgentRunState, T3ModelCapability } from "@bitig/core";
 export interface TaskCommentsT3Context {
   readonly run: AgentRun;
   readonly capabilities: readonly T3ModelCapability[];
+  readonly hasPermissionRequest?: boolean | undefined;
 }
 
 function displayNameFromCapabilities(run: AgentRun, capabilities: readonly T3ModelCapability[]): string | undefined {

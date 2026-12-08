@@ -228,7 +228,7 @@ function NeedsYouRowActions(props: NeedsYouRowActionsProps) {
           className={BUTTON_CLASS}
         >
           <ExternalLink size={12} aria-hidden="true" />
-          <span>Open thread</span>
+          <span>{item.reason === "thread_waiting" ? "Answer in T3" : "Open thread"}</span>
         </a>
       )}
       <NeedsYouTaskButtons {...props} />
