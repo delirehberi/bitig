@@ -137,6 +137,7 @@ export const threadsRouter = new Hono<AppEnv>()
     try {
       const thread = await createT3TaskDrafts(buildServiceDeps(c), c.req.param("projectId"), c.req.param("threadId"), {
         distilledAt: c.req.valid("json").distilledAt,
+        user: c.get("user"),
         hostId: readHostIdQuery(c.req.query("hostId")),
       });
       return c.json(thread);

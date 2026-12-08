@@ -3,6 +3,7 @@ import {
   assertTaskContainment,
   assertTaskDependencies,
   buildTask,
+  type OperationOptions,
   type ProjectT3TaskProposal,
   type ProposedTask,
   type Task,
@@ -23,6 +24,8 @@ export interface CreateTaskDraftsInput {
   readonly distilledAt: number;
   readonly proposal: ProjectT3TaskProposal;
   readonly now: number;
+  /** The signed-in person who created the drafts. */
+  readonly creator?: Pick<OperationOptions, "actor" | "userId" | "userAvatarUrl"> | undefined;
 }
 
 function toDraft(proposed: ProposedTask, input: CreateTaskDraftsInput, number: number): Task {
@@ -41,6 +44,8 @@ function toDraft(proposed: ProposedTask, input: CreateTaskDraftsInput, number: n
     },
     deps: { clock: () => new Date(input.now), generateId: () => id },
     number,
+    actor: input.creator?.actor,
+    user: input.creator,
   });
 }
 
@@ -82,7 +87,16 @@ export class TaskDraftStore {
     const { db } = this.scope;
     const createdAt = toTimestamp(new Date(input.now));
     const profiles = input.proposal.tasks.flatMap(({ id, runProfile }) =>
-      runProfile ? [{ taskId: id, ...profileColumns({ ...runProfile, source: "agent" }), updatedAt: input.now }] : [],
+      runProfile
+        ? [
+            {
+              taskId: id,
+              ...profileColumns({ ...runProfile, source: "agent" }),
+              updatedBy: input.creator?.userId,
+              updatedAt: input.now,
+            },
+          ]
+        : [],
     );
     await db.batch([
       db
