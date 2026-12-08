@@ -4,7 +4,7 @@
   "treatConfigHintsAsErrors": true,
   "workspaces": {
     ".": {
-      "entry": ["scripts/release/{bump,release,deploy}.mjs"],
+      "entry": ["scripts/release/{bump,release,deploy}.mjs", "scripts/docs/{load-docs,snapshot}.mjs"],
       "project": ["scripts/**/*.mjs"]
     },
     "apps/cli": {

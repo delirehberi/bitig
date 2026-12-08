@@ -1,0 +1,11 @@
+{
+  "latest": "v0",
+  "versions": [
+    {
+      "id": "v0",
+      "label": "v0.x",
+      "status": "latest",
+      "dir": "current"
+    }
+  ]
+}

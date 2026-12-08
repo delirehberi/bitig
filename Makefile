@@ -17,7 +17,7 @@ NODE_ENV_SETUP := if [ -z "$$CI" ] && [ -s "$(NVM_SCRIPT)" ]; then source "$(NVM
 # Local Worker credentials; the browser tests sign in with them.
 WORKER_DEV_VARS := apps/worker/.dev.vars
 
-.PHONY: help install lockfile version bump-major bump-minor bump-patch release-major release-minor release-patch dev migrate-local migrate-remote build test e2e format lint lint-prune knip typecheck check deploy clean
+.PHONY: help install lockfile version bump-major bump-minor bump-patch release-major release-minor release-patch docs-snapshot dev migrate-local migrate-remote build test e2e format lint lint-prune knip typecheck check deploy clean
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -51,6 +51,11 @@ release-minor: ## Cut a minor release: bump, CHANGELOG section, release commit a
 
 release-patch: ## Cut a patch release: bump, CHANGELOG section, release commit and vX.Y.Z tag (nothing pushed; DRY_RUN=1 previews)
 	@$(NODE_ENV_SETUP) node scripts/release/release.mjs patch $(RELEASE_FLAGS)
+
+DOCS_SNAPSHOT_FLAGS = $(if $(NEXT),--next $(NEXT)) $(if $(filter 1,$(DRY_RUN)),--dry-run)
+
+docs-snapshot: ## Freeze docs/site/current into docs/site/archive/<prev> and advance versions.json (NEXT=vN, DRY_RUN=1)
+	@$(NODE_ENV_SETUP) node scripts/docs/snapshot.mjs $(DOCS_SNAPSHOT_FLAGS)
 
 dev: migrate-local ## Run the worker (wrangler dev) and web app (vite) together
 	@$(NODE_ENV_SETUP) pnpm run dev
