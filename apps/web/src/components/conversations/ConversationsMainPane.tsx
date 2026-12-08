@@ -1,6 +1,7 @@
 import { Link } from "../../routing/Link";
 import { hrefFor } from "../../routing/router";
 import { ConversationTaskGroup } from "./ConversationTaskGroup";
+import { ConversationTaskProposal } from "./ConversationTaskProposal";
 import { ConversationView } from "./ConversationView";
 import { NewConversationPanel } from "./NewConversationPanel";
 import type { ConversationsPageModel } from "./useConversationsPageModel";
@@ -52,6 +53,16 @@ function ActiveThreadPane({ model }: { readonly model: ConversationsPageModel })
       onThreadUpdated={model.threads.upsertThread}
       onUpdateThread={(patch) => model.handleUpdateThread(activeRow, patch)}
       onDistill={activeRow.project ? (archive) => model.handleDistillThread(activeRow, archive) : undefined}
+      taskProposal={
+        activeRow.project && (
+          <ConversationTaskProposal
+            thread={activeThread}
+            project={activeRow.project}
+            tasks={model.taskSource.tasks}
+            onCreate={(distilledAt) => model.handleCreateTaskDrafts(activeRow, distilledAt)}
+          />
+        )
+      }
       onProjectCreated={model.handleProjectCreated}
       onMessagesChange={model.handleMessagesChange}
       onBack={model.goToList}

@@ -84,7 +84,7 @@ export async function readProjectT3ThreadMessages(
   const thread =
     projectId === null
       ? await captureProjectDraft(deps, synced, messages)
-      : await captureDistillResult(deps, synced, messages, { projectId, hostId: targetHostId });
+      : await captureDistillResult(deps, synced, messages, { projectId, hostId: targetHostId, client: mcpClient });
   const isStopped = thread.state === "failed" || thread.state === "stopped";
   return {
     thread: isStopped ? { ...thread, ...omitFalsy({ stopReason }) } : thread,

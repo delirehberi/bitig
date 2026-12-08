@@ -23,6 +23,7 @@ export function toProjectT3Thread(row: ProjectT3ThreadRecord): ProjectT3Thread {
       pinnedAt: optionalTimestamp(row.pinnedAt),
       archivedAt: optionalTimestamp(row.archivedAt),
       distillSummary: row.distillSummary,
+      taskProposal: row.taskProposal,
       distilledAt: optionalTimestamp(row.distilledAt),
       distillRequestedAt: optionalTimestamp(row.distillRequestedAt),
       projectProposal: row.projectProposal,

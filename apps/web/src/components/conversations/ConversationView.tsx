@@ -37,6 +37,8 @@ export interface ConversationViewProps {
   readonly onThreadUpdated: (thread: ProjectT3Thread) => void;
   readonly onUpdateThread: (patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>;
   readonly onDistill: ((archive: boolean) => Promise<ProjectT3Thread>) | undefined;
+  /** Tasks proposed by the last Distill, waiting to be created as drafts (#BIT-395). */
+  readonly taskProposal?: ReactNode;
   /** Called when the project drafted from this conversation was created (#BIT-277). */
   readonly onProjectCreated: (created: {
     readonly project: Project;
@@ -252,6 +254,7 @@ function ConversationHeaderAndBanners({
         onThreadUpdated={props.onThreadUpdated}
         onProjectCreated={props.onProjectCreated}
       />
+      {props.taskProposal}
     </>
   );
 }

@@ -79,6 +79,7 @@ export const RUN_STATEMENTS = [
     \`pinned_at\` integer,
     \`archived_at\` integer,
     \`distill_summary\` text,
+    \`task_proposal\` text,
     \`distilled_at\` integer,
     \`distill_requested_at\` integer,
     \`distill_archive_requested\` integer,

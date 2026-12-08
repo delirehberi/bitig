@@ -20,7 +20,10 @@ export function toDrizzle(db: D1Database | DrizzleD1Database<typeof schema>): Dr
   return isD1Database(db) ? drizzle(db, { schema }) : db;
 }
 
-export function orgProjectIds(ctx: D1Context) {
+/** All that reading the organisation's tasks needs. */
+export type D1ReadContext = Pick<D1Context, "db" | "orgId">;
+
+export function orgProjectIds(ctx: D1ReadContext) {
   return ctx.db.select({ id: projects.id }).from(projects).where(eq(projects.orgId, ctx.orgId));
 }
 

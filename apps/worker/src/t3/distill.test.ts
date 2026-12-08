@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { PROJECT_T3_DISTILL_SUMMARY_MAX, type T3ThreadMessage } from "@bitig/core";
 import { buildDistillFollowUp, extractDistillResult } from "./distill";
 
-const CONVERSATION_ID = "01a14ecf-281e-7436-8c52-a524c5fabe09";
 const REQUESTED_AT = "2026-12-05T10:00:00.000Z";
 
 function message(position: number, role: "user" | "assistant", text: string): T3ThreadMessage {
@@ -14,10 +13,16 @@ function replyWith(payload: unknown): string {
 }
 
 describe("buildDistillFollowUp (BIT-276)", () => {
-  it("names the conversation for sourceThreadId and the request the reply must echo", () => {
-    const prompt = buildDistillFollowUp({ conversationId: CONVERSATION_ID, requestedAt: REQUESTED_AT });
+  it("asks for proposed tasks instead of writes, and names the run levels and existing drafts", () => {
+    const prompt = buildDistillFollowUp({
+      requestedAt: REQUESTED_AT,
+      runLevels: [{ key: "cheap", description: "Small edits" }],
+      draftedTitles: ["Add schema"],
+    });
 
-    expect(prompt).toContain(`sourceThreadId\` set to \`${CONVERSATION_ID}\``);
+    expect(prompt).not.toContain("add_task");
+    expect(prompt).toContain("cheap (Small edits)");
+    expect(prompt).toContain('leave these out: ["Add schema"]');
     expect(prompt).toContain(`"requestedAt": "${REQUESTED_AT}"`);
   });
 });
@@ -34,6 +39,7 @@ describe("extractDistillResult (BIT-276)", () => {
           summary: "D1 for the first release.",
           decisions: ["Use D1 for storage"],
           openQuestions: ["Do we need offline sync?"],
+          tasks: [{ key: "schema", title: "Add schema", description: "Create the schema." }],
         }),
       ),
     ];
@@ -43,6 +49,7 @@ describe("extractDistillResult (BIT-276)", () => {
       summary: "D1 for the first release.",
       decisions: ["Use D1 for storage"],
       openQuestions: ["Do we need offline sync?"],
+      tasks: [{ key: "schema", title: "Add schema", description: "Create the schema." }],
     });
   });
 
@@ -51,7 +58,13 @@ describe("extractDistillResult (BIT-276)", () => {
       message(
         1,
         "assistant",
-        replyWith({ requestedAt: "2026-12-01T00:00:00.000Z", summary: "old", decisions: [], openQuestions: [] }),
+        replyWith({
+          requestedAt: "2026-12-01T00:00:00.000Z",
+          summary: "old",
+          decisions: [],
+          openQuestions: [],
+          tasks: [],
+        }),
       ),
     ];
 
@@ -60,7 +73,11 @@ describe("extractDistillResult (BIT-276)", () => {
 
   it("ignores blocks written by the person and replies that are not valid JSON", () => {
     const messages = [
-      message(0, "user", replyWith({ requestedAt: REQUESTED_AT, summary: "pasted", decisions: [], openQuestions: [] })),
+      message(
+        0,
+        "user",
+        replyWith({ requestedAt: REQUESTED_AT, summary: "pasted", decisions: [], openQuestions: [], tasks: [] }),
+      ),
       message(1, "assistant", "```json\n{ not json\n```"),
     ];
 
@@ -81,6 +98,7 @@ describe("extractDistillResult (BIT-276)", () => {
           summary: "s".repeat(PROJECT_T3_DISTILL_SUMMARY_MAX + 50),
           decisions: [],
           openQuestions: [],
+          tasks: [],
         }),
       ),
     ];
