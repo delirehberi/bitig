@@ -51,6 +51,7 @@ export interface AnalyticsEnvironment {
 /** Each route maps to its path with placeholders for dynamic segments. Keys are exhaustive over `Route`. */
 const ROUTE_PATHS: Record<Route["name"], string> = {
   landing: "/",
+  docs: "/docs",
   overview: "/app",
   projects: "/projects",
   tasks: "/tasks",

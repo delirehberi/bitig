@@ -1,5 +1,8 @@
+import { hrefForDocs, parseDocsPath } from "./docs-paths";
+
 export type Route =
   | { readonly name: "landing" }
+  | { readonly name: "docs"; readonly version?: string; readonly slug?: string }
   | { readonly name: "overview"; readonly taskRef?: string }
   | { readonly name: "projects"; readonly archived?: true; readonly taskRef?: string }
   | {
@@ -49,6 +52,9 @@ export type Route =
   | { readonly name: "login"; readonly next?: string; readonly invite?: string }
   | { readonly name: "register"; readonly next?: string; readonly invite?: string }
   | { readonly name: "not_found" };
+
+/** The route variant that renders the public documentation site (#BIT-413). */
+export type DocsRoute = Extract<Route, { readonly name: "docs" }>;
 
 /** The route variants that render the Conversations screen (#BIT-272). */
 export type ConversationsRoute = Extract<Route, { readonly name: "conversations" | "project_conversations" }>;
@@ -219,6 +225,9 @@ export function parseRoute(pathname: string, search: string): Route {
   const trimmed = trimTrailingSlash(pathname);
   if (trimmed === "/") return { name: "landing" };
 
+  const docsRoute = parseDocsPath(trimmed, decodeSegment);
+  if (docsRoute) return docsRoute;
+
   const staticName = PATH_TO_STATIC_TASK_ROUTE.get(trimmed);
   if (staticName) return { name: staticName, ...task };
 
@@ -317,6 +326,7 @@ function hrefForScopedRoute(route: ScopedRoute): string {
 
 export function hrefFor(route: Route): string {
   if (route.name === "landing") return "/";
+  if (route.name === "docs") return hrefForDocs(route);
   if (route.name === "not_found") return APP_PATH;
   if (isStaticTaskRoute(route)) {
     return hrefWithTaskRef(STATIC_TASK_PATHS[route.name], route.taskRef);
