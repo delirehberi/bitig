@@ -8,6 +8,7 @@ import { createT3Fetch } from "./t3/client";
 import { dispatchWorkQueues, hasWorkQueuesNeedingDispatch } from "./work-queue/dispatcher";
 import { listT3RunsLive, type T3ServiceDeps } from "./t3/service";
 import { createProjectBriefLoader } from "./project-memory/project-brief";
+import { sweepSilentRuns } from "./t3/silent-runs";
 
 /**
  * Runs background work via `executionCtx.waitUntil` on Workers, or awaits it directly when no
@@ -151,6 +152,49 @@ async function reconcileOrgLiveRuns(orgId: string, deps: T3ServiceDeps): Promise
       hostId: hostError.hostId,
       message: hostError.message,
     });
+  }
+}
+
+/** Organisations the silent-run sweep checks per cron tick (BIT-393). */
+const MAX_SILENT_SWEEP_ORGS_PER_TICK = 25;
+
+/**
+ * Checks working runs for silence in every organisation that has one (BIT-393). It runs on each cron
+ * tick whether or not a browser tab is open. An organisation's failure is logged and does not stop
+ * the others.
+ */
+export async function runScheduledSilentRunSweep(
+  env: Env,
+  options: { readonly fetchFn?: typeof fetch | undefined } = {},
+): Promise<void> {
+  const config = parseConfig(env);
+  if (!config.T3_ENCRYPTION_KEY) return;
+  const organisations = await env.DB.prepare(
+    `SELECT p.org_id AS org_id
+    FROM agent_runs r
+    JOIN tasks t ON t.id = r.task_id
+    JOIN projects p ON p.id = t.project_id
+    WHERE r.state = 'working'
+    GROUP BY p.org_id
+    ORDER BY MIN(r.updated_at) ASC
+    LIMIT ?`,
+  )
+    .bind(MAX_SILENT_SWEEP_ORGS_PER_TICK)
+    .all<{ org_id: string }>();
+  const fetchFn = options.fetchFn ?? resolveScheduledT3Fetch(config);
+  for (const { org_id: orgId } of organisations.results) {
+    const publish = (event: RealtimeEvent) => publishRealtimeEvent(env, event, orgId);
+    try {
+      await sweepSilentRuns({
+        store: new T3D1Store(env.DB, orgId),
+        encryptionKey: config.T3_ENCRYPTION_KEY,
+        fetchFn,
+        publish,
+        now: Date.now(),
+      });
+    } catch (error) {
+      console.error("scheduled silent run sweep failed", { orgId, error });
+    }
   }
 }
 

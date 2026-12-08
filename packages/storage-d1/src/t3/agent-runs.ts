@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { type AgentRunRecord, agentRuns } from "../schema";
 import { toAgentRun } from "./agent-run-row";
 import type { T3ConnectionStore } from "./connections";
@@ -66,6 +66,8 @@ function launchColumns(input: SaveAgentRunInput, hostId: string | undefined): Om
     diffStat: null,
     pullRequestUrls: null,
     elapsedMs: null,
+    lastActivityAt: null,
+    silentSince: null,
     // A relaunch starts at the top of the provider order again (#BIT-297).
     resumeAt: null,
     failoverAttempt: 0,
@@ -162,6 +164,7 @@ export class AgentRunStore {
         state: patch.state,
         threadId: nextThreadId,
         link: nextLink,
+        silentSince: null,
         updatedAt,
       })
       .where(eq(agentRuns.taskId, taskId));
@@ -175,6 +178,36 @@ export class AgentRunStore {
   }
 
   /**
+   * Sets or clears the confirmed-silent marker for `run` (BIT-393). The sweep sets it only after a
+   * successful live read showed the thread idle; any state write clears it. Resolves to `undefined`
+   * when the run does not match.
+   */
+  async setAgentRunSilentSince(
+    run: Pick<AgentRun, "taskId" | "id">,
+    silentSince: number | null,
+  ): Promise<AgentRun | undefined> {
+    const rows = await this.scope.db
+      .update(agentRuns)
+      .set({ silentSince })
+      .where(and(eq(agentRuns.taskId, run.taskId), eq(agentRuns.id, run.id)))
+      .returning();
+    return rows[0] ? toAgentRun(rows[0]) : undefined;
+  }
+
+  /**
+   * Stores the latest T3 event time seen for the run (BIT-393). The stored time only moves forward, so an
+   * older reading cannot make a run look silent again. Resolves to `undefined` when the run does not match.
+   */
+  async recordAgentRunActivity(run: Pick<AgentRun, "taskId" | "id">, at: number): Promise<AgentRun | undefined> {
+    const rows = await this.scope.db
+      .update(agentRuns)
+      .set({ lastActivityAt: sql`max(coalesce(${agentRuns.lastActivityAt}, 0), ${at})` })
+      .where(and(eq(agentRuns.taskId, run.taskId), eq(agentRuns.id, run.id)))
+      .returning();
+    return rows[0] ? toAgentRun(rows[0]) : undefined;
+  }
+
+  /**
    * Marks an umbrella task's run as `waiting_subagent` on `childTaskId` (#BIT-141).
    * Resolves to `undefined` when the task has no run.
    */
@@ -185,7 +218,7 @@ export class AgentRunStore {
     const updatedAt = patch.now ?? Date.now();
     const rows = await this.scope.db
       .update(agentRuns)
-      .set({ state: "waiting_subagent", waitingForTaskId: patch.childTaskId, updatedAt })
+      .set({ state: "waiting_subagent", waitingForTaskId: patch.childTaskId, silentSince: null, updatedAt })
       .where(eq(agentRuns.taskId, taskId))
       .returning();
     const row = rows[0];
@@ -212,7 +245,7 @@ export class AgentRunStore {
     const updatedAt = patch.now ?? Date.now();
     const rows = await this.scope.db
       .update(agentRuns)
-      .set({ state: patch.state, waitingForTaskId: null, updatedAt })
+      .set({ state: patch.state, waitingForTaskId: null, silentSince: null, updatedAt })
       .where(and(eq(agentRuns.taskId, taskId), eq(agentRuns.waitingForTaskId, childTaskId)))
       .returning();
     const row = rows[0];

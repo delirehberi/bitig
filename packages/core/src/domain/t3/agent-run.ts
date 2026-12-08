@@ -113,6 +113,13 @@ export const AgentRunSchema = z.strictObject({
   roleTemplateVersion: z.int().positive().exactOptional(),
   /** Template version the organisation's role overrides were made against (#BIT-231). */
   roleForkedFromVersion: z.int().positive().exactOptional(),
+  /**
+   * The latest T3 event Bitig has seen for the run, stored so silence survives a restart (BIT-393).
+   * Omitted until the first activity check.
+   */
+  lastActivityAt: TimestampSchema.exactOptional(),
+  /** When the sweep confirmed the run silent: a successful T3 read showed the thread idle (BIT-393). */
+  silentSince: TimestampSchema.exactOptional(),
   startedAt: TimestampSchema,
   updatedAt: TimestampSchema,
 });

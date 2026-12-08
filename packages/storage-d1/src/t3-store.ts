@@ -165,6 +165,14 @@ export class T3D1Store extends T3SharedStores {
     return this.runs.updateAgentRunState(taskId, patch);
   }
 
+  recordAgentRunActivity(run: Pick<AgentRun, "taskId" | "id">, at: number) {
+    return this.runs.recordAgentRunActivity(run, at);
+  }
+
+  setAgentRunSilentSince(run: Pick<AgentRun, "taskId" | "id">, silentSince: number | null) {
+    return this.runs.setAgentRunSilentSince(run, silentSince);
+  }
+
   setAgentRunWaitingFor(taskId: string, patch: { childTaskId: string; now?: number }) {
     return this.runs.setAgentRunWaitingFor(taskId, patch);
   }

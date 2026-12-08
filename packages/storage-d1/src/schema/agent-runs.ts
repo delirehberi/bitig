@@ -53,6 +53,10 @@ export const agentRuns = sqliteTable(
     roleForkedFromVersion: integer("role_forked_from_version"),
     /** Wall-clock run duration from T3's start and completion timestamps (#BIT-163); NULL until the run completes. */
     elapsedMs: integer("elapsed_ms"),
+    /** The latest T3 event the silent-run sweep saw, so silence survives a restart (BIT-393); NULL until checked. */
+    lastActivityAt: integer("last_activity_at"),
+    /** When the sweep confirmed the run silent (a successful T3 read showed it idle); NULL otherwise (BIT-393). */
+    silentSince: integer("silent_since"),
     /** While `limited`: when Bitig next tries the run again (plan section 6, BIT-294). */
     resumeAt: integer("resume_at"),
     /** How many times the run has moved to another provider (BIT-294). */
