@@ -131,6 +131,7 @@ describe("TaskDetailPage", () => {
 
   describe("Composer Send behavior", () => {
     it("replies to a waiting agent via replyToTaskT3Run, supports Cmd/Ctrl+Enter, and offers Resolve without reply", async () => {
+      vi.spyOn(window, "confirm").mockReturnValue(true);
       const { task } = fixture;
       const user = userEvent.setup();
       const run = makeRun(task.id, "waiting_for_approval");

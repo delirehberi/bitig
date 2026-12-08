@@ -18,6 +18,8 @@ export interface T3PendingQuestionsReadout {
   pendingRequestIds: string[];
   pendingQuestions: T3PendingQuestion[];
   pendingRequestId?: string | undefined;
+  /** T3 did not answer, so empty questions do not mean the thread waits on a permission (#BIT-394). */
+  pendingRequestUnreadable?: boolean | undefined;
 }
 
 export interface T3LiveThreadReadout extends T3PendingQuestionsReadout {
@@ -36,20 +38,18 @@ const LIVE_READ_LIMIT = 5;
 
 /** The thread's pending requests, and the questions of the first one. */
 export async function readPendingQuestions(callTool: T3CallTool, threadId: string): Promise<T3PendingQuestionsReadout> {
-  const listPayload = await callTool("t3_pending_request", {
-    action: "list",
-    threadId,
-  }).catch((): Record<string, unknown> => ({}));
+  const listPayload = await callTool("t3_pending_request", { action: "list", threadId }).catch(() => undefined);
+  if (!listPayload) return { pendingRequestIds: [], pendingQuestions: [], pendingRequestUnreadable: true };
   const pendingRequestIds = parseItems(listPayload.requestIds, (id) =>
     typeof id === "string" && id.trim().length > 0 ? id : undefined,
   );
   const [requestId] = pendingRequestIds;
   if (!requestId) return { pendingRequestIds, pendingQuestions: [] };
 
-  const request = await callTool("t3_pending_request", {
-    action: "read",
-    requestId,
-  }).catch((): Record<string, unknown> => ({}));
+  const request = await callTool("t3_pending_request", { action: "read", requestId }).catch(() => undefined);
+  if (!request) {
+    return { pendingRequestIds, pendingQuestions: [], pendingRequestId: requestId, pendingRequestUnreadable: true };
+  }
   return {
     pendingRequestIds,
     pendingQuestions: parseItems(request.questions, (question) => T3PendingQuestionSchema.safeParse(question).data),

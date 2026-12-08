@@ -33,7 +33,8 @@ export interface TaskT3SectionProps {
   readonly onTaskUpdated?: ((task: Task) => void) | undefined;
   /** Reports the task's run and the T3 model list, so the comment box can switch models (#BIT-119). */
   readonly onT3ContextChange?:
-    ((context: { run: AgentRun | null; capabilities: T3ModelCapability[] }) => void) | undefined;
+    | ((context: { run: AgentRun | null; capabilities: T3ModelCapability[]; hasPermissionRequest?: boolean }) => void)
+    | undefined;
   /** When provided, renders the run-header notification toggle next to the T3 run chip (#BIT-290). */
   readonly onNotificationLevelChange?: ((level: RunNotificationLevel | null) => unknown) | undefined;
 }
@@ -51,6 +52,7 @@ function useT3RunRawState(initialRun: AgentRun | null | undefined) {
   const [run, setRun] = useState<AgentRun | null>(initialRun ?? null);
   const [pendingRequestId, setPendingRequestId] = useState<string | undefined>(undefined);
   const [pendingQuestions, setPendingQuestions] = useState<T3PendingQuestion[]>([]);
+  const [isRequestUnknown, setIsRequestUnknown] = useState(true);
   const [stopReason, setStopReason] = useState<string | undefined>(undefined);
   const [continueOptions, setContinueOptions] = useState<T3ContinueModelOption[]>([]);
   const [selectedContinueKey, setSelectedContinueKey] = useState("");
@@ -69,6 +71,8 @@ function useT3RunRawState(initialRun: AgentRun | null | undefined) {
     setPendingRequestId,
     pendingQuestions,
     setPendingQuestions,
+    isRequestUnknown,
+    setIsRequestUnknown,
     stopReason,
     setStopReason,
     continueOptions,
@@ -108,7 +112,7 @@ function useApplyContinueOptions(
 
 export function useTaskT3RunController(props: TaskT3SectionProps) {
   const raw = useT3RunRawState(props.initialRun);
-  const { setRun, setPendingRequestId, setPendingQuestions, setStopReason, setError } = raw;
+  const { setRun, setPendingRequestId, setPendingQuestions, setIsRequestUnknown, setStopReason, setError } = raw;
   const onTaskUpdatedRef = useLatestRef(props.onTaskUpdated);
   const applyContinueOptions = useApplyContinueOptions(raw.setContinueOptions, raw.setSelectedContinueKey);
 
@@ -117,11 +121,20 @@ export function useTaskT3RunController(props: TaskT3SectionProps) {
       setRun(live.run);
       setPendingRequestId(live.pendingRequestId);
       setPendingQuestions(live.pendingQuestions);
+      setIsRequestUnknown(live.pendingRequestUnreadable === true);
       setStopReason(live.stopReason);
       applyContinueOptions(live.continueOptions);
       if (live.task) onTaskUpdatedRef.current?.(live.task);
     },
-    [applyContinueOptions, onTaskUpdatedRef, setPendingQuestions, setPendingRequestId, setRun, setStopReason],
+    [
+      applyContinueOptions,
+      onTaskUpdatedRef,
+      setIsRequestUnknown,
+      setPendingQuestions,
+      setPendingRequestId,
+      setRun,
+      setStopReason,
+    ],
   );
 
   const applyLiveRunRef = useLatestRef(applyLiveRun);
@@ -200,6 +213,19 @@ function deriveT3LaunchGate({
   return { isDone, gateReason, showSettingsLink: !isConnected || !isMapped };
 }
 
+/** Reports the run to the comment box, and whether it waits on something only T3 can answer (#BIT-394). */
+function useReportT3Context(
+  onT3ContextChange: TaskT3SectionProps["onT3ContextChange"],
+  { run, pendingRequestId, pendingQuestions }: T3RunState,
+  capabilities: T3ModelCapability[],
+) {
+  useEffect(() => {
+    const isWaiting = run?.state === "waiting_for_approval";
+    const hasPermissionRequest = !pendingRequestId || pendingQuestions.length === 0;
+    onT3ContextChange?.({ run, capabilities, ...(isWaiting ? { hasPermissionRequest } : {}) });
+  }, [onT3ContextChange, run, capabilities, pendingRequestId, pendingQuestions]);
+}
+
 export function useTaskT3DerivedModel(props: TaskT3SectionProps, state: T3RunState) {
   const { task, project, projects, storage, hasUnfinishedDependencies, onT3ContextChange } = props;
   const { levels, setProfile: publishProfile } = useRunProfiles();
@@ -220,9 +246,7 @@ export function useTaskT3DerivedModel(props: TaskT3SectionProps, state: T3RunSta
     [publishProfile, setRunProfile, task.id],
   );
 
-  useEffect(() => {
-    onT3ContextChange?.({ run: state.run, capabilities: initial.capabilities });
-  }, [onT3ContextChange, state.run, initial.capabilities]);
+  useReportT3Context(onT3ContextChange, state, initial.capabilities);
 
   const waitingForTaskId = state.run?.state === "waiting_subagent" ? state.run.waitingForTaskId : undefined;
   const waitingChild = useWaitingChildLookup(waitingForTaskId, storage, project, projects);

@@ -89,6 +89,7 @@ export {
   StartT3ThreadInputSchema,
   ReplyToT3RunInputSchema,
   RespondT3PendingRequestInputSchema,
+  type RespondT3PendingRequestInput,
   type StartT3ThreadInput,
   type ReplyToT3RunInput,
 } from "./run-input";
@@ -139,6 +140,9 @@ export {
   PROJECT_T3_MESSAGES_PAGE_LIMIT,
   PROJECT_T3_MESSAGE_MAX_CHARS,
   T3ThreadMessageSchema,
+  T3_PERMISSION_REQUIRED_MESSAGE,
+  T3_PERMISSION_SEND_WARNING,
+  T3_REQUEST_UNKNOWN_MESSAGE,
   type T3ThreadMessageRole,
   type T3ThreadMessage,
   type ProjectT3ThreadMessagesResponse,

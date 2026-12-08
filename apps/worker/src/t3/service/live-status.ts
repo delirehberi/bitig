@@ -10,7 +10,7 @@ import { enrichTaskRunLiveResponse } from "./next-steps";
 import { isQueuedThreadId } from "./queue-payloads";
 import { dispatchQueuedTaskT3Run } from "./queued-dispatch";
 import { markRunState } from "./run-state";
-import { finishRunSync } from "./run-sync";
+import { finishRunSync, readableQuestions } from "./run-sync";
 import { liveThreadState } from "./thread-state";
 import { resolveUmbrellaRunState } from "./umbrella-run-state";
 
@@ -48,11 +48,20 @@ async function syncThread(
   );
   if (updatedRun !== run) await publishRun(deps, updatedRun);
 
-  const { pendingRequestId, pendingQuestions, stopReason } = live;
-  const synced = await finishRunSync(deps, run, updatedRun, { pendingQuestions, stopReason, now });
+  const { pendingRequestId, pendingQuestions, pendingRequestUnreadable, stopReason } = live;
+  const synced = await finishRunSync(deps, run, updatedRun, {
+    pendingQuestions: readableQuestions(live),
+    stopReason,
+    now,
+  });
   return {
     run: synced.run,
-    ...omitFalsy({ task: synced.needsHumanChanged && synced.task, pendingRequestId, stopReason }),
+    ...omitFalsy({
+      task: synced.needsHumanChanged && synced.task,
+      pendingRequestId,
+      pendingRequestUnreadable,
+      stopReason,
+    }),
     pendingQuestions,
   };
 }

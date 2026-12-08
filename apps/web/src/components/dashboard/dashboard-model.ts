@@ -1,4 +1,12 @@
-import { isActiveAgentRunState, isRunSilent, taskCode, type AgentRun, type Project, type Task } from "@bitig/core";
+import {
+  isActiveAgentRunState,
+  isRunSilent,
+  taskCode,
+  T3_REQUEST_UNKNOWN_MESSAGE,
+  type AgentRun,
+  type Project,
+  type Task,
+} from "@bitig/core";
 import { cleanT3Link, type ResolvedProjectActiveSession } from "../projects/activeSessions";
 import { POSSIBLY_STUCK_AFTER_MS, endedRunOnOpenTask, isPossiblyStuck } from "../tasks/task-run-liveness";
 
@@ -167,7 +175,7 @@ function collectWaitingSessions(
       if (task !== undefined) {
         const extra: Partial<AttentionItem> = {
           threadLink: session.link,
-          ...(task.needsHuman !== undefined ? { detail: task.needsHuman } : {}),
+          detail: task.needsHuman ?? T3_REQUEST_UNKNOWN_MESSAGE,
         };
         offerAttention(ctx.byTask, buildTaskAttentionItem(ctx, task, "thread_waiting", { since, extra }));
       }
@@ -176,6 +184,7 @@ function collectWaitingSessions(
     threadItems.push({
       key: session.threadId,
       reason: "thread_waiting",
+      detail: T3_REQUEST_UNKNOWN_MESSAGE,
       title: session.title,
       project: ctx.projectsById.get(session.projectId),
       code: session.taskCode,

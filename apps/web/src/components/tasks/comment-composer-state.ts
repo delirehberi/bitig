@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   appendAttachmentsToCommentBody,
   canSwitchT3Model,
+  T3_PERMISSION_SEND_WARNING,
   type Comment,
   type StorageProvider,
   type T3ModelSelection,
@@ -81,9 +82,11 @@ export function useCommentComposerState({
   const t3State = deriveCommentT3State(t3, modelSelection, freshSession);
   const isBusy = isSaving || staging.isStaging;
   const canSubmit = (draft.trim() !== "" || staging.stagedAttachments.length > 0) && !isBusy;
+  const hasPermissionRequest = t3?.run.state === "waiting_for_approval" && t3.hasPermissionRequest === true;
 
   const submit = async (resolveNeedsHuman = false) => {
     if (!canSubmit) return;
+    if (hasPermissionRequest && !window.confirm(T3_PERMISSION_SEND_WARNING)) return;
     setIsSaving(true);
     setSaveError(null);
     try {

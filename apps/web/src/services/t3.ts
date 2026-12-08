@@ -1,4 +1,5 @@
 export { T3ApiError, T3WorkspaceBusyApiError } from "./t3/shared";
+export { respondToConversationT3Request } from "./t3/requests";
 export {
   clearT3ProviderHealth,
   disconnectT3,

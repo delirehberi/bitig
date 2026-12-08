@@ -14,7 +14,7 @@ import { persistLiveGitMetadata } from "./git-metadata";
 import { httpLinkOrUndefined, untrackedThreadWebLink } from "./links";
 import { type LiveHost, type LiveHosts, recordHostError } from "./live-hosts";
 import { isQueuedThreadId } from "./queue-payloads";
-import { finishRunSync } from "./run-sync";
+import { finishRunSync, readableQuestions } from "./run-sync";
 import { listedThreadState, liveThreadState } from "./thread-state";
 import { resolveUmbrellaRunState } from "./umbrella-run-state";
 
@@ -62,7 +62,7 @@ async function readPendingQuestions(
 ): Promise<readonly T3PendingQuestion[] | undefined> {
   if (run.state !== "waiting_for_approval") return undefined;
   try {
-    return (await mcpClient.readThreadPendingQuestions(run.threadId)).pendingQuestions;
+    return readableQuestions(await mcpClient.readThreadPendingQuestions(run.threadId));
   } catch (err) {
     if (!(err instanceof T3McpError)) throw err;
     return undefined;
@@ -133,8 +133,11 @@ async function reconcileReadRun(
         : ((await deps.store.updateAgentRunState(run.taskId, { state, now })) ?? refreshed);
     const updatedRun = await persistLiveGitMetadata(deps, stateUpdatedRun, live.gitMetadata, now);
     if (updatedRun !== snapshot) await publishRun(deps, updatedRun);
-    const { pendingQuestions, stopReason } = live;
-    return await finishReconcile(deps, run, updatedRun, { ...context, pendingQuestions, stopReason });
+    return await finishReconcile(deps, run, updatedRun, {
+      ...context,
+      pendingQuestions: readableQuestions(live),
+      stopReason: live.stopReason,
+    });
   } catch (err) {
     if (!(err instanceof T3McpError)) throw err;
     recordHostError(hosts.errors, hostId, err);
