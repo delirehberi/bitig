@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { BITIG_SERVER_INSTRUCTIONS, registerBitigTools } from "@bitig/mcp-tools";
+import { BITIG_SERVER_INSTRUCTIONS, registerBitigTools, resolveMcpActor, type McpExtraLike } from "@bitig/mcp-tools";
 import { registerOrgRoleTools } from "../mcp-org-role-tools";
 import { registerProjectMemoryTools } from "../mcp-project-memory-tools";
 import { authorizeMcpToolRequest } from "../mcp-tool-authorization";
@@ -18,17 +18,26 @@ import { buildServiceDeps } from "./t3";
 const MCP_SERVER_NAME = "bitig";
 const MCP_SERVER_VERSION = "1.0.0";
 
-let lastInitializedClientName: string | undefined;
+function requestExtra(raw: Request): McpExtraLike {
+  return {
+    requestInfo: {
+      headers: Object.fromEntries(raw.headers.entries()),
+      url: new URL(raw.url),
+    },
+  };
+}
 
 function createServer(c: Context<AppEnv>): McpServer {
   const server = new McpServer(
     { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
     { instructions: BITIG_SERVER_INSTRUCTIONS },
   );
+  const tokenLabel = c.get("mcpTokenLabel");
+  const extra = requestExtra(c.req.raw);
   const request: McpRequest = {
     c,
     t3Deps: buildServiceDeps(c),
-    clientName: () => lastInitializedClientName,
+    actor: () => resolveMcpActor(server, extra, tokenLabel),
   };
   registerBitigTools(server, c.get("storage"), {
     createTask: (input, opts) => createTaskWithRole(request.t3Deps, input, opts),
@@ -40,7 +49,7 @@ function createServer(c: Context<AppEnv>): McpServer {
     ...taskEventHooks(request),
     ...hierarchyHooks(request),
     ...(c.get("customStorageFactory") ? {} : runProfileHooks(request)),
-    fallbackActor: request.clientName,
+    fallbackActor: tokenLabel,
   });
   registerOrgRoleTools(server, c);
   registerProjectMemoryTools(server, c);
@@ -57,10 +66,5 @@ export const mcpRouter = new Hono<AppEnv>().all("*", async (c) => {
 
   await server.connect(transport);
 
-  const response = await transport.handleRequest(c.req.raw);
-  const initializedClientName = server.server.getClientVersion()?.name.trim();
-  if (initializedClientName) {
-    lastInitializedClientName = initializedClientName;
-  }
-  return response;
+  return transport.handleRequest(c.req.raw);
 });

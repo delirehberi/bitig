@@ -33,7 +33,14 @@ export function registerPlanTools(context: PlanToolsContext): void {
   registerSetPlanStep(context);
 }
 
-function registerSetPlan({ server, storage, taskRef, withCode, recordRunMilestones }: PlanToolsContext): void {
+function registerSetPlan({
+  server,
+  storage,
+  taskRef,
+  resolveActor,
+  withCode,
+  recordRunMilestones,
+}: PlanToolsContext): void {
   server.registerTool(
     "set_plan",
     {
@@ -46,7 +53,7 @@ function registerSetPlan({ server, storage, taskRef, withCode, recordRunMileston
     },
     async (args, extra) => {
       try {
-        const opts = { signal: extra.signal };
+        const opts: OperationOptions = { signal: extra.signal, actor: resolveActor(extra) };
         const id = await resolveTaskRef(storage, args.task, opts);
         const task = await storage.getTask(id, opts);
         if (!task) throw new NotFoundError("task", args.task);

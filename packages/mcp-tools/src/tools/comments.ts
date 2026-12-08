@@ -1,7 +1,14 @@
 /**
  * Comment tools: list, add and delete task comments.
  */
-import { CommentAuthorSchema, CommentAuthorTypeSchema, CommentBodySchema, IdSchema, resolveTaskRef } from "@bitig/core";
+import {
+  CommentAuthorSchema,
+  CommentAuthorTypeSchema,
+  CommentBodySchema,
+  IdSchema,
+  resolveTaskRef,
+  type OperationOptions,
+} from "@bitig/core";
 import { formatSuccessResult } from "../errors";
 import { registerCheckpointTools } from "./checkpoints";
 import { runTool, type ToolContext } from "./context";
@@ -24,7 +31,7 @@ function registerListComments({ server, storage }: ToolContext): void {
   );
 }
 
-function registerAddComment({ server, storage }: ToolContext): void {
+function registerAddComment({ server, storage, actorFor }: ToolContext): void {
   server.registerTool(
     "add_comment",
     {
@@ -41,7 +48,7 @@ function registerAddComment({ server, storage }: ToolContext): void {
     },
     (args, extra) =>
       runTool(async () => {
-        const opts = { signal: extra.signal };
+        const opts: OperationOptions = { signal: extra.signal, actor: actorFor(extra) };
         const taskId = await resolveTaskRef(storage, args.taskId, opts);
         const comment = await storage.addComment({ ...args, taskId, authorType: args.authorType ?? "agent" }, opts);
         return formatSuccessResult(comment);
@@ -49,7 +56,7 @@ function registerAddComment({ server, storage }: ToolContext): void {
   );
 }
 
-function registerDeleteComment({ server, storage }: ToolContext): void {
+function registerDeleteComment({ server, storage, actorFor }: ToolContext): void {
   server.registerTool(
     "delete_comment",
     {
@@ -59,7 +66,7 @@ function registerDeleteComment({ server, storage }: ToolContext): void {
     },
     (args, extra) =>
       runTool(async () => {
-        await storage.deleteComment(args.id, { signal: extra.signal });
+        await storage.deleteComment(args.id, { signal: extra.signal, actor: actorFor(extra) });
         return formatSuccessResult({ success: true, deletedCommentId: args.id });
       }),
   );

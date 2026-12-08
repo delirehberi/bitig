@@ -33,14 +33,14 @@ export function projectHooks({ c, t3Deps }: McpRequest): HostFolderHooks {
 
 type TaskEventHooks = Pick<ToolHooks, "onTaskFinished" | "onTaskNeedsHuman" | "onTaskNeedsHumanResolved">;
 
-export function taskEventHooks({ c, t3Deps, clientName }: McpRequest): TaskEventHooks {
+export function taskEventHooks({ c, t3Deps, actor }: McpRequest): TaskEventHooks {
   return {
     // Resumes an umbrella task's T3 session waiting on the finished task (#BIT-141, #BIT-189).
     onTaskFinished: (task) => handBackFinishedTaskInBackground(c, task.id),
     onTaskNeedsHuman: (task) => handBackNeedsHumanTaskInBackground(c, task.id),
     onTaskNeedsHumanResolved: (task) =>
       reconcileUmbrellaAfterChildNeedsHumanResolved(t3Deps, task.id, {
-        actor: clientName() ?? "mcp",
+        actor: actor(),
       })
         .then(() => undefined)
         .catch((error: unknown) => {

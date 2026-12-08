@@ -109,11 +109,9 @@ describe("Remote MCP Protocol & Tool Execution", () => {
     expect(task.title).toBe("Remote Task 1");
     expect(task.status).toBe("todo");
     expect(task.priority).toBe("high");
-    expect(task.createdBy).toBe("mcp-test-client");
-    expect(task.updatedBy).toBe("mcp-test-client");
-    expect(task.activity).toEqual([
-      expect.objectContaining({ action: "created", actor: "mcp-test-client", toStatus: "todo" }),
-    ]);
+    expect(task.createdBy).toBe("mcp");
+    expect(task.updatedBy).toBe("mcp");
+    expect(task.activity).toEqual([expect.objectContaining({ action: "created", actor: "mcp", toStatus: "todo" })]);
 
     // 4. Get task
     const getTaskRes = await client.callTool({
@@ -187,12 +185,12 @@ describe("Remote MCP Protocol & Tool Execution", () => {
       activity?: { action: string; actor: string; fromStatus?: string; toStatus?: string }[];
     };
     expect(completedTask.status).toBe("done");
-    expect(completedTask.completedBy).toBe("mcp-test-client");
-    expect(completedTask.updatedBy).toBe("mcp-test-client");
+    expect(completedTask.completedBy).toBe("mcp");
+    expect(completedTask.updatedBy).toBe("mcp");
     expect(completedTask.activity).toHaveLength(2);
     expect(completedTask.activity?.[1]).toMatchObject({
       action: "completed",
-      actor: "mcp-test-client",
+      actor: "mcp",
       fromStatus: "todo",
       toStatus: "done",
     });
