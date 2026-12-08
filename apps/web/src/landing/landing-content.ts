@@ -2,7 +2,8 @@ import { Clock, ShieldCheck, Waypoints, type LucideIcon } from "lucide-react";
 import { hrefFor } from "../routing/router";
 
 const REPO_URL = "https://github.com/delirehberi/bitig";
-export const DOCS_URL = `${REPO_URL}#readme`;
+const DOCS_URL = hrefFor({ name: "docs" });
+export const SELF_HOSTING_DOCS_HREF = hrefFor({ name: "docs", slug: "tutorials/self-host-on-cloudflare" });
 export const APP_HREF = hrefFor({ name: "overview" });
 export const REGISTER_HREF = hrefFor({ name: "register" });
 export const SETTINGS_HREF = hrefFor({ name: "settings" });

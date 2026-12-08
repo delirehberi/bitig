@@ -1,5 +1,5 @@
 import type { StorageMode } from "@bitig/core";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useWorkspaceState } from "./app/useWorkspaceState";
 import { WorkspaceMainContent } from "./app/WorkspaceMainContent";
 import type { WorkspaceRoute } from "./app/workspace-routing";
@@ -22,6 +22,9 @@ import { useFeatureFlags } from "./hooks/useFeatureFlags";
 import { useHealth, type HealthState } from "./hooks/useHealth";
 import { LandingPage } from "./landing/LandingPage";
 import { hrefFor, navigate, useLocationHref, useRoute, type Route } from "./routing/router";
+
+/** Loaded on demand so `/docs` adds nothing to the workspace bundle and makes no Worker calls. */
+const DocsApp = lazy(() => import("./docs/DocsApp").then((module) => ({ default: module.DocsApp })));
 
 interface WorkspaceProps {
   readonly mode: StorageMode;
@@ -112,7 +115,7 @@ function AuthenticatedPages({
 }: {
   readonly mode: StorageMode;
   readonly health: HealthState;
-  readonly route: Exclude<Route, { name: "not_found" | "landing" }>;
+  readonly route: Exclude<Route, { name: "not_found" | "landing" | "docs" }>;
   readonly href: string;
 }) {
   const { status, needsOnboarding } = useAuth();
@@ -144,7 +147,9 @@ function Pages({ mode, health }: { readonly mode: StorageMode; readonly health: 
   useAnalyticsUserSync();
 
   // App renders the landing page itself; this only narrows the route type.
-  if (route.name === "not_found" || route.name === "landing") return <Redirect to={hrefFor({ name: "overview" })} />;
+  if (route.name === "not_found" || route.name === "landing" || route.name === "docs") {
+    return <Redirect to={hrefFor({ name: "overview" })} />;
+  }
 
   if (!passwordLogin) {
     if (route.name === "login" || route.name === "register") {
@@ -191,5 +196,12 @@ export function App() {
   usePageViewTracking();
   const route = useRoute();
   if (route.name === "landing") return <LandingPage />;
+  if (route.name === "docs") {
+    return (
+      <Suspense fallback={<LoadingScreen label="Loading documentation…" />}>
+        <DocsApp route={route} />
+      </Suspense>
+    );
+  }
   return <Dashboard />;
 }

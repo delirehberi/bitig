@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Building2,
   ChartNoAxesColumn,
   FolderKanban,
@@ -210,6 +211,9 @@ export function Rail({ activeTab, onCollapse }: RailProps) {
             isAdmin={isAdmin}
           />
         )}
+        <ul className="mt-6 flex flex-col gap-1 border-t border-rule pt-4">
+          <SecondaryNavLink href={hrefFor({ name: "docs" })} active={false} icon={BookOpen} label="Docs" />
+        </ul>
       </nav>
 
       <p className="mt-auto hidden px-2 text-xs text-ink-3 md:block" title={buildTooltip(readyInfo)}>

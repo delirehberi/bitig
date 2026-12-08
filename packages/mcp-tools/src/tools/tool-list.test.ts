@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { InMemoryStorage } from "@bitig/core";
@@ -10,6 +11,10 @@ import { extractGeneratedMcpBlock, formatArchitectureMcpToolsBlock, formatReadme
 
 const README_PATH = fileURLToPath(new URL("../../../../README.md", import.meta.url));
 const ARCHITECTURE_PATH = fileURLToPath(new URL("../../../../docs/architecture.md", import.meta.url));
+const MCP_REFERENCE_PATH = fileURLToPath(
+  new URL("../../../../docs/site/current/reference/mcp-tools.md", import.meta.url),
+);
+const GENERATE_MCP_DOCS_SCRIPT = fileURLToPath(new URL("../../../../scripts/generate-mcp-docs.mjs", import.meta.url));
 
 async function listRegisteredTools() {
   const server = new McpServer({ name: "bitig-test", version: "1.0.0" });
@@ -40,5 +45,20 @@ describe("MCP tool registration and documentation parity", () => {
 
     expect(extractGeneratedMcpBlock(readme, "README.md")).toBe(formatReadmeMcpToolsBlock(tools));
     expect(extractGeneratedMcpBlock(architecture, "docs/architecture.md")).toBe(formatArchitectureMcpToolsBlock(tools));
+  });
+
+  it("keeps docs/site/current/reference/mcp-tools.md in sync via generate-mcp-docs.mjs --check", async () => {
+    const tools = await listRegisteredTools();
+    expect(() =>
+      execFileSync(process.execPath, [GENERATE_MCP_DOCS_SCRIPT, "--check"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      }),
+    ).not.toThrow();
+
+    const referenceDoc = readFileSync(MCP_REFERENCE_PATH, "utf8");
+    for (const tool of tools) {
+      expect(referenceDoc).toContain(`### \`${tool.name}\``);
+    }
   });
 });
