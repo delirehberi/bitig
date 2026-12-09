@@ -9,6 +9,7 @@ import { dispatchWorkQueues, hasWorkQueuesNeedingDispatch } from "./work-queue/d
 import { listT3RunsLive, type T3ServiceDeps } from "./t3/service";
 import { createProjectBriefLoader } from "./project-memory/project-brief";
 import { sweepSilentRuns } from "./t3/silent-runs";
+import { sweepUnfinishedTurns } from "./t3/unfinished-turns";
 
 /**
  * Runs background work via `executionCtx.waitUntil` on Workers, or awaits it directly when no
@@ -194,6 +195,43 @@ export async function runScheduledSilentRunSweep(
       });
     } catch (error) {
       console.error("scheduled silent run sweep failed", { orgId, error });
+    }
+  }
+}
+
+/** Organisations with unfinished tasks whose latest run ended, so the cron can nudge without a browser poll. */
+export async function runScheduledUnfinishedTurnSweep(
+  env: Env,
+  options: { readonly fetchFn?: typeof fetch | undefined } = {},
+): Promise<void> {
+  const config = parseConfig(env);
+  if (!config.T3_ENCRYPTION_KEY) return;
+  const organisations = await env.DB.prepare(
+    `SELECT p.org_id AS org_id
+    FROM agent_runs r
+    JOIN tasks t ON t.id = r.task_id
+    JOIN projects p ON p.id = t.project_id
+    WHERE r.state = 'finished' AND r.pause_requested = 0
+      AND t.status = 'in_progress' AND t.needs_human IS NULL
+    GROUP BY p.org_id
+    ORDER BY MIN(r.updated_at) ASC
+    LIMIT ?`,
+  )
+    .bind(MAX_SILENT_SWEEP_ORGS_PER_TICK)
+    .all<{ org_id: string }>();
+  const fetchFn = options.fetchFn ?? resolveScheduledT3Fetch(config);
+  for (const { org_id: orgId } of organisations.results) {
+    const publishRealtime = (event: RealtimeEvent) => publishRealtimeEvent(env, event, orgId);
+    try {
+      await sweepUnfinishedTurns({
+        store: new T3D1Store(env.DB, orgId),
+        storage: withRealtimeBroadcast(new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId }), publishRealtime),
+        encryptionKey: config.T3_ENCRYPTION_KEY,
+        fetchFn,
+        publishRealtime,
+      });
+    } catch (error) {
+      console.error("scheduled unfinished turn sweep failed", { orgId, error });
     }
   }
 }

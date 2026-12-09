@@ -70,6 +70,12 @@ export const RunMilestoneDetailSchema = z.discriminatedUnion("kind", [
     summary: z.string().max(500),
   }),
   z.strictObject({
+    kind: z.literal("turn_nudge"),
+    phase: z.enum(["nudged", "escalated"]),
+    progressKey: z.string().trim().min(1).max(100),
+    turnCompletedAt: TimestampSchema,
+  }),
+  z.strictObject({
     kind: z.literal("run_summary"),
     state: z.enum(RUN_END_STATES),
     elapsedMs: AgentRunUsageSchema.shape.elapsedMs.unwrap(),
@@ -117,16 +123,36 @@ function stuckMilestoneKey(detail: Extract<RunMilestoneDetail, { kind: "stuck" }
   return detail.since === undefined ? base : `${base}:${detail.since}`;
 }
 
-/** The identity of a milestone within its run; saving the same key again replaces it. */
-export function runMilestoneKey(detail: RunMilestoneDetail): string {
+function turnNudgeMilestoneKey(detail: Extract<RunMilestoneDetail, { kind: "turn_nudge" }>): string {
+  return `${detail.kind}:${detail.phase}:${detail.progressKey}`;
+}
+
+function blockedMilestoneKey(detail: Extract<RunMilestoneDetail, { kind: "blocked" }>): string {
+  return detail.approval ? approvalMilestoneKey(detail.approval.id) : `${detail.kind}:${detail.reason}`;
+}
+
+function requestMilestoneKey(
+  detail: Extract<RunMilestoneDetail, { kind: "steered" | "pause_requested" | "resumed" | "stopped" }>,
+): string {
+  return `${detail.kind}:${detail.requestId}`;
+}
+
+function tryRequestMilestoneKey(detail: RunMilestoneDetail): string | undefined {
   switch (detail.kind) {
-    case "stuck":
-      return stuckMilestoneKey(detail);
     case "steered":
     case "pause_requested":
     case "resumed":
     case "stopped":
-      return `${detail.kind}:${detail.requestId}`;
+      return requestMilestoneKey(detail);
+    default:
+      return undefined;
+  }
+}
+
+function progressMilestoneKey(
+  detail: Extract<RunMilestoneDetail, { kind: "step_done" | "checks_result" | "question" | "turn_nudge" | "blocked" }>,
+): string {
+  switch (detail.kind) {
     case "step_done":
       return `${detail.kind}:${detail.text}`;
     case "checks_result":
@@ -135,13 +161,28 @@ export function runMilestoneKey(detail: RunMilestoneDetail): string {
       return blockedMilestoneKey(detail);
     case "question":
       return `${detail.kind}:${detail.question}`;
-    default:
-      return detail.kind;
+    case "turn_nudge":
+      return turnNudgeMilestoneKey(detail);
   }
 }
 
-function blockedMilestoneKey(detail: Extract<RunMilestoneDetail, { kind: "blocked" }>): string {
-  return detail.approval ? approvalMilestoneKey(detail.approval.id) : `${detail.kind}:${detail.reason}`;
+function tryProgressMilestoneKey(detail: RunMilestoneDetail): string | undefined {
+  switch (detail.kind) {
+    case "step_done":
+    case "checks_result":
+    case "blocked":
+    case "question":
+    case "turn_nudge":
+      return progressMilestoneKey(detail);
+    default:
+      return undefined;
+  }
+}
+
+/** The identity of a milestone within its run; saving the same key again replaces it. */
+export function runMilestoneKey(detail: RunMilestoneDetail): string {
+  if (detail.kind === "stuck") return stuckMilestoneKey(detail);
+  return tryRequestMilestoneKey(detail) ?? tryProgressMilestoneKey(detail) ?? detail.kind;
 }
 
 export interface SkippedStep {
