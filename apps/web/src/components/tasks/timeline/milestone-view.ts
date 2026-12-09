@@ -6,6 +6,7 @@ import {
   Hand,
   ListChecks,
   ListRestart,
+  MessageCircleWarning,
   ShieldCheck,
   ShieldQuestionMark,
   ShieldX,
@@ -138,6 +139,12 @@ const RENDERERS: Renderers = {
     iconClass: "text-ink-2",
     line: `Checkpoint · ${firstLine(detail.summary)}`,
     more: [`Step index ${String(detail.stepIndex)} · ${detail.status}`, detail.summary],
+  }),
+  turn_nudge: (detail) => ({
+    icon: MessageCircleWarning,
+    iconClass: detail.phase === "escalated" ? "text-amber-800 dark:text-amber-300" : "text-ink-2",
+    line: detail.phase === "escalated" ? "Turn reminder escalated" : "Turn reminder sent",
+    more: [`Turn ended at ${detail.turnCompletedAt}`],
   }),
   run_summary: summaryView,
 };

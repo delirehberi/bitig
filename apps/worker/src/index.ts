@@ -7,7 +7,12 @@ import { registerErrorHandlers } from "./app/errors";
 import { registerMachineRoutes } from "./app/machine-routes";
 import { registerPublicRoutes } from "./app/public-routes";
 import { registerSecurityHeaders } from "./app/security";
-import { runScheduledActiveRunReconciliation, runScheduledSilentRunSweep, runScheduledWorkQueues } from "./background";
+import {
+  runScheduledActiveRunReconciliation,
+  runScheduledSilentRunSweep,
+  runScheduledUnfinishedTurnSweep,
+  runScheduledWorkQueues,
+} from "./background";
 import type { AppConfig } from "./config";
 import type { Mailer } from "./mailer";
 import type { NostrProfileFetcher } from "./nostr-profile";
@@ -66,7 +71,7 @@ export async function scheduled(controller: ScheduledController, env: Env, ctx: 
   // The silent-run sweep runs on the frequent tick only, after reconciliation has brought run state up to date (BIT-393).
   const cleanupPromise =
     controller.cron === WORK_QUEUE_CRON
-      ? reconciliation.then(() => runScheduledSilentRunSweep(env))
+      ? reconciliation.then(() => Promise.all([runScheduledSilentRunSweep(env), runScheduledUnfinishedTurnSweep(env)]))
       : Promise.all([
           runScheduledFeedbackCleanup(env, { now }),
           runScheduledNotificationCleanup(env, now),

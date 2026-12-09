@@ -53,6 +53,16 @@ const CASES: Readonly<Record<RunMilestoneKind, Case>> = {
     "Checkpoint · Halfway",
     ["Step index 3 · IN_PROGRESS", "Halfway"],
   ],
+  turn_nudge: [
+    {
+      kind: "turn_nudge",
+      phase: "nudged",
+      progressKey: "abc123",
+      turnCompletedAt: "2026-01-01T00:00:00.000Z",
+    },
+    "Turn reminder sent",
+    ["Turn ended at 2026-01-01T00:00:00.000Z"],
+  ],
   run_summary: [
     {
       kind: "run_summary",
