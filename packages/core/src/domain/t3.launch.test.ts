@@ -56,6 +56,8 @@ describe("buildT3LaunchPrompt", () => {
     expect(built.prompt).toContain(
       "Call `save_checkpoint` (or post a short progress comment if unavailable) after each checklist step and before any long exploration, so Bitig shows progress during long turns.",
     );
+    expect(built.prompt).toContain("write the checklist, then continue");
+    expect(built.prompt).toContain("do not pause or set `needsHuman` just to get the plan approved");
     expect(built.prompt).toContain("A missing checkpoint tool is never a reason to stop or to set `needsHuman`.");
     expect(built.prompt).toContain("If `resume_from_checkpoint` is available in this session");
     expect(built.prompt).toContain("Use Bitig MCP commands for task state, comments, and checkpoints");
