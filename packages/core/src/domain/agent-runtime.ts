@@ -83,7 +83,7 @@ export interface RunMessage {
 
 export interface RunContinuationContext {
   readonly gitMetadata: T3GitMetadata;
-  readonly messages: readonly { readonly role: "user" | "assistant"; readonly text: string }[];
+  readonly messages: readonly { readonly role: "user" | "assistant" | "plan"; readonly text: string }[];
 }
 
 /** The run cannot switch models in its current state; nothing was changed. */

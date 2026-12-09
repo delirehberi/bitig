@@ -37,6 +37,13 @@ describe("parseRunLogItems", () => {
     expect(entries.map((entry) => entry.position)).toEqual([2]);
   });
 
+  it("classifies a proposed_plan item as a plan entry, not as other (#BIT-426)", () => {
+    const entries = parseRunLogItems([
+      { position: 5, type: "proposed_plan", text: "# Plan\n\n1. Do it", updatedAt: LATER },
+    ]);
+    expect(entries).toEqual([{ position: 5, kind: "thinking", label: "Plan", text: "# Plan\n\n1. Do it", at: LATER }]);
+  });
+
   it("labels an unknown item type as other, using its type as the label", () => {
     expect(parseRunLogItems([{ position: 0, type: "mcp_elicitation", updatedAt: EARLIER }])).toEqual([
       { position: 0, kind: "other", label: "mcp_elicitation", at: EARLIER },

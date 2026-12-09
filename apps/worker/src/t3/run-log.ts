@@ -42,6 +42,7 @@ const ITEM_CLASSIFICATIONS: Readonly<Record<string, ItemClassification>> = {
   file_read: { kind: "read", label: "Read file" },
   reasoning: { kind: "thinking", label: "Thinking" },
   plan: { kind: "thinking", label: "Plan" },
+  proposed_plan: { kind: "thinking", label: "Plan" },
   approval_request: { kind: "waiting", label: "Waiting for approval" },
   user_input_request: { kind: "waiting", label: "Waiting for input" },
 };

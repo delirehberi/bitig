@@ -14,6 +14,8 @@ import { firstTextField, isRecord, omitUndefined, parseItems, positionOrUndefine
 const MESSAGE_ROLES: ReadonlyMap<unknown, T3ThreadMessageRole> = new Map([
   ["user_message", "user"],
   ["assistant_message", "assistant"],
+  ["proposed_plan", "plan"],
+  ["plan", "plan"],
 ]);
 
 function parseThreadMessage(item: unknown, maxCharsPerItem: number): T3ThreadMessage | undefined {
@@ -34,8 +36,8 @@ function parseThreadMessage(item: unknown, maxCharsPerItem: number): T3ThreadMes
 }
 
 /**
- * Extracts user and assistant messages from `t3_thread_read` `items[]`, ignoring tool calls,
- * reasoning, or malformed entries (#BIT-131).
+ * Extracts user, assistant, and plan messages from `t3_thread_read` `items[]`, ignoring tool calls,
+ * reasoning, or malformed entries (#BIT-131). Plan documents arrive as `proposed_plan` items (#BIT-426).
  */
 function parseThreadMessages(rawItems: unknown, maxCharsPerItem: number): T3ThreadMessage[] {
   return parseItems(rawItems, (item) => parseThreadMessage(item, maxCharsPerItem));

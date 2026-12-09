@@ -79,6 +79,27 @@ describe("ConversationsPage transcript, polling, and unread state (BIT-272)", ()
     expect(fetchProjectT3ThreadMessages).toHaveBeenCalledTimes(2);
   });
 
+  it("renders a proposed plan as a Plan document, not an agent reply (BIT-426)", async () => {
+    const thread = makeThread();
+    mockReady([thread]);
+    vi.mocked(fetchProjectT3ThreadMessages).mockResolvedValueOnce({
+      thread,
+      messages: [
+        message(0, "user", "Plan the migration"),
+        message(1, "plan", "## Migration plan\n\n1. Add the column"),
+      ],
+      nextPosition: 1,
+      hasMore: false,
+    });
+
+    renderPage(THREAD_ROUTE);
+
+    const messages = await screen.findByRole("list", { name: "Messages" });
+    expect(within(messages).getByText("Plan", { selector: "span" })).toBeInTheDocument();
+    expect(within(messages).queryByText("Agent")).not.toBeInTheDocument();
+    expect(within(messages).getByRole("heading", { name: "Migration plan" })).toBeInTheDocument();
+  });
+
   it("strips the Bitig launch header and links truncated replies (BIT-131)", async () => {
     const thread = makeThread();
     mockReady([thread]);

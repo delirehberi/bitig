@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { ProjectT3Thread } from "./project-thread";
 
-const T3_THREAD_MESSAGE_ROLES = ["user", "assistant"] as const;
+/** `plan` is a T3 `proposed_plan` document, rendered apart from agent replies. */
+const T3_THREAD_MESSAGE_ROLES = ["user", "assistant", "plan"] as const;
 export type T3ThreadMessageRole = (typeof T3_THREAD_MESSAGE_ROLES)[number];
 const T3ThreadMessageRoleSchema = z.enum(T3_THREAD_MESSAGE_ROLES);
 

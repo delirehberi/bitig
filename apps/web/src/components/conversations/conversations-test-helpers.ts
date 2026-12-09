@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import type { Project, ProjectT3Thread, T3ConnectionStatus, T3ModelCapability } from "@bitig/core";
+import type { Project, ProjectT3Thread, T3ConnectionStatus, T3ModelCapability, T3ThreadMessage } from "@bitig/core";
 import { render, type RenderResult } from "@testing-library/react";
 import { vi } from "vitest";
 import type { ConversationsRoute } from "../../routing/router";
@@ -115,7 +115,7 @@ export const THREAD_ROUTE: ConversationsRoute = {
 };
 export const ALL_ROUTE: ConversationsRoute = { name: "conversations" };
 
-export function message(position: number, role: "user" | "assistant", text: string, truncated = false) {
+export function message(position: number, role: T3ThreadMessage["role"], text: string, truncated = false) {
   return { position, role, text, truncated, updatedAt: TIMESTAMP };
 }
 
