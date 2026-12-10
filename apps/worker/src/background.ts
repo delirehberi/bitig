@@ -6,7 +6,7 @@ import { parseConfig, type AppConfig } from "./config";
 import { publishRealtimeEvent, withRealtimeBroadcast } from "./realtime";
 import { createT3Fetch } from "./t3/client";
 import { dispatchWorkQueues, hasWorkQueuesNeedingDispatch } from "./work-queue/dispatcher";
-import { listT3RunsLive, type T3ServiceDeps } from "./t3/service";
+import { listT3RunsLive, settleIdleOrphanSiblings, type T3ServiceDeps } from "./t3/service";
 import { createProjectBriefLoader } from "./project-memory/project-brief";
 import { sweepSilentRuns } from "./t3/silent-runs";
 import { sweepUnfinishedTurns } from "./t3/unfinished-turns";
@@ -155,6 +155,8 @@ async function reconcileOrgLiveRuns(orgId: string, deps: T3ServiceDeps): Promise
       message: hostError.message,
     });
   }
+  // Orphan siblings are settled only here, on cron, while their tracked run is still active (#BIT-439).
+  await settleIdleOrphanSiblings(deps);
 }
 
 /** Organisations the silent-run sweep checks per cron tick (BIT-393). */

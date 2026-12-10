@@ -7,6 +7,8 @@ import { taskHref, useLocationHref } from "../../routing/router";
 import { dispatchTaskT3Run, stopTaskT3Run } from "../../services/t3";
 import { T3GitBadges } from "../tasks/T3GitBadges";
 import type { ResolvedProjectActiveSession } from "./activeSessions";
+import { OrphanSessionControls, type OrphanActions } from "./OrphanSessionControls";
+import { useOrphanSessionSettle } from "./useOrphanSessionSettle";
 
 const SESSION_STATE_LABELS: Record<ActiveAgentRunState, string> = {
   queued: "queued",
@@ -161,10 +163,11 @@ interface ProjectActiveSessionRowProps {
   readonly onNavigateTask: (() => void) | undefined;
   readonly onDispatch: (taskId: string) => Promise<void>;
   readonly onCancel: (taskId: string) => Promise<void>;
+  readonly orphan: OrphanActions;
 }
 
 function ProjectActiveSessionRow(props: ProjectActiveSessionRowProps) {
-  const { session, locationHref, busyTaskId, onNavigateTask, onDispatch, onCancel } = props;
+  const { session, locationHref, busyTaskId, onNavigateTask, onDispatch, onCancel, orphan } = props;
   const sessionTaskId = session.taskId;
   const isTaskBusy = sessionTaskId !== undefined && busyTaskId === sessionTaskId;
 
@@ -184,6 +187,7 @@ function ProjectActiveSessionRow(props: ProjectActiveSessionRowProps) {
           {SESSION_STATE_LABELS[session.state]}
           {session.model ? ` · ${session.model}` : ""}
         </span>
+        <OrphanSessionControls session={session} orphan={orphan} />
         {session.state === "queued" && sessionTaskId && (
           <QueuedSessionButtons
             taskId={sessionTaskId}
@@ -219,7 +223,9 @@ interface ProjectActiveSessionsListProps {
 export function ProjectActiveSessionsList({ projectId, sessions, onNavigateTask }: ProjectActiveSessionsListProps) {
   const locationHref = useLocationHref();
   const { busyTaskId, dispatchQueued, cancelQueued } = useQueuedSessionActions();
-  if (sessions.length === 0) return null;
+  const orphanSettle = useOrphanSessionSettle();
+  const visibleSessions = sessions.filter((session) => !orphanSettle.settledThreadIds.has(session.threadId));
+  if (visibleSessions.length === 0) return null;
 
   return (
     <div
@@ -229,11 +235,13 @@ export function ProjectActiveSessionsList({ projectId, sessions, onNavigateTask 
       <div className="flex items-center justify-between gap-2 text-2xs font-semibold uppercase tracking-wider text-ink-3">
         <span className="inline-flex items-center gap-1">
           <Terminal size={12} aria-hidden="true" />
-          {sessions.length === 1 ? "Active T3 session" : `Active T3 sessions (${String(sessions.length)})`}
+          {visibleSessions.length === 1
+            ? "Active T3 session"
+            : `Active T3 sessions (${String(visibleSessions.length)})`}
         </span>
       </div>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-        {sessions.map((session) => (
+        {visibleSessions.map((session) => (
           <ProjectActiveSessionRow
             key={session.threadId}
             session={session}
@@ -242,6 +250,7 @@ export function ProjectActiveSessionsList({ projectId, sessions, onNavigateTask 
             onNavigateTask={onNavigateTask}
             onDispatch={dispatchQueued}
             onCancel={cancelQueued}
+            orphan={orphanSettle}
           />
         ))}
       </ul>

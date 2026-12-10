@@ -32,6 +32,7 @@ export {
   replyToTaskT3Run,
   respondToTaskT3PendingRequest,
   resumeTaskT3Run,
+  settleOrphanT3Session,
   startTaskT3Run,
   stopTaskT3Run,
 } from "./t3/runs";
