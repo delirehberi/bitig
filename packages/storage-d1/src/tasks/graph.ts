@@ -1,10 +1,10 @@
 import { and, eq, inArray, isNotNull, max } from "drizzle-orm";
 import type { ContainmentNode, DependencyNode } from "@bitig/core";
-import { orgProjectIds, type D1Context } from "../context";
+import { orgProjectIds, type D1Context, type D1ReadContext } from "../context";
 import { tasks } from "../schema";
 
 /** Every task's ID, projectId, and parentId in this organisation, for containment validation. */
-export async function containmentGraph(ctx: D1Context): Promise<ContainmentNode[]> {
+export async function containmentGraph(ctx: D1ReadContext): Promise<ContainmentNode[]> {
   const rows = await ctx.db
     .select({ id: tasks.id, projectId: tasks.projectId, parentId: tasks.parentId })
     .from(tasks)
@@ -18,7 +18,7 @@ export async function containmentGraph(ctx: D1Context): Promise<ContainmentNode[
 }
 
 /** Every task's ID and dependencies in this organisation, for `assertTaskDependencies`. */
-export async function dependencyGraph(ctx: D1Context): Promise<DependencyNode[]> {
+export async function dependencyGraph(ctx: D1ReadContext): Promise<DependencyNode[]> {
   const rows = await ctx.db
     .select({ id: tasks.id, dependsOn: tasks.dependsOn })
     .from(tasks)
@@ -47,7 +47,7 @@ export async function dropDependencies(ctx: D1Context, removedIds: ReadonlySet<s
 
 const TASK_NUMBER_CONFLICT_MAX_RETRIES = 5;
 
-export async function nextTaskNumber(ctx: D1Context, projectId: string): Promise<number> {
+export async function nextTaskNumber(ctx: D1ReadContext, projectId: string): Promise<number> {
   const row = await ctx.db
     .select({ highest: max(tasks.number) })
     .from(tasks)

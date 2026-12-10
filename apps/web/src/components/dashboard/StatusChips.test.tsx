@@ -79,7 +79,7 @@ describe("StatusChips", () => {
     render(<StatusChips needsYou={{ waitingOnYou: 1, awaitingApproval: 1, stalled: 1 }} working={1} queues={[]} />);
 
     expect(chip("Needs you")).toHaveAttribute("href", "#needs-you-waiting-heading");
-    expect(chip("Approval")).toHaveAttribute("href", "#needs-you-approval-heading");
+    expect(chip("Approval")).toHaveAttribute("href", "#backlog-approvals-heading");
     expect(chip("Working")).toHaveAttribute("href", "#working-now-heading");
     expect(chip("Stalled")).toHaveAttribute("href", "#stalled-heading");
     expect(chip("Queued")).toHaveAttribute("href", "/queue");

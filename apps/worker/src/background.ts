@@ -6,8 +6,11 @@ import { parseConfig, type AppConfig } from "./config";
 import { publishRealtimeEvent, withRealtimeBroadcast } from "./realtime";
 import { createT3Fetch } from "./t3/client";
 import { dispatchWorkQueues, hasWorkQueuesNeedingDispatch } from "./work-queue/dispatcher";
-import { listT3RunsLive, type T3ServiceDeps } from "./t3/service";
+import { listT3RunsLive, settleIdleOrphanSiblings, type T3ServiceDeps } from "./t3/service";
 import { createProjectBriefLoader } from "./project-memory/project-brief";
+import { sweepSilentRuns } from "./t3/silent-runs";
+import { sweepUnfinishedTurns } from "./t3/unfinished-turns";
+import { deliverRunNotificationEmails } from "./background/run-notification-emails";
 
 /**
  * Runs background work via `executionCtx.waitUntil` on Workers, or awaits it directly when no
@@ -151,6 +154,92 @@ async function reconcileOrgLiveRuns(orgId: string, deps: T3ServiceDeps): Promise
       hostId: hostError.hostId,
       message: hostError.message,
     });
+  }
+  // Orphan siblings are settled only here, on cron, while their tracked run is still active (#BIT-439).
+  await settleIdleOrphanSiblings(deps);
+}
+
+/** Organisations the silent-run sweep checks per cron tick (BIT-393). */
+const MAX_SILENT_SWEEP_ORGS_PER_TICK = 25;
+
+/**
+ * Checks working runs for silence in every organisation that has one (BIT-393). It runs on each cron
+ * tick whether or not a browser tab is open. An organisation's failure is logged and does not stop
+ * the others.
+ */
+export async function runScheduledSilentRunSweep(
+  env: Env,
+  options: { readonly fetchFn?: typeof fetch | undefined } = {},
+): Promise<void> {
+  const config = parseConfig(env);
+  if (!config.T3_ENCRYPTION_KEY) {
+    await deliverRunNotificationEmails(env);
+    return;
+  }
+  const organisations = await env.DB.prepare(
+    `SELECT p.org_id AS org_id
+    FROM agent_runs r
+    JOIN tasks t ON t.id = r.task_id
+    JOIN projects p ON p.id = t.project_id
+    WHERE r.state = 'working'
+    GROUP BY p.org_id
+    ORDER BY MIN(r.updated_at) ASC
+    LIMIT ?`,
+  )
+    .bind(MAX_SILENT_SWEEP_ORGS_PER_TICK)
+    .all<{ org_id: string }>();
+  const fetchFn = options.fetchFn ?? resolveScheduledT3Fetch(config);
+  for (const { org_id: orgId } of organisations.results) {
+    const publish = (event: RealtimeEvent) => publishRealtimeEvent(env, event, orgId);
+    try {
+      await sweepSilentRuns({
+        store: new T3D1Store(env.DB, orgId),
+        encryptionKey: config.T3_ENCRYPTION_KEY,
+        fetchFn,
+        publish,
+        now: Date.now(),
+      });
+    } catch (error) {
+      console.error("scheduled silent run sweep failed", { orgId, error });
+    }
+  }
+  await deliverRunNotificationEmails(env);
+}
+
+/** Organisations with unfinished tasks whose latest run ended, so the cron can nudge without a browser poll. */
+export async function runScheduledUnfinishedTurnSweep(
+  env: Env,
+  options: { readonly fetchFn?: typeof fetch | undefined } = {},
+): Promise<void> {
+  const config = parseConfig(env);
+  if (!config.T3_ENCRYPTION_KEY) return;
+  const organisations = await env.DB.prepare(
+    `SELECT p.org_id AS org_id
+    FROM agent_runs r
+    JOIN tasks t ON t.id = r.task_id
+    JOIN projects p ON p.id = t.project_id
+    WHERE r.state = 'finished' AND r.pause_requested = 0
+      AND t.status = 'in_progress' AND t.needs_human IS NULL
+    GROUP BY p.org_id
+    ORDER BY MIN(r.updated_at) ASC
+    LIMIT ?`,
+  )
+    .bind(MAX_SILENT_SWEEP_ORGS_PER_TICK)
+    .all<{ org_id: string }>();
+  const fetchFn = options.fetchFn ?? resolveScheduledT3Fetch(config);
+  for (const { org_id: orgId } of organisations.results) {
+    const publishRealtime = (event: RealtimeEvent) => publishRealtimeEvent(env, event, orgId);
+    try {
+      await sweepUnfinishedTurns({
+        store: new T3D1Store(env.DB, orgId),
+        storage: withRealtimeBroadcast(new D1Storage({ db: env.DB, bucket: env.ATTACHMENTS, orgId }), publishRealtime),
+        encryptionKey: config.T3_ENCRYPTION_KEY,
+        fetchFn,
+        publishRealtime,
+      });
+    } catch (error) {
+      console.error("scheduled unfinished turn sweep failed", { orgId, error });
+    }
   }
 }
 

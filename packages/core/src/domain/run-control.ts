@@ -10,7 +10,12 @@ export const RunControlInputSchema = z.discriminatedUnion("action", [
     requestId: z.uuid(),
     text: z.string().trim().min(1).max(RUN_CONTROL_TEXT_MAX),
   }),
-  z.strictObject({ action: z.enum(["pause", "resume", "stop"]), runId: z.string().min(1), requestId: z.uuid() }),
+  /** Restart interrupts a silent run's dead turn and continues its thread from the last checkpoint (BIT-393). */
+  z.strictObject({
+    action: z.enum(["pause", "resume", "stop", "restart"]),
+    runId: z.string().min(1),
+    requestId: z.uuid(),
+  }),
   /** A person's answer to the approval the run is waiting on (#BIT-288). */
   z.strictObject({
     action: z.enum(["approve", "reject"]),

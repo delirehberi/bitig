@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadNotificationPreferences } from "../../services/notifications";
 import { FakeNotification, MemoryStorage } from "../../test/notification-fixtures";
 import { NotificationsPanel } from "./NotificationsPanel";
@@ -8,6 +8,42 @@ import { NotificationsPanel } from "./NotificationsPanel";
 describe("NotificationsPanel", () => {
   beforeEach(() => {
     MemoryStorage.install();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("loads and saves the account run email preference in cloud mode", async () => {
+    FakeNotification.install("granted");
+    let enabled = true;
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
+      if (init?.method === "PUT" && typeof init.body === "string") {
+        const payload: unknown = JSON.parse(init.body);
+        if (
+          typeof payload === "object" &&
+          payload !== null &&
+          "enabled" in payload &&
+          typeof payload.enabled === "boolean"
+        ) {
+          enabled = payload.enabled;
+        }
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ enabled }), { status: 200, headers: { "Content-Type": "application/json" } }),
+      );
+    });
+    const user = userEvent.setup();
+    render(<NotificationsPanel mode="cloudflare" />);
+
+    const emailToggle = await screen.findByRole("checkbox", { name: /Email me when a run needs attention/ });
+    expect(emailToggle).toBeChecked();
+    await user.click(emailToggle);
+    expect(await screen.findByRole("checkbox", { name: /Email me when a run needs attention/ })).not.toBeChecked();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/me/run-notification-email",
+      expect.objectContaining({ method: "PUT", body: JSON.stringify({ enabled: false }) }),
+    );
   });
 
   it("requests permission, enables notifications, and sends a test", async () => {

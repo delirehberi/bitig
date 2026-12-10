@@ -13,6 +13,7 @@ import { trackEvent } from "../analytics";
 import {
   baseHeaders,
   HTTP_CONFLICT,
+  hostQueryFor,
   jsonHeaders,
   parseErrorMessage,
   readWorkspaceBusySession,
@@ -105,6 +106,21 @@ export async function stopTaskT3Run(taskId: string): Promise<T3TaskRunLiveRespon
     throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not stop T3 thread"));
   }
   return (await response.json()) as T3TaskRunLiveResponse;
+}
+
+/** Settles an untracked orphan sibling thread on its host, so it leaves Active Sessions (#BIT-439). */
+export async function settleOrphanT3Session(threadId: string, hostId: string): Promise<void> {
+  const response = await fetch(
+    `/api/t3/orphan-sessions/${encodeURIComponent(threadId)}/settle${hostQueryFor(hostId)}`,
+    {
+      method: "POST",
+      headers: baseHeaders(),
+      credentials: "same-origin",
+    },
+  );
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not settle T3 session"));
+  }
 }
 
 export async function respondToTaskT3PendingRequest(

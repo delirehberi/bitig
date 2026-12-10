@@ -3,7 +3,8 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { ForbiddenRoleError } from "../auth";
 import type { AppEnv } from "../index";
-import { controlTaskRun, RunControlConflict } from "../t3/run-controls";
+import { RunControlConflict } from "../t3/run-control-conflict";
+import { controlTaskRun } from "../t3/run-controls";
 import { buildServiceDeps, handleT3RouteError } from "./t3";
 
 const HTTP_BAD_REQUEST = 400;

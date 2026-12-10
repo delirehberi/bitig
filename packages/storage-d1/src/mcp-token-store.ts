@@ -67,13 +67,23 @@ export class McpTokenStore {
     return row === null ? null : McpTokenMetadataSchema.parse(row);
   }
 
-  async resolveOrgId(digest: string, transport: McpTokenTransport, now: string): Promise<string | null> {
+  async resolveToken(
+    digest: string,
+    transport: McpTokenTransport,
+    now: string,
+  ): Promise<{ orgId: string; label: string } | null> {
     const row = await this.db
-      .prepare(`SELECT org_id AS orgId FROM mcp_tokens WHERE digest = ? AND transport = ? AND ${ACTIVE_PREDICATE}`)
+      .prepare(
+        `SELECT org_id AS orgId, label FROM mcp_tokens WHERE digest = ? AND transport = ? AND ${ACTIVE_PREDICATE}`,
+      )
       .bind(digest, transport, now)
-      .first<{ orgId?: string | null }>();
+      .first<{ orgId?: string | null; label: string }>();
     if (row === null) return null;
-    return row.orgId ?? DEFAULT_ORGANISATION_ID;
+    return { orgId: row.orgId ?? DEFAULT_ORGANISATION_ID, label: row.label };
+  }
+
+  async resolveOrgId(digest: string, transport: McpTokenTransport, now: string): Promise<string | null> {
+    return (await this.resolveToken(digest, transport, now))?.orgId ?? null;
   }
 
   async accepts(digest: string, transport: McpTokenTransport, now: string): Promise<boolean> {

@@ -261,7 +261,8 @@ describe("T3 Code integration: project-level threads", () => {
     const planPrompt = String(planLaunchCall?.arguments.message);
     expect(planPrompt).toContain('Planning conversation for Bitig project "Bitig" (BIT).');
     expect(planPrompt).toContain("never edit files or run destructive commands");
-    expect(planPrompt).toContain("add_task");
+    expect(planPrompt).toContain("never call a task-writing tool");
+    expect(planPrompt).not.toContain("add_task");
     expect(planPrompt).toContain("What tasks are open and blocked?");
 
     // Existing work threads still default to mode: "work", omit interactionMode, and honor worktree

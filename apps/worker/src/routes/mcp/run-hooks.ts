@@ -10,7 +10,7 @@ type ReportHooks = Pick<
 >;
 
 export function reportHooks(request: McpRequest): ReportHooks {
-  const { c, t3Deps, clientName } = request;
+  const { c, t3Deps, actor } = request;
   return {
     reportT3GitMetadata: (input, signal) => {
       requireRole(c, "editor", "to report Git metadata");
@@ -27,7 +27,7 @@ export function reportHooks(request: McpRequest): ReportHooks {
     },
     requestApproval: (input, signal) => {
       requireRole(c, "editor", "to request approval");
-      return requestRunApproval(t3Deps, input, { actor: clientName() ?? "mcp", signal });
+      return requestRunApproval(t3Deps, input, { actor: actor(), signal });
     },
   };
 }

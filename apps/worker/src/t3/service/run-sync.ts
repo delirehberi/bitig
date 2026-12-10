@@ -1,7 +1,15 @@
 import type { AgentRun, T3PendingQuestion, Task } from "@bitig/core";
+import type { T3PendingQuestionsReadout } from "../client/live-status";
 import type { T3ServiceDeps } from "./deps";
 import { syncPendingRequestNeedsHuman } from "./pending-question-sync";
 import { afterRunStateChange } from "./run-state";
+
+/** The questions a thread waits on, or `undefined` when T3 could not read them. */
+export function readableQuestions(
+  readout: Pick<T3PendingQuestionsReadout, "pendingQuestions" | "pendingRequestUnreadable">,
+): readonly T3PendingQuestion[] | undefined {
+  return readout.pendingRequestUnreadable ? undefined : readout.pendingQuestions;
+}
 
 /** Syncs pending questions into the task and runs the follow-ups of a state change, after a live read. */
 export async function finishRunSync(

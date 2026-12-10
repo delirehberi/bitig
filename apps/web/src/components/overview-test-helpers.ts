@@ -77,6 +77,8 @@ export function renderOverview(props: Partial<Parameters<typeof Overview>[0]> = 
       queues: [],
       t3Connected: true,
       now: NOW,
+      lastDismissedAt: LONG_AGO,
+      onDismissSummary: () => Promise.resolve(NOW.toISOString()),
       ...props,
     }),
   );

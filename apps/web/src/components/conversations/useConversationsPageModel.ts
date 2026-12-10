@@ -89,6 +89,7 @@ export interface ConversationsPageModel {
   }) => Promise<void>;
   readonly handleUpdateThread: (row: ConversationRow, patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>;
   readonly handleDistillThread: (row: ConversationRow, archive: boolean) => Promise<ProjectT3Thread>;
+  readonly handleCreateTaskDrafts: (row: ConversationRow, distilledAt: string) => Promise<void>;
 }
 
 interface ConversationsContextSeed {

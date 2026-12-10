@@ -8,12 +8,37 @@ import {
   buildAccountDeleteEmail,
   buildEmailChangeEmail,
   buildInvitationEmail,
+  buildRunNotificationDigestEmail,
   buildSignInCodeEmail,
   createMailer,
   parseSenderAddress,
 } from "../src/mailer";
 
 describe("Mailer and transactional email templates", () => {
+  it("builds a compact task-only digest with safe task links", () => {
+    const digest = buildRunNotificationDigestEmail("alice@example.com", [
+      {
+        eventTitle: "Agent asked a question",
+        taskTitle: "Review <release>",
+        taskRef: "BIT-12",
+        taskUrl: "https://bitig.test/tasks?task=BIT-12",
+      },
+      {
+        eventTitle: "Agent run failed",
+        taskTitle: "Deploy",
+        taskRef: "BIT-13",
+        taskUrl: "https://bitig.test/tasks?task=BIT-13",
+      },
+    ]);
+
+    expect(digest.subject).toContain("2 Bitig runs");
+    expect(digest.text).toContain("BIT-12");
+    expect(digest.text).toContain("https://bitig.test/tasks?task=BIT-13");
+    expect(digest.html).toContain("Review &lt;release&gt;");
+    expect(digest.html).not.toContain("transcript");
+    expect(digest.html).not.toContain("command");
+  });
+
   it("builds sign-in, invitation, email-change, and account-delete templates with HTML and text", () => {
     const signIn = buildSignInCodeEmail("alice@example.com", "123456");
     expect(signIn.to).toBe("alice@example.com");

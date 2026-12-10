@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import {
   canSwitchT3Model,
+  T3_PERMISSION_SEND_WARNING,
   type Project,
   type ProjectT3Thread,
   type T3ModelCapability,
@@ -19,7 +20,8 @@ import { ConversationMessages } from "./ConversationMessages";
 import { ConversationSummary } from "./ConversationSummary";
 import { ProjectDraftPanel } from "./ProjectDraftPanel";
 import { errorMessage, safeHttpUrl } from "./conversation-model";
-import { useConversationMessages } from "./useConversationMessages";
+import { needsAnswerInT3, useConversationMessages } from "./useConversationMessages";
+import { ConversationPendingRequest } from "./ConversationPendingRequest";
 
 /** States in which the agent is still producing a reply, so a new message would be refused. */
 const AGENT_BUSY_STATES: readonly ProjectT3Thread["state"][] = ["queued", "working"];
@@ -35,6 +37,8 @@ export interface ConversationViewProps {
   readonly onThreadUpdated: (thread: ProjectT3Thread) => void;
   readonly onUpdateThread: (patch: UpdateProjectT3ThreadInput) => Promise<ProjectT3Thread>;
   readonly onDistill: ((archive: boolean) => Promise<ProjectT3Thread>) | undefined;
+  /** Tasks proposed by the last Distill, waiting to be created as drafts (#BIT-395). */
+  readonly taskProposal?: ReactNode;
   /** Called when the project drafted from this conversation was created (#BIT-277). */
   readonly onProjectCreated: (created: {
     readonly project: Project;
@@ -71,6 +75,7 @@ function hasThreadStopReason(thread: ProjectT3Thread): boolean {
 }
 
 interface ConversationReplyDockProps {
+  readonly hasPermissionRequest: boolean;
   readonly thread: ProjectT3Thread;
   readonly capabilities: readonly T3ModelCapability[];
   readonly onThreadUpdated: (thread: ProjectT3Thread) => void;
@@ -93,6 +98,7 @@ function useReplyState(props: ConversationReplyDockProps) {
   async function send() {
     const body = draft.trim();
     if (body === "" || isSending || isOffline || isAgentBusy) return;
+    if (props.hasPermissionRequest && !window.confirm(T3_PERMISSION_SEND_WARNING)) return;
     setIsSending(true);
     setSendError(null);
     try {
@@ -248,6 +254,7 @@ function ConversationHeaderAndBanners({
         onThreadUpdated={props.onThreadUpdated}
         onProjectCreated={props.onProjectCreated}
       />
+      {props.taskProposal}
     </>
   );
 }
@@ -258,7 +265,13 @@ function ConversationHeaderAndBanners({
  */
 export function ConversationView(props: ConversationViewProps) {
   const { thread, onThreadUpdated, onMessagesChange } = props;
-  const { messages, isLoading, error: messagesError, reload } = useConversationMessages(thread, onThreadUpdated);
+  const {
+    messages,
+    isLoading,
+    error: messagesError,
+    reload,
+    request,
+  } = useConversationMessages(thread, onThreadUpdated);
   const [isRunLogOpen, setIsRunLogOpen] = useState(false);
   const scrollRef = useConversationScrollSync(thread, messages, props.tasks.length, onMessagesChange);
   const link = safeHttpUrl(thread.link);
@@ -281,8 +294,10 @@ export function ConversationView(props: ConversationViewProps) {
           tasks={props.tasks}
           renderTaskGroup={props.renderTaskGroup}
         />
+        <ConversationPendingRequest thread={thread} request={request} onUpdated={onThreadUpdated} reload={reload} />
       </div>
       <ConversationReplyDock
+        hasPermissionRequest={needsAnswerInT3(thread, request)}
         thread={thread}
         capabilities={props.capabilities}
         onThreadUpdated={onThreadUpdated}

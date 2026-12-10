@@ -93,8 +93,8 @@ describe("project-level T3 threads (BIT-127)", () => {
     expect(planningPrompt).toContain("read the code and docs freely");
     expect(planningPrompt).toContain("never edit files or run destructive commands");
     expect(planningPrompt).toContain("list_tasks");
-    expect(planningPrompt).toContain("add_task");
-    expect(planningPrompt).toContain("pending approval");
+    expect(planningPrompt).toContain("never call a task-writing tool");
+    expect(planningPrompt).not.toContain("add_task");
     expect(planningPrompt.endsWith("What should we build next?")).toBe(true);
     expect(stripProjectT3PromptHeader(planningPrompt)).toBe("What should we build next?");
 
@@ -118,7 +118,7 @@ describe("project-level T3 threads (BIT-127)", () => {
         context,
       });
       expect(prompt).toContain("conversation id is conversation-1");
-      expect(prompt).toContain("sourceThreadId");
+      expect(prompt).toContain("associates any drafts created from this conversation");
       expect(stripProjectT3PromptHeader(prompt)).toBe("Break this down");
       expect(extractProjectT3PlanningContext(prompt)).toBe(context);
     }
@@ -294,5 +294,14 @@ describe("project-level T3 threads (BIT-127)", () => {
     expect(tight.length).toBeLessThanOrEqual(900);
     expect(tight).toContain("list_tasks");
     expect(tight).toContain("get_task");
+  });
+
+  it("still strips the planning header that asked for add_task (BIT-395)", () => {
+    const prompt =
+      'Planning conversation for Bitig project "Bitig" (BIT).\n' +
+      "Answer as a planning partner: read the code and docs freely, never edit files or run destructive commands, " +
+      "and use Bitig MCP to read tasks (`list_tasks`, `get_task`, `list_comments`) and to draft tasks with `add_task` " +
+      "(drafted tasks stay pending approval — do not start, complete, or delete tasks).\n\nWhat next?";
+    expect(stripProjectT3PromptHeader(prompt)).toBe("What next?");
   });
 });

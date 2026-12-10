@@ -7,6 +7,7 @@ import { TaskRunProviderHistory } from "../TaskRunProviderHistory";
 import { PendingQuestionsForm, RunUsageRow, T3GitMetadataRow, WaitingSubagentBanner } from "./T3ActiveRunDetails";
 import type { WaitingChildDetails } from "./t3-section-helpers";
 import { T3FailoverAndStopBanners } from "./T3FailoverBanners";
+import { T3PermissionNotice } from "../T3PermissionNotice";
 
 function ActiveRunControlsRow({
   run,
@@ -63,6 +64,7 @@ export interface T3ExistingRunViewProps {
   readonly waitingChild: WaitingChildDetails | null;
   readonly pendingRequestId: string | undefined;
   readonly pendingQuestions: readonly T3PendingQuestion[];
+  readonly isRequestUnknown: boolean;
   readonly answers: Readonly<Record<string, string>>;
   readonly nextLevelUp: RunLevel | undefined;
   readonly onSelectContinueKey: (key: string) => void;
@@ -144,14 +146,6 @@ function QueuedRunNotice() {
   );
 }
 
-function ApprovalWaitHint() {
-  return (
-    <p className="m-0 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-1.5 text-2xs text-danger">
-      The thread is waiting for a tool approval or input in T3 Code.
-    </p>
-  );
-}
-
 function FollowUpHint() {
   return (
     <p className="m-0 flex items-center gap-1.5 text-2xs text-ink-3">
@@ -164,7 +158,7 @@ function FollowUpHint() {
 export function T3ExistingRunView(props: T3ExistingRunViewProps) {
   const { run, pendingQuestions, pendingRequestId, nextLevelUp } = props;
   const showPendingForm = pendingQuestions.length > 0 && Boolean(pendingRequestId);
-  const showApprovalHint = run.state === "waiting_for_approval" && pendingQuestions.length === 0;
+  const showApprovalHint = run.state === "waiting_for_approval" && !showPendingForm;
   const showRetryNextLevel = Boolean(nextLevelUp) && !isActiveAgentRunState(run.state);
 
   return (
@@ -197,7 +191,7 @@ export function T3ExistingRunView(props: T3ExistingRunViewProps) {
           onSubmit={props.onSubmitAnswers}
         />
       )}
-      {showApprovalHint && <ApprovalWaitHint />}
+      {showApprovalHint && <T3PermissionNotice link={run.link} isUnknown={props.isRequestUnknown} />}
       {showRetryNextLevel && nextLevelUp && (
         <NextLevelRetryRow
           nextLevelUp={nextLevelUp}

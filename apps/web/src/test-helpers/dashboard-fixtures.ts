@@ -37,6 +37,7 @@ export const TASK_B = {
 
 interface MockApiState {
   signedIn: boolean;
+  lastDismissedAt: string;
   readonly healthData: { status: string; version: string; storageMode: string };
   readonly projectsData: unknown[];
   readonly tasksData: unknown[];
@@ -236,11 +237,26 @@ function handleWebhooksRoute(
   return Response.json(webhooksData, { status: 200 });
 }
 
+function handleWhereYouLeftOffRoute(
+  url: string,
+  init: RequestInit | undefined,
+  state: MockApiState,
+): Response | undefined {
+  if (url.endsWith("/api/me/where-you-left-off/dismiss") && init?.method === "POST") {
+    state.lastDismissedAt = new Date().toISOString();
+    return Response.json({ lastDismissedAt: state.lastDismissedAt }, { status: 200 });
+  }
+  if (!url.endsWith("/api/me/where-you-left-off")) return undefined;
+  return Response.json({ lastDismissedAt: state.lastDismissedAt }, { status: 200 });
+}
+
 function dispatchDashboardFetch(input: string | URL | Request, init: RequestInit | undefined, state: MockApiState) {
   const url = resolveRequestUrl(input);
   if (url.includes("/health")) return Response.json(state.healthData, { status: 200 });
   const authRes = handleAuthRoute(url, state);
   if (authRes) return authRes;
+  const whereYouLeftOffResponse = handleWhereYouLeftOffRoute(url, init, state);
+  if (whereYouLeftOffResponse) return whereYouLeftOffResponse;
   if (url.includes("/api/t3/runs")) return Response.json({ runs: [], activeSessions: [] }, { status: 200 });
   if (url.includes("/api/projects")) return handleProjectsRoute(init, url, state.projectsData);
   if (url.includes("/api/tasks")) return handleTasksRoute(url, init, state.tasksData);
@@ -252,6 +268,7 @@ export function stubApi(responses: {
   health?: { status: string; version: string; storageMode: string };
   projects?: unknown[];
   tasks?: unknown[];
+  lastDismissedAt?: string;
   webhooks?: unknown[];
   /** Whether the browser starts with a valid session cookie; defaults to signed in. */
   signedIn?: boolean;
@@ -263,6 +280,7 @@ export function stubApi(responses: {
   });
   const state: MockApiState = {
     signedIn: responses.signedIn ?? true,
+    lastDismissedAt: responses.lastDismissedAt ?? new Date().toISOString(),
     healthData: responses.health ?? { status: "ok", version: "0.4.1", storageMode: "cloudflare" },
     projectsData: responses.projects ?? [],
     tasksData: responses.tasks ?? [],

@@ -18,6 +18,7 @@ export interface AppEnv {
     sessionId: string | undefined;
     orgId: string | undefined;
     orgRole: OrganisationRole | undefined;
+    mcpTokenLabel: string | undefined;
     agentRun: AgentRun | undefined;
     feedbackAllowedOrigins: string[] | undefined;
   };

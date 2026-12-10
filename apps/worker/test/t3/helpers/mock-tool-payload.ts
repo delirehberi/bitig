@@ -193,6 +193,7 @@ function handlePendingRequest(
   _origin: string,
   toolArgs: Record<string, unknown>,
 ): ToolPayloadResult {
+  if (toolArgs.action === state.failPendingRequestAction) return { error: "T3 is busy" };
   if (toolArgs.action === "list") {
     const listed =
       typeof toolArgs.threadId === "string"

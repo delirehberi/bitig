@@ -178,7 +178,8 @@ export {
   getTaskTiming,
 } from "./domain/time-tracking";
 export type { TimeCsvExportMode } from "./domain/time-tracking";
-export { whereYouLeftOff } from "./domain/where-you-left-off";
+export { whereYouLeftOff, whileYouWereAway } from "./domain/where-you-left-off";
+export type { WhileAwayGroup, WhileAwayOutcome, WhileYouWereAway } from "./domain/where-you-left-off";
 export { defaultIdGenerator, defaultRuntimeDeps, toTimestamp } from "./runtime/ids";
 export type { IdGenerator, RuntimeDeps } from "./runtime/ids";
 export { throwIfAborted } from "./storage/abort";

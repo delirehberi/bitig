@@ -1,4 +1,5 @@
-import { Archive, ExternalLink, ShieldCheck } from "lucide-react";
+import { Archive, ExternalLink, RotateCcw, ShieldCheck } from "lucide-react";
+import { useState } from "react";
 import type { Task } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../domain/time-ago";
 import { Link } from "../../routing/Link";
@@ -9,6 +10,7 @@ import type { AttentionItem, AttentionReason } from "./dashboard-model";
 const REASON_LABELS: Record<AttentionReason, string> = {
   thread_waiting: "Agent is waiting for you",
   needs_human: "Question for you",
+  silent_run: "Agent went silent",
   agent_stopped: "Agent stopped",
   review_done: "Ready for review",
   awaiting_approval: "Awaiting approval",
@@ -23,6 +25,7 @@ const STOPPED_LABELS: Readonly<Record<string, string>> = {
 const REASON_CHIP_CLASSES: Record<AttentionReason, string> = {
   thread_waiting: "border-danger/40 bg-danger-soft text-danger",
   needs_human: "border-accent/40 bg-accent-soft text-accent-ink",
+  silent_run: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
   agent_stopped: "border-rule-strong bg-paper-3 text-ink",
   review_done: "border-ok/40 bg-ok-soft text-ok",
   awaiting_approval: "border-rule-strong bg-paper-3 text-ink",
@@ -31,6 +34,7 @@ const REASON_CHIP_CLASSES: Record<AttentionReason, string> = {
 const OPEN_TASK_LABELS: Record<AttentionReason, string> = {
   thread_waiting: "Respond",
   needs_human: "Answer",
+  silent_run: "Open",
   agent_stopped: "Review",
   review_done: "Open",
   awaiting_approval: "Open",
@@ -38,6 +42,14 @@ const OPEN_TASK_LABELS: Record<AttentionReason, string> = {
 
 const BUTTON_CLASS =
   "inline-flex items-center gap-1 rounded-md border border-rule bg-paper px-2 py-1 text-2xs font-semibold text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink focus-visible:outline-focus";
+
+const SINCE_PREFIXES: Partial<Record<AttentionReason, string>> = {
+  awaiting_approval: " · in Backlog since ",
+  silent_run: " · silent since ",
+};
+
+const RESTART_BUTTON_CLASS =
+  "inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-2xs font-semibold text-amber-800 transition-colors hover:bg-amber-500/20 focus-visible:outline-focus disabled:opacity-60 dark:text-amber-300";
 
 const APPROVE_BUTTON_CLASS =
   "inline-flex items-center gap-1 rounded-md border border-ok/30 bg-ok-soft px-2 py-1 text-2xs font-semibold text-ok transition-colors hover:bg-paper-2 focus-visible:outline-focus";
@@ -58,7 +70,7 @@ interface NeedsYouRowSummaryProps {
 
 function NeedsYouRowSummary({ item, label, href, now }: NeedsYouRowSummaryProps) {
   const { code } = item;
-  const sincePrefix = item.reason === "awaiting_approval" ? " · in Backlog since " : " · waiting since ";
+  const sincePrefix = SINCE_PREFIXES[item.reason] ?? " · waiting since ";
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -100,12 +112,63 @@ function NeedsYouRowSummary({ item, label, href, now }: NeedsYouRowSummaryProps)
   );
 }
 
+/** The Restart action for a silent run that has its run ID, or `undefined` when the row offers none (BIT-393). */
+function restartAction(
+  item: AttentionItem,
+  onRestartRun: ((taskId: string, runId: string) => Promise<void>) | undefined,
+): (() => Promise<void>) | undefined {
+  const { task, runId } = item;
+  if (item.reason !== "silent_run" || task === undefined || runId === undefined || onRestartRun === undefined) {
+    return undefined;
+  }
+  return () => onRestartRun(task.id, runId);
+}
+
+/** Restarts a silent run; shows its pending state, and a failure stays visible on the row (BIT-393). */
+function RestartRunButton({ label, onRestart }: { readonly label: string; readonly onRestart: () => Promise<void> }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | undefined>(undefined);
+  async function restart(): Promise<void> {
+    setPending(true);
+    setError(undefined);
+    try {
+      await onRestart();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : "Could not restart this run");
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => {
+          void restart();
+        }}
+        aria-label={`Restart ${label}`}
+        className={RESTART_BUTTON_CLASS}
+      >
+        <RotateCcw size={12} aria-hidden="true" />
+        <span>{pending ? "Restarting" : "Restart"}</span>
+      </button>
+      {error !== undefined && (
+        <span role="alert" className="text-xs text-danger">
+          {error}
+        </span>
+      )}
+    </>
+  );
+}
+
 interface NeedsYouRowActionsProps {
   readonly item: AttentionItem;
   readonly label: string;
   readonly href: string | undefined;
   readonly onArchiveTask?: ((task: Task) => void) | undefined;
   readonly onApproveTask?: ((task: Task) => void) | undefined;
+  readonly onRestartRun?: ((taskId: string, runId: string) => Promise<void>) | undefined;
 }
 
 function NeedsYouTaskButtons({
@@ -113,12 +176,15 @@ function NeedsYouTaskButtons({
   label,
   onArchiveTask,
   onApproveTask,
-}: Pick<NeedsYouRowActionsProps, "item" | "label" | "onArchiveTask" | "onApproveTask">) {
+  onRestartRun,
+}: Pick<NeedsYouRowActionsProps, "item" | "label" | "onArchiveTask" | "onApproveTask" | "onRestartRun">) {
   const { task } = item;
   const canApprove = item.reason === "awaiting_approval" && task !== undefined && onApproveTask !== undefined;
   const canArchive = item.reason === "review_done" && task !== undefined && onArchiveTask !== undefined;
+  const restart = restartAction(item, onRestartRun);
   return (
     <>
+      {restart !== undefined && <RestartRunButton label={label} onRestart={restart} />}
       {canApprove && (
         <button
           type="button"
@@ -162,7 +228,7 @@ function NeedsYouRowActions(props: NeedsYouRowActionsProps) {
           className={BUTTON_CLASS}
         >
           <ExternalLink size={12} aria-hidden="true" />
-          <span>Open thread</span>
+          <span>{item.reason === "thread_waiting" ? "Answer in T3" : "Open thread"}</span>
         </a>
       )}
       <NeedsYouTaskButtons {...props} />
@@ -185,9 +251,10 @@ interface NeedsYouRowProps {
   readonly locationHref: string;
   readonly onArchiveTask?: ((task: Task) => void) | undefined;
   readonly onApproveTask?: ((task: Task) => void) | undefined;
+  readonly onRestartRun?: ((taskId: string, runId: string) => Promise<void>) | undefined;
 }
 
-export function NeedsYouRow({ item, now, locationHref, onArchiveTask, onApproveTask }: NeedsYouRowProps) {
+export function NeedsYouRow({ item, now, locationHref, onArchiveTask, onApproveTask, onRestartRun }: NeedsYouRowProps) {
   const { task, code } = item;
   const label = code ? `${code} ${item.title}` : item.title;
   const href = task === undefined ? undefined : taskHref(code ?? task.id, locationHref);
@@ -202,6 +269,7 @@ export function NeedsYouRow({ item, now, locationHref, onArchiveTask, onApproveT
           href={href}
           onArchiveTask={onArchiveTask}
           onApproveTask={onApproveTask}
+          onRestartRun={onRestartRun}
         />
       </div>
       {showAttentionDetail(item) && <p className="m-0 line-clamp-3 text-sm text-ink-2">{item.detail}</p>}

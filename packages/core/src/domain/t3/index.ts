@@ -89,6 +89,7 @@ export {
   StartT3ThreadInputSchema,
   ReplyToT3RunInputSchema,
   RespondT3PendingRequestInputSchema,
+  type RespondT3PendingRequestInput,
   type StartT3ThreadInput,
   type ReplyToT3RunInput,
 } from "./run-input";
@@ -122,6 +123,16 @@ export {
   type SendProjectT3MessageInput,
 } from "./project-thread";
 export {
+  PROJECT_T3_PROPOSED_TASKS_MAX,
+  PROJECT_T3_PROPOSAL_ERROR_MAX,
+  ProposedRunProfileSchema,
+  ProposedTaskSchema,
+  CreateT3TaskDraftsInputSchema,
+  type ProposedTask,
+  type ProjectT3TaskProposal,
+  type CreateT3TaskDraftsInput,
+} from "./task-proposal";
+export {
   PROJECT_T3_CONTEXT_MAX_CHARS,
   buildProjectT3PlanningContext,
   type ProjectPlanningKnowledgeEntry,
@@ -139,6 +150,9 @@ export {
   PROJECT_T3_MESSAGES_PAGE_LIMIT,
   PROJECT_T3_MESSAGE_MAX_CHARS,
   T3ThreadMessageSchema,
+  T3_PERMISSION_REQUIRED_MESSAGE,
+  T3_PERMISSION_SEND_WARNING,
+  T3_REQUEST_UNKNOWN_MESSAGE,
   type T3ThreadMessageRole,
   type T3ThreadMessage,
   type ProjectT3ThreadMessagesResponse,

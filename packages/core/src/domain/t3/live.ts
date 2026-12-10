@@ -74,6 +74,8 @@ export interface T3TaskRunLiveResponse {
   readonly task?: Task | undefined;
   readonly pendingRequestId?: string | undefined;
   readonly pendingQuestions: T3PendingQuestion[];
+  /** T3 did not answer, so empty `pendingQuestions` do not mean a permission request (#BIT-394). */
+  readonly pendingRequestUnreadable?: boolean | undefined;
   /** Why the thread stopped or failed (e.g. usage limit, credit exhaustion, runtime error, #BIT-132). */
   readonly stopReason?: string | undefined;
   /**
@@ -146,6 +148,11 @@ export interface T3ProjectActiveSession {
   readonly updatedAt?: string | undefined;
   /** The child task this session waits on while `waiting_subagent` (#BIT-141). */
   readonly waitingForTaskId?: string | undefined;
+  /**
+   * Set on an untracked orphan sibling: a helper thread that shares an active tracked run's worktree
+   * and carries its task code, so it is not the task's primary session (#BIT-439).
+   */
+  readonly orphanOfTaskId?: string | undefined;
   /**
    * True when the session's host could not be reached on the last read, so the session is the
    * last known state and may be out of date (#BIT-218).

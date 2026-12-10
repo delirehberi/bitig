@@ -13,6 +13,7 @@ export const users = sqliteTable(
     platformRole: text("platform_role").$type<PlatformRole>().notNull().default(DEFAULT_PLATFORM_ROLE),
     status: text("status").$type<UserStatus>().notNull().default(DEFAULT_USER_STATUS),
     emailVerifiedAt: integer("email_verified_at"),
+    runNotificationEmailEnabled: integer("run_notification_email_enabled", { mode: "boolean" }).notNull().default(true),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
     lastLoginAt: integer("last_login_at"),

@@ -195,7 +195,7 @@ async function announceStartedChild(
   const branch = run.branch ?? payload.branch;
   await publishRunChild(deps, await saveStartedChild(deps, parentTaskId, run, { branch, now }));
   await syncParentWaitingSubagentState(deps, parentTaskId, now);
-  await deps.storage.addComment(
+  await (deps.automaticStorage ?? deps.storage).addComment(
     {
       taskId: parentTaskId,
       body: buildT3SubagentStartedComment({

@@ -145,7 +145,7 @@ describe("TaskT3Section", () => {
       "T3 thread · waiting for approval · gpt-6-sol",
     );
     await waitFor(() => {
-      expect(onT3ContextChange).toHaveBeenLastCalledWith({ run, capabilities: [] });
+      expect(onT3ContextChange).toHaveBeenLastCalledWith({ run, capabilities: [], hasPermissionRequest: true });
     });
   });
 

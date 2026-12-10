@@ -90,7 +90,9 @@ function profileOptions({ selection, effort }: TaskRunProfile): T3ModelSelection
   return effort === undefined ? null : [{ id: "effort", value: effort }];
 }
 
-function profileColumns(profile: TaskRunProfile): Omit<TaskRunProfileRecord, "taskId" | "updatedBy" | "updatedAt"> {
+export function profileColumns(
+  profile: TaskRunProfile,
+): Omit<TaskRunProfileRecord, "taskId" | "updatedBy" | "updatedAt"> {
   return {
     levelKey: orNull(profile.level),
     providerInstanceId: orNull(profile.selection?.providerInstanceId),

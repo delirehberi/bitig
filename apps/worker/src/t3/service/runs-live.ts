@@ -2,8 +2,10 @@ import type { AgentRun, T3RunsLiveResponse } from "@bitig/core";
 import { buildActiveSessions } from "./active-sessions";
 import { currentTime, type T3ServiceDeps } from "./deps";
 import { readLiveHosts } from "./live-hosts";
+import { refuseSilentSameTaskHelpers } from "./orchestration-integrity";
 import { drainAllQueuedT3Runs } from "./queued-dispatch";
 import { reconcileRun } from "./run-reconcile";
+import { attachOrEscalateUntrackedChildren } from "./untracked-child";
 
 /**
  * Active runs go first (freeing finished host slots), then due `limited` runs (reclaiming slots),
@@ -38,11 +40,20 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
   for (const run of sortForReconcile(existingRuns)) {
     reconciledById.set(run.id, await reconcileRun(deps, run, { hosts, tasksById, now }));
   }
-  const runs = existingRuns.map((run) => reconciledById.get(run.id) ?? run);
+  const reconciledRuns = existingRuns.map((run) => reconciledById.get(run.id) ?? run);
+  const projectsById = new Map((await deps.storage.getProjects()).map((project) => [project.id, project]));
+  await refuseSilentSameTaskHelpers(deps, { runs: reconciledRuns, tasksById, projectsById, hosts });
+  const attached = await attachOrEscalateUntrackedChildren(deps, {
+    runs: reconciledRuns,
+    tasksById,
+    projectsById,
+    hosts,
+  });
+  const runs = attached ? await deps.store.listAgentRuns() : reconciledRuns;
 
   return {
     runs,
-    activeSessions: buildActiveSessions({ runs, tasksById, hosts, mappings, projectThreads }),
+    activeSessions: buildActiveSessions({ runs, tasksById, projectsById, hosts, mappings, projectThreads }),
     umbrellaChildren: await deps.store.listAllAgentRunChildren(),
     hostErrors: hosts.errors,
   };

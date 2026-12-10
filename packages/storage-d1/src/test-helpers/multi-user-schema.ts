@@ -24,6 +24,7 @@ export const MULTI_USER_SCHEMA = [
     \`nip05\` text,
     \`platform_role\` text DEFAULT 'user' NOT NULL,
     \`status\` text DEFAULT 'active' NOT NULL,
+    \`run_notification_email_enabled\` integer DEFAULT 1 NOT NULL,
     \`created_at\` integer NOT NULL,
     \`updated_at\` integer NOT NULL,
     \`last_login_at\` integer,

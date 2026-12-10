@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import {
   RunMilestoneDetailSchema,
@@ -20,6 +20,14 @@ export interface SaveRunMilestoneInput {
   readonly run: Pick<AgentRun, "id" | "taskId" | "startedAt" | "model">;
   readonly detail: RunMilestoneDetail;
   /** Epoch milliseconds. */
+  readonly now: number;
+}
+
+export interface ClaimTurnNudgeInput {
+  readonly run: Pick<AgentRun, "id" | "taskId" | "startedAt" | "model">;
+  readonly phase: "nudged" | "escalated";
+  readonly progressKey: string;
+  readonly turnCompletedAt: string;
   readonly now: number;
 }
 
@@ -49,6 +57,53 @@ export class D1RunMilestoneStore {
 
   constructor(d1: D1Database) {
     this.db = drizzle(d1);
+  }
+
+  async getTurnNudge(taskId: string, runId: string, progressKey: string): Promise<RunMilestone | undefined> {
+    const row = await this.db
+      .select()
+      .from(runMilestones)
+      .where(
+        and(
+          eq(runMilestones.taskId, taskId),
+          eq(runMilestones.runId, runId),
+          eq(runMilestones.key, `turn_nudge:nudged:${progressKey}`),
+        ),
+      )
+      .get();
+    return row ? toRunMilestone(row) : undefined;
+  }
+
+  /** Claims one nudge/escalation phase atomically for a progress period. */
+  async claimTurnNudge(input: ClaimTurnNudgeInput): Promise<boolean> {
+    const detail: RunMilestoneDetail = {
+      kind: "turn_nudge",
+      phase: input.phase,
+      progressKey: input.progressKey,
+      turnCompletedAt: input.turnCompletedAt,
+    };
+    const [row] = await this.db
+      .insert(runMilestones)
+      .values({
+        id: defaultIdGenerator(),
+        taskId: input.run.taskId,
+        runId: input.run.id,
+        key: runMilestoneKey(detail),
+        detail: RunMilestoneDetailSchema.parse(detail),
+        runStartedAt: Date.parse(input.run.startedAt),
+        runModel: input.run.model ?? null,
+        createdAt: input.now,
+        updatedAt: input.now,
+      })
+      .onConflictDoNothing({ target: [runMilestones.runId, runMilestones.key] })
+      .returning({ id: runMilestones.id });
+    return row !== undefined;
+  }
+
+  async releaseTurnNudge(runId: string, progressKey: string): Promise<void> {
+    await this.db
+      .delete(runMilestones)
+      .where(and(eq(runMilestones.runId, runId), eq(runMilestones.key, `turn_nudge:nudged:${progressKey}`)));
   }
 
   async getControl(taskId: string, runId: string, requestId: string): Promise<RunMilestone | undefined> {
@@ -121,11 +176,10 @@ export class D1RunMilestoneStore {
   }
 
   async listStuck(taskId: string, runId: string): Promise<RunMilestone[]> {
-    const keys = ["idle", "command_loop", "edit_loop", "slow_step"].map((reason) => `stuck:${reason}`);
     const rows = await this.db
       .select()
       .from(runMilestones)
-      .where(and(eq(runMilestones.taskId, taskId), eq(runMilestones.runId, runId), inArray(runMilestones.key, keys)))
+      .where(and(eq(runMilestones.taskId, taskId), eq(runMilestones.runId, runId), like(runMilestones.key, "stuck:%")))
       .orderBy(asc(runMilestones.createdAt));
     return rows.map(toRunMilestone);
   }

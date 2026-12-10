@@ -14,6 +14,8 @@ import type { WorkQueueContext } from "../../work-queue/dispatcher";
 export interface T3ServiceDeps {
   store: T3D1Store;
   storage: StorageProvider;
+  /** Org-scoped storage for writes authored by Bitig itself, bypassing request-user attribution. */
+  automaticStorage?: StorageProvider | undefined;
   encryptionKey: string;
   hierarchyMode?: HierarchyMode | undefined;
   fetchFn?: typeof fetch | undefined;

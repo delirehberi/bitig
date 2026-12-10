@@ -1,4 +1,12 @@
-import { isActiveAgentRunState, taskCode, type AgentRun, type Project, type Task } from "@bitig/core";
+import {
+  isActiveAgentRunState,
+  isRunSilent,
+  taskCode,
+  T3_REQUEST_UNKNOWN_MESSAGE,
+  type AgentRun,
+  type Project,
+  type Task,
+} from "@bitig/core";
 import { cleanT3Link, type ResolvedProjectActiveSession } from "../projects/activeSessions";
 import { POSSIBLY_STUCK_AFTER_MS, endedRunOnOpenTask, isPossiblyStuck } from "../tasks/task-run-liveness";
 
@@ -8,6 +16,7 @@ export { POSSIBLY_STUCK_AFTER_MS };
 const ATTENTION_REASONS = [
   "thread_waiting",
   "needs_human",
+  "silent_run",
   "agent_stopped",
   "review_done",
   "awaiting_approval",
@@ -35,6 +44,8 @@ export interface AttentionItem {
   readonly detail?: string | undefined;
   /** The T3 thread, when one is known. */
   readonly threadLink?: string | undefined;
+  /** The run a `silent_run` item is about; Restart needs its ID (BIT-393). */
+  readonly runId?: string | undefined;
   readonly branch?: string | undefined;
   readonly headSha?: string | undefined;
   readonly diffStat?: AgentRun["diffStat"];
@@ -109,6 +120,26 @@ function offerAttention(byTask: Map<string, AttentionItem>, item: AttentionItem)
   }
 }
 
+/**
+ * Working runs the sweep has confirmed silent (BIT-393). They are listed here, not under Working now,
+ * so a person decides whether to restart them.
+ */
+function collectSilentRuns(ctx: AttentionContext, runs: readonly AgentRun[]): void {
+  for (const run of runs) {
+    // The sweep stores the last T3 event before it confirms silence, so a silent run always has it.
+    if (!isRunSilent(run) || run.lastActivityAt === undefined) continue;
+    const task = ctx.tasksById.get(run.taskId);
+    if (task === undefined) continue;
+    offerAttention(
+      ctx.byTask,
+      buildTaskAttentionItem(ctx, task, "silent_run", {
+        since: run.lastActivityAt,
+        extra: { runId: run.id },
+      }),
+    );
+  }
+}
+
 function buildTaskAttentionItem(
   ctx: AttentionContext,
   task: Task,
@@ -144,7 +175,7 @@ function collectWaitingSessions(
       if (task !== undefined) {
         const extra: Partial<AttentionItem> = {
           threadLink: session.link,
-          ...(task.needsHuman !== undefined ? { detail: task.needsHuman } : {}),
+          detail: task.needsHuman ?? T3_REQUEST_UNKNOWN_MESSAGE,
         };
         offerAttention(ctx.byTask, buildTaskAttentionItem(ctx, task, "thread_waiting", { since, extra }));
       }
@@ -153,6 +184,7 @@ function collectWaitingSessions(
     threadItems.push({
       key: session.threadId,
       reason: "thread_waiting",
+      detail: T3_REQUEST_UNKNOWN_MESSAGE,
       title: session.title,
       project: ctx.projectsById.get(session.projectId),
       code: session.taskCode,
@@ -232,6 +264,7 @@ export function buildAttentionItems({ projects, tasks, runs, sessions }: Dashboa
 
   const threadItems = collectWaitingSessions(ctx, sessions);
   collectStoppedRuns(ctx, runs);
+  collectSilentRuns(ctx, runs);
   collectTaskAttention(ctx, visibleTasks, allShownTasks, sessions);
 
   return [...ctx.byTask.values(), ...threadItems].sort(compareAttention);
@@ -250,6 +283,20 @@ export function countNeedsYou(items: readonly AttentionItem[], stalled: readonly
     if (item.reason === "awaiting_approval") awaitingApproval += 1;
   }
   return { waitingOnYou: items.length - awaitingApproval, awaitingApproval, stalled: stalled.length };
+}
+
+/**
+ * Working sessions, leaving out the runs Needs you lists as silent: a silent run is listed once, under
+ * Needs you, not under Working now (BIT-393).
+ */
+export function workingNowSessions(
+  sessions: readonly ResolvedProjectActiveSession[],
+  attention: readonly AttentionItem[],
+): ResolvedProjectActiveSession[] {
+  const silentTaskIds = new Set(attention.flatMap((item) => (item.reason === "silent_run" ? [item.key] : [])));
+  return workingSessions(
+    sessions.filter((session) => session.taskId === undefined || !silentTaskIds.has(session.taskId)),
+  );
 }
 
 /** Threads an agent is working on right now (including queued runs and umbrella sessions waiting on a child task), longest running first. */
