@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Project, Task } from "./types";
 import { LEFT_OFF_IN_PROGRESS_LIMIT, LEFT_OFF_RECENT_LIMIT, lastTouch, whereYouLeftOff } from "./where-you-left-off";
+import type { AgentRun } from "./t3/agent-run";
+import { whileYouWereAway } from "./where-you-left-off";
 
 function project(n: number, overrides: Partial<Project> = {}): Project {
   return {
@@ -29,6 +31,21 @@ function task(projectId: string, updatedAt: string, overrides: Partial<Task> = {
     ...overrides,
   };
 }
+
+function run(forTask: Task, state: AgentRun["state"], updatedAt: string): AgentRun {
+  const taskNumber = String(forTask.number ?? 1);
+  return {
+    id: `01940000-0000-7000-8000-000000000${taskNumber.padStart(4, "0")}`,
+    taskId: forTask.id,
+    t3ProjectId: "t3-project",
+    threadId: `thread-${taskNumber}`,
+    state,
+    startedAt: "2026-10-20T00:00:00.000Z",
+    updatedAt,
+  };
+}
+
+const LAST_DISMISSED_AT = "2026-10-20T00:00:00.000Z";
 
 describe("lastTouch", () => {
   const base = task(project(1).id, "2026-10-20T10:00:00.000Z");
@@ -152,5 +169,108 @@ describe("whereYouLeftOff", () => {
     expect(result.inProgress.map((entry) => entry.task)).toEqual([kept]);
     expect(result.inProgressCount).toBe(1);
     expect(result.recent.map((entry) => entry.task)).toEqual([kept]);
+  });
+});
+
+describe("whileYouWereAway", () => {
+  it("places each newly touched task in one current outcome and groups children under their parent", () => {
+    const p = project(1);
+    const umbrella = task(p.id, LAST_DISMISSED_AT, { title: "Release", status: "todo" });
+    const finished = task(p.id, "2026-10-21T10:00:00.000Z", {
+      title: "Ship API",
+      status: "done",
+      parentId: umbrella.id,
+      activity: [
+        { action: "updated", actor: "agent", timestamp: "2026-10-21T10:00:00.000Z" },
+        { action: "completed", actor: "agent", timestamp: "2026-10-21T11:00:00.000Z" },
+      ],
+      completedAt: "2026-10-21T11:00:00.000Z",
+      updatedAt: "2026-10-21T11:00:00.000Z",
+    });
+    const failed = task(p.id, "2026-10-21T10:00:00.000Z", { status: "in_progress" });
+    const explicitStuck = task(p.id, "2026-10-21T10:01:00.000Z", { status: "todo" });
+    const waiting = task(p.id, "2026-10-21T10:02:00.000Z", { status: "todo" });
+    const needsHuman = task(p.id, "2026-10-21T10:03:00.000Z", { status: "todo", needsHuman: "Choose a database" });
+    const waitingRun = task(p.id, "2026-10-21T10:04:00.000Z", { status: "todo" });
+    const working = task(p.id, "2026-10-21T10:05:00.000Z", { status: "in_progress" });
+    const activeRun = task(p.id, LAST_DISMISSED_AT, { status: "todo" });
+    const unchanged = task(p.id, LAST_DISMISSED_AT, { status: "in_progress" });
+    const noOutcome = task(p.id, "2026-10-21T10:06:00.000Z", { status: "todo" });
+    const finishedDespiteAttention = task(p.id, "2026-10-21T10:07:00.000Z", { status: "done" });
+    const summary = whileYouWereAway({
+      projects: [p],
+      tasks: [
+        umbrella,
+        finished,
+        failed,
+        explicitStuck,
+        waiting,
+        needsHuman,
+        waitingRun,
+        working,
+        activeRun,
+        unchanged,
+        noOutcome,
+        finishedDespiteAttention,
+      ],
+      runs: [
+        run(failed, "failed", "2026-10-21T10:00:00.000Z"),
+        run(waitingRun, "waiting_for_approval", "2026-10-21T10:04:00.000Z"),
+        run(activeRun, "working", "2026-10-21T10:08:00.000Z"),
+      ],
+      lastDismissedAt: LAST_DISMISSED_AT,
+      waitingTaskIds: [waiting.id, finishedDespiteAttention.id],
+      stuckTaskIds: [explicitStuck.id, finishedDespiteAttention.id],
+    });
+
+    expect(summary.finished.flatMap((group) => group.tasks.map((entry) => entry.task.id)).sort()).toEqual(
+      [finishedDespiteAttention.id, finished.id].sort(),
+    );
+    expect(
+      summary.finished.find((group) => group.umbrella.id === umbrella.id)?.tasks.map((entry) => entry.task.id),
+    ).toEqual([finished.id]);
+    expect(summary.stuck.flatMap((group) => group.tasks.map((entry) => entry.task.id))).toEqual([
+      failed.id,
+      explicitStuck.id,
+    ]);
+    expect(summary.waiting.flatMap((group) => group.tasks.map((entry) => entry.task.id))).toEqual([
+      waiting.id,
+      needsHuman.id,
+      waitingRun.id,
+    ]);
+    expect(summary.working.flatMap((group) => group.tasks.map((entry) => entry.task.id))).toEqual([
+      working.id,
+      activeRun.id,
+    ]);
+  });
+
+  it("uses task activity and run updates as the change cursor, and ignores invalid project/task rows", () => {
+    const live = project(1);
+    const archived = project(2, { archived: true });
+    const activityTask = task(live.id, LAST_DISMISSED_AT, {
+      status: "todo",
+      activity: [{ action: "updated", actor: "agent", timestamp: "2026-10-21T10:00:00.000Z" }],
+    });
+    const runTask = task(live.id, LAST_DISMISSED_AT, { status: "todo" });
+    const archivedProjectTask = task(archived.id, "2026-10-21T10:01:00.000Z", { status: "in_progress" });
+    const archivedTask = task(live.id, "2026-10-21T10:02:00.000Z", { status: "archived" });
+    const approval = task(live.id, "2026-10-21T10:03:00.000Z", { status: "todo", pendingApproval: true });
+    const foreignParent = task(live.id, "2026-10-21T10:04:00.000Z", {
+      status: "in_progress",
+      parentId: task(archived.id, LAST_DISMISSED_AT).id,
+    });
+    const missingProject = task("missing-project", "2026-10-21T10:05:00.000Z", { status: "in_progress" });
+
+    const summary = whileYouWereAway({
+      projects: [live, archived],
+      tasks: [activityTask, runTask, archivedProjectTask, archivedTask, approval, foreignParent, missingProject],
+      runs: [run(runTask, "working", "2026-10-21T10:06:00.000Z")],
+      lastDismissedAt: LAST_DISMISSED_AT,
+      waitingTaskIds: [activityTask.id],
+    });
+
+    expect(summary.waiting[0]?.tasks[0]?.task).toBe(activityTask);
+    expect(summary.working.map((group) => group.tasks[0]?.task)).toEqual([runTask, foreignParent]);
+    expect(summary.working.find((group) => group.tasks[0]?.task.id === foreignParent.id)?.umbrella).toBe(foreignParent);
   });
 });

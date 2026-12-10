@@ -125,7 +125,7 @@ describe("Dashboard routing", () => {
     expect(new URLSearchParams(window.location.search).get("awaiting")).toBeNull();
   });
 
-  it("lists Backlog tasks under Awaiting approval in the overview inbox, and approves one there", async () => {
+  it("lists Backlog tasks in their own overview section, and approves one there", async () => {
     stubApi({
       projects: [PROJECT_A],
       tasks: [
@@ -142,11 +142,10 @@ describe("Dashboard routing", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    const inbox = await screen.findByRole("region", { name: /Needs you/ });
-    expect(await within(inbox).findByText("Alpha task")).toBeInTheDocument();
-    const approvals = within(inbox).getByRole("region", { name: "Awaiting approval" });
+    const approvals = await screen.findByRole("region", { name: "Backlog approvals" });
     expect(within(approvals).getByText("Agent idea")).toBeInTheDocument();
-    expect(within(inbox).queryByText("Worth it?")).not.toBeInTheDocument();
+    const needsYou = screen.getByRole("region", { name: /Needs you/ });
+    expect(within(needsYou).queryByText("Agent idea")).not.toBeInTheDocument();
 
     await user.click(within(approvals).getByRole("button", { name: /^Approve/ }));
     await waitFor(() => {
@@ -198,7 +197,7 @@ describe("Dashboard routing", () => {
     expect(screen.getByText("Beta details")).toBeInTheDocument();
   });
 
-  it("opens and edits a task from Recent while staying on Overview", async () => {
+  it("opens and edits a task from While you were away while staying on Overview", async () => {
     const coded = { ...PROJECT_B, key: "BET" };
     stubApi({
       projects: [PROJECT_A, coded],
@@ -209,15 +208,17 @@ describe("Dashboard routing", () => {
           number: 7,
           status: "in_progress",
           description: "Beta details",
+          updatedAt: "2026-03-10T11:00:00.000Z",
           startedAt: new Date().toISOString(),
         },
       ],
+      lastDismissedAt: "2026-03-10T10:00:00.000Z",
     });
     const user = userEvent.setup();
     render(<App />);
 
-    const inProgress = await screen.findByTestId("left-off-recent");
-    await user.click(within(inProgress).getByRole("link", { name: /BET-7\s*Beta task/ }));
+    const awaySummary = await screen.findByRole("region", { name: "While you were away" });
+    await user.click(within(awaySummary).getByRole("link", { name: "Beta task Open" }));
 
     expect(window.location.pathname).toBe("/app");
     expect(new URLSearchParams(window.location.search).get("task")).toBe("BET-7");
@@ -240,7 +241,7 @@ describe("Dashboard routing", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(window.location.pathname).toBe("/app");
-    expect(await within(inProgress).findByRole("link", { name: /BET-7\s*Beta task updated/ })).toBeInTheDocument();
+    expect(await within(awaySummary).findByRole("link", { name: "Beta task updated Open" })).toBeInTheDocument();
   });
 
   it("links a task without a code by its ID", async () => {

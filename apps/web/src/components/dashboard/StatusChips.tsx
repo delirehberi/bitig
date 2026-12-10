@@ -24,7 +24,7 @@ interface StatusChip {
 
 /** Section headings on the Overview that the chips scroll to. */
 const WAITING_SECTION_HREF = "#needs-you-waiting-heading";
-const APPROVAL_SECTION_HREF = "#needs-you-approval-heading";
+const APPROVAL_SECTION_HREF = "#backlog-approvals-heading";
 const WORKING_SECTION_HREF = "#working-now-heading";
 const STALLED_SECTION_HREF = "#stalled-heading";
 

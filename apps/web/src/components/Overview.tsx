@@ -2,12 +2,12 @@ import type { AgentRun, Project, ProjectT3Thread, StorageMode, T3ProjectActiveSe
 import { useEffect, useMemo, useState } from "react";
 import { useDashboardRunActions } from "../hooks/useDashboardRunActions";
 import { useT3Runs } from "../hooks/useT3Runs";
-import { Link } from "../routing/Link";
-import { hrefFor } from "../routing/router";
 import { fetchWorkQueues, type WorkQueueView } from "../services/work-queue";
 import { DashboardConversations } from "./dashboard/DashboardConversations";
+import { BacklogApprovals } from "./dashboard/BacklogApprovals";
 import { buildAttentionItems, countNeedsYou, findStalledTasks, workingNowSessions } from "./dashboard/dashboard-model";
 import { NeedsYou } from "./dashboard/NeedsYou";
+import { NoProjectsSection, OverviewHeader } from "./dashboard/OverviewHeader";
 import { QueueSummary } from "./dashboard/QueueSummary";
 import { StatusChips } from "./dashboard/StatusChips";
 import { useT3Connected } from "./dashboard/useT3Connected";
@@ -42,6 +42,9 @@ interface OverviewProps {
   readonly now?: Date | undefined;
   /** T3 connection state supplied by the caller (tests); the dashboard and its conversations card check it themselves otherwise. */
   readonly t3Connected?: boolean | undefined;
+  /** Summary cursor supplied by a test; production reads and updates it through `/api/me`. */
+  readonly lastDismissedAt?: string | null | undefined;
+  readonly onDismissSummary?: (() => Promise<string>) | undefined;
 }
 
 const DASHBOARD_T3_POLL_INTERVAL_MS = 30_000;
@@ -69,63 +72,6 @@ function useOverviewWorkQueues(
   return suppliedQueues ?? loadedQueues;
 }
 
-function OverviewHeader({
-  t3Available,
-  disconnected,
-  hasProjects,
-}: {
-  readonly t3Available: boolean;
-  readonly disconnected: boolean;
-  readonly hasProjects: boolean;
-}) {
-  return (
-    <>
-      {t3Available && disconnected && (
-        <section
-          aria-label="T3 connection"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule bg-accent-soft px-4 py-2 text-sm text-ink-2"
-        >
-          <p className="m-0">Connect a T3 host to let agents work on your tasks.</p>
-          <Link
-            href={hrefFor({ name: "settings" })}
-            className="font-semibold text-accent-ink hover:underline focus-visible:outline-focus"
-          >
-            Connect T3
-          </Link>
-        </section>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="m-0 font-display text-display font-bold tracking-tight text-ink leading-tight">Overview</h1>
-        {t3Available && hasProjects && (
-          <Link
-            href={hrefFor({ name: "queue", focusPrompt: true })}
-            className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-paper transition-colors hover:bg-accent-ink focus-visible:outline-focus"
-          >
-            Start work
-          </Link>
-        )}
-      </div>
-    </>
-  );
-}
-
-function NoProjectsSection() {
-  return (
-    <section aria-labelledby="projects-heading" className="flex flex-col gap-3 rounded-lg bg-accent-soft px-6 py-6">
-      <h2 id="projects-heading" className="m-0 font-display text-xl font-semibold text-ink">
-        No projects yet
-      </h2>
-      <p className="m-0 text-ink-2">
-        Ask your agent over MCP to run <code>create_project</code>, or open{" "}
-        <Link href={hrefFor({ name: "projects" })} className="font-semibold text-accent-ink hover:underline">
-          Projects
-        </Link>{" "}
-        to create one manually.
-      </p>
-    </section>
-  );
-}
-
 function useOverviewData(props: {
   readonly t3Available: boolean;
   readonly projects: readonly Project[];
@@ -150,6 +96,7 @@ function useOverviewData(props: {
   const stalled = useMemo(() => findStalledTasks(dashboardInput, new Date(nowTime)), [dashboardInput, nowTime]);
   const needsYouCounts = useMemo(() => countNeedsYou(attention, stalled), [attention, stalled]);
   return {
+    runs,
     attention,
     working,
     stalled,
@@ -212,6 +159,51 @@ interface OverviewProjectsBodyProps {
   readonly workQueues: ReturnType<typeof useOverviewWorkQueues>;
   readonly data: ReturnType<typeof useOverviewData>;
   readonly actions: ReturnType<typeof useDashboardRunActions>;
+  readonly lastDismissedAt: string | null | undefined;
+  readonly onDismissSummary: (() => Promise<string>) | undefined;
+}
+
+function summaryTaskIds(data: ReturnType<typeof useOverviewData>) {
+  return {
+    backlogApprovals: data.attention.filter((item) => item.reason === "awaiting_approval"),
+    waitingTaskIds: data.attention
+      .filter((item) => item.reason !== "awaiting_approval" && item.task !== undefined)
+      .map((item) => item.key),
+    stuckTaskIds: [
+      ...data.stalled.map((item) => item.task.id),
+      ...data.attention
+        .filter((item) => item.reason === "silent_run" || item.reason === "agent_stopped")
+        .map((item) => item.key),
+    ],
+  };
+}
+
+function DashboardAttentionSections({
+  props,
+  data,
+  actions,
+  now,
+  backlogApprovals,
+}: {
+  readonly props: OverviewProjectsBodyProps["props"];
+  readonly data: OverviewProjectsBodyProps["data"];
+  readonly actions: OverviewProjectsBodyProps["actions"];
+  readonly now: Date;
+  readonly backlogApprovals: ReturnType<typeof summaryTaskIds>["backlogApprovals"];
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-8">
+      <NeedsYou
+        items={data.attention}
+        stalled={data.stalled}
+        now={now}
+        onArchiveTask={props.onArchiveTask}
+        onRestartRun={actions.restartRun}
+        onStartT3Thread={actions.startT3Thread}
+      />
+      <BacklogApprovals items={backlogApprovals} now={now} onApproveTask={props.onApproveTask} />
+    </div>
+  );
 }
 
 function OverviewProjectsBody({
@@ -223,22 +215,31 @@ function OverviewProjectsBody({
   workQueues,
   data,
   actions,
+  lastDismissedAt,
+  onDismissSummary,
 }: OverviewProjectsBodyProps) {
+  const { backlogApprovals, waitingTaskIds, stuckTaskIds } = summaryTaskIds(data);
   return (
     <>
+      <WhereYouLeftOff
+        enabled={t3Available}
+        projects={projects}
+        tasks={tasks}
+        runs={data.runs}
+        waitingTaskIds={waitingTaskIds}
+        stuckTaskIds={stuckTaskIds}
+        lastDismissedAt={lastDismissedAt}
+        onDismiss={onDismissSummary}
+      />
       <StatusChips needsYou={data.needsYouCounts} working={data.working.length} queues={workQueues} />
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
-        <div className="flex min-w-0 flex-col gap-8">
-          <NeedsYou
-            items={data.attention}
-            stalled={data.stalled}
-            now={now}
-            onArchiveTask={props.onArchiveTask}
-            onApproveTask={props.onApproveTask}
-            onRestartRun={actions.restartRun}
-            onStartT3Thread={actions.startT3Thread}
-          />
-        </div>
+        <DashboardAttentionSections
+          props={props}
+          data={data}
+          actions={actions}
+          now={now}
+          backlogApprovals={backlogApprovals}
+        />
         {t3Available && (
           <OverviewCloudflareColumn
             projects={projects}
@@ -252,7 +253,6 @@ function OverviewProjectsBody({
           />
         )}
       </div>
-      <WhereYouLeftOff projects={projects} tasks={tasks} />
     </>
   );
 }
@@ -297,6 +297,8 @@ export function Overview(props: OverviewProps) {
           workQueues={workQueues}
           data={data}
           actions={actions}
+          lastDismissedAt={props.lastDismissedAt}
+          onDismissSummary={props.onDismissSummary}
         />
       )}
     </div>
