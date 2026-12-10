@@ -149,6 +149,11 @@ export interface T3ProjectActiveSession {
   /** The child task this session waits on while `waiting_subagent` (#BIT-141). */
   readonly waitingForTaskId?: string | undefined;
   /**
+   * Set on an untracked orphan sibling: a helper thread that shares an active tracked run's worktree
+   * and carries its task code, so it is not the task's primary session (#BIT-439).
+   */
+  readonly orphanOfTaskId?: string | undefined;
+  /**
    * True when the session's host could not be reached on the last read, so the session is the
    * last known state and may be out of date (#BIT-218).
    */

@@ -28,6 +28,7 @@ export { respondToTaskT3Request } from "./pending-requests";
 export { listT3ModelCapabilities, readCachedCapabilitiesForOrg } from "./capabilities";
 export { replyToTaskT3Run } from "./reply";
 export { settleProjectT3Thread, updateProjectT3Thread } from "./project-thread-update";
+export { settleIdleOrphanSiblings, settleOrphanSession } from "./orphan-settle";
 export { launchProjectThreadInT3, launchIdeaThreadInT3 } from "./project-thread-launch";
 export { requestProjectDraft, createProjectFromConversation } from "./project-draft";
 export { sendProjectT3Message } from "./project-thread-message";

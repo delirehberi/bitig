@@ -32,6 +32,11 @@ export interface ResolvedProjectActiveSession {
   readonly waitingForThreadLink?: string | undefined;
   /** Last known state from a host that could not be read on the last poll (#BIT-218). */
   readonly stale?: boolean | undefined;
+  /** Set on an untracked orphan sibling of a tracked run; such a session has no task of its own (#BIT-439). */
+  readonly orphanOfTaskId?: string | undefined;
+  readonly orphanOfTaskCode?: string | undefined;
+  /** The T3 host the thread runs on; Settle needs it to reach the thread (#BIT-439). */
+  readonly hostId?: string | undefined;
 }
 
 const SAFE_LINK_PROTOCOLS: ReadonlySet<string> = new Set(["http:", "https:"]);
@@ -178,6 +183,21 @@ function pickLiveSessionFields(session: T3ProjectActiveSession) {
   };
 }
 
+/** The tracked task an orphan sibling shadows, so the row can name it without linking it as its own session (#BIT-439). */
+function resolveOrphanDetails(
+  ctx: SessionLookupContext,
+  session: T3ProjectActiveSession,
+): Partial<ResolvedProjectActiveSession> {
+  if (!session.orphanOfTaskId) return {};
+  const orphanOfTask = ctx.tasksById.get(session.orphanOfTaskId);
+  const orphanOfTaskCode = orphanOfTask ? taskCode(orphanOfTask, findProjectForTask(ctx, orphanOfTask)) : undefined;
+  return {
+    orphanOfTaskId: session.orphanOfTaskId,
+    ...(orphanOfTaskCode ? { orphanOfTaskCode } : {}),
+    ...(session.hostId ? { hostId: session.hostId } : {}),
+  };
+}
+
 function buildLiveSessionEntry(
   ctx: SessionLookupContext,
   session: T3ProjectActiveSession,
@@ -196,6 +216,7 @@ function buildLiveSessionEntry(
     ...pickLiveSessionFields(session),
     ...pickRunGitFields(existingRun),
     ...resolveWaitingDetails(ctx, session.state, waitingId),
+    ...resolveOrphanDetails(ctx, session),
   };
 }
 

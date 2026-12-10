@@ -45,7 +45,7 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
 
   return {
     runs,
-    activeSessions: buildActiveSessions({ runs, tasksById, hosts, mappings, projectThreads }),
+    activeSessions: buildActiveSessions({ runs, tasksById, projectsById, hosts, mappings, projectThreads }),
     umbrellaChildren: await deps.store.listAllAgentRunChildren(),
     hostErrors: hosts.errors,
   };

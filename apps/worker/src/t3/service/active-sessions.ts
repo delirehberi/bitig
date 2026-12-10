@@ -1,6 +1,7 @@
 import {
   type AgentRun,
   isActiveAgentRunState,
+  type Project,
   type ProjectT3Thread,
   type T3ProjectActiveSession,
   type T3ProjectMapping,
@@ -11,11 +12,13 @@ import { omitFalsy } from "../records";
 import { compositeThreadKey } from "./deps";
 import { httpLinkOrUndefined, untrackedThreadWebLink } from "./links";
 import type { LiveHosts } from "./live-hosts";
+import { findOrphanSiblingTaskId } from "./orphan-siblings";
 import { listedThreadState } from "./thread-state";
 
 interface ActiveSessionSources {
   readonly runs: readonly AgentRun[];
   readonly tasksById: ReadonlyMap<string, Task>;
+  readonly projectsById: ReadonlyMap<string, Project>;
   readonly hosts: LiveHosts;
   readonly mappings: readonly T3ProjectMapping[];
   readonly projectThreads: readonly ProjectT3Thread[];
@@ -73,7 +76,14 @@ function untrackedSession(
   hostId: string,
   thread: T3ThreadListItem,
   projectThread: Partial<ProjectT3Thread>,
-  { findProjectId, webLinkTemplates }: Pick<LiveHosts, "webLinkTemplates"> & { readonly findProjectId: ProjectLookup },
+  {
+    findProjectId,
+    webLinkTemplates,
+    orphanOfTaskId,
+  }: Pick<LiveHosts, "webLinkTemplates"> & {
+    readonly findProjectId: ProjectLookup;
+    readonly orphanOfTaskId: string | undefined;
+  },
 ): T3ProjectActiveSession | undefined {
   const t3ProjectId = thread.projectId ?? projectThread.t3ProjectId;
   if (!t3ProjectId) return undefined;
@@ -94,6 +104,7 @@ function untrackedSession(
       link,
       model: thread.model ?? projectThread.model,
       updatedAt: thread.updatedAt,
+      orphanOfTaskId,
     }),
   };
 }
@@ -110,13 +121,15 @@ export function buildActiveSessions(sources: ActiveSessionSources): T3ProjectAct
     .map((run) => trackedSession(run, sources, findProjectId))
     .filter((session) => session !== undefined);
   const trackedKeys = new Set(tracked.map((session) => compositeThreadKey(session.hostId, session.threadId)));
+  const orphanContext = { runs, tasksById: sources.tasksById, projectsById: sources.projectsById };
 
   const untracked = [...hosts.byId].flatMap(([hostId, { threadsById }]) =>
     [...threadsById.values()]
       .filter((thread) => !trackedKeys.has(compositeThreadKey(hostId, thread.threadId)))
       .map((thread) => {
         const projectThread = projectThreadByKey.get(compositeThreadKey(hostId, thread.threadId)) ?? {};
-        return untrackedSession(hostId, thread, projectThread, { findProjectId, webLinkTemplates });
+        const orphanOfTaskId = findOrphanSiblingTaskId(hostId, thread, orphanContext);
+        return untrackedSession(hostId, thread, projectThread, { findProjectId, webLinkTemplates, orphanOfTaskId });
       })
       .filter((session) => session !== undefined),
   );
