@@ -4,6 +4,9 @@ import type { Project } from "@bitig/core";
 import { defaultIdGenerator } from "@bitig/core";
 import { T3D1Store } from "@bitig/storage-d1";
 import handoffMigration from "../../../../../packages/storage-d1/migrations/0044_task_handoffs.sql?raw";
+import runEmailPreferenceMigration from "../../../../../packages/storage-d1/migrations/0056_special_wildside.sql?raw";
+import runEmailQueueMigration from "../../../../../packages/storage-d1/migrations/0057_fine_matthew_murdock.sql?raw";
+import runEmailClaimMigration from "../../../../../packages/storage-d1/migrations/0058_legal_colossus.sql?raw";
 import { createApp } from "../../../src/index";
 import { TEST_AUTH_HEADER } from "../../constants";
 import { BASE_URL, T3_MCP_URL } from "./constants";
@@ -29,12 +32,31 @@ export function getTestClientIp(): string {
   return currentClientIp;
 }
 
+async function tableHasColumn(table: string, column: string): Promise<boolean> {
+  const { results } = await env.DB.prepare(`PRAGMA table_info(\`${table}\`)`).all<{ name: string }>();
+  return results.some((row) => row.name === column);
+}
+
 /** Recreates the shared D1 schema and picks a fresh client IP for the test. */
 export async function resetT3Database(): Promise<void> {
   currentClientIp = uniqueTestIp();
   await env.DB.batch(STATEMENTS.map((sql) => env.DB.prepare(sql)));
   await env.DB.prepare("DROP TABLE IF EXISTS task_handoffs").run();
   await env.DB.prepare(handoffMigration).run();
+  const usersExists = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'",
+  ).first<{ name: string }>();
+  if (usersExists && !(await tableHasColumn("users", "run_notification_email_enabled"))) {
+    await env.DB.prepare(runEmailPreferenceMigration).run();
+  }
+  await env.DB.prepare("DROP TABLE IF EXISTS run_notification_emails").run();
+  if (usersExists) {
+    for (const statement of runEmailQueueMigration.split("--> statement-breakpoint")) {
+      const sql = statement.trim();
+      if (sql.length > 0) await env.DB.prepare(sql).run();
+    }
+    await env.DB.prepare(runEmailClaimMigration).run();
+  }
 }
 
 export function createMockState(overrides: Partial<MockT3ServerState> = {}): MockT3ServerState {

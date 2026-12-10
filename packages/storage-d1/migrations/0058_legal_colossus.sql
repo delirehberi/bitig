@@ -1,0 +1,1 @@
+ALTER TABLE `run_notification_emails` ADD `claimed_at` integer;

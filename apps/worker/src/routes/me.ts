@@ -19,6 +19,11 @@ import {
   VerifyEmailChangeSchema,
   verifyEmailChange,
 } from "./me/email-change";
+import {
+  getRunNotificationEmail,
+  putRunNotificationEmail,
+  RunNotificationEmailSchema,
+} from "./me/run-notification-email";
 import { rejectInvalid } from "./request";
 
 export { deleteUserAccount } from "./me/account-deletion";
@@ -173,6 +178,16 @@ export const meRouter = new Hono<AppEnv>()
     const user = c.get("user");
     if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
     return verifyEmailChange(c, user, c.req.valid("json"));
+  })
+  .get("/run-notification-email", async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
+    return getRunNotificationEmail(c, user);
+  })
+  .put("/run-notification-email", zValidator("json", RunNotificationEmailSchema, rejectInvalid), async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
+    return putRunNotificationEmail(c, user, c.req.valid("json").enabled);
   })
   .get("/sessions", async (c) => {
     const user = c.get("user");

@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `run_notification_email_enabled` integer DEFAULT 1 NOT NULL;

@@ -10,6 +10,7 @@ import { listT3RunsLive, type T3ServiceDeps } from "./t3/service";
 import { createProjectBriefLoader } from "./project-memory/project-brief";
 import { sweepSilentRuns } from "./t3/silent-runs";
 import { sweepUnfinishedTurns } from "./t3/unfinished-turns";
+import { deliverRunNotificationEmails } from "./background/run-notification-emails";
 
 /**
  * Runs background work via `executionCtx.waitUntil` on Workers, or awaits it directly when no
@@ -169,7 +170,10 @@ export async function runScheduledSilentRunSweep(
   options: { readonly fetchFn?: typeof fetch | undefined } = {},
 ): Promise<void> {
   const config = parseConfig(env);
-  if (!config.T3_ENCRYPTION_KEY) return;
+  if (!config.T3_ENCRYPTION_KEY) {
+    await deliverRunNotificationEmails(env);
+    return;
+  }
   const organisations = await env.DB.prepare(
     `SELECT p.org_id AS org_id
     FROM agent_runs r
@@ -197,6 +201,7 @@ export async function runScheduledSilentRunSweep(
       console.error("scheduled silent run sweep failed", { orgId, error });
     }
   }
+  await deliverRunNotificationEmails(env);
 }
 
 /** Organisations with unfinished tasks whose latest run ended, so the cron can nudge without a browser poll. */
