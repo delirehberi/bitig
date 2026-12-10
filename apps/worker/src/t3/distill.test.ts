@@ -4,7 +4,7 @@ import { buildDistillFollowUp, extractDistillResult } from "./distill";
 
 const REQUESTED_AT = "2026-12-05T10:00:00.000Z";
 
-function message(position: number, role: "user" | "assistant", text: string): T3ThreadMessage {
+function message(position: number, role: T3ThreadMessage["role"], text: string): T3ThreadMessage {
   return { position, role, text, truncated: false };
 }
 
@@ -51,6 +51,24 @@ describe("extractDistillResult (BIT-276)", () => {
       openQuestions: ["Do we need offline sync?"],
       tasks: [{ key: "schema", title: "Add schema", description: "Create the schema." }],
     });
+  });
+
+  it("reads the reply when T3 delivers it as a plan document (plan mode)", () => {
+    const messages = [
+      message(
+        0,
+        "plan",
+        replyWith({
+          requestedAt: REQUESTED_AT,
+          summary: "Ship it.",
+          decisions: [],
+          openQuestions: [],
+          tasks: [],
+        }),
+      ),
+    ];
+
+    expect(extractDistillResult(messages, REQUESTED_AT)).toMatchObject({ summary: "Ship it." });
   });
 
   it("ignores a reply that echoes an older request", () => {

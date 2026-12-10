@@ -84,7 +84,8 @@ export function findFencedReply<Result extends { readonly requestedAt: string }>
   schema: z.ZodType<Result>,
 ): Result | undefined {
   for (const message of messages) {
-    if (message.role !== "assistant") continue;
+    // A reply in plan mode can arrive as a proposed plan document, so `plan` counts as the agent's own text.
+    if (message.role !== "assistant" && message.role !== "plan") continue;
     for (const match of message.text.matchAll(FENCED_RESULT_PATTERN)) {
       const body = match[1];
       if (body === undefined) continue;
