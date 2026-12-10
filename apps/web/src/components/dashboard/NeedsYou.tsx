@@ -11,7 +11,6 @@ interface NeedsYouProps {
   readonly stalled: readonly StalledTask[];
   readonly now: Date;
   readonly onArchiveTask?: ((task: Task) => void) | undefined;
-  readonly onApproveTask?: ((task: Task) => void) | undefined;
   /** Restarts a silent run in place (BIT-393). */
   readonly onRestartRun?: ((taskId: string, runId: string) => Promise<void>) | undefined;
   /** Starts a T3 thread for a stalled task that never had one. */
@@ -28,21 +27,11 @@ interface AttentionGroupProps {
   readonly items: readonly AttentionItem[];
   readonly now: Date;
   readonly onArchiveTask?: ((task: Task) => void) | undefined;
-  readonly onApproveTask?: ((task: Task) => void) | undefined;
   readonly onRestartRun?: ((taskId: string, runId: string) => Promise<void>) | undefined;
 }
 
 /** One Needs you group of attention rows, with its own "Show more". Renders nothing when empty. */
-function AttentionGroup({
-  headingId,
-  title,
-  count,
-  items,
-  now,
-  onArchiveTask,
-  onApproveTask,
-  onRestartRun,
-}: AttentionGroupProps) {
+function AttentionGroup({ headingId, title, count, items, now, onArchiveTask, onRestartRun }: AttentionGroupProps) {
   const locationHref = useLocationHref();
   const [showAll, setShowAll] = useState(false);
   if (items.length === 0) return null;
@@ -66,7 +55,6 @@ function AttentionGroup({
             now={now}
             locationHref={locationHref}
             onArchiveTask={onArchiveTask}
-            onApproveTask={onApproveTask}
             onRestartRun={onRestartRun}
           />
         ))}
@@ -100,20 +88,11 @@ function NeedsYouHeading({ total }: { readonly total: number }) {
   );
 }
 
-/** Everything that waits on the person, grouped: Waiting on you, Awaiting approval, Stalled. */
-export function NeedsYou({
-  items,
-  stalled,
-  now,
-  onArchiveTask,
-  onApproveTask,
-  onRestartRun,
-  onStartT3Thread,
-}: NeedsYouProps) {
+/** Work that currently needs the person's attention; Backlog approvals have their own section. */
+export function NeedsYou({ items, stalled, now, onArchiveTask, onRestartRun, onStartT3Thread }: NeedsYouProps) {
   const counts = countNeedsYou(items, stalled);
-  const total = counts.waitingOnYou + counts.awaitingApproval + counts.stalled;
+  const total = counts.waitingOnYou + counts.stalled;
   const waitingItems = items.filter((item) => item.reason !== "awaiting_approval");
-  const approvalItems = items.filter((item) => item.reason === "awaiting_approval");
 
   return (
     <section
@@ -135,14 +114,6 @@ export function NeedsYou({
             now={now}
             onArchiveTask={onArchiveTask}
             onRestartRun={onRestartRun}
-          />
-          <AttentionGroup
-            headingId="needs-you-approval-heading"
-            title="Awaiting approval"
-            count={counts.awaitingApproval}
-            items={approvalItems}
-            now={now}
-            onApproveTask={onApproveTask}
           />
           <Stalled stalled={stalled} now={now} onStartT3Thread={onStartT3Thread} />
         </>

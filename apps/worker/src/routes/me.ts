@@ -9,6 +9,7 @@ import {
   D1SessionStore,
   D1Storage,
   D1UserStore,
+  D1WhereYouLeftOffStore,
 } from "@bitig/storage-d1";
 import type { AppEnv } from "../index";
 import { deleteUserAccount, SoleOwnerConflictError } from "./me/account-deletion";
@@ -61,6 +62,18 @@ const ConfirmDeleteSchema = z.object({
 });
 
 export const meRouter = new Hono<AppEnv>()
+  .get("/where-you-left-off", async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
+    const lastDismissedAt = await new D1WhereYouLeftOffStore(c.env.DB).initialize(user.id);
+    return c.json({ lastDismissedAt: new Date(lastDismissedAt).toISOString() });
+  })
+  .post("/where-you-left-off/dismiss", async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
+    const lastDismissedAt = await new D1WhereYouLeftOffStore(c.env.DB).dismiss(user.id);
+    return c.json({ lastDismissedAt: new Date(lastDismissedAt).toISOString() });
+  })
   .get("/", async (c) => {
     const user = c.get("user");
     if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);

@@ -54,6 +54,7 @@ import m0051 from "../../../../packages/storage-d1/migrations/0051_tiresome_morl
 import m0052 from "../../../../packages/storage-d1/migrations/0052_new_oracle.sql?raw";
 import m0053 from "../../../../packages/storage-d1/migrations/0053_young_yellowjacket.sql?raw";
 import m0054 from "../../../../packages/storage-d1/migrations/0054_typical_random.sql?raw";
+import m0055 from "../../../../packages/storage-d1/migrations/0055_cheerful_viper.sql?raw";
 
 const MIGRATIONS: readonly string[] = [
   m0000,
@@ -111,6 +112,7 @@ const MIGRATIONS: readonly string[] = [
   m0052,
   m0053,
   m0054,
+  m0055,
 ];
 
 /** Runs a migration-style SQL script one statement at a time. */
