@@ -8,17 +8,26 @@ import type { T3TestContext } from "./helpers/context";
 import type { MockT3ServerState } from "./helpers/mock-state";
 
 describe("T3 Code integration: umbrella child sessions", () => {
+  let context: T3TestContext;
   let mockState: MockT3ServerState;
   let app: T3TestContext["app"];
   let request: T3TestContext["request"];
   let connectT3Host: T3TestContext["connectT3Host"];
 
   beforeEach(async () => {
-    ({ mockState, app, request, connectT3Host } = await createT3TestContext());
+    context = await createT3TestContext();
+    ({ mockState, app, request, connectT3Host } = context);
   });
 
   it("orchestrates child T3 sessions from an umbrella task with waiting_subagent state and completion/failure handback (#BIT-141)", async () => {
     await connectT3Host();
+    const cookie = await context.signIn();
+    request = (path, init) => {
+      const headers = new Headers(init?.headers);
+      headers.set("Cookie", cookie);
+      headers.delete("Authorization");
+      return context.request(path, { ...init, headers });
+    };
     const project = await (
       await request("/api/projects", {
         method: "POST",
@@ -216,7 +225,7 @@ describe("T3 Code integration: umbrella child sessions", () => {
 
     const umbrellaCommentsAfterOne = await (
       await request(`/api/tasks/${umbrella.id}/comments`)
-    ).json<{ body: string; author?: string }[]>();
+    ).json<{ body: string; author?: string; authorType?: string }[]>();
     expect(umbrellaCommentsAfterOne.some((c) => c.body.includes("Started child task #BIT-2"))).toBe(true);
     expect(
       umbrellaCommentsAfterOne.some(
@@ -226,6 +235,14 @@ describe("T3 Code integration: umbrella child sessions", () => {
           c.body.includes("Child step one verified and ready."),
       ),
     ).toBe(true);
+    expect(umbrellaCommentsAfterOne).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          author: "bitig",
+          authorType: "agent",
+        }),
+      ]),
+    );
 
     const umbrellaRowAfterOne = await env.DB.prepare(
       "SELECT state, waiting_for_task_id FROM agent_runs WHERE task_id = ?",
@@ -272,5 +289,10 @@ describe("T3 Code integration: umbrella child sessions", () => {
     expect(String(sendArgsFailure.message)).toContain(
       "The T3 session of child task #BIT-3 failed before the task was done.",
     );
+    const failureComments = await (
+      await request(`/api/tasks/${umbrella.id}/comments`)
+    ).json<{ body: string; author?: string; authorType?: string }[]>();
+    const failureComment = failureComments.find((c) => c.body.includes("session of child task #BIT-3 failed"));
+    expect(failureComment).toMatchObject({ author: "bitig", authorType: "agent" });
   });
 });

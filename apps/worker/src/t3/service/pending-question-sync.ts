@@ -28,7 +28,7 @@ interface PendingRequestSyncResult {
 }
 
 async function askPerson(deps: T3ServiceDeps, task: Task, question: string): Promise<Task> {
-  const updatedTask = await deps.storage.updateTask(
+  const updatedTask = await (deps.automaticStorage ?? deps.storage).updateTask(
     task.id,
     { needsHuman: question },
     { actor: T3_BITIG_COMMENT_AUTHOR },
@@ -46,7 +46,11 @@ async function askPerson(deps: T3ServiceDeps, task: Task, question: string): Pro
 }
 
 async function clearAnsweredQuestion(deps: T3ServiceDeps, task: Task, now: number): Promise<Task> {
-  const updatedTask = await deps.storage.updateTask(task.id, { needsHuman: null }, { actor: T3_BITIG_COMMENT_AUTHOR });
+  const updatedTask = await (deps.automaticStorage ?? deps.storage).updateTask(
+    task.id,
+    { needsHuman: null },
+    { actor: T3_BITIG_COMMENT_AUTHOR },
+  );
   try {
     await reconcileUmbrellaAfterChildNeedsHumanResolved(deps, updatedTask.id, {
       actor: T3_BITIG_COMMENT_AUTHOR,
