@@ -1,6 +1,8 @@
 import { AlertTriangle, Bell, BellOff, CheckCircle2, Send } from "lucide-react";
 import { useState } from "react";
+import type { StorageMode } from "@bitig/core";
 import { useNotificationSettings } from "../../hooks/useBrowserNotifications";
+import { RunNotificationEmailPreference } from "./RunNotificationEmailPreference";
 import {
   NOTIFICATION_TRIGGERS,
   type NotificationPreferences,
@@ -30,7 +32,6 @@ const TEST_FAILED = "The test notification could not be shown.";
 const DENIED_HELP =
   "Notifications are blocked for this site. Allow them in your browser's site settings, then return to this tab.";
 const UNSUPPORTED_HELP = "This browser does not support desktop notifications.";
-
 function PermissionBadge({ permission }: { readonly permission: NotificationSupport }) {
   const tone =
     permission === "granted"
@@ -180,7 +181,7 @@ function NotificationStatusNotes({
 }
 
 /** Browser notification permission and per-event toggles (#BIT-169). */
-export function NotificationsPanel() {
+export function NotificationsPanel({ mode }: { readonly mode?: StorageMode | undefined }) {
   const { permission, preferences, setPreferences, requestPermission, sendTestNotification } =
     useNotificationSettings();
   const [error, setError] = useState<string | null>(null);
@@ -230,6 +231,7 @@ export function NotificationsPanel() {
           save({ ...preferences, triggers: { ...preferences.triggers, [trigger]: checked } });
         }}
       />
+      {mode === "cloudflare" ? <RunNotificationEmailPreference /> : null}
     </section>
   );
 }

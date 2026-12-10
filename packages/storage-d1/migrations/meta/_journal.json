@@ -393,6 +393,27 @@
       "when": 1796829160469,
       "tag": "0055_cheerful_viper",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "6",
+      "when": 1796923849185,
+      "tag": "0056_special_wildside",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1796923957207,
+      "tag": "0057_fine_matthew_murdock",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1796924306363,
+      "tag": "0058_legal_colossus",
+      "breakpoints": true
     }
   ]
 }

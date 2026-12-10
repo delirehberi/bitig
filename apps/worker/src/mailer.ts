@@ -238,6 +238,36 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+export interface RunNotificationDigestItem {
+  readonly eventTitle: string;
+  readonly taskTitle: string;
+  readonly taskRef: string;
+  readonly taskUrl: string;
+}
+
+/** A short task-only digest; it deliberately excludes run transcripts, commands, and secrets. */
+export function buildRunNotificationDigestEmail(
+  to: string,
+  items: readonly RunNotificationDigestItem[],
+): TransactionalEmail {
+  const taskCount = items.length;
+  const subject =
+    taskCount === 1 ? `A Bitig run needs your attention` : `${String(taskCount)} Bitig runs need your attention`;
+  const textItems = items.map((item) => `- ${item.eventTitle}: ${item.taskTitle} (${item.taskRef})\n  ${item.taskUrl}`);
+  const htmlItems = items
+    .map(
+      (item) =>
+        `<li><strong>${escapeHtml(item.eventTitle)}</strong>: ${escapeHtml(item.taskTitle)} (${escapeHtml(item.taskRef)}) — <a href="${escapeHtml(item.taskUrl)}">Open task</a></li>`,
+    )
+    .join("");
+  return {
+    to,
+    subject,
+    text: `These Bitig runs need your attention:\n\n${textItems.join("\n")}`,
+    html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111827"><h2 style="margin:0 0 16px;font-size:20px">Runs need your attention</h2><ul style="padding-left:20px;line-height:1.8">${htmlItems}</ul></div>`,
+  };
+}
+
 export function buildSignInCodeEmail(to: string, code: string, expiresMinutes = 10): TransactionalEmail {
   const safeCode = escapeHtml(code);
   return {

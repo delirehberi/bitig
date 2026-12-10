@@ -21,6 +21,7 @@ const MULTI_USER_DDL = [
     \`platform_role\` text DEFAULT 'user' NOT NULL,
     \`status\` text DEFAULT 'active' NOT NULL,
     \`email_verified_at\` integer,
+    \`run_notification_email_enabled\` integer DEFAULT 1 NOT NULL,
     \`created_at\` integer NOT NULL,
     \`updated_at\` integer NOT NULL,
     \`last_login_at\` integer,
