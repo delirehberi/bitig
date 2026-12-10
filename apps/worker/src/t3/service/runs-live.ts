@@ -2,6 +2,7 @@ import type { AgentRun, T3RunsLiveResponse } from "@bitig/core";
 import { buildActiveSessions } from "./active-sessions";
 import { currentTime, type T3ServiceDeps } from "./deps";
 import { readLiveHosts } from "./live-hosts";
+import { refuseSilentSameTaskHelpers } from "./orchestration-integrity";
 import { drainAllQueuedT3Runs } from "./queued-dispatch";
 import { reconcileRun } from "./run-reconcile";
 
@@ -39,6 +40,8 @@ export async function listT3RunsLive(deps: T3ServiceDeps): Promise<T3RunsLiveRes
     reconciledById.set(run.id, await reconcileRun(deps, run, { hosts, tasksById, now }));
   }
   const runs = existingRuns.map((run) => reconciledById.get(run.id) ?? run);
+  const projectsById = new Map((await deps.storage.getProjects()).map((project) => [project.id, project]));
+  await refuseSilentSameTaskHelpers(deps, { runs, tasksById, projectsById, hosts });
 
   return {
     runs,
