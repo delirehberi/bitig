@@ -2,22 +2,16 @@ import { useEffect, useState, type SyntheticEvent } from "react";
 import { Building2, Check, Users } from "lucide-react";
 import { useAuth } from "../../auth/useAuth";
 import { Link } from "../../routing/Link";
-import { hrefFor, navigate } from "../../routing/router";
+import { hrefFor, navigate, useLocationHref } from "../../routing/router";
 import {
   deleteOrganisation,
   exportOrganisationData,
   getOrganisation,
   updateOrganisation,
 } from "../../services/multi-user";
-import { useRunProfiles } from "../../domain/run-profiles";
-import { AiRouterSection } from "./AiRouterSection";
-import { RoleMetricsSection } from "./RoleMetricsSection";
-import { RoleRoutingSection } from "./RoleRoutingSection";
-import { RoleTransitionsSection } from "./RoleTransitionsSection";
-import { ModelLevelsSection } from "./model-levels/ModelLevelsSection";
-import { OrgDeleteSection, OrgExportSection, OrgGeneralSection } from "./OrgSettingsSections";
-import { RolesSection } from "./roles/RolesSection";
-import { TaskLevelsEditor } from "./TaskLevelsEditor";
+import { OrgSettingsPanels } from "./OrgSettingsPanels";
+import { OrgSettingsTabs } from "./OrgSettingsTabs";
+import { currentOrgSettingsTab } from "./org-settings-tabs-state";
 
 interface OrgSettingsViewProps {
   readonly slug: string;
@@ -171,37 +165,6 @@ function OrgSettingsHeader({ slug }: { readonly slug: string }) {
   );
 }
 
-interface OrgRunSectionsProps {
-  readonly slug: string;
-  readonly isOwner: boolean;
-  readonly isActiveOrg: boolean;
-}
-
-/** Roles are visible to every member; the level and router editors are owner-only. */
-function OrgRunSections({ slug, isOwner, isActiveOrg }: OrgRunSectionsProps) {
-  const { setLevels } = useRunProfiles();
-  const [levelsRevision, setLevelsRevision] = useState(0);
-  return (
-    <>
-      {isOwner && (
-        <TaskLevelsEditor
-          orgSlug={slug}
-          onSaved={(saved) => {
-            setLevelsRevision((revision) => revision + 1);
-            if (isActiveOrg) setLevels(saved.levels);
-          }}
-        />
-      )}
-      <RolesSection orgSlug={slug} canEdit={isOwner} />
-      <RoleMetricsSection orgSlug={slug} />
-      {isOwner && <ModelLevelsSection key={levelsRevision} orgSlug={slug} isActiveOrg={isActiveOrg} />}
-      {isOwner && <AiRouterSection orgSlug={slug} />}
-      {isOwner && <RoleRoutingSection orgSlug={slug} />}
-      {isOwner && <RoleTransitionsSection orgSlug={slug} />}
-    </>
-  );
-}
-
 function OrgSettingsAlerts({ error, message }: { readonly error: string | null; readonly message: string | null }) {
   return (
     <>
@@ -258,6 +221,8 @@ export function OrgSettingsView({ slug }: OrgSettingsViewProps) {
     setError: general.setError,
   });
   const extra = useOrgDangerAndExportActions(slug, auth.refreshAuth, general.setError);
+  const href = useLocationHref();
+  const tab = currentOrgSettingsTab(href, ctx.isOwner, ctx.canManage);
 
   if (general.loading) return <p className="text-sm text-ink-3">Loading organisation settings…</p>;
 
@@ -265,28 +230,26 @@ export function OrgSettingsView({ slug }: OrgSettingsViewProps) {
     <div className="mx-auto max-w-2xl">
       <OrgSettingsHeader slug={slug} />
       <OrgSettingsAlerts error={general.error} message={save.message} />
-      <OrgGeneralSection
+      <OrgSettingsTabs isOwner={ctx.isOwner} canManage={ctx.canManage} />
+      <OrgSettingsPanels
+        tab={tab}
+        slug={slug}
         name={general.name}
         newSlug={general.newSlug}
         canManage={ctx.canManage}
+        isOwner={ctx.isOwner}
+        isActiveOrg={ctx.isActiveOrg}
         saving={save.saving}
+        exporting={extra.exporting}
+        confirmSlug={extra.confirmSlug}
+        deleting={extra.deleting}
         onNameChange={general.setName}
         onSlugChange={general.setNewSlug}
-        onSubmit={(e) => void save.handleSave(e)}
+        onSave={(e) => void save.handleSave(e)}
+        onExport={() => void extra.handleExport()}
+        onConfirmSlugChange={extra.setConfirmSlug}
+        onDelete={(e) => void extra.handleDelete(e)}
       />
-      <OrgRunSections slug={slug} isOwner={ctx.isOwner} isActiveOrg={ctx.isActiveOrg} />
-      {ctx.canManage && (
-        <>
-          <OrgExportSection exporting={extra.exporting} onExport={() => void extra.handleExport()} />
-          <OrgDeleteSection
-            slug={slug}
-            confirmSlug={extra.confirmSlug}
-            deleting={extra.deleting}
-            onConfirmSlugChange={extra.setConfirmSlug}
-            onSubmit={(e) => void extra.handleDelete(e)}
-          />
-        </>
-      )}
     </div>
   );
 }
