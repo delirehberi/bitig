@@ -8,7 +8,8 @@ import runEmailPreferenceMigration from "../../../../../packages/storage-d1/migr
 import runEmailQueueMigration from "../../../../../packages/storage-d1/migrations/0057_fine_matthew_murdock.sql?raw";
 import runEmailClaimMigration from "../../../../../packages/storage-d1/migrations/0058_legal_colossus.sql?raw";
 import { createApp } from "../../../src/index";
-import { TEST_AUTH_HEADER } from "../../constants";
+import { FakeMailer } from "../../../src/mailer";
+import { TEST_AUTH_HEADER, TEST_BOOTSTRAP_EMAIL } from "../../constants";
 import { BASE_URL, T3_MCP_URL } from "./constants";
 import { BASE_STATEMENTS } from "./ddl-base";
 import { RUN_STATEMENTS } from "./ddl-runs";
@@ -80,6 +81,9 @@ export interface T3TestContext {
   mockState: MockT3ServerState;
   app: ReturnType<typeof createApp>;
   request: T3Request;
+  mailer: FakeMailer;
+  /** Session cookie for an existing user (default: bootstrap admin in the default org). */
+  signIn: (email?: string) => Promise<string>;
   connectT3Host: () => Promise<void>;
   createMappedBitigProject: () => Promise<Project>;
   setupProjectSettlement: () => Promise<{ project: Project; store: T3D1Store }>;
@@ -89,17 +93,41 @@ export interface T3TestContext {
 export async function createT3TestContext(): Promise<T3TestContext> {
   await resetT3Database();
   const mockState = createMockState();
-  const app = createApp({ t3Fetch: createMockT3Fetch(mockState) });
+  const mailer = new FakeMailer();
+  const app = createApp({ t3Fetch: createMockT3Fetch(mockState), mailer });
 
   function request(path: string, init?: RequestInit): Promise<Response> {
     const headers = new Headers(init?.headers);
-    if (!headers.has("Authorization")) {
+    if (!headers.has("Authorization") && !headers.has("Cookie")) {
       headers.set("Authorization", TEST_AUTH_HEADER);
     }
     if (!headers.has("cf-connecting-ip")) {
       headers.set("cf-connecting-ip", getTestClientIp());
     }
     return Promise.resolve(app.request(`${BASE_URL}${path}`, { ...init, headers }, env));
+  }
+
+  async function signIn(email: string = TEST_BOOTSTRAP_EMAIL): Promise<string> {
+    const authHeaders = {
+      "Content-Type": "application/json",
+      Origin: BASE_URL,
+      "X-Bitig-Request": "true",
+    };
+    const codeRes = await request("/api/auth/code", {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ email }),
+    });
+    expect(codeRes.status).toBe(200);
+    const code = mailer.extractLastCode(email);
+    if (!code) throw new Error("test sign-in did not receive an email verification code");
+    const verified = await request("/api/auth/verify", {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ email, code }),
+    });
+    expect(verified.status).toBe(200);
+    return verified.headers.get("set-cookie")?.split(";")[0] ?? "";
   }
 
   async function connectT3Host(): Promise<void> {
@@ -161,5 +189,5 @@ export async function createT3TestContext(): Promise<T3TestContext> {
     return { project, store };
   }
 
-  return { mockState, app, request, connectT3Host, createMappedBitigProject, setupProjectSettlement };
+  return { mockState, app, request, mailer, signIn, connectT3Host, createMappedBitigProject, setupProjectSettlement };
 }

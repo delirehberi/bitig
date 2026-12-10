@@ -117,6 +117,53 @@ describe("pending permissions and questions (#BIT-394)", () => {
     expect(milestones.filter(({ detail }) => "kind" in detail && detail.kind === "question")).toHaveLength(1);
   });
 
+  it.each(["permission", "question"] as const)(
+    "keeps automatic request updates authored by Bitig for a signed-in person (%s)",
+    async (kind) => {
+      const cookie = await context.signIn();
+      const signedRequest = (path: string, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        headers.set("Cookie", cookie);
+        headers.delete("Authorization");
+        return context.request(path, { ...init, headers });
+      };
+      const signedPost = (path: string, body: object) =>
+        signedRequest(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      const task = await (
+        await signedPost("/api/tasks", { projectId: project.id, title: "Signed-in task" })
+      ).json<Task>();
+      const path = `/api/tasks/${task.id}/t3-run`;
+      await signedPost(path, {});
+      Object.assign(context.mockState, {
+        pendingRequestCount: 1,
+        pendingRequestIds: kind === "question" ? ["req-scope"] : [],
+        pendingQuestions: kind === "question" ? [QUESTION] : [],
+      });
+      const waiting = await (await signedRequest(path)).json<T3TaskRunLiveResponse>();
+      expect(waiting.task).toMatchObject({
+        needsHuman: kind === "question" ? QUESTION.question : T3_PERMISSION_REQUIRED_MESSAGE,
+        updatedBy: "bitig",
+      });
+      clearRequest();
+      await signedRequest(path);
+      const stored = await (await signedRequest(`/api/tasks/${task.id}`)).json<Task>();
+      expect(stored.needsHuman).toBeUndefined();
+
+      const spoofed = await (
+        await signedPost(`/api/tasks/${task.id}/comments`, {
+          body: "Browser comment",
+          author: "bitig",
+          authorType: "agent",
+        })
+      ).json<{ author: string; authorType: string }>();
+      expect(spoofed).toMatchObject({ author: "Admin", authorType: "human" });
+    },
+  );
+
   it("reports a conversation request T3 could not read", async () => {
     const path = await startConversation();
     Object.assign(context.mockState, { pendingRequestCount: 1, failPendingRequestAction: "list" });

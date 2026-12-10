@@ -66,7 +66,7 @@ export async function addModelSwitchComment(
   switched: { readonly from: string; readonly to: string },
   actor: string,
 ): Promise<Comment> {
-  return deps.storage.addComment(
+  return (deps.automaticStorage ?? deps.storage).addComment(
     {
       taskId,
       body: buildT3ModelSwitchComment(switched.from, switched.to),
