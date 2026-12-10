@@ -61,6 +61,8 @@ describe("buildT3LaunchPrompt", () => {
     expect(built.prompt).toContain("A missing checkpoint tool is never a reason to stop or to set `needsHuman`.");
     expect(built.prompt).toContain("If `resume_from_checkpoint` is available in this session");
     expect(built.prompt).toContain("Use Bitig MCP commands for task state, comments, and checkpoints");
+    expect(built.prompt).toContain("Never call T3's `t3_thread_launch`");
+    expect(built.prompt).toContain("fresh-session reply");
     expect(built.prompt).toContain("Use project commands only when they are needed to implement or verify");
     expect(built.prompt).toContain("run long commands in the foreground or mark background commands awaited");
     expect(built.prompt).toContain("post a comment on BIT-107 that states the exact question and current progress");
