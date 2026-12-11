@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hrefFor, parseRoute, taskHref, taskPageHref } from "./router";
+import { hrefFor, parseRoute, projectPageHref, taskHref, taskPageHref } from "./router";
 
 describe("conversation links (BIT-272)", () => {
   it("parses /conversations and the project-scoped conversation route", () => {
@@ -17,7 +17,25 @@ describe("conversation links (BIT-272)", () => {
 
   it("does not treat other project paths as conversations", () => {
     expect(parseRoute("/projects/BIT/conversations/a/b", "")).toEqual({ name: "not_found" });
-    expect(parseRoute("/projects/BIT", "")).toEqual({ name: "not_found" });
+  });
+
+  it("parses and round-trips the full-page project route /projects/:ref with optional ?tab=", () => {
+    expect(parseRoute("/projects/BIT", "")).toEqual({ name: "project", ref: "BIT" });
+    expect(parseRoute("/projects/BIT/", "")).toEqual({ name: "project", ref: "BIT" });
+    expect(parseRoute("/projects/BIT", "?tab=memory")).toEqual({ name: "project", ref: "BIT", tab: "memory" });
+    expect(parseRoute("/projects/BIT", "?tab=feedback&task=BIT-1")).toEqual({
+      name: "project",
+      ref: "BIT",
+      tab: "feedback",
+      taskRef: "BIT-1",
+    });
+    expect(parseRoute("/projects/BIT", "?tab=details")).toEqual({ name: "project", ref: "BIT" });
+    expect(parseRoute("/projects/BIT", "?tab=unknown")).toEqual({ name: "project", ref: "BIT" });
+    expect(hrefFor({ name: "project", ref: "BIT" })).toBe("/projects/BIT");
+    expect(hrefFor({ name: "project", ref: "BIT", tab: "memory" })).toBe("/projects/BIT?tab=memory");
+    expect(hrefFor({ name: "project", ref: "BIT", tab: "details" })).toBe("/projects/BIT");
+    expect(projectPageHref("BIT")).toBe("/projects/BIT");
+    expect(projectPageHref("BIT", "memory")).toBe("/projects/BIT?tab=memory");
   });
 
   it("encodes the key and thread ID when building hrefs, and round-trips them", () => {

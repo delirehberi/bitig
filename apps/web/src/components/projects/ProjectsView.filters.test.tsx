@@ -1,5 +1,5 @@
 import type { Project, Task } from "@bitig/core";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { hrefFor, parseRoute } from "../../routing/router";
@@ -87,24 +87,24 @@ describe("ProjectsView filtering, archive view, and detail modal", () => {
     const user = userEvent.setup();
     renderProjectsView();
 
-    expect(screen.getByRole("button", { name: "Alpha SaaS" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Beta CLI" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Gamma Notes" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Alpha SaaS" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Beta CLI" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Gamma Notes" })).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(/kind:/i), "open_source");
-    expect(screen.getByRole("button", { name: "Beta CLI" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Alpha SaaS" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Gamma Notes" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Beta CLI" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Alpha SaaS" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Gamma Notes" })).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(/kind:/i), "");
     await user.selectOptions(screen.getByLabelText(/tasks:/i), "empty");
-    expect(screen.getByRole("button", { name: "Gamma Notes" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Alpha SaaS" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Gamma Notes" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Alpha SaaS" })).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(/tasks:/i), "");
     await user.click(screen.getByRole("button", { name: /needs you \(1\)/i }));
-    expect(screen.getByRole("button", { name: "Alpha SaaS" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Beta CLI" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Alpha SaaS" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Beta CLI" })).not.toBeInTheDocument();
   });
 
   it("shows empty state with Clear filters when no project matches active filters", async () => {
@@ -115,19 +115,14 @@ describe("ProjectsView filtering, archive view, and detail modal", () => {
     expect(screen.getByText("No matching projects found")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(screen.getByRole("button", { name: "Alpha SaaS" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Alpha SaaS" })).toBeInTheDocument();
   });
 
-  it("opens ProjectDetailModal without the removed Message T3 (no task) section or card action (BIT-348)", async () => {
-    const user = userEvent.setup();
+  it("links project cards to the detail page and omits Message T3 (no task) card actions (BIT-348, BIT-401)", () => {
     renderProjectsView();
 
     expect(screen.queryByRole("button", { name: "Message Alpha SaaS in T3" })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Alpha SaaS" }));
-    const dialog = screen.getByRole("dialog", { name: "Alpha SaaS" });
-    expect(dialog).toBeInTheDocument();
-    expect(within(dialog).queryByRole("heading", { name: "Message T3 (no task)" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Alpha SaaS" })).toHaveAttribute("href", "/projects/ALP");
   });
 
   it("hides archived projects from the main view, archives active projects, and recovers archived projects", async () => {
@@ -155,17 +150,17 @@ describe("ProjectsView filtering, archive view, and detail modal", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Alpha SaaS" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Beta CLI" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Gamma Notes" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Alpha SaaS" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Beta CLI" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Gamma Notes" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Archive Alpha SaaS" }));
     expect(onUpdateProject).toHaveBeenCalledWith(PROJECT_PAID.id, { archived: true });
 
     await user.click(screen.getByRole("button", { name: /archived \(1\)/i }));
     expect(screen.getByRole("heading", { level: 1, name: "Archived Projects" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Gamma Notes" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Alpha SaaS" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Gamma Notes" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Alpha SaaS" })).not.toBeInTheDocument();
 
     expect(screen.queryByText("Archived description that must stay hidden")).not.toBeInTheDocument();
     expect(screen.queryByText("Old Repo")).not.toBeInTheDocument();

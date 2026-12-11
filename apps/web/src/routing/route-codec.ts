@@ -1,4 +1,7 @@
-import { hrefForDocs, parseDocsPath } from "./docs-paths";
+import { parseDocsPath } from "./docs-paths";
+import { matchProjectDetailRef, parseProjectTab, type ProjectDetailTab } from "./project-route";
+
+export type { ProjectDetailTab };
 
 export type Route =
   | { readonly name: "landing" }
@@ -19,6 +22,13 @@ export type Route =
       /** Full-page task detail view at `/tasks/:ref`, with optional `?task=` modal quick-peek. */
       readonly name: "task";
       readonly ref: string;
+      readonly taskRef?: string;
+    }
+  | {
+      /** Full-page project detail at `/projects/:ref` (key or ID), with optional `?tab=`. */
+      readonly name: "project";
+      readonly ref: string;
+      readonly tab?: ProjectDetailTab;
       readonly taskRef?: string;
     }
   | { readonly name: "webhooks"; readonly projectId?: string; readonly taskRef?: string }
@@ -101,6 +111,7 @@ const PATH_TO_STATIC_TASK_ROUTE = new Map<string, StaticTaskRouteName>(
 const TASK_MODAL_ROUTES: ReadonlySet<Route["name"]> = new Set<Route["name"]>([
   "overview",
   "projects",
+  "project",
   "tasks",
   "task",
   "webhooks",
@@ -175,6 +186,13 @@ function parseConversationsPath(trimmed: string, task: TaskParamSpread): Route |
   return null;
 }
 
+function parseProjectDetailPath(trimmed: string, params: URLSearchParams, task: TaskParamSpread): Route | null {
+  const ref = matchProjectDetailRef(trimmed, decodeSegment);
+  if (!ref) return null;
+  const tab = parseProjectTab(params);
+  return { name: "project", ref, ...(tab ? { tab } : {}), ...task };
+}
+
 function parseTasksQuery(params: URLSearchParams, task: TaskParamSpread): Route {
   const projectId = params.get(PROJECT_PARAM);
   return {
@@ -235,104 +253,7 @@ export function parseRoute(pathname: string, search: string): Route {
     parseAuthPath(trimmed, params) ??
     parseTaskOrOrgPath(trimmed, task) ??
     parseConversationsPath(trimmed, task) ??
+    parseProjectDetailPath(trimmed, params, task) ??
     parseNamedPath(trimmed, params, task)
   );
-}
-
-function hrefWithTaskRef(
-  pathname: string,
-  taskRef: string | undefined,
-  extra?: (params: URLSearchParams) => void,
-): string {
-  const params = new URLSearchParams();
-  extra?.(params);
-  if (taskRef) params.set(TASK_PARAM, taskRef);
-  return withQuery(pathname, params);
-}
-
-function hrefForTasks(route: Extract<Route, { readonly name: "tasks" }>): string {
-  return hrefWithTaskRef("/tasks", route.taskRef, (params) => {
-    if (route.projectId) params.set(PROJECT_PARAM, route.projectId);
-    if (route.needsHuman) params.set(NEEDS_PARAM, NEEDS_HUMAN_VALUE);
-    if (route.awaitingApproval) params.set(AWAITING_PARAM, AWAITING_APPROVAL_VALUE);
-    if (route.blocked) params.set(BLOCKED_PARAM, "true");
-  });
-}
-
-function hrefForAuth(route: Extract<Route, { readonly name: "login" | "register" }>): string {
-  const params = new URLSearchParams();
-  if (route.next) params.set(NEXT_PARAM, route.next);
-  if (route.invite) params.set(INVITE_PARAM, route.invite);
-  return withQuery(route.name === "login" ? LOGIN_PATH : REGISTER_PATH, params);
-}
-
-function hrefForConversations(route: ConversationsRoute): string {
-  if (route.name === "conversations") {
-    const path = route.threadId ? `${CONVERSATIONS_PATH}/${encodeURIComponent(route.threadId)}` : CONVERSATIONS_PATH;
-    return hrefWithTaskRef(path, route.taskRef);
-  }
-  const base = `/projects/${encodeURIComponent(route.projectKey)}/conversations`;
-  const path = route.threadId ? `${base}/${encodeURIComponent(route.threadId)}` : base;
-  return hrefWithTaskRef(path, route.taskRef);
-}
-
-function isStaticTaskRoute(route: Route): route is Extract<Route, { readonly name: StaticTaskRouteName }> {
-  return Object.hasOwn(STATIC_TASK_PATHS, route.name);
-}
-
-type WorkspaceParamRoute = Extract<Route, { readonly name: "projects" | "tasks" | "task" | "webhooks" | "queue" }>;
-type ScopedRoute = Extract<
-  Route,
-  { readonly name: "org_settings" | "org_members" | "conversations" | "project_conversations" | "login" | "register" }
->;
-
-const WORKSPACE_PARAM_NAMES = new Set<string>(["projects", "tasks", "task", "webhooks", "queue"]);
-
-function isWorkspaceParamRoute(route: Route): route is WorkspaceParamRoute {
-  return WORKSPACE_PARAM_NAMES.has(route.name);
-}
-
-function hrefForWorkspaceParamRoute(route: WorkspaceParamRoute): string {
-  switch (route.name) {
-    case "projects":
-      return hrefWithTaskRef("/projects", route.taskRef, (p) => {
-        if (route.archived) p.set(ARCHIVED_PARAM, "true");
-      });
-    case "tasks":
-      return hrefForTasks(route);
-    case "task":
-      return hrefWithTaskRef(`/tasks/${encodeURIComponent(route.ref)}`, route.taskRef);
-    case "webhooks":
-      return hrefWithTaskRef("/webhooks", route.taskRef, (p) => {
-        if (route.projectId) p.set(PROJECT_PARAM, route.projectId);
-      });
-    case "queue":
-      return hrefWithTaskRef(QUEUE_PATH, route.taskRef, (p) => {
-        if (route.focusPrompt) p.set(NEW_PARAM, NEW_QUEUE_VALUE);
-      });
-  }
-}
-
-function hrefForScopedRoute(route: ScopedRoute): string {
-  if (route.name === "org_settings" || route.name === "org_members") {
-    const sub = route.name === "org_settings" ? "settings" : "members";
-    return hrefWithTaskRef(`/orgs/${encodeURIComponent(route.slug)}/${sub}`, route.taskRef);
-  }
-  if (route.name === "conversations" || route.name === "project_conversations") {
-    return hrefForConversations(route);
-  }
-  return hrefForAuth(route);
-}
-
-export function hrefFor(route: Route): string {
-  if (route.name === "landing") return "/";
-  if (route.name === "docs") return hrefForDocs(route);
-  if (route.name === "not_found") return APP_PATH;
-  if (isStaticTaskRoute(route)) {
-    return hrefWithTaskRef(STATIC_TASK_PATHS[route.name], route.taskRef);
-  }
-  if (isWorkspaceParamRoute(route)) {
-    return hrefForWorkspaceParamRoute(route);
-  }
-  return hrefForScopedRoute(route);
 }

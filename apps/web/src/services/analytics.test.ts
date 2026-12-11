@@ -99,6 +99,7 @@ describe("sanitizeAnalyticsPath", () => {
     ["/login?invite=inv-1&next=%2Fapp", "/login"],
     ["/register?invite=inv-1", "/register"],
     ["/tasks/BIT-64?task=BIT-1", "/tasks/:ref"],
+    ["/projects/BIT?tab=memory", "/projects/:ref"],
     ["/orgs/acme/settings?task=BIT-41", "/orgs/:slug/settings"],
     ["/orgs/acme/members", "/orgs/:slug/members"],
     ["/conversations/thread-1", "/conversations/:threadId"],
@@ -113,6 +114,7 @@ describe("sanitizeAnalyticsPath", () => {
     const sanitized = [
       sanitizeAnalyticsPath("/orgs/private-org/settings"),
       sanitizeAnalyticsPath("/tasks/BIT-359"),
+      sanitizeAnalyticsPath("/projects/SECRET"),
       sanitizeAnalyticsPath("/projects/SECRET/conversations/t-99"),
     ].join(" ");
 

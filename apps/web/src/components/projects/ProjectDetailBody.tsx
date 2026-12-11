@@ -157,7 +157,8 @@ interface ProjectDetailBodyProps {
   readonly canManageHostFolder: boolean;
   readonly onMappingChange: ((projectId: string, mapping: T3ProjectMapping | undefined) => void) | undefined;
   readonly onNotificationLevelChange: ((project: Project, level: RunNotificationLevel) => unknown) | undefined;
-  readonly onClose: () => void;
+  /** Optional hook when the user follows a task link from an active session. */
+  readonly onNavigateTask?: (() => void) | undefined;
 }
 
 export function ProjectDetailBody(props: ProjectDetailBodyProps) {
@@ -190,7 +191,11 @@ export function ProjectDetailBody(props: ProjectDetailBodyProps) {
       />
       {activeSessions.length > 0 && (
         <div className="mb-5">
-          <ProjectActiveSessionsList projectId={project.id} sessions={activeSessions} onNavigateTask={props.onClose} />
+          <ProjectActiveSessionsList
+            projectId={project.id}
+            sessions={activeSessions}
+            onNavigateTask={props.onNavigateTask}
+          />
         </div>
       )}
       <ProjectMetadataList
