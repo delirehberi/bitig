@@ -1,5 +1,5 @@
 /**
- * Renders the generated MCP tool reference sections for `README.md` and `docs/architecture.md`
+ * Renders the generated MCP tool reference section for `docs/architecture.md`
  * from the registered `McpServer` tool definitions so documentation cannot drift from `register.ts`.
  */
 
@@ -34,25 +34,8 @@ const CATEGORY_RULES: readonly { readonly label: (typeof CATEGORY_ORDER)[number]
   { label: "Work Queues", pattern: /(?:work_queues?|queue_tasks)/ },
 ];
 
-function summarizeToolDescription(description = ""): string {
-  const firstSentence =
-    description
-      .trim()
-      .split(/(?<!\be\.g|\bi\.e)\.\s+/)[0]
-      ?.trim() ?? "";
-  if (firstSentence.length === 0) return "";
-  return firstSentence.endsWith(".") ? firstSentence : `${firstSentence}.`;
-}
-
 function categoryForTool(name: string): (typeof CATEGORY_ORDER)[number] {
   return CATEGORY_RULES.find((rule) => rule.pattern.test(name))?.label ?? DEFAULT_CATEGORY;
-}
-
-export function formatReadmeMcpToolsBlock(tools: readonly DocToolEntry[]): string {
-  const lines = tools.map(
-    (tool, index) => `${String(index + 1)}. \`${tool.name}\` - ${summarizeToolDescription(tool.description)}`,
-  );
-  return [MCP_DOCS_BEGIN, ...lines, MCP_DOCS_END].join("\n");
 }
 
 export function formatArchitectureMcpToolsBlock(tools: readonly DocToolEntry[]): string {
