@@ -47,6 +47,7 @@ export * from "./domain/organisations";
 export * from "./domain/permissions";
 export * from "./domain/feedback";
 export * from "./domain/org-roles";
+export * from "./domain/org-roles-tools";
 export * from "./domain/role-routing";
 export * from "./domain/role-transitions";
 export * from "./domain/run-prompt";
