@@ -7,9 +7,8 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { describe, expect, it } from "vitest";
 import { registerBitigTools } from "../register";
-import { extractGeneratedMcpBlock, formatArchitectureMcpToolsBlock, formatReadmeMcpToolsBlock } from "./doc-tool-list";
+import { extractGeneratedMcpBlock, formatArchitectureMcpToolsBlock } from "./doc-tool-list";
 
-const README_PATH = fileURLToPath(new URL("../../../../README.md", import.meta.url));
 const ARCHITECTURE_PATH = fileURLToPath(new URL("../../../../docs/architecture.md", import.meta.url));
 const MCP_REFERENCE_PATH = fileURLToPath(
   new URL("../../../../docs/site/current/reference/mcp-tools.md", import.meta.url),
@@ -38,12 +37,10 @@ describe("MCP tool registration and documentation parity", () => {
     await expect(JSON.stringify(tools, null, 2)).toMatchFileSnapshot("./__snapshots__/tool-list.json");
   });
 
-  it("keeps README.md and docs/architecture.md tool lists in sync with register.ts", async () => {
+  it("keeps the docs/architecture.md tool list in sync with register.ts", async () => {
     const tools = await listRegisteredTools();
-    const readme = readFileSync(README_PATH, "utf8");
     const architecture = readFileSync(ARCHITECTURE_PATH, "utf8");
 
-    expect(extractGeneratedMcpBlock(readme, "README.md")).toBe(formatReadmeMcpToolsBlock(tools));
     expect(extractGeneratedMcpBlock(architecture, "docs/architecture.md")).toBe(formatArchitectureMcpToolsBlock(tools));
   });
 

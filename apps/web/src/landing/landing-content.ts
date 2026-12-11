@@ -7,12 +7,12 @@ export const SELF_HOSTING_DOCS_HREF = hrefFor({ name: "docs", slug: "tutorials/s
 export const APP_HREF = hrefFor({ name: "overview" });
 export const REGISTER_HREF = hrefFor({ name: "register" });
 export const SETTINGS_HREF = hrefFor({ name: "settings" });
-export const FREE_MCP_REQUESTS = 100;
 
 export const CONTAINER = "mx-auto w-full max-w-[1120px] px-5 md:px-8";
 export const CARD = "flex flex-col gap-3.5 rounded-lg border border-rule p-7";
 
 export const NAV_LINKS = [
+  { label: "AI teams", href: "#teams" },
   { label: "How it works", href: "#how-it-works" },
   { label: "Hosting", href: "#hosting" },
   { label: "Pricing", href: "#pricing" },
@@ -22,41 +22,30 @@ export const NAV_LINKS = [
 ] as const;
 
 export const MOCK_TASKS = [
-  { title: "Refactor storage contract tests", owner: "claude-code", state: "in_progress" },
-  { title: "Fix CSRF check on /api/tasks", owner: "cursor", state: "todo" },
-  { title: "Verify Nostr sign-in", owner: "codex", state: "todo" },
-  { title: "Review landing page copy", owner: "you", state: "todo" },
-  { title: "Ship D1 migration 0004", owner: "claude-code", state: "done" },
+  { title: "Plan the spring launch", owner: "project-manager", state: "done" },
+  { title: "Build the new sign-up page", owner: "developer", state: "in_progress" },
+  { title: "Review the sign-up page", owner: "code-reviewer", state: "todo" },
+  { title: "Draft the launch email", owner: "marketing", state: "todo" },
+  { title: "Approve the launch plan", owner: "you", state: "todo" },
 ] as const;
-
-export const TOOLS = ["Claude Code", "Cursor", "Codex", "ChatGPT", "Gemini CLI", "Your notes"] as const;
 
 export const PAINS: readonly { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Waypoints,
     title: "Scattered",
-    body: "Each tool tracks work in its own chat, file or memory. There's no single list to check.",
+    body: "Every assistant keeps its own chat and its own to-do list. There's no single place to see the work.",
   },
   {
     icon: Clock,
-    title: "Forgotten",
-    body: "Context windows end and sessions close. Half-finished work disappears with them.",
+    title: "Forgetful",
+    body: "Each new chat starts from zero. What one assistant learned yesterday is gone today.",
   },
   {
     icon: ShieldCheck,
-    title: "Unaccountable",
-    body: "You can't tell which agent did what, what's done, or what's still waiting on you.",
+    title: "Hard to trust",
+    body: "You can't tell who did what, what's finished, or what's still waiting for you.",
   },
 ];
-
-export const MCP_TOOLS = ["add_task", "update_task", "complete_task", "list_tasks"] as const;
-
-export const MCP_CONFIG = `{
-  "bitig": {
-    "command": "bitig",
-    "args": ["mcp"]
-  }
-}`;
 
 export const STATS = [
   { label: "Open", value: "12", tone: "text-accent-ink" },
@@ -99,8 +88,8 @@ export const PLANS: readonly Plan[] = [
     price: "$0",
     note: "Managed",
     badge: "Most popular",
-    description: "Everything you need to try Bitig with your agents.",
-    features: [`${String(FREE_MCP_REQUESTS)} MCP requests a month`, "Unlimited projects and tasks", "Web dashboard"],
+    description: "Everything you need to start working with an AI team. No credit card required.",
+    features: ["Unlimited projects and tasks", "AI team roles and router", "Web dashboard"],
     cta: { label: "Start free", href: APP_HREF, external: false, location: "pricing_free", destination: "app" },
     featured: true,
   },
@@ -124,7 +113,7 @@ export const PLANS: readonly Plan[] = [
     price: "$0",
     note: "Forever",
     description: "Run Bitig on your own machine or Cloudflare account.",
-    features: ["Unlimited MCP requests", "Markdown and D1 storage", "Open source"],
+    features: ["Your own infrastructure", "Markdown or Cloudflare D1 storage", "Open source (MIT)"],
     cta: {
       label: "View on GitHub",
       href: REPO_URL,

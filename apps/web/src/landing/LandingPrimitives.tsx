@@ -117,13 +117,13 @@ function MockTaskRow({ task }: { readonly task: (typeof MOCK_TASKS)[number] }) {
 export function ProductMock() {
   return (
     <figure
-      aria-label="A Bitig task list shared by several agents"
+      aria-label="A Bitig task board shared by an AI team"
       className="w-full max-w-[520px] rounded-lg border border-rule bg-paper-2 shadow-[0_24px_48px_-12px_rgb(89_56_31/0.12)]"
     >
       <div className="flex items-center justify-between px-5 py-4">
         <span className="font-display font-bold">bitig · Tasks</span>
         <span className="flex items-center gap-1.5 rounded-pill bg-ok-soft px-2.5 py-1 text-xs font-semibold text-ok">
-          <span aria-hidden="true" className="size-[7px] rounded-full bg-ok" />3 agents connected
+          <span aria-hidden="true" className="size-[7px] rounded-full bg-ok" />4 teammates working
         </span>
       </div>
       <ul className="flex flex-col gap-1.5 px-3 pb-3">
@@ -132,9 +132,9 @@ export function ProductMock() {
         ))}
         <li className="flex flex-col gap-1 rounded-md bg-ink px-4 py-3 font-mono text-xs">
           <span className="truncate text-paper-3">
-            → add_task {"{"} title: "Fix CSRF check", project: "bitig" {"}"}
+            → Developer handed “Build the new sign-up page” to Code Reviewer
           </span>
-          <span className="text-accent-soft">✓ created by cursor · 0.2s</span>
+          <span className="text-accent-soft">✓ waiting for review · just now</span>
         </li>
       </ul>
     </figure>

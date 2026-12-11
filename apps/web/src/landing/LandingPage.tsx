@@ -12,6 +12,7 @@ import {
   LandingHeader,
   ProblemSection,
 } from "./LandingTopSections";
+import { TeamSection } from "./TeamSection";
 
 /*
  * The public landing page served at `/`. It is static: it makes no API calls,
@@ -27,6 +28,7 @@ export function LandingPage() {
         <HeroSection />
         <ProblemSection />
         <HowItWorksSection />
+        <TeamSection />
         <FounderQuoteSection />
         <HostingSection />
         <PricingSection />
