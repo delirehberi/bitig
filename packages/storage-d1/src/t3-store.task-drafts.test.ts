@@ -11,7 +11,11 @@ import {
   threadInput,
 } from "./test-helpers/t3-store-fixtures";
 
+const ROUTED_ROLE_ID = "01a30000-0000-7000-8000-000000000002";
+const CREATOR_ID = "01a1ac95-b471-7100-a809-21f894f9c1cd";
+
 const TABLES = [
+  "DROP TABLE IF EXISTS comments",
   "DROP TABLE IF EXISTS task_run_profiles",
   "DROP TABLE IF EXISTS tasks",
   `CREATE TABLE tasks (
@@ -19,6 +23,9 @@ const TABLES = [
     "order", checklist, needs_human, pending_approval, depends_on, run_notification_level, source_thread_id, role_id,
     number, started_at, completed_at, created_by, started_by, completed_by, updated_by, activity, created_at, updated_at,
     UNIQUE (project_id, number)
+  )`,
+  `CREATE TABLE comments (
+    id text PRIMARY KEY, task_id, body, author_type, author, author_id, author_avatar_url, created_at
   )`,
   `CREATE TABLE task_run_profiles (
     task_id text PRIMARY KEY, level_key, provider_instance_id, model, options, touches, parallel_safe, source, reason,
@@ -67,6 +74,29 @@ describe("T3D1Store task drafts (BIT-395)", () => {
       "2026-11-03T11:00:00.000Z",
     );
     expect(await store.createTaskDrafts(input)).toEqual([]);
+  });
+
+  it("writes each routed draft's role and routing comment with the drafts", async () => {
+    const input = await saveProposal([schemaTask, apiTask]);
+    const routing = new Map([
+      [
+        apiTask.id,
+        {
+          roleId: ROUTED_ROLE_ID,
+          comment: { author: "role-router", authorType: "agent" as const, body: "Routed by rule." },
+        },
+      ],
+    ]);
+
+    const drafts = await store.createTaskDrafts({ ...input, routing, creator: { userId: CREATOR_ID } });
+
+    expect(drafts.map((task) => task.roleId)).toEqual([undefined, ROUTED_ROLE_ID]);
+    const rows = await env.DB.prepare(
+      "SELECT task_id AS taskId, author, body, author_id AS authorId FROM comments",
+    ).all();
+    expect(rows.results).toEqual([
+      { taskId: apiTask.id, author: "role-router", body: "Routed by rule.", authorId: CREATOR_ID },
+    ]);
   });
 
   it("creates nothing when a dependency no longer exists", async () => {

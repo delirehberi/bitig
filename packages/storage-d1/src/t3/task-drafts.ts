@@ -2,20 +2,31 @@ import { and, eq } from "drizzle-orm";
 import {
   assertTaskContainment,
   assertTaskDependencies,
+  buildComment,
   buildTask,
+  type Comment,
+  type CreateCommentInput,
+  defaultIdGenerator,
   type OperationOptions,
   type ProjectT3TaskProposal,
   type ProposedTask,
   type Task,
   toTimestamp,
 } from "@bitig/core";
-import { projectT3Threads, taskRunProfiles, tasks } from "../schema";
+import { commentToRecord } from "../comments";
+import { comments, projectT3Threads, taskRunProfiles, tasks } from "../schema";
 import { canRetryTaskNumber, containmentGraph, dependencyGraph, nextTaskNumber } from "../tasks/graph";
 import { taskToRecord } from "../tasks/records";
 import type { T3StoreScope } from "./scope";
 import { profileColumns } from "./task-run-profiles";
 
 const CONTEXT = "createTaskDrafts";
+
+/** The role routing chose for one draft, and the comment that explains it. */
+interface DraftRouting {
+  readonly roleId?: string | undefined;
+  readonly comment: Pick<CreateCommentInput, "author" | "authorType" | "body">;
+}
 
 export interface CreateTaskDraftsInput {
   readonly projectId: string;
@@ -26,10 +37,13 @@ export interface CreateTaskDraftsInput {
   readonly now: number;
   /** The signed-in person who created the drafts. */
   readonly creator?: Pick<OperationOptions, "actor" | "userId" | "userAvatarUrl"> | undefined;
+  /** Routing decisions keyed by proposed task ID, written with their drafts. Absent when routing is off. */
+  readonly routing?: ReadonlyMap<string, DraftRouting> | undefined;
 }
 
 function toDraft(proposed: ProposedTask, input: CreateTaskDraftsInput, number: number): Task {
   const { id, title, description, priority, labels, parentId, dependsOn } = proposed;
+  const roleId = input.routing?.get(id)?.roleId;
   return buildTask({
     input: {
       projectId: input.projectId,
@@ -41,12 +55,27 @@ function toDraft(proposed: ProposedTask, input: CreateTaskDraftsInput, number: n
       dependsOn,
       pendingApproval: true,
       sourceThreadId: input.conversationId,
+      ...(roleId === undefined ? {} : { roleId }),
     },
     deps: { clock: () => new Date(input.now), generateId: () => id },
     number,
     actor: input.creator?.actor,
     user: input.creator,
   });
+}
+
+/** The routing comment as `addComment` would write it for a task created by this person. */
+function toRoutingComment(draft: Task, routing: DraftRouting, input: CreateTaskDraftsInput): Comment {
+  const creator = input.creator;
+  return buildComment(
+    {
+      taskId: draft.id,
+      ...routing.comment,
+      ...(creator?.userId === undefined ? {} : { authorId: creator.userId }),
+      ...(creator?.userAvatarUrl === undefined ? {} : { authorAvatarUrl: creator.userAvatarUrl }),
+    },
+    { clock: () => new Date(input.now), generateId: defaultIdGenerator },
+  );
 }
 
 /** Creates a conversation's proposed tasks as drafts waiting for approval (#BIT-395). */
@@ -98,6 +127,10 @@ export class TaskDraftStore {
           ]
         : [],
     );
+    const routingComments = drafts.flatMap((draft) => {
+      const routing = input.routing?.get(draft.id);
+      return routing ? [toRoutingComment(draft, routing, input)] : [];
+    });
     await db.batch([
       db
         .update(projectT3Threads)
@@ -106,6 +139,7 @@ export class TaskDraftStore {
         .where(and(eq(projectT3Threads.id, input.conversationId), eq(projectT3Threads.distilledAt, input.distilledAt))),
       ...drafts.map((draft) => db.insert(tasks).values(taskToRecord(draft))),
       ...profiles.map((profile) => db.insert(taskRunProfiles).values(profile)),
+      ...routingComments.map((comment) => db.insert(comments).values(commentToRecord(comment))),
     ]);
   }
 

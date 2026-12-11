@@ -1,11 +1,30 @@
 import { env } from "cloudflare:workers";
-import type { Project, ProjectT3Thread, ProjectT3ThreadMessagesResponse, Task } from "@bitig/core";
+import {
+  DEFAULT_ORGANISATION_ID,
+  ROLE_TEMPLATE_SEEDS,
+  type Project,
+  type ProjectT3Thread,
+  type ProjectT3ThreadMessagesResponse,
+  type Task,
+} from "@bitig/core";
 import { T3D1Store } from "@bitig/storage-d1";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { runStatements } from "../helpers/d1-migrations";
+import orgRoleRoutingMigration from "../../../../packages/storage-d1/migrations/0049_uneven_jetstream.sql?raw";
 import { createT3TestContext, type T3TestContext } from "./helpers/context";
 
+const { listOrgRolesMock } = vi.hoisted(() => ({ listOrgRolesMock: vi.fn() }));
+// The T3 test schema has no role templates table, so role lookups are stubbed for the routing cases.
+vi.mock("../../src/org-roles", () => ({ listOrgRoles: listOrgRolesMock }));
+
 const JSON_HEADERS = { "Content-Type": "application/json" };
+const ROLE_ROUTER_AUTHOR = "role-router";
 const THREAD_PATH = "thread-plan";
+
+interface CommentBody {
+  readonly author: string;
+  readonly body: string;
+}
 /** An umbrella that waits on nine tasks, each depending on the one before it. */
 const STEPS = Array.from({ length: 9 }, (_, index) => ({
   key: `step-${String(index + 1)}`,
@@ -139,5 +158,96 @@ describe("T3 Code integration: drafts from a planning conversation (BIT-395)", (
 
     expect(thread.distillRequestedAt).toBeUndefined();
     expect(thread.taskProposal?.error).toContain("Press Distill to try again");
+  });
+
+  describe("role routing (BIT-424)", () => {
+    const ROUTING_PATH = `/api/orgs/${DEFAULT_ORGANISATION_ID}/role-routing`;
+    const ROUTED_TASKS = [
+      { key: "ui", title: "Fix the button", description: "Tidy the form.", labels: ["frontend"] },
+      { key: "notes", title: "Write notes", description: "Summarise the release." },
+    ];
+
+    beforeEach(async () => {
+      await env.DB.prepare("DROP TABLE IF EXISTS org_role_routing").run();
+      await runStatements(env.DB, orgRoleRoutingMigration);
+      listOrgRolesMock.mockResolvedValue([
+        {
+          templateId: templateIdFor("project-manager"),
+          slug: "project-manager",
+          content: { name: "Project Manager", description: "Plans work.", capabilities: ["planning"] },
+        },
+        {
+          templateId: templateIdFor("junior-web-developer"),
+          slug: "junior-web-developer",
+          content: { name: "Junior Web Developer", description: "Edits code.", capabilities: ["code-edit"] },
+        },
+      ]);
+    });
+
+    function templateIdFor(slug: string): string {
+      const seed = ROLE_TEMPLATE_SEEDS.find((candidate) => candidate.slug === slug);
+      if (!seed) throw new Error(`no seeded role ${slug}`);
+      return seed.id;
+    }
+
+    async function saveRouting(rules: unknown[]): Promise<void> {
+      const response = await context.request(ROUTING_PATH, {
+        method: "PUT",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ rules, confidenceThreshold: 0.6 }),
+      });
+      expect(response.status).toBe(200);
+    }
+
+    async function createDrafts(): Promise<void> {
+      const { distilledAt } = await readThread();
+      expect((await post(`/${THREAD_PATH}/task-drafts`, { distilledAt })).status).toBe(200);
+    }
+
+    async function routingCommentsOf(taskId: string): Promise<string[]> {
+      const comments = await (await context.request(`/api/tasks/${taskId}/comments`)).json<CommentBody[]>();
+      return comments.filter((comment) => comment.author === ROLE_ROUTER_AUTHOR).map((comment) => comment.body);
+    }
+
+    it("gives each draft the role routing picks, with the same comment add_task writes", async () => {
+      await saveRouting([{ label: "Frontend", roleSlug: "junior-web-developer" }]);
+      await distill(planReply(ROUTED_TASKS));
+
+      await createDrafts();
+
+      const byTitle = new Map((await listTasks()).map((task) => [task.title, task]));
+      const routed = byTitle.get("Fix the button");
+      const fallback = byTitle.get("Write notes");
+      expect(routed?.roleId).toBe(templateIdFor("junior-web-developer"));
+      expect(await routingCommentsOf(routed?.id ?? "")).toEqual([
+        expect.stringContaining("Role routing assigned `junior-web-developer` by rule"),
+      ]);
+      // No AI router is configured, so the unmatched draft falls back to the project manager and says so.
+      expect(fallback?.roleId).toBe(templateIdFor("project-manager"));
+      expect(await routingCommentsOf(fallback?.id ?? "")).toEqual([expect.stringContaining("router disabled")]);
+    });
+
+    it("leaves drafts without a role or routing comment when routing was never turned on", async () => {
+      await distill(planReply(ROUTED_TASKS));
+
+      await createDrafts();
+
+      const tasks = await listTasks();
+      expect(tasks).toHaveLength(2);
+      expect(tasks.map((task) => task.roleId)).toEqual([undefined, undefined]);
+      expect(await routingCommentsOf(tasks[0]?.id ?? "")).toEqual([]);
+    });
+
+    it("adds no second routing comment when Create drafts is sent again", async () => {
+      await saveRouting([{ label: "Frontend", roleSlug: "junior-web-developer" }]);
+      await distill(planReply(ROUTED_TASKS));
+      await createDrafts();
+      const { distilledAt } = await readThread();
+
+      expect((await post(`/${THREAD_PATH}/task-drafts`, { distilledAt })).status).toBe(200);
+
+      const routed = (await listTasks()).find((task) => task.title === "Fix the button");
+      expect(await routingCommentsOf(routed?.id ?? "")).toHaveLength(1);
+    });
   });
 });

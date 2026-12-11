@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CreateCommentInput, CreateTaskInput, RoleRoutingSettings, Task } from "@bitig/core";
 import type { T3ServiceDeps } from "../t3/service";
-import { createTaskWithRole } from "./service";
+import { chooseTaskRoles, createTaskWithRole } from "./service";
 
 const JUNIOR_TEMPLATE_ID = "01a30000-0000-7000-8000-000000000001";
 const PM_TEMPLATE_ID = "01a30000-0000-7000-8000-000000000002";
@@ -118,5 +118,29 @@ describe("createTaskWithRole", () => {
 
     expect(saveTask).toHaveBeenCalledWith(INPUT, undefined);
     expect(addComment.mock.calls[0]?.[0].body).toBe("Role routing failed: roles unavailable. The task has no role.");
+  });
+});
+
+describe("chooseTaskRoles", () => {
+  it("returns one routing per task, in the order given", async () => {
+    listOrgRolesMock.mockResolvedValue(ROLE_VIEWS);
+    const { deps } = buildDeps({
+      settings: { rules: [{ label: "Frontend", roleSlug: "junior-web-developer" }], confidenceThreshold: 0.6 },
+    });
+
+    const routings = await chooseTaskRoles(deps, [
+      { projectId: "proj-1", title: "Write the API", labels: ["backend"] },
+      { projectId: "proj-1", title: "Fix the button", labels: ["frontend"] },
+    ]);
+
+    expect(routings?.map((routing) => routing.roleId)).toEqual([PM_TEMPLATE_ID, JUNIOR_TEMPLATE_ID]);
+  });
+
+  it("returns undefined when the organisation never opted in", async () => {
+    listOrgRolesMock.mockClear();
+    const { deps } = buildDeps({ settings: undefined });
+
+    expect(await chooseTaskRoles(deps, [INPUT])).toBeUndefined();
+    expect(listOrgRolesMock).not.toHaveBeenCalled();
   });
 });

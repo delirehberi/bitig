@@ -6,6 +6,7 @@
  */
 import {
   decideTaskRole,
+  type CreateCommentInput,
   type CreateTaskInput,
   type OperationOptions,
   type RoleCard,
@@ -20,6 +21,27 @@ import { createRoleModelAsker } from "./model";
 
 const ROLE_ROUTER_COMMENT_AUTHOR = "role-router";
 
+type AskModel = NonNullable<Parameters<typeof decideTaskRole>[0]["askModel"]>;
+interface RoutingContext {
+  readonly roles: Awaited<ReturnType<typeof listOrgRoles>>;
+  readonly cards: RoleCard[];
+  readonly router: Awaited<ReturnType<typeof resolveWorkQueueRouterState>>;
+}
+
+/** The task fields routing reads. */
+export interface RoutableTask {
+  readonly projectId: string;
+  readonly title: string;
+  readonly description?: string | undefined;
+  readonly labels?: string[] | undefined;
+}
+
+/** What routing chose for one new task: the role, when it picked one, and the comment that says why. */
+export interface TaskRoleRouting {
+  readonly roleId?: string;
+  readonly comment: Pick<CreateCommentInput, "author" | "authorType" | "body">;
+}
+
 /** Creates a task. An explicit `roleId` is kept as given; an opted-in organisation routes the role before saving. */
 export async function createTaskWithRole(
   deps: T3ServiceDeps,
@@ -29,29 +51,42 @@ export async function createTaskWithRole(
   if (input.roleId !== undefined) {
     return deps.storage.saveTask(input, opts);
   }
-  const settings = await readRoutingSettings(deps);
-  if (settings === undefined) {
+  const [routing] = (await chooseTaskRoles(deps, [input])) ?? [];
+  if (routing === undefined) {
     return deps.storage.saveTask(input, opts);
   }
-
-  let routed: { readonly roleId: string; readonly decision: RoleRoutingDecision } | undefined;
-  let failure: string | undefined;
-  try {
-    routed = await routeNewTask(deps, input, settings);
-  } catch (error: unknown) {
-    failure = error instanceof Error ? error.message : "unknown error";
-    console.warn("role routing failed; creating the task without a role", { error });
-  }
-
-  const task = await deps.storage.saveTask(routed ? { ...input, roleId: routed.roleId } : input, opts);
-  const body = routed
-    ? describeDecision(routed.decision)
-    : `Role routing failed: ${failure ?? "unknown error"}. The task has no role.`;
-  await deps.storage.addComment(
-    { taskId: task.id, author: ROLE_ROUTER_COMMENT_AUTHOR, authorType: "agent", body },
-    opts,
-  );
+  const task = await deps.storage.saveTask({ ...input, ...roleFields(routing) }, opts);
+  await deps.storage.addComment({ taskId: task.id, ...routing.comment }, opts);
   return task;
+}
+
+/**
+ * Chooses a role for each new task before anything is written, in the order given. Returns undefined
+ * when the organisation never opted in. Never throws: a task whose routing fails gets a comment saying so
+ * and no role, so the other tasks are unaffected.
+ */
+export async function chooseTaskRoles(
+  deps: T3ServiceDeps,
+  tasks: readonly RoutableTask[],
+): Promise<TaskRoleRouting[] | undefined> {
+  const settings = await readRoutingSettings(deps);
+  if (settings === undefined) return undefined;
+  let context: RoutingContext;
+  try {
+    context = await loadRoutingContext(deps);
+  } catch (error: unknown) {
+    return tasks.map(() => failedRouting(error));
+  }
+  const routings: TaskRoleRouting[] = [];
+  for (const task of tasks) {
+    routings.push(await routeTask(deps, task, settings, context));
+  }
+  return routings;
+}
+
+/** The fields a task input takes when routing picked a role; none when it did not. */
+export function roleFields(routing: TaskRoleRouting): { readonly roleId?: string } {
+  return routing.roleId === undefined ? {} : { roleId: routing.roleId };
 }
 
 /**
@@ -67,11 +102,7 @@ async function readRoutingSettings(deps: T3ServiceDeps): Promise<RoleRoutingSett
   }
 }
 
-async function routeNewTask(
-  deps: T3ServiceDeps,
-  input: CreateTaskInput,
-  settings: RoleRoutingSettings,
-): Promise<{ readonly roleId: string; readonly decision: RoleRoutingDecision }> {
+async function loadRoutingContext(deps: T3ServiceDeps): Promise<RoutingContext> {
   const { store } = deps;
   const now = (deps.now ?? Date.now)();
   const [roles, aiRouterRecord] = await Promise.all([
@@ -85,31 +116,56 @@ async function routeNewTask(
     capabilities: role.content.capabilities,
   }));
   const router = await resolveWorkQueueRouterState(aiRouterRecord, deps.encryptionKey);
-  const askModel =
-    router.status === "ready"
-      ? createRoleModelAsker({
-          config: router.config,
-          task: {
-            projectId: input.projectId,
-            labels: input.labels ?? [],
-            title: input.title,
-            description: input.description ?? "",
-          },
-          ...(deps.fetchFn ? { fetchFn: deps.fetchFn } : {}),
-        })
-      : () => Promise.resolve({ ok: false as const, reason: router.reason });
+  return { roles, cards, router };
+}
 
-  const decision = await decideTaskRole({
-    task: { projectId: input.projectId, labels: input.labels ?? [] },
-    settings,
-    roles: cards,
-    askModel,
-  });
-  const role = roles.find((candidate) => candidate.slug === decision.roleSlug);
-  if (!role) {
-    throw new Error(`routed role "${decision.roleSlug}" is not available to this organisation`);
+async function routeTask(
+  deps: T3ServiceDeps,
+  task: RoutableTask,
+  settings: RoleRoutingSettings,
+  context: RoutingContext,
+): Promise<TaskRoleRouting> {
+  try {
+    const decision = await decideTaskRole({
+      task: { projectId: task.projectId, labels: task.labels ?? [] },
+      settings,
+      roles: context.cards,
+      askModel: askModelFor(deps, task, context.router),
+    });
+    const role = context.roles.find((candidate) => candidate.slug === decision.roleSlug);
+    if (!role) {
+      throw new Error(`routed role "${decision.roleSlug}" is not available to this organisation`);
+    }
+    return { roleId: role.templateId, comment: routingComment(describeDecision(decision)) };
+  } catch (error: unknown) {
+    return failedRouting(error);
   }
-  return { roleId: role.templateId, decision };
+}
+
+function askModelFor(deps: T3ServiceDeps, task: RoutableTask, router: RoutingContext["router"]): AskModel {
+  if (router.status !== "ready") {
+    return () => Promise.resolve({ ok: false as const, reason: router.reason });
+  }
+  return createRoleModelAsker({
+    config: router.config,
+    task: {
+      projectId: task.projectId,
+      labels: task.labels ?? [],
+      title: task.title,
+      description: task.description ?? "",
+    },
+    ...(deps.fetchFn ? { fetchFn: deps.fetchFn } : {}),
+  });
+}
+
+function failedRouting(error: unknown): TaskRoleRouting {
+  const failure = error instanceof Error ? error.message : "unknown error";
+  console.warn("role routing failed; creating the task without a role", { error });
+  return { comment: routingComment(`Role routing failed: ${failure}. The task has no role.`) };
+}
+
+function routingComment(body: string): TaskRoleRouting["comment"] {
+  return { author: ROLE_ROUTER_COMMENT_AUTHOR, authorType: "agent", body };
 }
 
 function describeDecision(decision: RoleRoutingDecision): string {
