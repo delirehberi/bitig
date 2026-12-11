@@ -1,4 +1,4 @@
-// Regenerates the MCP tool lists in README.md and docs/architecture.md, plus the
+// Regenerates the MCP tool list in docs/architecture.md, plus the
 // full auto-generated reference page at docs/site/current/reference/mcp-tools.md,
 // from packages/mcp-tools/src/tools/__snapshots__/tool-list.json (which Vitest keeps
 // in lockstep with registerBitigTools in packages/mcp-tools/src/register.ts).
@@ -142,19 +142,8 @@ const TOOL_USAGE_NOTES = new Map([
 const SNAPSHOT_PATH = fileURLToPath(
   new URL("../packages/mcp-tools/src/tools/__snapshots__/tool-list.json", import.meta.url),
 );
-const README_PATH = fileURLToPath(new URL("../README.md", import.meta.url));
 const ARCH_PATH = fileURLToPath(new URL("../docs/architecture.md", import.meta.url));
 const MCP_REF_PATH = fileURLToPath(new URL("../docs/site/current/reference/mcp-tools.md", import.meta.url));
-
-function summarize(description = "") {
-  const first =
-    description
-      .trim()
-      .split(/(?<!\be\.g|\bi\.e)\.\s+/)[0]
-      ?.trim() ?? "";
-  if (first.length === 0) return "";
-  return first.endsWith(".") ? first : `${first}.`;
-}
 
 function categoryFor(name) {
   return CATEGORY_RULES.find((rule) => rule.pattern.test(name))?.label ?? DEFAULT_CATEGORY;
@@ -165,11 +154,6 @@ function slugifyHeading(label) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-}
-
-function formatReadmeBlock(tools) {
-  const lines = tools.map((tool, index) => `${String(index + 1)}. \`${tool.name}\` - ${summarize(tool.description)}`);
-  return [BEGIN, ...lines, END].join("\n");
 }
 
 function formatArchitectureBlock(tools) {
@@ -475,10 +459,7 @@ function replaceBlock(content, nextBlock, label) {
 const tools = JSON.parse(readFileSync(SNAPSHOT_PATH, "utf8"));
 const checkOnly = process.argv.includes("--check");
 
-const blockTargets = [
-  { path: README_PATH, label: "README.md", block: formatReadmeBlock(tools) },
-  { path: ARCH_PATH, label: "docs/architecture.md", block: formatArchitectureBlock(tools) },
-];
+const blockTargets = [{ path: ARCH_PATH, label: "docs/architecture.md", block: formatArchitectureBlock(tools) }];
 
 let drifted = false;
 for (const target of blockTargets) {

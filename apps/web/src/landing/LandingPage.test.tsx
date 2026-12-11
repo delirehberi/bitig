@@ -20,9 +20,10 @@ describe("Landing page", () => {
     render(<App />);
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "One task list for every AI you work with." }),
+      screen.getByRole("heading", { level: 1, name: "Your people and AI agents, working as one team." }),
     ).toBeInTheDocument();
-    expect(screen.getByText("AI-first task manager")).toBeInTheDocument();
+    expect(screen.getByText("The AI-native workplace")).toBeInTheDocument();
+    expect(screen.getByText("No credit card required. Open source.")).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -30,8 +31,10 @@ describe("Landing page", () => {
     render(<App />);
 
     expect(screen.getByRole("heading", { level: 2, name: "Run it our way, or yours." })).toBeInTheDocument();
-    expect(screen.getByText("“I built it for myself, and it can be yours.”")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start free: 100 MCP requests" })).toHaveAttribute("href", "/app");
+    expect(screen.getByText("“I wanted a workplace, not another chat window.”")).toBeInTheDocument();
+    const hero = screen.getByRole("region", { name: "Your people and AI agents, working as one team." });
+    expect(within(hero).getByRole("link", { name: "Start free" })).toHaveAttribute("href", "/app");
+    expect(screen.queryByText(/MCP requests/)).not.toBeInTheDocument();
 
     const hosting = screen.getByRole("region", { name: "Run it our way, or yours." });
     expect(within(hosting).getByRole("heading", { level: 3, name: "T3 Cloud Hosts" })).toBeInTheDocument();
@@ -50,13 +53,13 @@ describe("Landing page", () => {
     expect(within(pricing).getByText("T3 Code Cloud")).toBeInTheDocument();
     expect(within(pricing).queryByText("Upcoming")).not.toBeInTheDocument();
     expect(within(pricing).getByRole("link", { name: "Connect in Settings" })).toHaveAttribute("href", "/settings");
-    expect(within(pricing).getByText("100 MCP requests a month")).toBeInTheDocument();
+    expect(within(pricing).getByText("AI team roles and router")).toBeInTheDocument();
     expect(within(pricing).getByText("Isolated execution environment per project")).toBeInTheDocument();
     expect(within(pricing).getByText("Clone your Git repository directly into the cloud host")).toBeInTheDocument();
     expect(
       within(pricing).getByText("Configure ACP & T3 Code agents with your own credentials (BYOK)"),
     ).toBeInTheDocument();
-    expect(within(pricing).getByText("Unlimited MCP requests")).toBeInTheDocument();
+    expect(within(pricing).getByText("Open source (MIT)")).toBeInTheDocument();
   });
 
   it("renders the public product roadmap with navigation anchors, seven milestones, and registration CTA", () => {

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { trackEvent } from "../services/analytics";
@@ -13,7 +13,9 @@ describe("landing CTA analytics", () => {
 
   it("tracks the hero CTA with its location and destination", async () => {
     render(<LandingPage />);
-    await userEvent.click(screen.getByRole("link", { name: /Start free: 100 MCP requests/ }));
+    const hero = document.getElementById("hero");
+    if (!hero) throw new Error("Hero section is missing");
+    await userEvent.click(within(hero).getByRole("link", { name: "Start free" }));
     expect(trackEvent).toHaveBeenCalledWith("cta_click", { location: "hero", destination: "app" });
   });
 

@@ -5,7 +5,6 @@ import {
   CLOUD_HOST_FEATURES,
   CONTAINER,
   FOOTER_LINKS,
-  FREE_MCP_REQUESTS,
   PLANS,
   REGISTER_HREF,
   SELF_HOSTING_DOCS_HREF,
@@ -21,10 +20,10 @@ function ManagedHostingCard() {
       <Tag>Managed</Tag>
       <h3 className="text-2xl font-bold tracking-tight">We run it for you</h3>
       <p className="leading-relaxed text-ink-2">
-        Sign in, copy your MCP endpoint, and your agents are connected. Hosted on Cloudflare's edge.
+        Sign up, connect your AI tools, and your team is ready. Hosted on Cloudflare's global network.
       </p>
       <CheckList
-        items={["Remote MCP over HTTP with a bearer token", "Web dashboard included", "Nothing to install or maintain"]}
+        items={["Connect any MCP-capable assistant", "Web dashboard included", "Nothing to install or maintain"]}
       />
       <ButtonLink href={APP_HREF} variant="primary" className="mt-auto">
         Start free
@@ -84,7 +83,7 @@ export function HostingSection() {
           id="hosting-title"
           eyebrow="Managed, cloud hosts, or self-hosted"
           title="Run it our way, or yours."
-          lead="Same app, same MCP tools, same dashboard. Pick where your tasks and agents live, and switch later. Export and backup work across every backend."
+          lead="Same app and same dashboard wherever it runs. Pick where your work lives, and move it later if you change your mind."
         />
         <div className="grid gap-6 lg:grid-cols-3">
           <ManagedHostingCard />
@@ -183,11 +182,10 @@ export function BottomCtaSection() {
       <div className={CONTAINER}>
         <div className="flex flex-col items-center gap-5 rounded-lg bg-ink px-8 py-16 text-center md:px-16 md:py-18">
           <h2 id="cta-title" className="text-[2rem] font-extrabold tracking-tight text-paper md:text-[2.75rem]">
-            Give your agents one place to work.
+            Build your AI team today.
           </h2>
           <p className="max-w-xl text-lg leading-relaxed text-paper-3">
-            Connect your first agent in under a minute. Your first {FREE_MCP_REQUESTS} MCP requests each month are on
-            us.
+            Connect your first agent in a few minutes and give it a role. No credit card required.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <ButtonLink href={APP_HREF} variant="primary" className="hover:bg-accent">
