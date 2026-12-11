@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { formatErrorResult } from "@bitig/mcp-tools";
 import { D1Storage, T3D1Store } from "@bitig/storage-d1";
-import { isActiveAgentRunState, type AgentRun } from "@bitig/core";
+import { isActiveAgentRunState, RUN_PROGRESS_TOOLS, type AgentRun } from "@bitig/core";
 import type { AppEnv } from "./index";
 import { loadMcpAgentRun } from "./mcp-run-token";
 import { loadRunRole, type RunRole } from "./org-roles";
@@ -10,14 +10,16 @@ import { loadRunRole, type RunRole } from "./org-roles";
 const HTTP_FORBIDDEN = 403;
 const HTTP_OK = 200;
 /**
- * Granted alongside every active role's allowlist: project memory (#BIT-228, #BIT-233, #BIT-240), and
- * asking a person for approval, which only ever pauses a run (#BIT-238).
+ * Granted alongside every active role's allowlist: project memory (#BIT-228, #BIT-233, #BIT-240), asking
+ * a person for approval, which only ever pauses a run (#BIT-238), and the progress tools every launch
+ * prompt requires (#BIT-410).
  */
-const ALWAYS_ALLOWED_RUN_TOOLS: ReadonlySet<string> = new Set([
+export const ALWAYS_ALLOWED_RUN_TOOLS: ReadonlySet<string> = new Set([
   "memory_search",
   "memory_get",
   "memory_verify",
   "request_approval",
+  ...RUN_PROGRESS_TOOLS,
 ]);
 
 async function rejectCall(context: Context<AppEnv>, run: AgentRun, message: string): Promise<never> {
