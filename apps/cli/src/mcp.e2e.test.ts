@@ -89,7 +89,7 @@ describe("Bitig CLI STDIO MCP Server E2E", () => {
 
   it("completes full MCP project and task lifecycle over STDIO", async () => {
     const { tools } = await client.listTools();
-    expect(tools.length).toBe(39);
+    expect(tools.length).toBe(41);
 
     // 1. Create project
     const proj = await callToolJson<ProjectResult & { bitig_file_content: string }>("create_project", {
@@ -149,6 +149,7 @@ describe("Bitig CLI STDIO MCP Server E2E", () => {
       "report_checks",
       "report_child_merge",
       "report_t3_git_metadata",
+      "report_umbrella_base_sync",
       "request_approval",
       "resume_from_checkpoint",
       "save_checkpoint",
@@ -157,6 +158,7 @@ describe("Bitig CLI STDIO MCP Server E2E", () => {
       "start_ready_children",
       "start_t3_thread",
       "suggest_run_profile",
+      "sync_umbrella_from_base",
       "update_project",
       "update_task",
       "update_webhook",

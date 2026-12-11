@@ -21,7 +21,17 @@ export type UpdateAgentRunGitMetadataArgs = [
   now?: number,
 ];
 
-const ENVELOPE_KEYS = ["diffStat", "worktreePath", "dirty", "uncommittedChanges", "changedPaths"] as const;
+const ENVELOPE_KEYS = [
+  "diffStat",
+  "worktreePath",
+  "dirty",
+  "uncommittedChanges",
+  "changedPaths",
+  "baseRef",
+  "syncedFromBaseAt",
+  "syncedFromBaseSha",
+  "mergedToBaseAt",
+] as const;
 
 function isEmptyDiff(diffStat: NonNullable<T3GitMetadata["diffStat"]>): boolean {
   return diffStat.filesChanged === 0 && diffStat.insertions === 0 && diffStat.deletions === 0;
@@ -49,6 +59,10 @@ function serializeGitEnvelope(reported: T3GitMetadata, stored: T3GitMetadata = {
         stored.uncommittedChanges,
       ),
       changedPaths: firstDefined(reported.changedPaths, stored.changedPaths),
+      baseRef: firstDefined(reported.baseRef, stored.baseRef),
+      syncedFromBaseAt: firstDefined(reported.syncedFromBaseAt, stored.syncedFromBaseAt),
+      syncedFromBaseSha: firstDefined(reported.syncedFromBaseSha, stored.syncedFromBaseSha),
+      mergedToBaseAt: firstDefined(reported.mergedToBaseAt, stored.mergedToBaseAt),
     }),
   };
   return Object.keys(envelope).length > 0 ? JSON.stringify(envelope) : null;

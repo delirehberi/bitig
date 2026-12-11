@@ -44,9 +44,15 @@ export {
   T3GitMetadataSchema,
   ReportT3GitMetadataInputSchema,
   ReportChildMergeInputSchema,
+  UmbrellaSyncStrategySchema,
+  SyncUmbrellaFromBaseInputSchema,
+  ReportUmbrellaBaseSyncInputSchema,
   type T3GitMetadata,
   type ReportT3GitMetadataInput,
   type ReportChildMergeInput,
+  type UmbrellaSyncStrategy,
+  type SyncUmbrellaFromBaseInput,
+  type ReportUmbrellaBaseSyncInput,
 } from "./git";
 export {
   AgentRunUsageSchema,

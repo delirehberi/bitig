@@ -60,6 +60,8 @@ describe("MCP task and project tools", () => {
       "delete_webhook",
       "report_t3_git_metadata",
       "report_child_merge",
+      "sync_umbrella_from_base",
+      "report_umbrella_base_sync",
       "start_t3_thread",
       "start_ready_children",
       "list_legacy_hierarchy_inventory",

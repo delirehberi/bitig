@@ -23,6 +23,7 @@ import type {
   TaskRunProfile,
 } from "@bitig/core";
 import type { HandoffTask } from "./handoff-tools";
+import type { RegisterUmbrellaSyncOptions } from "./options-umbrella-sync";
 import type { RecordRunMilestones, ReportChecks, RequestApproval } from "./run-tools";
 
 interface StartT3ThreadToolInput {
@@ -155,7 +156,7 @@ interface ListWorkQueuesToolInput {
   readonly includeClosed: boolean;
 }
 
-export interface RegisterBitigToolsOptions {
+export interface RegisterBitigToolsOptions extends RegisterUmbrellaSyncOptions {
   /**
    * Optional replacement for `storage.saveTask` on `add_task`, so the worker can route a new task to a
    * role before it is saved (#BIT-236).

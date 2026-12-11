@@ -305,14 +305,16 @@ Generated from `packages/mcp-tools/src/register.ts` (`pnpm --filter @bitig/mcp-t
 29. `delete_webhook` - Permanently delete a webhook by its ID.
 30. `report_t3_git_metadata` - Record Git metadata for the current task run (branch, headSha, worktreePath, dirty / uncommittedChanges, changedPaths, diffStat, pullRequestUrls).
 31. `report_child_merge` - Record that an umbrella task's T3 session merged a finished child task's branch into the umbrella's integration branch (`merged_at` / `merged_sha`).
-32. `start_t3_thread` - Launch a T3 Code thread for a task on the connected T3 host.
-33. `start_ready_children` - Pick the next parallel-safe batch of child tasks for an umbrella task (tasks with explicit parentId set to the umbrella in explicit mode), start them in T3 with worktree isolation branching from the umbrella's reported branch/head and their resolved run profiles, and return what started and why the rest were skipped.
-34. `list_legacy_hierarchy_inventory` - Read-only inventory of legacy inferred parent-child relationships (from run ancestry, mentions, checklists, and reverse dependencies) with provenance and conflict flags so humans can review before importing into explicit task.parentId.
-35. `list_run_levels` - List the organisation's ordered run levels (key, label, description, order, and mapped model selection when configured) so agents can choose valid level keys for task runProfile and start_t3_thread.
-36. `suggest_run_profile` - Suggest a run profile (level, effort, touches, parallelSafe, reason, confidence) for a task using the organisation's configured AI router.
-37. `plan_work_queue` - Preview how a free-text prompt (or explicit ticket code list) would be parsed and planned into a work queue across projects, lanes, waves and run selections.
-38. `queue_tasks` - Queue the listed tasks as a work queue, from ticket codes (e.g. BIT-92) you plan or choose.
-39. `list_work_queues` - List work queues with their entries (position, lane, status, task code and title).
+32. `sync_umbrella_from_base` - Ask an umbrella task's active T3 session to merge or rebase the repository base branch (default master) into its integration branch/worktree.
+33. `report_umbrella_base_sync` - Record the outcome of syncing an umbrella branch from base.
+34. `start_t3_thread` - Launch a T3 Code thread for a task on the connected T3 host.
+35. `start_ready_children` - Pick the next parallel-safe batch of child tasks for an umbrella task (tasks with explicit parentId set to the umbrella in explicit mode), start them in T3 with worktree isolation branching from the umbrella's reported branch/head and their resolved run profiles, and return what started and why the rest were skipped.
+36. `list_legacy_hierarchy_inventory` - Read-only inventory of legacy inferred parent-child relationships (from run ancestry, mentions, checklists, and reverse dependencies) with provenance and conflict flags so humans can review before importing into explicit task.parentId.
+37. `list_run_levels` - List the organisation's ordered run levels (key, label, description, order, and mapped model selection when configured) so agents can choose valid level keys for task runProfile and start_t3_thread.
+38. `suggest_run_profile` - Suggest a run profile (level, effort, touches, parallelSafe, reason, confidence) for a task using the organisation's configured AI router.
+39. `plan_work_queue` - Preview how a free-text prompt (or explicit ticket code list) would be parsed and planned into a work queue across projects, lanes, waves and run selections.
+40. `queue_tasks` - Queue the listed tasks as a work queue, from ticket codes (e.g. BIT-92) you plan or choose.
+41. `list_work_queues` - List work queues with their entries (position, lane, status, task code and title).
 <!-- END GENERATED MCP TOOLS -->
 <!-- prettier-ignore-end -->
 

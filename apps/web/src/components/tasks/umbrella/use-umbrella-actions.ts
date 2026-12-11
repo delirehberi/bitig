@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { startUmbrellaReadyChildren, stopAllUmbrellaChildren, stopTaskT3Run } from "../../../services/t3";
+import {
+  startUmbrellaReadyChildren,
+  stopAllUmbrellaChildren,
+  stopTaskT3Run,
+  syncUmbrellaFromBase,
+} from "../../../services/t3";
 
 type UmbrellaReload = (options?: { readonly quiet?: boolean | undefined }) => Promise<void>;
 
@@ -61,6 +66,25 @@ function useStopActions(taskId: string, load: UmbrellaReload, setError: (err: st
   return { stoppingTaskId, isStoppingAll, handleStopChild, handleStopAll };
 }
 
+function useSyncFromBaseAction(taskId: string, load: UmbrellaReload, setError: (err: string | null) => void) {
+  const [isSyncingFromBase, setIsSyncingFromBase] = useState(false);
+
+  async function handleSyncFromBase() {
+    setIsSyncingFromBase(true);
+    setError(null);
+    try {
+      await syncUmbrellaFromBase(taskId);
+      await load({ quiet: true });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not sync umbrella from base.");
+    } finally {
+      setIsSyncingFromBase(false);
+    }
+  }
+
+  return { isSyncingFromBase, handleSyncFromBase };
+}
+
 export function useUmbrellaActions(
   taskId: string,
   load: UmbrellaReload,
@@ -69,10 +93,13 @@ export function useUmbrellaActions(
 ) {
   const batch = useBatchStartAction(taskId, load, setError, setConfirmingBatch);
   const stop = useStopActions(taskId, load, setError);
+  const sync = useSyncFromBaseAction(taskId, load, setError);
   return {
     ...batch,
     ...stop,
-    anyActionBusy: batch.isStartingBatch || stop.isStoppingAll || stop.stoppingTaskId !== null,
+    ...sync,
+    anyActionBusy:
+      batch.isStartingBatch || stop.isStoppingAll || stop.stoppingTaskId !== null || sync.isSyncingFromBase,
   };
 }
 

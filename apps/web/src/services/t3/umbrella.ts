@@ -89,3 +89,32 @@ export async function stopAllUmbrellaChildren(
   }
   return (await response.json()) as StopUmbrellaChildrenResponse;
 }
+
+export interface SyncUmbrellaFromBaseResult {
+  readonly status: "instructed";
+  readonly parentTaskId: string;
+  readonly label: string;
+  readonly baseRef: string;
+  readonly strategy: "merge" | "rebase";
+  readonly branch: string;
+  readonly worktreePath: string;
+}
+
+/** Asks the umbrella T3 session to merge/rebase the base branch into its integration branch (#BIT-335). */
+export async function syncUmbrellaFromBase(
+  taskId: string,
+  input: { readonly strategy?: "merge" | "rebase"; readonly baseRef?: string } = {},
+  signal?: AbortSignal,
+): Promise<SyncUmbrellaFromBaseResult> {
+  const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/sync-from-base`, {
+    method: "POST",
+    headers: jsonHeaders(),
+    credentials: "same-origin",
+    body: JSON.stringify(input),
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    throw new T3ApiError(response.status, await parseErrorMessage(response, "Could not sync umbrella from base"));
+  }
+  return (await response.json()) as SyncUmbrellaFromBaseResult;
+}

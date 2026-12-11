@@ -24,9 +24,9 @@ import {
   type Task,
 } from "@bitig/core";
 import { z } from "zod";
-import { formatSuccessResult } from "../errors";
 import type { RegisterBitigToolsOptions } from "../options";
 import { runTool, type ToolArgs, type ToolContext, type ToolExtra } from "./context";
+import { formatTaskResultWithWarnings } from "./cross-umbrella";
 import {
   AgentRunProfileInputSchema,
   CHECKLIST_DESCRIPTION,
@@ -94,7 +94,8 @@ async function addTask(context: ToolContext, args: ToolArgs<typeof addTaskInput>
       ? await context.saveRunProfileForTask(task.id, runProfile, { actor, context: "add_task" })
       : undefined;
   const coded = await withCode(task, opts);
-  return formatSuccessResult(savedProfile !== undefined ? { ...coded, runProfile: savedProfile } : coded);
+  const payload = savedProfile !== undefined ? { ...coded, runProfile: savedProfile } : coded;
+  return formatTaskResultWithWarnings({ context, task, dependsOn, opts, payload });
 }
 
 function registerAddTask(context: ToolContext): void {
@@ -241,19 +242,25 @@ async function applyTaskPatch(
   return await getExistingTask(storage, target.id, target.ref, opts);
 }
 
-async function updateTask(context: ToolContext, args: UpdateTaskArgs, extra: ToolExtra) {
-  const { storage, options, withCode } = context;
+async function prepareUpdateTask(context: ToolContext, args: UpdateTaskArgs, extra: ToolExtra) {
   const actor = context.actorFor(extra);
   const opts: OperationOptions = { signal: extra.signal, actor };
   const { id: ref, projectId: projectRef, parentId: parentRef, dependsOn: dependencyRefs, runProfile, ...rest } = args;
-  const id = await resolveTaskRef(storage, ref, opts);
+  const id = await resolveTaskRef(context.storage, ref, opts);
   if (runProfile?.level) await context.assertValidRunLevelKey(runProfile.level, "update_task");
-  const parentId = await resolveParentRef(storage, parentRef, opts);
+  const parentId = await resolveParentRef(context.storage, parentRef, opts);
   await assertReparentAllowed(context, id, parentId, opts);
-  const dependsOn = await resolveDependsOn(storage, dependencyRefs, opts);
+  const dependsOn = await resolveDependsOn(context.storage, dependencyRefs, opts);
   if (rest.status !== undefined) {
     await context.assertAgentMayMove({ id, status: rest.status, context: "update_task", dependsOn }, opts);
   }
+  return { opts, actor, ref, id, parentId, dependsOn, projectRef, runProfile, rest };
+}
+
+async function updateTask(context: ToolContext, args: UpdateTaskArgs, extra: ToolExtra) {
+  const prepared = await prepareUpdateTask(context, args, extra);
+  const { storage, options, withCode } = context;
+  const { opts, actor, ref, id, parentId, dependsOn, projectRef, runProfile, rest } = prepared;
   const patch = await buildTaskPatch(context, { rest, parentId, dependsOn, projectRef }, opts);
   const before =
     patch.checklist !== undefined || rest.needsHuman === null
@@ -267,7 +274,9 @@ async function updateTask(context: ToolContext, args: UpdateTaskArgs, extra: Too
   await runUpdateHooks(options, { task, before, patch });
   await recordUpdateMilestones(options, { task, before, patch });
   const coded = await withCode(task, opts);
-  return formatSuccessResult(savedProfile !== undefined ? { ...coded, runProfile: savedProfile } : coded);
+  const payload = savedProfile !== undefined ? { ...coded, runProfile: savedProfile } : coded;
+  const warningDeps = dependsOn === undefined ? (task.dependsOn ?? []) : (dependsOn ?? []);
+  return formatTaskResultWithWarnings({ context, task, dependsOn: warningDeps, opts, payload });
 }
 
 async function getExistingTask(

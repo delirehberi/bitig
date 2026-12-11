@@ -3,7 +3,6 @@
  */
 import {
   checkStatusChange,
-  findBlockingTasks,
   withTaskCodes,
   type OperationOptions,
   type RunLevel,
@@ -19,6 +18,7 @@ import type { z } from "zod";
 import { resolveMcpActor, type McpExtraLike } from "../actor";
 import { formatErrorResult, type McpToolResult } from "../errors";
 import type { RegisterBitigToolsOptions } from "../options";
+import { assertCrossUmbrellaUnblocked, blockedByLabels } from "./cross-umbrella";
 import {
   assertValidRunLevelKey,
   getRunLevels,
@@ -96,6 +96,18 @@ async function dependenciesWithoutUmbrella(
     : move.dependsOn;
 }
 
+function taskForCrossUmbrellaBlocks(
+  task: Task,
+  dependsOn: readonly string[] | null | undefined,
+): Pick<Task, "id" | "parentId" | "dependsOn"> {
+  const nextDepends = dependsOn === undefined ? task.dependsOn : dependsOn === null ? undefined : [...dependsOn];
+  return {
+    id: task.id,
+    ...(task.parentId !== undefined ? { parentId: task.parentId } : {}),
+    ...(nextDepends !== undefined ? { dependsOn: nextDepends } : {}),
+  };
+}
+
 export function createToolContext(
   server: McpServer,
   storage: StorageProvider,
@@ -114,20 +126,26 @@ export function createToolContext(
     withCode: async (task, opts) => {
       const project = await storage.getProject(task.projectId, opts);
       const coded = withTaskCodes([task], project === null ? [] : [project])[0] ?? task;
-      const blockedBy = (await findBlockingTasks(storage, task, opts)).map((t) => t.code ?? t.id);
-      return blockedBy.length > 0 ? { ...coded, blockedBy } : coded;
+      const blockedBy = await blockedByLabels(deps, task, opts);
+      return blockedBy ? { ...coded, blockedBy } : coded;
     },
     assertAgentMayMove: async (move, opts) => {
+      const dependsOn = await dependenciesWithoutUmbrella(deps, move, opts);
       await checkStatusChange({
         storage: storage,
         id: move.id,
         status: move.status,
         context: move.context,
-        opts: {
-          signal: opts.signal,
-          requireApproval: true,
-          dependsOn: await dependenciesWithoutUmbrella(deps, move, opts),
-        },
+        opts: { signal: opts.signal, requireApproval: true, dependsOn },
+      });
+      const task = await storage.getTask(move.id, opts);
+      if (!task) return;
+      await assertCrossUmbrellaUnblocked({
+        context: deps,
+        task: taskForCrossUmbrellaBlocks(task, dependsOn),
+        status: move.status,
+        tool: move.context,
+        opts,
       });
     },
   };

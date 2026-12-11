@@ -9,6 +9,8 @@ export { launchTaskInT3 } from "./launch";
 export { resolveTaskLaunchRunSelection } from "./run-selection";
 export { dispatchQueuedTaskT3Run, drainAllQueuedT3Runs } from "./queued-dispatch";
 export { reportTaskT3GitMetadata, reportChildMerge } from "./git-metadata";
+export { syncUmbrellaFromBase, reportUmbrellaBaseSync, markUmbrellaMergedToBase } from "./umbrella-sync";
+export { resolveCrossUmbrellaBlocks, detectCrossUmbrellaDepends } from "./cross-umbrella-blocks";
 export { getTaskT3RunLiveStatus } from "./live-status";
 export { listT3RunsLive } from "./runs-live";
 export { handBackCompletedChildTask, handBackNeedsHumanChildTask } from "./child-handback";

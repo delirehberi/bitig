@@ -60,7 +60,16 @@ function diffStatFromEnvelope(envelope: Record<string, unknown>): T3GitMetadata 
 /** The `diff_stat` column also holds the worktree fields that have no column of their own. */
 function metadataFromEnvelope(envelope: Record<string, unknown>): T3GitMetadata {
   const metadata = diffStatFromEnvelope(envelope);
-  for (const key of ["worktreePath", "dirty", "uncommittedChanges", "changedPaths"] as const) {
+  for (const key of [
+    "worktreePath",
+    "dirty",
+    "uncommittedChanges",
+    "changedPaths",
+    "baseRef",
+    "syncedFromBaseAt",
+    "syncedFromBaseSha",
+    "mergedToBaseAt",
+  ] as const) {
     if (envelope[key] == null) continue;
     const parsed = T3GitMetadataSchema.safeParse({ [key]: envelope[key] });
     if (parsed.success) Object.assign(metadata, parsed.data);

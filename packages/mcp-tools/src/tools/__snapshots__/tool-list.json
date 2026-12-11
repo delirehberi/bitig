@@ -1793,6 +1793,53 @@
                 "maxLength": 2048,
                 "format": "uri"
               }
+            },
+            "baseRef": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "syncedFromBaseAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "syncedFromBaseSha": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "mergedToBaseAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "additionalProperties": false
@@ -1834,6 +1881,111 @@
         "parentTaskId",
         "childTaskId",
         "mergedSha"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "sync_umbrella_from_base",
+    "description": "Ask an umbrella task's active T3 session to merge or rebase the repository base branch (default master) into its integration branch/worktree. Conflicts must be reported via report_umbrella_base_sync (status conflict); Bitig sets needsHuman and never auto-resolves them. The umbrella must have reported clean git metadata (branch, worktreePath, dirty: false).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "parentTaskId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Umbrella task ID or ticket code whose branch should sync from base"
+        },
+        "strategy": {
+          "description": "merge (default) or rebase",
+          "type": "string",
+          "enum": [
+            "merge",
+            "rebase"
+          ]
+        },
+        "baseRef": {
+          "description": "Base branch name, default master",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "parentTaskId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "report_umbrella_base_sync",
+    "description": "Record the outcome of syncing an umbrella branch from base. On status ok, stores syncedFromBaseAt/syncedFromBaseSha (and optional headSha). On status conflict, sets needsHuman on the umbrella with the conflict files and does not auto-resolve.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "parentTaskId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Umbrella task ID or ticket code that was synced"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "conflict"
+          ]
+        },
+        "baseRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "strategy": {
+          "type": "string",
+          "enum": [
+            "merge",
+            "rebase"
+          ]
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+        },
+        "threadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "syncedSha": {
+          "description": "Tip of base that was merged/rebased in; required when status is ok",
+          "type": "string",
+          "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$"
+        },
+        "headSha": {
+          "type": "string",
+          "pattern": "^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$"
+        },
+        "conflictFiles": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        }
+      },
+      "required": [
+        "parentTaskId",
+        "status",
+        "baseRef"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#"
     },

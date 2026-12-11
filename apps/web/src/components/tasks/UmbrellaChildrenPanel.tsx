@@ -1,10 +1,10 @@
 import type { Dispatch, SetStateAction } from "react";
-import { Play, Square } from "lucide-react";
 import type { Task, UmbrellaChildrenStatusResponse } from "@bitig/core";
 import { useLocationHref } from "../../routing/router";
 import { UmbrellaProgressBadge } from "./UmbrellaProgressBadge";
 import { UmbrellaBatchConfirmBox } from "./umbrella/UmbrellaBatchConfirmBox";
 import { UmbrellaChildRow } from "./umbrella/UmbrellaChildRow";
+import { UmbrellaPanelActions } from "./umbrella/UmbrellaPanelActions";
 import { useUmbrellaActions, type UmbrellaActions } from "./umbrella/use-umbrella-actions";
 import { useUmbrellaStatusLoader } from "./umbrella/use-umbrella-status-loader";
 
@@ -25,69 +25,28 @@ function computeUmbrellaLoadFlags(isUmbrella: boolean | undefined, hasCandidateC
   };
 }
 
-function readyBatchTitle(readyCount: number): string {
-  if (readyCount === 0) return "No ready children can start right now";
-  const noun = readyCount === 1 ? "child" : "children";
-  return `Preview batch of ${String(readyCount)} ready ${noun}`;
-}
-
 interface UmbrellaPanelHeaderProps {
   readonly headingId: string;
   readonly status: UmbrellaChildrenStatusResponse;
   readonly hasRunning: boolean;
   readonly anyActionBusy: boolean;
   readonly isStoppingAll: boolean;
+  readonly isSyncingFromBase: boolean;
   readonly onToggleConfirm: () => void;
   readonly onStopAll: () => void;
+  readonly onSyncFromBase: () => void;
 }
 
-function UmbrellaPanelHeader({
-  headingId,
-  status,
-  hasRunning,
-  anyActionBusy,
-  isStoppingAll,
-  onToggleConfirm,
-  onStopAll,
-}: UmbrellaPanelHeaderProps) {
-  const readyCount = status.readyBatch.length;
-
+function UmbrellaPanelHeader(props: UmbrellaPanelHeaderProps) {
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 id={headingId} className="m-0 text-2xs font-semibold uppercase tracking-wider text-ink-3">
+        <h3 id={props.headingId} className="m-0 text-2xs font-semibold uppercase tracking-wider text-ink-3">
           Children
         </h3>
-        <UmbrellaProgressBadge progress={status.progress} />
+        <UmbrellaProgressBadge progress={props.status.progress} />
       </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          disabled={readyCount === 0 || anyActionBusy}
-          title={readyBatchTitle(readyCount)}
-          onClick={onToggleConfirm}
-          className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-focus"
-        >
-          <Play size={12} aria-hidden="true" />
-          <span>Run ready children</span>
-          {readyCount > 0 && (
-            <span className="rounded-pill bg-paper/20 px-1.5 py-0.2 font-mono text-2xs">{readyCount}</span>
-          )}
-        </button>
-
-        {hasRunning && (
-          <button
-            type="button"
-            disabled={anyActionBusy}
-            onClick={onStopAll}
-            className="inline-flex items-center gap-1.5 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-1 text-xs font-semibold text-danger transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-focus"
-          >
-            <Square size={11} aria-hidden="true" />
-            <span>{isStoppingAll ? "Stopping…" : "Stop all"}</span>
-          </button>
-        )}
-      </div>
+      <UmbrellaPanelActions {...props} />
     </div>
   );
 }
@@ -173,16 +132,7 @@ function UmbrellaStatusNotices({
   );
 }
 
-function UmbrellaStatusPanel({
-  task,
-  status,
-  error,
-  confirmingBatch,
-  setConfirmingBatch,
-  actions,
-  locationHref,
-  className,
-}: {
+interface UmbrellaStatusPanelProps {
   readonly task: Task;
   readonly status: UmbrellaChildrenStatusResponse;
   readonly error: string | null;
@@ -191,9 +141,11 @@ function UmbrellaStatusPanel({
   readonly actions: UmbrellaActions;
   readonly locationHref: string;
   readonly className: string;
-}) {
-  const headingId = `umbrella-children-heading-${task.id}`;
+}
 
+function UmbrellaStatusPanel(props: UmbrellaStatusPanelProps) {
+  const { task, status, actions, setConfirmingBatch, className } = props;
+  const headingId = `umbrella-children-heading-${task.id}`;
   return (
     <section
       aria-labelledby={headingId}
@@ -206,23 +158,19 @@ function UmbrellaStatusPanel({
         hasRunning={status.children.some((child) => child.isRunning)}
         anyActionBusy={actions.anyActionBusy}
         isStoppingAll={actions.isStoppingAll}
+        isSyncingFromBase={actions.isSyncingFromBase}
         onToggleConfirm={() => {
           setConfirmingBatch((prev) => !prev);
         }}
         onStopAll={() => {
           void actions.handleStopAll();
         }}
+        onSyncFromBase={() => {
+          void actions.handleSyncFromBase();
+        }}
       />
-
-      <UmbrellaStatusNotices
-        status={status}
-        error={error}
-        confirmingBatch={confirmingBatch}
-        setConfirmingBatch={setConfirmingBatch}
-        actions={actions}
-      />
-
-      <UmbrellaChildList status={status} locationHref={locationHref} actions={actions} />
+      <UmbrellaStatusNotices {...props} />
+      <UmbrellaChildList status={status} locationHref={props.locationHref} actions={actions} />
     </section>
   );
 }

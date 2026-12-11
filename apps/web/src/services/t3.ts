@@ -50,4 +50,9 @@ export {
   startProjectT3Thread,
   updateProjectT3Thread,
 } from "./t3/threads";
-export { fetchUmbrellaChildren, startUmbrellaReadyChildren, stopAllUmbrellaChildren } from "./t3/umbrella";
+export {
+  fetchUmbrellaChildren,
+  startUmbrellaReadyChildren,
+  stopAllUmbrellaChildren,
+  syncUmbrellaFromBase,
+} from "./t3/umbrella";

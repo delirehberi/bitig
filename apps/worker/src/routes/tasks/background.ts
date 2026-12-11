@@ -6,6 +6,7 @@ import {
   forwardCommentToT3Run,
   handBackCompletedChildTask,
   handBackNeedsHumanChildTask,
+  markUmbrellaMergedToBase,
   settleTaskT3Run,
   suggestTaskRunProfile,
 } from "../../t3/service";
@@ -72,7 +73,13 @@ export async function settleArchivedTaskInBackground(c: Context<AppEnv>, taskId:
  * (#BIT-141). The task change never fails because of T3: errors are logged with context.
  */
 export async function handBackFinishedTaskInBackground(c: Context<AppEnv>, taskId: string): Promise<void> {
-  const work = handBackCompletedChildTask(buildServiceDeps(c), taskId).then(
+  const deps = buildServiceDeps(c);
+  const work = Promise.all([
+    handBackCompletedChildTask(deps, taskId),
+    markUmbrellaMergedToBase(deps, taskId).catch((error: unknown) => {
+      console.error("recording umbrella merged-to-base watermark failed", { taskId, error });
+    }),
+  ]).then(
     () => undefined,
     (error: unknown) => {
       console.error("handing a finished child task back to its umbrella T3 session failed", { taskId, error });

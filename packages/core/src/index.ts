@@ -154,8 +154,21 @@ export {
   isTaskFinished,
   withoutDependencies,
 } from "./domain/dependencies";
-export { blockedByFromError, checkNewTaskStatus, checkStatusChange, findBlockingTasks } from "./domain/status-gate";
+export {
+  blockedByFromError,
+  blockedTaskError,
+  checkNewTaskStatus,
+  checkStatusChange,
+  findBlockingTasks,
+} from "./domain/status-gate";
 export type { DependencyNode } from "./domain/dependencies";
+export {
+  blockingTasksWithSync,
+  crossUmbrellaDependsWarning,
+  dependencyBlockerLabel,
+  isCrossUmbrellaBranchDependency,
+} from "./domain/cross-umbrella-deps";
+export type { UmbrellaSyncFact } from "./domain/cross-umbrella-deps";
 export type { DependencyLinks, HierarchyLinks, TaskLinks, TaskLinkSummary } from "./domain/task-links";
 export {
   addChecklistItem,

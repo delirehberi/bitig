@@ -20,6 +20,7 @@ import { z } from "zod";
 import { formatSuccessResult } from "../errors";
 import { runTool, type ToolArgs, type ToolContext, type ToolExtra } from "./context";
 import { PROJECT_REF, TASK_REF } from "./schemas";
+import { registerUmbrellaSyncTools } from "./t3-sync";
 
 const T3_NOT_CONFIGURED = "T3 integration is not configured on this server";
 
@@ -266,6 +267,7 @@ function registerListLegacyHierarchyInventory({ server, storage, options }: Tool
 export function registerT3Tools(context: ToolContext): void {
   registerReportGitMetadata(context);
   registerReportChildMerge(context);
+  registerUmbrellaSyncTools(context);
   registerStartT3Thread(context);
   registerStartReadyChildren(context);
   registerListLegacyHierarchyInventory(context);
