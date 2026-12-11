@@ -34,7 +34,7 @@ The queue consumer `bitig-memory-curation` processes batches of up to 5 messages
 
 ### Routing
 
-`run_worker_first` sends these paths to the Worker before static assets: `/api/*`, `/embed.js`, `/f/*`, `/health`, `/mcp`, `/mcp/*`, and `/webhooks/*`.
+`run_worker_first` sends these paths to the Worker before static assets: `/api/*`, `/embed.js`, `/f/*`, `/health`, `/changelog`, `/mcp`, `/mcp/*`, and `/webhooks/*`.
 
 ### Cron triggers
 

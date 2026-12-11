@@ -230,7 +230,14 @@ describe("runDeploy", () => {
     assert.equal(observedDeployHash, deployedSourceHead);
     assert.equal(result.commit, fixtureGit(root, ["rev-parse", "HEAD"]));
     assert.equal(fixtureGit(root, ["log", "-1", "--format=%s"]), "chore(deploy): v0.3.0");
-    assert.equal(fixtureGit(root, ["show", "--name-only", "--format=", "HEAD"]), ".deploy\npackage.json");
+    assert.equal(
+      fixtureGit(root, ["show", "--name-only", "--format=", "HEAD"]),
+      ".deploy\nCHANGELOG.public.md\npackage.json",
+    );
+    const publicChangelog = readFileSync(join(root, "CHANGELOG.public.md"), "utf8");
+    assert.match(publicChangelog, /## \[0\.3\.0]/);
+    assert.match(publicChangelog, /### Features/);
+    assert.match(publicChangelog, /add dashboard view/);
     assert.equal(isWorkingTreeClean(root), true);
   });
 
@@ -292,6 +299,7 @@ describe("runDeploy", () => {
     assert.equal(fixtureGit(root, ["rev-parse", "HEAD"]), headBefore);
     assert.equal(readFileSync(join(root, "package.json"), "utf8"), pkgBefore);
     assert.equal(existsSync(join(root, ".deploy")), false);
+    assert.equal(existsSync(join(root, "CHANGELOG.public.md")), false);
     assert.equal(readFileSync(join(root, "untracked.tmp"), "utf8"), "keep me\n");
     assert.equal(isWorkingTreeClean(root), true);
   });

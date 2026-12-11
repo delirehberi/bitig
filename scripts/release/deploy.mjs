@@ -7,9 +7,10 @@
 //   - minor: any feature commit ("feat:" or "feat(scope):")
 //   - patch: fixes, performance, refactors, chores, other commits, or redeploying with no new commits
 //
-// Before deploying, package.json and .deploy are committed locally as "chore(deploy): vX.Y.Z" so
-// the built web app and worker carry the new version with a clean Git tree (dirty: false). Nothing
-// is pushed. If any deploy step fails, the local deploy commit and file changes are rolled back.
+// Before deploying, package.json, .deploy and CHANGELOG.public.md are committed locally as
+// "chore(deploy): vX.Y.Z" so the built web app and worker carry the new version and public
+// changelog with a clean Git tree (dirty: false). Nothing is pushed. If any deploy step fails,
+// the local deploy commit and file changes are rolled back.
 //
 // Usage: node scripts/release/deploy.mjs [--dry-run] [--level <major|minor|patch>] [--d1-database <name>]
 import { execFileSync } from "node:child_process";
@@ -20,6 +21,7 @@ import { parseArgs } from "node:util";
 import { BUMP_LEVELS, nextVersion, writeVersion } from "./bump.mjs";
 import { classifyCommit, findPreviousTag, readCommits } from "./changelog.mjs";
 import { git, isWorkingTreeClean } from "./git.mjs";
+import { publicChangelogPath, writePublicDeployChangelog } from "./public-changelog.mjs";
 import { ROOT_PACKAGE_PATH, readRootVersion } from "./version.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -171,16 +173,24 @@ export function planDeploy({
   };
 }
 
-// Writes package.json and .deploy and creates a local deploy commit. Returns a rollback function
-// that restores the repository to its exact pre-deploy state if deployment fails.
+// Writes package.json, .deploy and CHANGELOG.public.md and creates a local deploy commit. Returns a
+// rollback function that restores the repository to its exact pre-deploy state if deployment fails.
 function commitDeployBump(
   plan,
-  { cwd = REPO_ROOT, packagePath = ROOT_PACKAGE_PATH, deployPath = join(cwd, DEPLOY_FILE) } = {},
+  {
+    cwd = REPO_ROOT,
+    packagePath = ROOT_PACKAGE_PATH,
+    deployPath = join(cwd, DEPLOY_FILE),
+    changelogPath = publicChangelogPath(cwd),
+  } = {},
 ) {
   const previousHead = git(cwd, ["rev-parse", "HEAD"]);
   const previousPackage = readFileSync(packagePath, "utf8");
   const hadDeployFile = existsSync(deployPath);
   const previousDeploy = hadDeployFile ? readFileSync(deployPath, "utf8") : null;
+  const hadChangelog = existsSync(changelogPath);
+  const previousChangelog = hadChangelog ? readFileSync(changelogPath, "utf8") : null;
+  const commits = readCommits(cwd, { from: plan.from, to: plan.head });
 
   function restoreFiles() {
     writeFileSync(packagePath, previousPackage);
@@ -188,6 +198,11 @@ function commitDeployBump(
       writeFileSync(deployPath, previousDeploy);
     } else {
       rmSync(deployPath, { force: true });
+    }
+    if (hadChangelog && previousChangelog !== null) {
+      writeFileSync(changelogPath, previousChangelog);
+    } else {
+      rmSync(changelogPath, { force: true });
     }
   }
 
@@ -199,12 +214,19 @@ function commitDeployBump(
   try {
     writeVersion(packagePath, plan.next);
     writeDeployCommit(deployPath, plan.head);
+    writePublicDeployChangelog({
+      cwd,
+      changelogPath,
+      version: plan.next,
+      to: plan.head,
+      commits,
+    });
   } catch (error) {
     restoreFiles();
     throw new Error(`writing deploy files for v${plan.next}: ${String(error)}`, { cause: error });
   }
 
-  const deployFiles = [packagePath, deployPath];
+  const deployFiles = [packagePath, deployPath, changelogPath];
   try {
     git(cwd, ["add", "--", ...deployFiles]);
     git(cwd, ["commit", "-q", "-m", `${DEPLOY_COMMIT_PREFIX}v${plan.next}`]);

@@ -2,6 +2,7 @@ import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { HealthResponse, VersionResponse } from "../src/index";
 import { BUILD_INFO } from "../src/build-info.generated";
+import { PUBLIC_CHANGELOG } from "../src/public-changelog.generated";
 import { TEST_ALLOWED_ORIGIN, TEST_AUTH_HEADER } from "./constants";
 
 const BASE_URL = "https://bitig.test";
@@ -30,6 +31,18 @@ describe("GET /health", () => {
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("strict-transport-security")).toContain("max-age=");
     expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+});
+
+describe("GET /changelog", () => {
+  it("returns the embedded public changelog as plain text without authentication", async () => {
+    const res = await request("/changelog");
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/plain");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=60");
+    expect(await res.text()).toBe(PUBLIC_CHANGELOG);
+    expect(PUBLIC_CHANGELOG).toContain("# Bitig changelog");
   });
 });
 
