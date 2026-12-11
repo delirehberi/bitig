@@ -1,5 +1,6 @@
 import type { Project } from "@bitig/core";
 import { useRunProfiles } from "../../../domain/run-profiles";
+import { ProjectBriefPanel } from "../ProjectBriefPanel";
 import { ProjectDetailBody } from "../ProjectDetailBody";
 import { ProjectFeedbackPanel } from "../ProjectFeedbackPanel";
 import { ProjectMemoryPanel } from "../ProjectMemoryPanel";
@@ -18,13 +19,16 @@ export function ProjectDetailTabContent({
 
   if (activeTab === "memory") {
     return (
-      <ProjectMemoryPanel
-        key={`memory-${project.id}`}
-        projectId={project.id}
-        projectKey={project.key}
-        tasks={props.tasks.filter((task) => task.projectId === project.id)}
-        canEdit={Boolean(props.canEditMemory)}
-      />
+      <>
+        <ProjectBriefPanel key={`brief-${project.id}`} projectId={project.id} canEdit={Boolean(props.canEditMemory)} />
+        <ProjectMemoryPanel
+          key={`memory-${project.id}`}
+          projectId={project.id}
+          projectKey={project.key}
+          tasks={props.tasks.filter((task) => task.projectId === project.id)}
+          canEdit={Boolean(props.canEditMemory)}
+        />
+      </>
     );
   }
   if (activeTab === "feedback") {

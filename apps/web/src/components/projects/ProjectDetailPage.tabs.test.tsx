@@ -9,6 +9,10 @@ vi.mock("./ProjectMemoryPanel", () => ({
   ),
 }));
 
+vi.mock("./ProjectBriefPanel", () => ({
+  ProjectBriefPanel: () => <div data-testid="brief-panel" />,
+}));
+
 vi.mock("./ProjectFeedbackPanel", () => ({
   ProjectFeedbackPanel: ({ canEdit }: { readonly canEdit: boolean }) => (
     <div data-testid="feedback-panel">{canEdit ? "feedback-editor" : "feedback-viewer"}</div>

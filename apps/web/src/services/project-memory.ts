@@ -257,3 +257,59 @@ export async function resolveProjectMemoryContradiction(
     superseded: response.superseded ?? null,
   };
 }
+
+/** The project brief the role-bound run prompts start with (#BIT-239). `stale` is only ever true for an unpinned brief. */
+export interface ProjectBrief {
+  readonly body: string;
+  readonly pinned: boolean;
+  readonly generatedAt: string;
+  readonly stale: boolean;
+}
+
+interface ProjectBriefResponse {
+  readonly brief: ProjectBrief | null;
+}
+
+function isProjectBriefResponse(body: unknown): body is ProjectBriefResponse {
+  if (!isRecord(body)) return false;
+  if (body.brief === null) return true;
+  return (
+    isRecord(body.brief) &&
+    typeof body.brief.body === "string" &&
+    typeof body.brief.pinned === "boolean" &&
+    typeof body.brief.generatedAt === "string" &&
+    typeof body.brief.stale === "boolean"
+  );
+}
+
+function projectBriefPath(projectId: string): string {
+  return `/api/projects/${encodeURIComponent(projectId)}/brief`;
+}
+
+/** Resolves to `null` when the project has no brief yet (it is generated on the next role-bound run). */
+export async function getProjectBrief(projectId: string, signal?: AbortSignal): Promise<ProjectBrief | null> {
+  const response = await request(
+    projectBriefPath(projectId),
+    { signal, withActiveOrg: true, fallback: "Could not load the project brief" },
+    isProjectBriefResponse,
+  );
+  return response.brief;
+}
+
+/** Saves a human edit and pins it, so later runs use it instead of regenerating from memory. */
+export async function saveProjectBrief(projectId: string, body: string, signal?: AbortSignal): Promise<void> {
+  await request(
+    projectBriefPath(projectId),
+    { method: "PUT", body: { body }, signal, withActiveOrg: true, fallback: "Could not pin the project brief" },
+    (value): value is unknown => isRecord(value) && isRecord(value.brief),
+  );
+}
+
+/** Unpins the brief, so the next role-bound run regenerates it from active memory. */
+export async function unpinProjectBrief(projectId: string, signal?: AbortSignal): Promise<void> {
+  await request(
+    projectBriefPath(projectId),
+    { method: "DELETE", signal, withActiveOrg: true, fallback: "Could not unpin the project brief" },
+    (body): body is undefined => body === undefined,
+  );
+}
