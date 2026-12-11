@@ -6,6 +6,7 @@ import { omitFalsy } from "../records";
 import { connectT3Host } from "./connection";
 import { publishRun, sameHostId, type T3ServiceDeps } from "./deps";
 import { persistLiveGitMetadata } from "./git-metadata";
+import { preserveRecordedGit, recordedGitMetadata } from "./launch-checkout";
 import { type LaunchPlan, launchRunColumns, moveTaskToInProgress } from "./launch-plan";
 import type { LaunchTarget, LaunchTaskInT3Result } from "./launch-target";
 import { isQueuedThreadId } from "./queue-payloads";
@@ -52,6 +53,7 @@ export async function launchNow(
   const { target, selection } = plan;
   const { task, hostId, t3ProjectId, code, now } = target;
   const existingRun = await deps.store.getAgentRunByTaskId(task.id);
+  const priorGit = recordedGitMetadata(existingRun);
   if (existingRun) await settleReplacedThread(deps, mcpClient, existingRun, target);
 
   const launched = await launchThreadOrRecordLimit(
@@ -76,7 +78,9 @@ export async function launchNow(
     link: launched.link,
     state: "working",
   });
-  const run = await persistLiveGitMetadata(deps, savedRun, launched.gitMetadata, now);
+  await preserveRecordedGit(deps, savedRun, priorGit, now);
+  const withPrior = (await deps.store.getAgentRunByTaskId(task.id)) ?? savedRun;
+  const run = await persistLiveGitMetadata(deps, withPrior, launched.gitMetadata, now);
   await publishRun(deps, run);
   return { run, task: updatedTask, ...omitFalsy({ code }) };
 }

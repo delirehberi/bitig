@@ -32,6 +32,7 @@ import { requireIdleT3ThreadState } from "../runtime";
 import { omitFalsy, omitUndefined } from "../records";
 import type { T3McpClient } from "../client/client";
 import { latestCheckpoint } from "./child-batch";
+import { resolveExistingWorktree } from "./launch-checkout";
 
 interface FreshSessionModel {
   readonly mcpClient: T3McpClient | undefined;
@@ -39,8 +40,17 @@ interface FreshSessionModel {
   readonly switchComment?: Comment | undefined;
 }
 
-function priorGitMetadata({ branch, headSha, diffStat, pullRequestUrls }: AgentRun): T3GitMetadata | undefined {
-  const metadata = omitUndefined({ branch, headSha, diffStat, pullRequestUrls });
+function priorGitMetadata(run: AgentRun): T3GitMetadata | undefined {
+  const metadata = omitUndefined({
+    branch: run.branch,
+    headSha: run.headSha,
+    worktreePath: run.worktreePath,
+    dirty: run.dirty,
+    uncommittedChanges: run.uncommittedChanges,
+    changedPaths: run.changedPaths,
+    diffStat: run.diffStat,
+    pullRequestUrls: run.pullRequestUrls,
+  });
   return Object.keys(metadata).length > 0 ? metadata : undefined;
 }
 
@@ -140,6 +150,7 @@ export async function replyInFreshSession(
 ): Promise<ReplyToTaskT3RunResult> {
   const { task, run, hostId, now } = target;
   const { mcpClient, selection, switchComment } = await resolveFreshSessionModel(deps, target, input);
+  const existingWorktree = await resolveExistingWorktree(mcpClient, run);
   const runId = defaultIdGenerator();
   const role = await requireTaskRunRole(deps, task, now);
   const { comment, built } = await buildFreshSessionPrompt(deps, { ...target, role }, input, runId);
@@ -152,8 +163,11 @@ export async function replyInFreshSession(
       providerInstanceId: selection.providerInstanceId,
       model: selection.model,
       options: selection.options,
+      worktreePath: existingWorktree?.worktreePath,
+      branch: existingWorktree?.branch ?? run.branch,
     }),
     settleThreadId: isQueuedThreadId(run.threadId) ? undefined : run.threadId,
+    settleThreadPriorState: isQueuedThreadId(run.threadId) ? undefined : run.state,
     actor: input.actor,
   };
   await deps.store.requests.enqueue({

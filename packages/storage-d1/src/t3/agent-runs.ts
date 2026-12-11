@@ -54,7 +54,7 @@ export interface UpdateAgentRunStateInput {
   now?: number;
 }
 
-/** The columns a launch writes. A relaunch overwrites all of them, so nothing of the old run is left. */
+/** The columns a launch writes on insert. */
 function launchColumns(input: SaveAgentRunInput, hostId: string | undefined): Omit<AgentRunRecord, "taskId"> {
   return {
     pauseRequested: false,
@@ -99,6 +99,47 @@ function launchColumns(input: SaveAgentRunInput, hostId: string | undefined): Om
   };
 }
 
+/** Relaunch updates keep branch/worktree so a failed launch cannot erase them (#BIT-422). */
+function relaunchColumns(
+  columns: Omit<AgentRunRecord, "taskId">,
+): Omit<AgentRunRecord, "taskId" | "branch" | "headSha" | "diffStat" | "pullRequestUrls"> {
+  return {
+    pauseRequested: columns.pauseRequested,
+    controlRequestId: columns.controlRequestId,
+    controlLockedUntil: columns.controlLockedUntil,
+    awaitingApproval: columns.awaitingApproval,
+    elapsedMs: columns.elapsedMs,
+    lastActivityAt: columns.lastActivityAt,
+    silentSince: columns.silentSince,
+    resumeAt: columns.resumeAt,
+    failoverAttempt: columns.failoverAttempt,
+    transientFailures: columns.transientFailures,
+    providerHistory: columns.providerHistory,
+    id: columns.id,
+    hostId: columns.hostId,
+    t3ProjectId: columns.t3ProjectId,
+    threadId: columns.threadId,
+    link: columns.link,
+    state: columns.state,
+    model: columns.model,
+    providerInstanceId: columns.providerInstanceId,
+    modelOptions: columns.modelOptions,
+    modelSource: columns.modelSource,
+    levelKey: columns.levelKey,
+    modelSkipReason: columns.modelSkipReason,
+    workspaceStrategy: columns.workspaceStrategy,
+    parentTaskId: columns.parentTaskId,
+    waitingForTaskId: columns.waitingForTaskId,
+    hierarchyMode: columns.hierarchyMode,
+    roleId: columns.roleId,
+    roleTemplateVersion: columns.roleTemplateVersion,
+    roleForkedFromVersion: columns.roleForkedFromVersion,
+    startedBy: columns.startedBy,
+    startedAt: columns.startedAt,
+    updatedAt: columns.updatedAt,
+  };
+}
+
 /** The T3 run of each task (`agent_runs`). */
 export class AgentRunStore {
   constructor(
@@ -127,8 +168,12 @@ export class AgentRunStore {
     const hostId = input.hostId ?? (await this.connections.getConnection())?.id;
     const columns = launchColumns(input, hostId);
     const record: AgentRunRecord = { taskId: input.taskId, ...columns };
-    await this.scope.db.insert(agentRuns).values(record).onConflictDoUpdate({ target: agentRuns.taskId, set: columns });
-    return toAgentRun(record);
+    await this.scope.db
+      .insert(agentRuns)
+      .values(record)
+      .onConflictDoUpdate({ target: agentRuns.taskId, set: relaunchColumns(columns) });
+    const stored = await this.getAgentRunByTaskId(input.taskId);
+    return stored ?? toAgentRun(record);
   }
 
   /**

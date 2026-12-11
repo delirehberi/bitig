@@ -76,8 +76,13 @@ describe("T3D1Store umbrella and child runs (BIT-141)", () => {
     expect((await store.getAgentRunByTaskId(run.taskId))?.changedPaths).toBeUndefined();
     await store.updateAgentRunGitMetadata(run.taskId, run.id, run.threadId, metadata);
     const replacement = await store.saveAgentRun(runInput(PARENT_TASK_ID, "replacement"));
-    expect(replacement.branch).toBeUndefined();
-    expect(replacement.pullRequestUrls).toBeUndefined();
+    // A relaunch keeps prior git metadata so a failed restart cannot erase the checkout (#BIT-422).
+    expect(replacement).toMatchObject({
+      branch: metadata.branch,
+      worktreePath: metadata.worktreePath,
+      pullRequestUrls: metadata.pullRequestUrls,
+    });
+    expect(replacement.threadId).toBe("replacement");
   });
 
   it("links a child run to its parent and lets exactly one caller claim the parent's wait", async () => {

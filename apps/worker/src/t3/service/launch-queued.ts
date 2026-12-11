@@ -2,6 +2,7 @@ import type { AgentRun } from "@bitig/core";
 import type { T3McpClient } from "../client/client";
 import { omitFalsy } from "../records";
 import { publishRunChild, type T3ServiceDeps } from "./deps";
+import { preserveRecordedGit, recordedGitMetadata } from "./launch-checkout";
 import { type LaunchPlan, launchRunColumns, moveTaskToInProgress } from "./launch-plan";
 import type { LaunchTaskInT3Result } from "./launch-target";
 import { isQueuedThreadId, type QueuedLaunchPayload, queuedThreadId } from "./queue-payloads";
@@ -19,6 +20,7 @@ function queuedLaunchPayload(plan: LaunchPlan, existingRun: AgentRun | undefined
     t3ProjectId,
     clientRequestId: plan.clientRequestId(existingRun),
     settleThreadId: replacesThread ? existingRun.threadId : undefined,
+    settleThreadPriorState: replacesThread ? existingRun.state : undefined,
     ...omitFalsy({
       explicitProviderInstanceId: options.providerInstanceId,
       explicitModel: options.model,
@@ -47,7 +49,9 @@ export async function queueLaunch(
 ): Promise<LaunchTaskInT3Result> {
   const { task, code, parent, hostId, now } = plan.target;
   const existingRun = await deps.store.getAgentRunByTaskId(task.id);
+  const priorGit = recordedGitMetadata(existingRun);
   const updatedTask = await moveTaskToInProgress(deps, plan);
+  const queuedThread = queuedThreadId(plan.runId);
 
   await deps.store.requests.enqueue({
     id: plan.runId,
@@ -56,8 +60,9 @@ export async function queueLaunch(
     kind: "launch",
     payload: JSON.stringify(queuedLaunchPayload(plan, existingRun)),
     now,
-    launch: { ...launchRunColumns(plan), threadId: queuedThreadId(plan.runId), state: "queued" },
+    launch: { ...launchRunColumns(plan), threadId: queuedThread, state: "queued" },
   });
+  await preserveRecordedGit(deps, { taskId: task.id, id: plan.runId, threadId: queuedThread }, priorGit, now);
 
   if (parent) {
     const addedChild = await deps.store.addAgentRunChild({

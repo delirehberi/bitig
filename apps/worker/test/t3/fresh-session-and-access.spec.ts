@@ -168,7 +168,7 @@ describe("T3 Code integration: fresh sessions and Cloudflare Access headers", ()
     expect(freshPrompt).toContain("Follow this instruction from **emre**:\n\nNow add the UI checkbox and run tests.");
     expect(freshPrompt).toContain(`runId "${freshBody.run.id}"`);
 
-    // 3. agent_runs points to the new threadId and model selection, with fresh Git metadata reset
+    // 3. agent_runs points to the new threadId and model selection; prior git is kept until live reports (#BIT-422)
     expect(freshBody.run).toMatchObject({
       taskId: task.id,
       threadId: "thread-fresh-2",
@@ -178,9 +178,9 @@ describe("T3 Code integration: fresh sessions and Cloudflare Access headers", ()
       modelOptions: [{ id: "reasoningEffort", value: "high" }],
       workspaceStrategy: "worktree",
       startedBy: "emre",
+      branch: "feat/bit-165",
     });
     expect(freshBody.run.id).not.toBe(initialLaunched.run.id);
-    expect(freshBody.run.branch).toBeUndefined();
     expect(freshBody.switchComment?.body).toBe(
       "Model switched from claude-opus-4-7 (prov-claude) to gpt-6-sol (prov-codex, reasoningEffort: high).",
     );

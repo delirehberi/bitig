@@ -4,6 +4,7 @@ import type { T3McpClient } from "../client/client";
 import { omitFalsy } from "../records";
 import { connectT3Host, ifT3Reachable } from "./connection";
 import type { T3ServiceDeps } from "./deps";
+import { assertPriorThreadIdle, resolveExistingWorktree } from "./launch-checkout";
 import { launchNow } from "./launch-now";
 import { loadLaunchPromptContext, planLaunch, resolveLaunchSelection } from "./launch-plan";
 import { queueLaunch } from "./launch-queued";
@@ -72,8 +73,11 @@ export async function launchTaskInT3(
     return { run: reservation.existing, task, ...omitFalsy({ code }) };
   }
 
+  const existingRun = await deps.store.getAgentRunByTaskId(task.id);
+  if (mcpClient) await assertPriorThreadIdle(mcpClient, existingRun);
+  const existingWorktree = await resolveExistingWorktree(mcpClient, existingRun);
   const projectBrief = await loadRoleProjectBrief(deps, role, task.projectId);
-  const resolved = { promptContext, selection, role, projectBrief, handoffPacket, reservation };
+  const resolved = { promptContext, selection, role, projectBrief, handoffPacket, reservation, existingWorktree };
   const plan = planLaunch(target, options, resolved);
   return requireActiveConnection && mcpClient ? launchNow(deps, mcpClient, plan) : queueLaunch(deps, mcpClient, plan);
 }
