@@ -43,14 +43,6 @@ interface ProjectsViewProps {
    * confirmed connected.
    */
   readonly hostFolderEnabled?: boolean;
-  /** Shows the project Feedback tab (cloudflare mode). */
-  readonly feedbackFormsEnabled?: boolean;
-  /** Lets editors and above manage feedback forms; viewers see the tab read-only. */
-  readonly canEditFeedbackForms?: boolean;
-  /** Shows the project Memory tab (cloudflare mode, #BIT-234). */
-  readonly memoryEnabled?: boolean;
-  /** Lets editors and above manage project memory; viewers see the tab read-only. */
-  readonly canEditMemory?: boolean;
 }
 
 function useProjectFilters() {
@@ -218,10 +210,8 @@ function ProjectsTopSection({ props, ctrl }: ViewSectionArgs) {
 function BoundProjectsGrid({
   props,
   ctrl,
-  onViewProject,
   onDeleteTarget,
 }: ViewSectionArgs & {
-  readonly onViewProject: (project: Project) => void;
   readonly onDeleteTarget: (project: Project) => void;
 }) {
   return (
@@ -240,7 +230,6 @@ function BoundProjectsGrid({
         ctrl.modalAndHosts.openProjectModal(null);
       }}
       onClearFilters={ctrl.filterCtrl.clearFilters}
-      onViewProject={onViewProject}
       onEditProject={(p) => {
         ctrl.modalAndHosts.openProjectModal(p);
       }}
@@ -254,41 +243,19 @@ function BoundProjectsGrid({
 export function ProjectsView(props: ProjectsViewProps) {
   const ctrl = useProjectsViewController(props);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
-  const [viewProjectId, setViewProjectId] = useState<string | null>(null);
-  const viewProject = props.projects.find((p) => p.id === viewProjectId) ?? null;
 
   return (
     <div className="flex flex-col gap-6">
       <ProjectsTopSection props={props} ctrl={ctrl} />
-      <BoundProjectsGrid
-        props={props}
-        ctrl={ctrl}
-        onViewProject={(p) => {
-          setViewProjectId(p.id);
-        }}
-        onDeleteTarget={setDeleteTarget}
-      />
+      <BoundProjectsGrid props={props} ctrl={ctrl} onDeleteTarget={setDeleteTarget} />
       <ProjectsDialogs
-        viewProject={viewProject}
         deleteTarget={deleteTarget}
-        tasks={props.tasks}
-        activeSessionsByProject={ctrl.activeSessionsByProject}
         hostFolderEnabled={Boolean(props.hostFolderEnabled)}
-        feedbackFormsEnabled={Boolean(props.feedbackFormsEnabled)}
-        canEditFeedbackForms={Boolean(props.canEditFeedbackForms)}
-        memoryEnabled={Boolean(props.memoryEnabled)}
-        canEditMemory={Boolean(props.canEditMemory)}
         modalAndHosts={ctrl.modalAndHosts}
-        onCloseView={() => {
-          setViewProjectId(null);
-        }}
         onCloseDelete={() => {
           setDeleteTarget(null);
         }}
-        onSetDeleteTarget={setDeleteTarget}
-        onUpdateProject={props.onUpdateProject}
         onDeleteProject={props.onDeleteProject}
-        onSelectProject={props.onSelectProject}
       />
     </div>
   );

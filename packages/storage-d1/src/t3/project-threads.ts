@@ -12,6 +12,7 @@ import {
   type ProjectProposal,
   type ProjectT3Thread,
   type ProjectT3ThreadMode,
+  type ProjectT3TaskProposal,
   type ProjectT3ThreadTitleSource,
   type T3ModelSelection,
   type T3WorkspaceStrategy,
@@ -48,8 +49,11 @@ export interface UpdateProjectT3ThreadPatch {
   readonly pinnedAt?: number | null | undefined;
   readonly archivedAt?: number | null | undefined;
   readonly distillSummary?: string | null | undefined;
+  readonly taskProposal?: ProjectT3TaskProposal | undefined;
   readonly distilledAt?: number | null | undefined;
   readonly distillRequestedAt?: number | null | undefined;
+  /** Applies the patch only while this Distill request is pending, so one reply is captured once. */
+  readonly ifDistillRequestedAt?: number | undefined;
   readonly distillArchiveRequested?: boolean | undefined;
   readonly projectProposal?: ProjectProposal | undefined;
   readonly proposalRequestedAt?: number | null | undefined;
@@ -206,6 +210,7 @@ export class ProjectThreadStore {
       pinnedAt: orNull(input.pinnedAt),
       archivedAt: orNull(input.archivedAt),
       distillSummary: null,
+      taskProposal: null,
       distilledAt: null,
       distillRequestedAt: null,
       distillArchiveRequested: null,
@@ -233,6 +238,7 @@ export class ProjectThreadStore {
       pinnedAt: patch.pinnedAt,
       archivedAt: patch.archivedAt,
       distillSummary: patch.distillSummary,
+      taskProposal: patch.taskProposal,
       distilledAt: patch.distilledAt,
       distillRequestedAt: patch.distillRequestedAt,
       distillArchiveRequested: patch.distillArchiveRequested,
@@ -248,7 +254,14 @@ export class ProjectThreadStore {
     const rows = await this.scope.db
       .update(projectT3Threads)
       .set(updates)
-      .where(eq(projectT3Threads.id, existing.id))
+      .where(
+        and(
+          eq(projectT3Threads.id, existing.id),
+          patch.ifDistillRequestedAt === undefined
+            ? undefined
+            : eq(projectT3Threads.distillRequestedAt, patch.ifDistillRequestedAt),
+        ),
+      )
       .returning();
     const row = rows[0];
     return row ? toProjectT3Thread(row) : undefined;

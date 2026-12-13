@@ -9,24 +9,31 @@ interface TokenLookup {
   readonly transport: McpTokenTransport;
 }
 
-async function resolveLegacyOrManagedMcpTokenOrgId(
-  db: D1Database,
-  { token, legacyToken, transport }: TokenLookup,
-): Promise<string | null> {
-  if (legacyToken && (await timingSafeEqualString(token, legacyToken))) {
-    return DEFAULT_ORGANISATION_ID;
-  }
-  if (!MANAGED_MCP_TOKEN_PATTERN.test(token)) return null;
-  return new McpTokenStore(db).resolveOrgId(await digestMcpToken(token), transport, new Date().toISOString());
+interface ResolvedToken {
+  readonly orgId: string | null;
+  readonly label?: string | undefined;
 }
 
-/** Resolves a legacy or managed token to its organisation; `unavailable` when verification fails. */
-export async function lookUpOrganisation(
+async function resolveLegacyOrManagedMcpToken(
   db: D1Database,
-  lookup: TokenLookup,
-): Promise<{ orgId: string | null } | "unavailable"> {
+  { token, legacyToken, transport }: TokenLookup,
+): Promise<ResolvedToken> {
+  if (legacyToken && (await timingSafeEqualString(token, legacyToken))) {
+    return { orgId: DEFAULT_ORGANISATION_ID };
+  }
+  if (!MANAGED_MCP_TOKEN_PATTERN.test(token)) return { orgId: null };
+  const found = await new McpTokenStore(db).resolveToken(
+    await digestMcpToken(token),
+    transport,
+    new Date().toISOString(),
+  );
+  return found ?? { orgId: null };
+}
+
+/** Resolves a legacy or managed token to its organisation (and managed label); `unavailable` when verification fails. */
+export async function lookUpOrganisation(db: D1Database, lookup: TokenLookup): Promise<ResolvedToken | "unavailable"> {
   try {
-    return { orgId: await resolveLegacyOrManagedMcpTokenOrgId(db, lookup) };
+    return await resolveLegacyOrManagedMcpToken(db, lookup);
   } catch {
     return "unavailable";
   }

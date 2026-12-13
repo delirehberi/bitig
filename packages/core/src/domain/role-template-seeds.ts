@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import type { RoleTemplateContent } from "./org-roles";
+import { UMBRELLA_RUN_TOOLS } from "./org-roles-tools";
 
 export interface RoleTemplateSeed {
   readonly id: string;
@@ -32,14 +33,22 @@ export const ROLE_TEMPLATE_SEEDS: readonly RoleTemplateSeed[] = [
   {
     id: "01a30000-0000-7000-8000-000000000002",
     slug: "project-manager",
-    version: 2,
+    version: 3,
     content: {
       name: "Project Manager",
       description: "Plans work, breaks it into ordered tasks and tracks progress.",
       systemPrompt:
         "You are a project manager. Break goals into small, ordered tasks with clear acceptance criteria and dependencies. Keep task status and comments current, and surface blockers to the people who can unblock them.",
       capabilities: ["planning", "task-breakdown", "status-reporting"],
-      toolAllowlist: ["list_tasks", "get_task", "add_task", "update_task", "add_comment", "handoff_task"],
+      toolAllowlist: [
+        "list_tasks",
+        "get_task",
+        "add_task",
+        "update_task",
+        "add_comment",
+        "handoff_task",
+        ...UMBRELLA_RUN_TOOLS,
+      ],
       defaultRunProfile: "cheap",
       handoffTargets: ["junior-web-developer", "devops-engineer"],
     },

@@ -23,6 +23,7 @@ import type {
   TaskRunProfile,
 } from "@bitig/core";
 import type { HandoffTask } from "./handoff-tools";
+import type { RegisterUmbrellaSyncOptions } from "./options-umbrella-sync";
 import type { RecordRunMilestones, ReportChecks, RequestApproval } from "./run-tools";
 
 interface StartT3ThreadToolInput {
@@ -155,7 +156,7 @@ interface ListWorkQueuesToolInput {
   readonly includeClosed: boolean;
 }
 
-export interface RegisterBitigToolsOptions {
+export interface RegisterBitigToolsOptions extends RegisterUmbrellaSyncOptions {
   /**
    * Optional replacement for `storage.saveTask` on `add_task`, so the worker can route a new task to a
    * role before it is saved (#BIT-236).
@@ -182,8 +183,8 @@ export interface RegisterBitigToolsOptions {
   readonly reportChildMerge?:
     ((input: ReportChildMergeInput, signal: AbortSignal) => Promise<AgentRunChild>) | undefined;
   /**
-   * Optional fallback actor name (or getter) when the MCP transport is stateless
-   * and `server.server.getClientVersion()` is not populated on the per-request server instance.
+   * Optional request-scoped fallback actor name (e.g. the managed MCP token's label)
+   * used when neither agent headers nor the current request's clientInfo name is present.
    */
   readonly fallbackActor?: string | (() => string | undefined) | undefined;
   /**

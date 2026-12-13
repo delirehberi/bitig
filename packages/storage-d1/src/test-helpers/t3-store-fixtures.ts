@@ -15,6 +15,8 @@ import projectThreadManagementMigration from "../../migrations/0038_project_t3_t
 import distillationMigration from "../../migrations/0040_project_thread_distillation.sql?raw";
 import globalConversationsMigration from "../../migrations/0041_global_conversations.sql?raw";
 import runRoleMigration from "../../migrations/0043_romantic_tarot.sql?raw";
+import silentRunMigration from "../../migrations/0053_young_yellowjacket.sql?raw";
+import taskProposalMigration from "../../migrations/0054_typical_random.sql?raw";
 import { defaultIdGenerator } from "@bitig/core";
 import { type SaveProjectT3ThreadInput } from "../t3-store";
 import { AGENT_RUN_SETUP, THREAD_SETUP } from "./t3-store-schema";
@@ -68,6 +70,7 @@ export async function setupProjectThreads(): Promise<void> {
     projectThreadManagementMigration,
     distillationMigration,
     globalConversationsMigration,
+    taskProposalMigration,
   );
   await env.DB.prepare("INSERT INTO projects (id, name) VALUES (?, ?), (?, ?)")
     .bind(PROJECT_ID, "Bitig", OTHER_PROJECT_ID, "Other")
@@ -98,7 +101,9 @@ export async function applyRunOrchestrationMigrations(): Promise<void> {
     projectThreadManagementMigration,
     distillationMigration,
     globalConversationsMigration,
+    taskProposalMigration,
     runRoleMigration,
+    silentRunMigration,
   );
 }
 

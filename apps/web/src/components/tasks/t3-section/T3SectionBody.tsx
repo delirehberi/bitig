@@ -97,6 +97,7 @@ function T3ExistingRunBranch({ task, run, state, derived, actions, locationHref 
       waitingChild={derived.waitingChild}
       pendingRequestId={state.pendingRequestId}
       pendingQuestions={state.pendingQuestions}
+      isRequestUnknown={state.isRequestUnknown}
       answers={state.answers}
       nextLevelUp={derived.runProfile?.nextLevelUp}
       onSelectContinueKey={state.setSelectedContinueKey}

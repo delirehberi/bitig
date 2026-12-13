@@ -6,6 +6,7 @@ import { type T3WorkspaceStrategy, T3WorkspaceStrategySchema } from "./launch-mo
 import { T3_STOP_REASON_MAX } from "./live";
 import { T3ModelSelectionOptionsSchema, T3ModelSelectionSchema } from "./models";
 import { AgentRunStateSchema } from "./run-states";
+import { ProjectT3TaskProposalSchema } from "./task-proposal";
 
 /** Longest prompt or follow-up a person can send to a project-level T3 thread (#BIT-127). */
 const PROJECT_T3_PROMPT_MAX = 20_000;
@@ -55,9 +56,10 @@ export const ProjectT3ThreadSchema = z.strictObject({
   /** Short summary of decisions, open questions and ideas, set by Distill (#BIT-276). */
   distillSummary: z.string().trim().min(1).max(PROJECT_T3_DISTILL_SUMMARY_MAX).exactOptional(),
   distilledAt: TimestampSchema.exactOptional(),
+  taskProposal: ProjectT3TaskProposalSchema.exactOptional(),
   /** Set while a Distill follow-up waits for the agent's reply (#BIT-276). */
   distillRequestedAt: TimestampSchema.exactOptional(),
-  /** Archive the conversation once its pending Distill reply arrives (#BIT-276). */
+  /** Archive the conversation once its Distill reply arrived and any proposed tasks were created (#BIT-276). */
   distillArchiveRequested: z.boolean().exactOptional(),
   /** The project drafted from a conversation without one, waiting for a person to confirm it (#BIT-277). */
   projectProposal: ProjectProposalSchema.exactOptional(),
@@ -124,7 +126,7 @@ export const UpdateProjectT3ThreadInputSchema = z
 
 export type UpdateProjectT3ThreadInput = z.input<typeof UpdateProjectT3ThreadInputSchema>;
 
-/** Distills a conversation into a summary, decision notes and draft tasks (#BIT-276). */
+/** Distills a conversation into a summary, decision notes and proposed tasks (#BIT-276). */
 export const DistillProjectT3ThreadInputSchema = z.strictObject({
   archive: z.boolean().exactOptional(),
 });

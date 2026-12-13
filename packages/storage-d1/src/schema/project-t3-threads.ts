@@ -6,6 +6,7 @@ import {
   type ProjectT3ThreadMode,
   type ProjectProposal,
   type ProjectT3ThreadTitleSource,
+  type ProjectT3TaskProposal,
   type T3WorkspaceStrategy,
   type TaskActor,
 } from "@bitig/core";
@@ -41,6 +42,8 @@ export const projectT3Threads = sqliteTable(
     archivedAt: integer("archived_at"),
     /** Distilled summary of the conversation (#BIT-276); null until a distillation is captured. */
     distillSummary: text("distill_summary"),
+    /** Tasks proposed by the last distillation (#BIT-395). */
+    taskProposal: text("task_proposal", { mode: "json" }).$type<ProjectT3TaskProposal>(),
     distilledAt: integer("distilled_at"),
     /** Set while a distill follow-up is waiting for the agent's reply (#BIT-276). */
     distillRequestedAt: integer("distill_requested_at"),

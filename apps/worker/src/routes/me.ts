@@ -9,6 +9,7 @@ import {
   D1SessionStore,
   D1Storage,
   D1UserStore,
+  D1WhereYouLeftOffStore,
 } from "@bitig/storage-d1";
 import type { AppEnv } from "../index";
 import { deleteUserAccount, SoleOwnerConflictError } from "./me/account-deletion";
@@ -18,6 +19,11 @@ import {
   VerifyEmailChangeSchema,
   verifyEmailChange,
 } from "./me/email-change";
+import {
+  getRunNotificationEmail,
+  putRunNotificationEmail,
+  RunNotificationEmailSchema,
+} from "./me/run-notification-email";
 import { rejectInvalid } from "./request";
 
 export { deleteUserAccount } from "./me/account-deletion";
@@ -61,6 +67,18 @@ const ConfirmDeleteSchema = z.object({
 });
 
 export const meRouter = new Hono<AppEnv>()
+  .get("/where-you-left-off", async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
+    const lastDismissedAt = await new D1WhereYouLeftOffStore(c.env.DB).initialize(user.id);
+    return c.json({ lastDismissedAt: new Date(lastDismissedAt).toISOString() });
+  })
+  .post("/where-you-left-off/dismiss", async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
+    const lastDismissedAt = await new D1WhereYouLeftOffStore(c.env.DB).dismiss(user.id);
+    return c.json({ lastDismissedAt: new Date(lastDismissedAt).toISOString() });
+  })
   .get("/", async (c) => {
     const user = c.get("user");
     if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
@@ -160,6 +178,16 @@ export const meRouter = new Hono<AppEnv>()
     const user = c.get("user");
     if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
     return verifyEmailChange(c, user, c.req.valid("json"));
+  })
+  .get("/run-notification-email", async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
+    return getRunNotificationEmail(c, user);
+  })
+  .put("/run-notification-email", zValidator("json", RunNotificationEmailSchema, rejectInvalid), async (c) => {
+    const user = c.get("user");
+    if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
+    return putRunNotificationEmail(c, user, c.req.valid("json").enabled);
   })
   .get("/sessions", async (c) => {
     const user = c.get("user");

@@ -1,0 +1,1 @@
+ALTER TABLE `project_t3_threads` ADD `task_proposal` text;

@@ -134,7 +134,7 @@ async function resumeUmbrella(
 
   await publishRun(deps, run);
   const body = buildT3SubagentBatchHandbackComment({ parentLabel, children });
-  await deps.storage.addComment(
+  await (deps.automaticStorage ?? deps.storage).addComment(
     { taskId: umbrella.task.id, body, authorType: "agent", author: T3_BITIG_COMMENT_AUTHOR },
     { actor: T3_BITIG_COMMENT_AUTHOR },
   );

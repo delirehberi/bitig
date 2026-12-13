@@ -1,16 +1,32 @@
 import { requestRunApproval } from "../../t3/approvals";
 import { recordRunMilestones, reportRunChecks } from "../../t3/run-milestones";
-import { launchTaskInT3, reportChildMerge, startReadyChildrenInT3 } from "../../t3/service";
+import {
+  detectCrossUmbrellaDepends,
+  launchTaskInT3,
+  reportChildMerge,
+  reportUmbrellaBaseSync,
+  resolveCrossUmbrellaBlocks,
+  startReadyChildrenInT3,
+  syncUmbrellaFromBase,
+} from "../../t3/service";
 import { requireRole, type McpRequest, type ToolHooks } from "./context";
 import { reportAndFlagGitMetadata } from "./git-metadata";
 
 type ReportHooks = Pick<
   ToolHooks,
-  "reportT3GitMetadata" | "reportChildMerge" | "recordRunMilestones" | "reportChecks" | "requestApproval"
+  | "reportT3GitMetadata"
+  | "reportChildMerge"
+  | "recordRunMilestones"
+  | "reportChecks"
+  | "requestApproval"
+  | "syncUmbrellaFromBase"
+  | "reportUmbrellaBaseSync"
+  | "resolveCrossUmbrellaBlocks"
+  | "detectCrossUmbrellaDepends"
 >;
 
 export function reportHooks(request: McpRequest): ReportHooks {
-  const { c, t3Deps, clientName } = request;
+  const { c, t3Deps, actor } = request;
   return {
     reportT3GitMetadata: (input, signal) => {
       requireRole(c, "editor", "to report Git metadata");
@@ -20,6 +36,17 @@ export function reportHooks(request: McpRequest): ReportHooks {
       requireRole(c, "editor", "to report a child merge");
       return reportChildMerge(t3Deps, input, signal);
     },
+    syncUmbrellaFromBase: (input, signal) => {
+      requireRole(c, "editor", "to sync an umbrella from base");
+      return syncUmbrellaFromBase(t3Deps, input, signal);
+    },
+    reportUmbrellaBaseSync: (input, signal) => {
+      requireRole(c, "editor", "to report an umbrella base sync");
+      return reportUmbrellaBaseSync(t3Deps, input, signal);
+    },
+    resolveCrossUmbrellaBlocks: (task, opts) => resolveCrossUmbrellaBlocks(t3Deps, task, opts),
+    detectCrossUmbrellaDepends: (dependent, dependencyIds, opts) =>
+      detectCrossUmbrellaDepends(t3Deps, dependent, dependencyIds, opts),
     recordRunMilestones: (taskId, details) => recordRunMilestones(t3Deps, taskId, details),
     reportChecks: (input, signal) => {
       requireRole(c, "editor", "to report check results");
@@ -27,7 +54,7 @@ export function reportHooks(request: McpRequest): ReportHooks {
     },
     requestApproval: (input, signal) => {
       requireRole(c, "editor", "to request approval");
-      return requestRunApproval(t3Deps, input, { actor: clientName() ?? "mcp", signal });
+      return requestRunApproval(t3Deps, input, { actor: actor(), signal });
     },
   };
 }

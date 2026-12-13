@@ -5,6 +5,8 @@
  * timestamps, `activity`), so it works the same over every storage backend.
  */
 import { compareTasks, sortProjectsByActivity } from "./entities";
+import { isActiveAgentRunState } from "./t3/run-states";
+import type { AgentRun } from "./t3/agent-run";
 import type { Project, Task } from "./types";
 
 /** In-progress tasks shown at most; the rest are only counted. */
@@ -50,8 +52,125 @@ export interface WhereYouLeftOff {
   readonly recent: readonly LeftOffTouch[];
 }
 
+export type WhileAwayOutcome = "finished" | "stuck" | "waiting" | "working";
+
+interface WhileAwayTask {
+  readonly task: Task;
+  readonly project: Project;
+  readonly outcome: WhileAwayOutcome;
+}
+
+export interface WhileAwayGroup {
+  readonly umbrella: Task;
+  readonly project: Project;
+  readonly tasks: readonly WhileAwayTask[];
+}
+
+export interface WhileYouWereAway {
+  readonly finished: readonly WhileAwayGroup[];
+  readonly stuck: readonly WhileAwayGroup[];
+  readonly waiting: readonly WhileAwayGroup[];
+  readonly working: readonly WhileAwayGroup[];
+}
+
+export interface WhileYouWereAwayInput {
+  readonly projects: readonly Project[];
+  readonly tasks: readonly Task[];
+  readonly runs: readonly AgentRun[];
+  readonly lastDismissedAt: string;
+  readonly waitingTaskIds?: readonly string[];
+  readonly stuckTaskIds?: readonly string[];
+}
+
+const STUCK_RUN_STATES = new Set<AgentRun["state"]>(["failed", "stopped", "offline"]);
+
+function runIsStuck(run: AgentRun | undefined): boolean {
+  return run !== undefined && STUCK_RUN_STATES.has(run.state);
+}
+
+function runIsActive(run: AgentRun | undefined): boolean {
+  return run !== undefined && isActiveAgentRunState(run.state);
+}
+
 function compareByLastTouch(a: Task, b: Task): number {
   return Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || compareTasks(a, b);
+}
+
+function taskActivityAt(task: Task, run: AgentRun | undefined): string {
+  return (
+    [task.updatedAt, ...(task.activity ?? []).map((entry) => entry.timestamp), ...(run ? [run.updatedAt] : [])]
+      .sort()
+      .at(-1) ?? task.updatedAt
+  );
+}
+
+function activityIsNewerThan(task: Task, run: AgentRun | undefined, lastDismissedAt: string): boolean {
+  return Date.parse(taskActivityAt(task, run)) > Date.parse(lastDismissedAt);
+}
+
+function taskOutcome(
+  task: Task,
+  run: AgentRun | undefined,
+  waitingTaskIds: ReadonlySet<string>,
+  stuckTaskIds: ReadonlySet<string>,
+): WhileAwayOutcome | undefined {
+  const isStuck = stuckTaskIds.has(task.id) || runIsStuck(run);
+  const isWaiting = waitingTaskIds.has(task.id) || Boolean(task.needsHuman) || run?.state === "waiting_for_approval";
+  const isWorking = task.status === "in_progress" || runIsActive(run);
+  if (task.status === "done") return "finished";
+  if (isStuck) return "stuck";
+  if (isWaiting) return "waiting";
+  return isWorking ? "working" : undefined;
+}
+
+function groupWhileAwayTasks(
+  items: readonly WhileAwayTask[],
+  tasksById: ReadonlyMap<string, Task>,
+  projectsById: ReadonlyMap<string, Project>,
+): WhileAwayGroup[] {
+  const groups = new Map<string, { umbrella: Task; project: Project; tasks: WhileAwayTask[] }>();
+  for (const item of items) {
+    const parent = item.task.parentId ? tasksById.get(item.task.parentId) : undefined;
+    const umbrella = parent?.projectId === item.task.projectId ? parent : item.task;
+    const group = groups.get(umbrella.id) ?? {
+      umbrella,
+      project: projectsById.get(umbrella.projectId) ?? item.project,
+      tasks: [],
+    };
+    group.tasks.push(item);
+    groups.set(umbrella.id, group);
+  }
+  return [...groups.values()].sort((a, b) => compareTasks(a.umbrella, b.umbrella));
+}
+
+/** Groups changed tasks by their current outcome; repeated task activity cannot duplicate a task. */
+export function whileYouWereAway(input: WhileYouWereAwayInput): WhileYouWereAway {
+  const activeProjects = input.projects.filter((project) => project.archived !== true);
+  const projectsById = new Map(activeProjects.map((project) => [project.id, project]));
+  const tasksById = new Map(input.tasks.map((task) => [task.id, task]));
+  const runsByTaskId = new Map(input.runs.map((run) => [run.taskId, run]));
+  const waitingTaskIds = new Set(input.waitingTaskIds ?? []);
+  const stuckTaskIds = new Set(input.stuckTaskIds ?? []);
+  const items = input.tasks.flatMap((task): WhileAwayTask[] => {
+    const project = projectsById.get(task.projectId);
+    if (!project || task.status === "archived" || task.pendingApproval === true) return [];
+    const run = runsByTaskId.get(task.id);
+    if (!activityIsNewerThan(task, run, input.lastDismissedAt)) return [];
+    const outcome = taskOutcome(task, run, waitingTaskIds, stuckTaskIds);
+    return outcome ? [{ task, project, outcome }] : [];
+  });
+  const byOutcome = (outcome: WhileAwayOutcome) =>
+    groupWhileAwayTasks(
+      items.filter((item) => item.outcome === outcome),
+      tasksById,
+      projectsById,
+    );
+  return {
+    finished: byOutcome("finished"),
+    stuck: byOutcome("stuck"),
+    waiting: byOutcome("waiting"),
+    working: byOutcome("working"),
+  };
 }
 
 /** The last touch on a task: what it did and who did it. */

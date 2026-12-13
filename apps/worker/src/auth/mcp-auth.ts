@@ -52,6 +52,7 @@ async function authenticateUrlToken(c: Context<AppEnv>, next: Next) {
   });
   if (found === "unavailable") return unavailable(c);
   if (!found.orgId) return rejectCredentials(c);
+  if (found.label !== undefined) c.set("mcpTokenLabel", found.label);
   return enterAsOwner(c, next, found.orgId);
 }
 
@@ -92,6 +93,7 @@ async function authenticateServiceToken(c: Context<AppEnv>, next: Next, token: s
   const found = await lookUpOrganisation(c.env.DB, { token, legacyToken, transport: "bearer" });
   if (found === "unavailable") return unavailable(c);
   if (!found.orgId) return rejectCredentials(c);
+  if (found.label !== undefined) c.set("mcpTokenLabel", found.label);
   await attachBootstrapUser(c);
   return enterAsOwner(c, next, found.orgId);
 }

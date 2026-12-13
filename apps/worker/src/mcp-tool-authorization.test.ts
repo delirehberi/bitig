@@ -13,6 +13,9 @@ const store = new T3D1Store(env.DB, DEFAULT_ORGANISATION_ID);
 const marketing = ROLE_TEMPLATE_SEEDS.find((role) => role.slug === "marketing-assistant");
 if (!marketing) throw new Error("Marketing role seed is missing");
 const marketingRoleId = marketing.id;
+const projectManager = ROLE_TEMPLATE_SEEDS.find((role) => role.slug === "project-manager");
+if (!projectManager) throw new Error("Project Manager role seed is missing");
+const projectManagerRoleId = projectManager.id;
 
 async function fixture(roleId: string | null = marketingRoleId) {
   const project = await storage.createProject({ name: "MCP authorization" });
@@ -61,7 +64,28 @@ describe("MCP role tool authorization", () => {
     expect(result.text).toContain(task.title);
   });
 
-  it.each(["report_t3_git_metadata", "start_t3_thread", "delete_task", "create_webhook", "list_org_roles"])(
+  it.each(["report_t3_git_metadata", "complete_task", "set_plan"])(
+    "allows the progress tool %s for an active role outside its allowlist (#BIT-410)",
+    async (tool) => {
+      const { authorization } = await fixture();
+      const result = await callTool(tool, {}, authorization);
+      expect(result.text).not.toContain("tool_allowlist");
+    },
+  );
+
+  it("lets an umbrella run as Project Manager start and merge a child with the default allowlist (#BIT-410)", async () => {
+    const { task, authorization } = await fixture(projectManagerRoleId);
+    for (const tool of ["start_ready_children", "start_t3_thread", "report_child_merge"]) {
+      const result = await callTool(
+        tool,
+        { parentTaskId: task.id, taskId: task.id, childTaskId: task.id },
+        authorization,
+      );
+      expect(result.text).not.toContain("tool_allowlist");
+    }
+  });
+
+  it.each(["delete_task", "create_webhook", "list_org_roles", "start_ready_children"])(
     "denies %s and durably records the tool, role and run",
     async (tool) => {
       const { task, run, authorization } = await fixture();

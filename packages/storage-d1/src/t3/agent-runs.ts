@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { type AgentRunRecord, agentRuns } from "../schema";
 import { toAgentRun } from "./agent-run-row";
 import type { T3ConnectionStore } from "./connections";
@@ -54,7 +54,7 @@ export interface UpdateAgentRunStateInput {
   now?: number;
 }
 
-/** The columns a launch writes. A relaunch overwrites all of them, so nothing of the old run is left. */
+/** The columns a launch writes on insert. */
 function launchColumns(input: SaveAgentRunInput, hostId: string | undefined): Omit<AgentRunRecord, "taskId"> {
   return {
     pauseRequested: false,
@@ -66,6 +66,8 @@ function launchColumns(input: SaveAgentRunInput, hostId: string | undefined): Om
     diffStat: null,
     pullRequestUrls: null,
     elapsedMs: null,
+    lastActivityAt: null,
+    silentSince: null,
     // A relaunch starts at the top of the provider order again (#BIT-297).
     resumeAt: null,
     failoverAttempt: 0,
@@ -97,6 +99,47 @@ function launchColumns(input: SaveAgentRunInput, hostId: string | undefined): Om
   };
 }
 
+/** Relaunch updates keep branch/worktree so a failed launch cannot erase them (#BIT-422). */
+function relaunchColumns(
+  columns: Omit<AgentRunRecord, "taskId">,
+): Omit<AgentRunRecord, "taskId" | "branch" | "headSha" | "diffStat" | "pullRequestUrls"> {
+  return {
+    pauseRequested: columns.pauseRequested,
+    controlRequestId: columns.controlRequestId,
+    controlLockedUntil: columns.controlLockedUntil,
+    awaitingApproval: columns.awaitingApproval,
+    elapsedMs: columns.elapsedMs,
+    lastActivityAt: columns.lastActivityAt,
+    silentSince: columns.silentSince,
+    resumeAt: columns.resumeAt,
+    failoverAttempt: columns.failoverAttempt,
+    transientFailures: columns.transientFailures,
+    providerHistory: columns.providerHistory,
+    id: columns.id,
+    hostId: columns.hostId,
+    t3ProjectId: columns.t3ProjectId,
+    threadId: columns.threadId,
+    link: columns.link,
+    state: columns.state,
+    model: columns.model,
+    providerInstanceId: columns.providerInstanceId,
+    modelOptions: columns.modelOptions,
+    modelSource: columns.modelSource,
+    levelKey: columns.levelKey,
+    modelSkipReason: columns.modelSkipReason,
+    workspaceStrategy: columns.workspaceStrategy,
+    parentTaskId: columns.parentTaskId,
+    waitingForTaskId: columns.waitingForTaskId,
+    hierarchyMode: columns.hierarchyMode,
+    roleId: columns.roleId,
+    roleTemplateVersion: columns.roleTemplateVersion,
+    roleForkedFromVersion: columns.roleForkedFromVersion,
+    startedBy: columns.startedBy,
+    startedAt: columns.startedAt,
+    updatedAt: columns.updatedAt,
+  };
+}
+
 /** The T3 run of each task (`agent_runs`). */
 export class AgentRunStore {
   constructor(
@@ -125,8 +168,12 @@ export class AgentRunStore {
     const hostId = input.hostId ?? (await this.connections.getConnection())?.id;
     const columns = launchColumns(input, hostId);
     const record: AgentRunRecord = { taskId: input.taskId, ...columns };
-    await this.scope.db.insert(agentRuns).values(record).onConflictDoUpdate({ target: agentRuns.taskId, set: columns });
-    return toAgentRun(record);
+    await this.scope.db
+      .insert(agentRuns)
+      .values(record)
+      .onConflictDoUpdate({ target: agentRuns.taskId, set: relaunchColumns(columns) });
+    const stored = await this.getAgentRunByTaskId(input.taskId);
+    return stored ?? toAgentRun(record);
   }
 
   /**
@@ -162,6 +209,7 @@ export class AgentRunStore {
         state: patch.state,
         threadId: nextThreadId,
         link: nextLink,
+        silentSince: null,
         updatedAt,
       })
       .where(eq(agentRuns.taskId, taskId));
@@ -175,6 +223,36 @@ export class AgentRunStore {
   }
 
   /**
+   * Sets or clears the confirmed-silent marker for `run` (BIT-393). The sweep sets it only after a
+   * successful live read showed the thread idle; any state write clears it. Resolves to `undefined`
+   * when the run does not match.
+   */
+  async setAgentRunSilentSince(
+    run: Pick<AgentRun, "taskId" | "id">,
+    silentSince: number | null,
+  ): Promise<AgentRun | undefined> {
+    const rows = await this.scope.db
+      .update(agentRuns)
+      .set({ silentSince })
+      .where(and(eq(agentRuns.taskId, run.taskId), eq(agentRuns.id, run.id)))
+      .returning();
+    return rows[0] ? toAgentRun(rows[0]) : undefined;
+  }
+
+  /**
+   * Stores the latest T3 event time seen for the run (BIT-393). The stored time only moves forward, so an
+   * older reading cannot make a run look silent again. Resolves to `undefined` when the run does not match.
+   */
+  async recordAgentRunActivity(run: Pick<AgentRun, "taskId" | "id">, at: number): Promise<AgentRun | undefined> {
+    const rows = await this.scope.db
+      .update(agentRuns)
+      .set({ lastActivityAt: sql`max(coalesce(${agentRuns.lastActivityAt}, 0), ${at})` })
+      .where(and(eq(agentRuns.taskId, run.taskId), eq(agentRuns.id, run.id)))
+      .returning();
+    return rows[0] ? toAgentRun(rows[0]) : undefined;
+  }
+
+  /**
    * Marks an umbrella task's run as `waiting_subagent` on `childTaskId` (#BIT-141).
    * Resolves to `undefined` when the task has no run.
    */
@@ -185,7 +263,7 @@ export class AgentRunStore {
     const updatedAt = patch.now ?? Date.now();
     const rows = await this.scope.db
       .update(agentRuns)
-      .set({ state: "waiting_subagent", waitingForTaskId: patch.childTaskId, updatedAt })
+      .set({ state: "waiting_subagent", waitingForTaskId: patch.childTaskId, silentSince: null, updatedAt })
       .where(eq(agentRuns.taskId, taskId))
       .returning();
     const row = rows[0];
@@ -212,7 +290,7 @@ export class AgentRunStore {
     const updatedAt = patch.now ?? Date.now();
     const rows = await this.scope.db
       .update(agentRuns)
-      .set({ state: patch.state, waitingForTaskId: null, updatedAt })
+      .set({ state: patch.state, waitingForTaskId: null, silentSince: null, updatedAt })
       .where(and(eq(agentRuns.taskId, taskId), eq(agentRuns.waitingForTaskId, childTaskId)))
       .returning();
     const row = rows[0];

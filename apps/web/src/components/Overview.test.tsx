@@ -28,7 +28,7 @@ describe("Overview", () => {
     renderOverview({ onArchiveTask, onApproveTask });
 
     const inbox = screen.getByRole("region", { name: /Needs you/ });
-    expect(within(inbox).getByText("5")).toBeInTheDocument();
+    expect(within(inbox).getByText("4")).toBeInTheDocument();
 
     const waiting = within(inbox).getByRole("region", { name: "Waiting on you" });
     const rows = within(waiting).getAllByRole("listitem");
@@ -40,7 +40,8 @@ describe("Overview", () => {
     expect(within(waiting).getByText("3")).toBeInTheDocument();
     expect(within(waiting).queryByText("Proposed refactor")).not.toBeInTheDocument();
 
-    const approvals = within(inbox).getByRole("region", { name: "Awaiting approval" });
+    const approvals = screen.getByRole("region", { name: "Backlog approvals" });
+    expect(within(approvals).getByText("1")).toBeInTheDocument();
     expect(within(approvals).getByText("Proposed refactor")).toBeInTheDocument();
     expect(within(approvals).getByRole("link", { name: "Open: ALP-3 Proposed refactor" })).toHaveAttribute(
       "href",
@@ -206,15 +207,59 @@ describe("Overview", () => {
     );
   });
 
-  it("stacks Needs you, Working, Queue summary and Recent in that order for a single column", () => {
+  it("shows the away summary first and replaces Recent in the dashboard flow", () => {
     renderOverview();
+    const summary = screen.getByRole("region", { name: "While you were away" });
     const needsYou = screen.getByRole("region", { name: /Needs you/ });
     const working = screen.getByRole("region", { name: /Agents working now/ });
     const queue = screen.getByRole("region", { name: "Queue" });
-    const recent = screen.getByRole("region", { name: "Recent" });
+    expect(summary.compareDocumentPosition(needsYou) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(needsYou.compareDocumentPosition(working) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(working.compareDocumentPosition(queue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(queue.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Recent" })).not.toBeInTheDocument();
+  });
+
+  it("groups changed tasks by outcome, keeps a child under its umbrella, and dismisses the summary", async () => {
+    const user = userEvent.setup();
+    const umbrella = task(30, { title: "Release project", status: "todo" });
+    const finished = task(31, {
+      title: "Ship API",
+      status: "done",
+      completedAt: "2026-03-10T11:30:00.000Z",
+      updatedAt: "2026-03-10T11:30:00.000Z",
+      parentId: umbrella.id,
+    });
+    const stuck = task(32, { title: "Fix deployment", updatedAt: "2026-03-10T11:31:00.000Z" });
+    const waiting = task(33, {
+      title: "Choose database",
+      needsHuman: "Pick Postgres or SQLite",
+      updatedAt: "2026-03-10T11:32:00.000Z",
+    });
+    const working = task(34, { title: "Build dashboard", updatedAt: "2026-03-10T11:33:00.000Z" });
+    const onDismissSummary = vi.fn(() => Promise.resolve("2026-03-10T12:00:00.000Z"));
+    renderOverview({
+      tasks: [umbrella, finished, stuck, waiting, working],
+      agentRuns: [
+        run(stuck, "failed", { updatedAt: "2026-03-10T11:31:00.000Z" }),
+        run(waiting, "waiting_for_approval", { updatedAt: "2026-03-10T11:32:00.000Z" }),
+        run(working, "working", { updatedAt: "2026-03-10T11:33:00.000Z" }),
+      ],
+      lastDismissedAt: LONG_AGO,
+      onDismissSummary,
+    });
+
+    const summary = screen.getByRole("region", { name: "While you were away" });
+    expect(within(summary).getByRole("heading", { name: "Finished 1" })).toBeInTheDocument();
+    expect(within(summary).getByRole("heading", { name: "Stuck or failed 1" })).toBeInTheDocument();
+    expect(within(summary).getByRole("heading", { name: "Waiting for you 1" })).toBeInTheDocument();
+    expect(within(summary).getByRole("heading", { name: "Still working 1" })).toBeInTheDocument();
+    const finishedLink = within(summary).getByRole("link", { name: "Ship API Open" });
+    expect(finishedLink).toHaveAttribute("href", "/app?task=ALP-31");
+    expect(within(summary).getByText("Release project")).toBeInTheDocument();
+
+    await user.click(within(summary).getByRole("button", { name: "Dismiss" }));
+    expect(onDismissSummary).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("region", { name: "While you were away" })).not.toBeInTheDocument();
   });
 
   it("invites creating a project when there are none", () => {

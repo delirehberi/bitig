@@ -4,15 +4,25 @@ import {
   buildT3SubagentStartedComment,
   DEFAULT_HIERARCHY_MODE,
   type ResolvedRunSelection,
+  ValidationError,
 } from "@bitig/core";
 import { checkWorkQueueLaunch, WorkQueueHeldError } from "../../work-queue/dispatcher";
+import type { LaunchedT3Thread } from "../client/launch";
 import { applyProviderAvailability, ProvidersUnavailableError } from "../provider-availability";
 import { omitFalsy } from "../records";
 import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
 import { publishRun, publishRunChild, type T3ServiceDeps } from "./deps";
 import { persistLiveGitMetadata } from "./git-metadata";
+import {
+  assertPriorThreadIdle,
+  preserveRecordedGit,
+  priorThreadToSettle,
+  recordedGitMetadata,
+  resolveExistingWorktree,
+  restorePriorLiveThread,
+} from "./launch-checkout";
 import { launchThreadOrRecordLimit } from "./launch-now";
-import { isQueuedThreadId, type QueuedLaunchPayload } from "./queue-payloads";
+import { isPlaceholderThreadId, type QueuedLaunchPayload } from "./queue-payloads";
 import { findTaskRunRole } from "./run-role";
 import { finishDelivered, markAttempted, type QueuedDelivery } from "./queued-delivery";
 import { assertRootWorkspaceFree } from "./root-workspace";
@@ -96,6 +106,9 @@ async function prepareDelivery(
   const { t3ProjectId, parentTaskId } = payload;
   try {
     await checkWorkQueueLaunch(deps, claimed.task_id);
+    const existingRun = await deps.store.getAgentRunByTaskId(claimed.task_id);
+    await assertPriorThreadIdle(mcpClient, priorThreadToSettle(payload, existingRun));
+    await resolveExistingWorktree(mcpClient, existingRun);
     if (payload.workspaceStrategy === "root") {
       const ignoredTaskIds = [parentTaskId, claimed.task_id];
       await assertRootWorkspaceFree(deps, mcpClient, { hostId, t3ProjectId, ignoredTaskIds }, now);
@@ -112,28 +125,79 @@ function queuedRoleFields({ roleId, roleTemplateVersion, roleForkedFromVersion }
   return roleId ? { roleId, roleTemplateVersion, roleForkedFromVersion } : {};
 }
 
+function queuedCheckout(
+  existing: { readonly worktreePath: string; readonly branch?: string | undefined } | undefined,
+  payload: QueuedLaunchPayload,
+) {
+  if (existing) {
+    return { worktreePath: existing.worktreePath, branch: existing.branch ?? payload.branch };
+  }
+  if (payload.worktreePath) return { worktreePath: payload.worktreePath, branch: payload.branch };
+  return {
+    baseRef: payload.baseRef,
+    branch: payload.branch,
+    startFromOrigin: payload.startFromOrigin,
+  };
+}
+
+async function persistQueuedLaunchRun(
+  deps: T3ServiceDeps,
+  input: {
+    readonly payload: QueuedLaunchPayload;
+    readonly selection: LaunchSelection;
+    readonly claimed: QueuedDelivery["claimed"];
+    readonly hostId: string | undefined;
+    readonly now: number;
+    readonly launched: LaunchedT3Thread;
+    readonly priorGit: ReturnType<typeof recordedGitMetadata>;
+  },
+): Promise<AgentRun> {
+  const { payload, selection, claimed, hostId, now, launched, priorGit } = input;
+  const savedRun = await deps.store.saveAgentRun({
+    id: claimed.id,
+    taskId: claimed.task_id,
+    hostId,
+    t3ProjectId: payload.t3ProjectId,
+    threadId: launched.threadId,
+    link: launched.link,
+    state: "working",
+    ...launchSelectionColumns(selection),
+    workspaceStrategy: payload.workspaceStrategy,
+    parentTaskId: payload.parentTaskId,
+    hierarchyMode: payload.hierarchyMode ?? deps.hierarchyMode ?? DEFAULT_HIERARCHY_MODE,
+    ...queuedRoleFields(payload),
+    startedBy: payload.actor,
+    startedAt: now,
+    updatedAt: now,
+  });
+  await preserveRecordedGit(deps, savedRun, priorGit, now);
+  const withPrior = (await deps.store.getAgentRunByTaskId(claimed.task_id)) ?? savedRun;
+  await persistLiveGitMetadata(deps, withPrior, launched.gitMetadata, now);
+  return withPrior;
+}
+
 async function startQueuedThread(
   deps: T3ServiceDeps,
   payload: QueuedLaunchPayload,
   selection: LaunchSelection,
   { claimed, mcpClient, hostId, now }: QueuedDelivery,
 ): Promise<AgentRun> {
-  const { workspaceStrategy, parentTaskId, t3ProjectId } = payload;
-  if (payload.settleThreadId && !isQueuedThreadId(payload.settleThreadId)) {
+  const existingRun = await deps.store.getAgentRunByTaskId(claimed.task_id);
+  const priorGit = recordedGitMetadata(existingRun);
+  const existingWorktree = await resolveExistingWorktree(mcpClient, existingRun);
+  if (payload.settleThreadId && !isPlaceholderThreadId(payload.settleThreadId)) {
     await mcpClient.settleThread(payload.settleThreadId);
   }
   const launched = await launchThreadOrRecordLimit(
     deps,
     mcpClient,
     {
-      projectId: t3ProjectId,
+      projectId: payload.t3ProjectId,
       title: payload.title,
       prompt: payload.prompt,
       clientRequestId: payload.clientRequestId,
-      workspaceStrategy,
-      baseRef: payload.baseRef,
-      branch: payload.branch,
-      startFromOrigin: payload.startFromOrigin,
+      workspaceStrategy: payload.workspaceStrategy,
+      ...queuedCheckout(existingWorktree, payload),
       providerInstanceId: selection.providerInstanceId,
       model: selection.model,
       options: selection.options,
@@ -141,25 +205,7 @@ async function startQueuedThread(
     },
     { hostId, now },
   );
-  const savedRun = await deps.store.saveAgentRun({
-    id: claimed.id,
-    taskId: claimed.task_id,
-    hostId,
-    t3ProjectId,
-    threadId: launched.threadId,
-    link: launched.link,
-    state: "working",
-    ...launchSelectionColumns(selection),
-    workspaceStrategy,
-    parentTaskId,
-    hierarchyMode: payload.hierarchyMode ?? deps.hierarchyMode ?? DEFAULT_HIERARCHY_MODE,
-    ...queuedRoleFields(payload),
-    startedBy: payload.actor,
-    startedAt: now,
-    updatedAt: now,
-  });
-  await persistLiveGitMetadata(deps, savedRun, launched.gitMetadata, now);
-  return savedRun;
+  return persistQueuedLaunchRun(deps, { payload, selection, claimed, hostId, now, launched, priorGit });
 }
 
 /** Marks the child as running under its umbrella task. A running row only gets the new branch and commit. */
@@ -195,7 +241,7 @@ async function announceStartedChild(
   const branch = run.branch ?? payload.branch;
   await publishRunChild(deps, await saveStartedChild(deps, parentTaskId, run, { branch, now }));
   await syncParentWaitingSubagentState(deps, parentTaskId, now);
-  await deps.storage.addComment(
+  await (deps.automaticStorage ?? deps.storage).addComment(
     {
       taskId: parentTaskId,
       body: buildT3SubagentStartedComment({
@@ -215,17 +261,26 @@ export async function deliverQueuedLaunch(deps: T3ServiceDeps, request: QueuedDe
   const { claimed, now } = request;
   const payload = JSON.parse(claimed.payload) as QueuedLaunchPayload;
   const delivery = { ...request, hostId: payload.hostId ?? request.hostId };
-  const selection = await prepareDelivery(deps, payload, delivery);
-  if (!selection) {
-    await deps.store.requests.finish(claimed, "queued", now);
-    return false;
-  }
-  if (!(await markAttempted(deps, delivery))) return false;
+  try {
+    const selection = await prepareDelivery(deps, payload, delivery);
+    if (!selection) {
+      await deps.store.requests.finish(claimed, "queued", now);
+      return false;
+    }
+    if (!(await markAttempted(deps, delivery))) return false;
 
-  const savedRun = await startQueuedThread(deps, payload, selection, delivery);
-  await finishDelivered(deps, delivery);
-  const run = (await deps.store.getAgentRunByTaskId(claimed.task_id)) ?? savedRun;
-  await publishRun(deps, run);
-  await announceStartedChild(deps, payload, run, now);
-  return true;
+    const savedRun = await startQueuedThread(deps, payload, selection, delivery);
+    await finishDelivered(deps, delivery);
+    const run = (await deps.store.getAgentRunByTaskId(claimed.task_id)) ?? savedRun;
+    await publishRun(deps, run);
+    await announceStartedChild(deps, payload, run, now);
+    return true;
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      // Finish before restore so the outer deliverClaimed `finish(failed)` cannot overwrite `working`.
+      await deps.store.requests.finish(claimed, "failed", now);
+      await restorePriorLiveThread(deps, payload, claimed.task_id, now);
+    }
+    throw error;
+  }
 }

@@ -1,7 +1,8 @@
 import { Archive, ArchiveRestore, Edit2, FolderKanban, ListTodo, MessagesSquare, Server, Trash2 } from "lucide-react";
 import type { Project, ProjectKind, Task } from "@bitig/core";
 import { Link } from "../../routing/Link";
-import { newConversationHref } from "../conversations/conversation-model";
+import { projectPageHref } from "../../routing/router";
+import { newConversationHref, projectRouteKey } from "../conversations/conversation-model";
 import type { ResolvedProjectActiveSession } from "./activeSessions";
 import { ProjectActiveSessionsList } from "./ProjectActiveSessionsList";
 import { ResourceLinks } from "./Resources";
@@ -21,7 +22,6 @@ interface ProjectCardProps {
   readonly onEdit: (project: Project) => void;
   readonly onDelete: (project: Project) => void;
   readonly onSelect: (projectId: string) => void;
-  readonly onView?: (project: Project) => void;
   readonly onArchive?: (project: Project) => void;
   readonly onRecover?: (project: Project) => void;
 }
@@ -43,7 +43,6 @@ interface TaskCounts {
 
 interface ArchivedCardHeaderProps {
   readonly project: Project;
-  readonly onView: ((project: Project) => void) | undefined;
   readonly onRecover: ((project: Project) => void) | undefined;
   readonly onDelete: (project: Project) => void;
 }
@@ -84,7 +83,19 @@ function ArchivedCardActions({
   );
 }
 
-function ArchivedCardHeader({ project, onView, onRecover, onDelete }: ArchivedCardHeaderProps) {
+function ProjectTitleLink({ project, className }: { readonly project: Project; readonly className?: string }) {
+  return (
+    <Link
+      href={projectPageHref(projectRouteKey(project))}
+      title="View project details"
+      className={`cursor-pointer text-left font-[inherit] text-[inherit] no-underline hover:underline focus-visible:outline-focus${className ? ` ${className}` : ""}`}
+    >
+      {project.name}
+    </Link>
+  );
+}
+
+function ArchivedCardHeader({ project, onRecover, onDelete }: ArchivedCardHeaderProps) {
   return (
     <div className="flex items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
@@ -99,16 +110,7 @@ function ArchivedCardHeader({ project, onView, onRecover, onDelete }: ArchivedCa
           </span>
         )}
         <h3 className="m-0 truncate font-display text-sm font-bold text-ink">
-          <button
-            type="button"
-            onClick={() => {
-              onView?.(project);
-            }}
-            title="View project details"
-            className="cursor-pointer truncate text-left font-[inherit] text-[inherit] hover:underline focus-visible:outline-focus"
-          >
-            {project.name}
-          </button>
+          <ProjectTitleLink project={project} className="truncate" />
         </h3>
       </div>
       <ArchivedCardActions project={project} onRecover={onRecover} onDelete={onDelete} />
@@ -121,10 +123,10 @@ interface ArchivedProjectCardProps extends ProjectCardProps {
 }
 
 function ArchivedProjectCard(props: ArchivedProjectCardProps) {
-  const { project, counts, onView, onRecover, onDelete, onSelect } = props;
+  const { project, counts, onRecover, onDelete, onSelect } = props;
   return (
     <article className="group flex w-4/5 flex-col justify-between rounded-lg border border-rule/60 bg-paper px-3.5 py-2.5 opacity-80 transition-all hover:w-full hover:border-rule-strong hover:p-4 hover:opacity-100 hover:shadow-xs">
-      <ArchivedCardHeader project={project} onView={onView} onRecover={onRecover} onDelete={onDelete} />
+      <ArchivedCardHeader project={project} onRecover={onRecover} onDelete={onDelete} />
       <div className="mt-2 hidden items-center justify-between border-t border-rule pt-2 text-2xs text-ink-3 group-hover:flex">
         <div className="flex items-center gap-1">
           <ListTodo size={12} />
@@ -258,7 +260,7 @@ function ActiveCardFooter({
 }
 
 export function ProjectCard(props: ProjectCardProps) {
-  const { project, tasks, activeSessions = [], boundHost, onEdit, onDelete, onSelect, onView, onArchive } = props;
+  const { project, tasks, activeSessions = [], boundHost, onEdit, onDelete, onSelect, onArchive } = props;
   const projectTasks = tasks.filter((t) => t.projectId === project.id);
   const doneCount = projectTasks.filter((t) => t.status === "done" || t.status === "archived").length;
   const counts: TaskCounts = { doneCount, totalCount: projectTasks.length };
@@ -272,16 +274,7 @@ export function ProjectCard(props: ProjectCardProps) {
       <div>
         <ActiveCardHeader project={project} onEdit={onEdit} onArchive={onArchive} onDelete={onDelete} />
         <h3 className="m-0 mt-3 font-display text-base font-bold text-ink">
-          <button
-            type="button"
-            onClick={() => {
-              onView?.(project);
-            }}
-            title="View project details"
-            className="cursor-pointer text-left font-[inherit] text-[inherit] hover:underline focus-visible:outline-focus"
-          >
-            {project.name}
-          </button>
+          <ProjectTitleLink project={project} />
         </h3>
         {project.description ? (
           <p className="m-0 mt-1 line-clamp-2 text-xs text-ink-2">{project.description}</p>

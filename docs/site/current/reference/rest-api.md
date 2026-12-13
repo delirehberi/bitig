@@ -18,12 +18,13 @@ The Cloudflare Worker serves the REST API under `/api/*`. The dashboard and the 
 
 ## Public Endpoints
 
-| Method | Path                 | Purpose                                                        |
-| :----- | :------------------- | :------------------------------------------------------------- |
-| `GET`  | `/health`            | Liveness check. No authentication.                             |
-| `GET`  | `/api/version`       | Deployed application version. No authentication.               |
-| `*`    | `/api/auth/*`        | Sign-in: email verification codes and NIP-07 Nostr challenges. |
-| `*`    | `/api/invitations/*` | Public invitation lookup and acceptance.                       |
+| Method | Path                 | Purpose                                                         |
+| :----- | :------------------- | :-------------------------------------------------------------- |
+| `GET`  | `/health`            | Liveness check. No authentication.                              |
+| `GET`  | `/changelog`         | User-facing deploy changelog (`text/plain`). No authentication. |
+| `GET`  | `/api/version`       | Deployed application version. No authentication.                |
+| `*`    | `/api/auth/*`        | Sign-in: email verification codes and NIP-07 Nostr challenges.  |
+| `*`    | `/api/invitations/*` | Public invitation lookup and acceptance.                        |
 
 Everything else under `/api/*` requires authentication.
 

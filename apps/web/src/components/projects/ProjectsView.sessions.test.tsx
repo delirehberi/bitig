@@ -119,20 +119,21 @@ describe("ProjectsView T3 sessions and planning links", () => {
     expect(screen.queryByTestId(`project-t3-sessions-${PROJECT_OSS.id}`)).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(/t3:/i), "active");
-    expect(screen.getByRole("button", { name: "Alpha SaaS" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Beta CLI" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Gamma Notes" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Alpha SaaS" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Beta CLI" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Gamma Notes" })).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(/t3:/i), "idle");
-    expect(screen.queryByRole("button", { name: "Alpha SaaS" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Beta CLI" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Gamma Notes" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Alpha SaaS" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Beta CLI" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Gamma Notes" })).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(/t3:/i), "");
-    await user.click(screen.getByRole("button", { name: "Alpha SaaS" }));
-    const dialog = screen.getByRole("dialog", { name: "Alpha SaaS" });
-    expect(within(dialog).getByText("Configure billing")).toBeInTheDocument();
-    expect(within(dialog).getByText(/waiting for approval · claude-opus-4-7/)).toBeInTheDocument();
+    const alphaLink = screen.getByRole("link", { name: "Alpha SaaS" });
+    expect(alphaLink).toHaveAttribute("href", "/projects/ALP");
+    const restoredSessions = screen.getByTestId(`project-t3-sessions-${PROJECT_PAID.id}`);
+    expect(within(restoredSessions).getByText("Configure billing")).toBeInTheDocument();
+    expect(within(restoredSessions).getByText(/waiting for approval · claude-opus-4-7/)).toBeInTheDocument();
   });
 
   it("fetches /api/t3/runs on mount and updates live when agent_run.updated realtime events arrive", async () => {

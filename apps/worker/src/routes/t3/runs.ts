@@ -2,8 +2,9 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../index";
 import { NotFoundError } from "@bitig/core";
 import { listAndWatchT3Runs } from "../../t3/activity-runs";
+import { settleOrphanSession } from "../../t3/service";
 import { PutProjectRunSettingsBodySchema } from "./body-schemas";
-import { buildServiceDeps, jsonBody, t3Store } from "./shared";
+import { buildServiceDeps, handleT3RouteError, HTTP_NO_CONTENT, jsonBody, readHostIdQuery, t3Store } from "./shared";
 
 export const runsRouter = new Hono<AppEnv>()
   // Every task run profile in the organisation plus its run levels, so task cards can show a level chip
@@ -16,6 +17,18 @@ export const runsRouter = new Hono<AppEnv>()
   .get("/runs", async (c) => {
     const result = await listAndWatchT3Runs(buildServiceDeps(c), c.env, c.get("orgId"));
     return c.json(result);
+  })
+  // Settles an untracked orphan sibling the operator picked in Active Sessions (#BIT-439).
+  .post("/orphan-sessions/:threadId/settle", async (c) => {
+    const threadId = c.req.param("threadId");
+    const hostId = readHostIdQuery(c.req.query("hostId"));
+    try {
+      if (!hostId) throw new NotFoundError("t3_thread", threadId);
+      await settleOrphanSession(buildServiceDeps(c), hostId, threadId);
+      return c.body(null, HTTP_NO_CONTENT);
+    } catch (err) {
+      return handleT3RouteError(err, c);
+    }
   })
   .get("/projects/:projectId/run-settings", async (c) => {
     const projectId = c.req.param("projectId");

@@ -7,17 +7,37 @@ import { handBackEndedChildRun } from "./child-handback";
 import { reconcileUmbrellaAfterChildNeedsHumanResolved } from "./child-needs-human";
 import { ENDED_CHILD_RUN_STATES } from "./child-state";
 import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
-import { currentTime, publishRun, type T3ServiceDeps } from "./deps";
+import { currentTime, publishRun, publishRunChild, type T3ServiceDeps } from "./deps";
 import { continueStoppedRun } from "./failover";
+import { syncParentWaitingSubagentState } from "./umbrella-parent";
 
-/** Lets umbrella tasks wait on a child again after its session resumed from `needs_human`. */
+const RESUMABLE_CHILD_ROW_STATES = new Set(["needs_human", "failed", "stopped"]);
+
+/** Marks ended child rows running again and puts each umbrella back on `waiting_subagent` (#BIT-422). */
+async function restoreEndedChildRows(deps: T3ServiceDeps, run: AgentRun, now: number): Promise<void> {
+  const parentRows = await ignoreMissingT3Table(deps.store.listAgentRunParentsForChild(run.taskId), []);
+  for (const row of parentRows) {
+    if (!RESUMABLE_CHILD_ROW_STATES.has(row.state)) continue;
+    const restored = await deps.store.updateAgentRunChild(row.parentTaskId, run.taskId, {
+      state: "running",
+      finishedAt: null,
+      now,
+    });
+    await publishRunChild(deps, restored);
+    await syncParentWaitingSubagentState(deps, row.parentTaskId, now);
+  }
+}
+
+/** Lets umbrella tasks wait on a child again after its session resumed from needs_human, failed or stopped. */
 async function reconcileResumedChild(deps: T3ServiceDeps, run: AgentRun): Promise<void> {
   try {
+    const now = currentTime(deps);
+    await restoreEndedChildRows(deps, run, now);
     const parentRows = await ignoreMissingT3Table(deps.store.listAgentRunParentsForChild(run.taskId), []);
-    if (!parentRows.some((row) => row.state === "needs_human")) return;
+    if (!parentRows.some((row) => row.state === "needs_human" || row.state === "running")) return;
     await reconcileUmbrellaAfterChildNeedsHumanResolved(deps, run.taskId, {
       actor: T3_BITIG_COMMENT_AUTHOR,
-      now: currentTime(deps),
+      now,
     });
   } catch (error) {
     console.error("reconciling umbrella after resumed child run failed", {

@@ -141,11 +141,12 @@ export function renderSection({ version, date, groups }) {
 }
 
 // Inserts the section, or replaces the existing section for the same version, keeping newest first.
-export function upsertSection(markdown, version, section) {
+// Optional title/intro apply when creating a new file from an empty document (public deploy changelog).
+export function upsertSection(markdown, version, section, { title = CHANGELOG_TITLE, intro = CHANGELOG_INTRO } = {}) {
   const existing = markdown ?? "";
   const block = section.trimEnd().split("\n");
   if (existing.trim() === "") {
-    return `${CHANGELOG_TITLE}\n\n${CHANGELOG_INTRO}\n\n${block.join("\n")}\n`;
+    return `${title}\n\n${intro}\n\n${block.join("\n")}\n`;
   }
   const lines = existing.split("\n");
   const heading = `${VERSION_HEADING_PREFIX}${version}] - `;

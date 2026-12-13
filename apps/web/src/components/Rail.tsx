@@ -25,6 +25,7 @@ import type { BuildInfo } from "../services/build-info";
 export type NavigationTab =
   | "overview"
   | "projects"
+  | "project"
   | "tasks"
   | "task"
   | "conversations"
@@ -69,6 +70,7 @@ function buildTooltip(info: BuildInfo | undefined): string | undefined {
 
 function resolvePrimaryActiveTab(activeTab: NavigationTab | undefined): NavigationTab | undefined {
   if (activeTab === "task") return "tasks";
+  if (activeTab === "project") return "projects";
   if (activeTab === "project_conversations") return "conversations";
   return activeTab;
 }

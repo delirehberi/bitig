@@ -142,7 +142,7 @@ Generated from `packages/mcp-tools` (`node scripts/generate-mcp-docs.mjs`):
 <!-- prettier-ignore-start -->
 <!-- BEGIN GENERATED MCP TOOLS -->
 - **Projects:** `list_projects`, `create_project`, `update_project`, `delete_project`
-- **Tasks, Plans & Run Timeline:** `list_tasks`, `next_task`, `get_task`, `add_task`, `update_task`, `set_plan`, `set_plan_step`, `report_checks`, `request_approval`, `complete_task`, `delete_task`, `backfill_ticket_codes`
+- **Tasks, Plans & Run Timeline:** `list_tasks`, `next_task`, `get_task`, `add_task`, `update_task`, `set_plan`, `set_plan_step`, `report_checks`, `request_approval`, `complete_task`, `delete_task`, `backfill_ticket_codes`, `sync_umbrella_from_base`, `report_umbrella_base_sync`
 - **Comments & Checkpoints:** `list_comments`, `add_comment`, `save_checkpoint`, `resume_from_checkpoint`, `delete_comment`
 - **Attachments:** `list_attachments`, `get_attachment`, `add_attachment`, `delete_attachment`
 - **Webhooks:** `list_webhooks`, `create_webhook`, `update_webhook`, `delete_webhook`

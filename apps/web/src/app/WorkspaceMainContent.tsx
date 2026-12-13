@@ -16,6 +16,7 @@ import { WebhooksView } from "../components/webhooks/WebhooksView";
 import type { WorkspaceState } from "./useWorkspaceState";
 import { WorkspaceOverlays } from "./WorkspaceOverlays";
 import type { WorkspaceRoute } from "./workspace-routing";
+import { WorkspaceProjectRouteView } from "./WorkspaceProjectRouteView";
 import { WorkspaceTaskRouteView } from "./WorkspaceTaskRouteView";
 
 function mainClassName(activeTab: WorkspaceRoute["name"], isConversationsRoute: boolean): string {
@@ -56,7 +57,7 @@ function MissingViewTaskAlert({
 
 function ConnectedProjectsView({ state }: { readonly state: WorkspaceState }) {
   const { collections, nav, routeFlags, mode, currentRole, searchQuery } = state;
-  const { projectsState, tasksState, recentProjects, feedbackForms } = collections;
+  const { projectsState, tasksState, recentProjects } = collections;
   return (
     <ProjectsView
       projects={recentProjects}
@@ -68,10 +69,6 @@ function ConnectedProjectsView({ state }: { readonly state: WorkspaceState }) {
       onDeleteProject={projectsState.deleteProject}
       onSelectProject={nav.handleSelectProject}
       hostFolderEnabled={mode === "cloudflare" && currentRole === "owner"}
-      feedbackFormsEnabled={feedbackForms}
-      canEditFeedbackForms={currentRole !== "viewer"}
-      memoryEnabled={mode === "cloudflare"}
-      canEditMemory={currentRole !== "viewer"}
       searchQuery={searchQuery}
       archivedView={routeFlags.archivedProjectsOnly}
       onArchivedViewChange={nav.handleArchivedProjectsChange}
@@ -172,6 +169,9 @@ function DashboardTabRoutes({ state }: { readonly state: WorkspaceState }) {
 function ManagementTabRoutes({ state }: { readonly state: WorkspaceState }) {
   const { route, mode, currentRole, collections } = state;
   if (route.name === "projects") return <ConnectedProjectsView state={state} />;
+  if (route.name === "project") {
+    return <WorkspaceProjectRouteView projectRef={route.ref} tab={route.tab} state={state} />;
+  }
   if (route.name === "tasks") return <ConnectedTasksView state={state} />;
   if (route.name === "task") return <WorkspaceTaskRouteView taskRef={route.ref} state={state} />;
   if (route.name === "webhooks") return <ConnectedWebhooksView state={state} />;

@@ -6,6 +6,7 @@ import {
   type T3ThreadMessage,
   toTimestamp,
 } from "@bitig/core";
+import { chooseTaskRoles, roleFields } from "../../role-routing/service";
 import { buildProjectDraftFollowUp, extractProjectDraft } from "../project-draft";
 import type { T3ServiceDeps } from "./deps";
 import { sendProjectT3Message } from "./project-thread-message";
@@ -88,14 +89,23 @@ export async function createProjectFromConversation(
   const { tasks, ...projectInput } = options.proposal;
   const project = await deps.storage.createProject(projectInput);
   try {
+    const routings = await chooseTaskRoles(
+      deps,
+      tasks.map((task) => ({ projectId: project.id, title: task.title, description: task.description })),
+    );
     for (const [index, task] of tasks.entries()) {
-      await deps.storage.saveTask({
+      const routing = routings?.[index];
+      const saved = await deps.storage.saveTask({
         ...task,
+        ...(routing === undefined ? {} : roleFields(routing)),
         projectId: project.id,
         order: index,
         pendingApproval: true,
         sourceThreadId: existing.id,
       });
+      if (routing !== undefined) {
+        await deps.storage.addComment({ taskId: saved.id, ...routing.comment });
+      }
     }
     const thread = await deps.store.assignThreadProject(existing.id, project.id, deps.now ? deps.now() : Date.now());
     if (!thread) {

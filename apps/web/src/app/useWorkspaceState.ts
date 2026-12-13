@@ -39,7 +39,12 @@ import {
 
 function shouldLoadT3Runs(mode: StorageMode, flags: WorkspaceRouteFlags): boolean {
   if (mode !== "cloudflare") return false;
-  return flags.activeTab === "tasks" || flags.activeTab === "task" || flags.viewTaskRef !== undefined;
+  return (
+    flags.activeTab === "tasks" ||
+    flags.activeTab === "task" ||
+    flags.activeTab === "project" ||
+    flags.viewTaskRef !== undefined
+  );
 }
 
 function useWorkspaceCollections(mode: StorageMode, health: HealthState, flags: WorkspaceRouteFlags) {

@@ -116,8 +116,7 @@ export class T3RequestStore {
             started_at = excluded.started_at, updated_at = excluded.updated_at,
             role_id = excluded.role_id, role_template_version = excluded.role_template_version,
             role_forked_from_version = excluded.role_forked_from_version,
-            link = NULL, waiting_for_task_id = NULL,
-            branch = NULL, head_sha = NULL, diff_stat = NULL, pull_request_urls = NULL`,
+            link = NULL, waiting_for_task_id = NULL`,
       )
       .bind(...launchRunValues(run, hostId), requestId, this.orgId);
   }

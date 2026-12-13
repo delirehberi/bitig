@@ -60,6 +60,7 @@ The changelog is generated from commit subjects. Use Conventional Commits so eac
 
 - Types `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci` and `chore` each have a section. Add an optional scope, for example `fix(worker): ...`.
 - Mark a breaking change with `!` (`feat(api)!: ...`) or a `BREAKING CHANGE:` footer. These are listed first.
+- For the public deploy changelog (`GET /changelog` / `CHANGELOG.public.md`), use `deprecate:` / `deprecated:` or a `DEPRECATED:` footer so the item lands under Deprecated; `feat` commits land under Features.
 - Any other subject is listed under "Other changes". Release commits (`chore(release): vX.Y.Z`) are left out.
 
 ```sh
@@ -79,7 +80,7 @@ A release needs a clean tracked tree (commit or stash first) and a tag that does
 - Any `feat` commit bumps `minor`.
 - Fixes, internal changes, or redeploying with no new commits bump `patch`.
 
-Before building and deploying, `make deploy` commits `package.json` and `.deploy` locally as `chore(deploy): vX.Y.Z` (nothing is pushed), so the deployed Worker and web bundle carry the new version with a clean Git tree. If any deploy step fails, the local deploy commit and file changes are rolled back automatically.
+Before building and deploying, `make deploy` commits `package.json`, `.deploy` and `CHANGELOG.public.md` locally as `chore(deploy): vX.Y.Z` (nothing is pushed), so the deployed Worker and web bundle carry the new version and the public changelog (`GET /changelog`) with a clean Git tree. The public changelog lists Features and Deprecated items since the previous deploy. If any deploy step fails, the local deploy commit and file changes are rolled back automatically.
 
 ```sh
 make deploy DRY_RUN=1      # preview the detected version bump and change summary without deploying

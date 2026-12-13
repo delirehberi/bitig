@@ -54,6 +54,7 @@ const ROUTE_PATHS: Record<Route["name"], string> = {
   docs: "/docs",
   overview: "/app",
   projects: "/projects",
+  project: "/projects/:ref",
   tasks: "/tasks",
   task: "/tasks/:ref",
   webhooks: "/webhooks",

@@ -7,6 +7,8 @@ export interface MockT3ServerState {
   gitMetadata?: Record<string, unknown>;
   worktreeRefs?: Record<string, unknown>[];
   toolErrors?: Record<string, string>;
+  /** Makes `t3_pending_request` fail for this action (#BIT-394). */
+  failPendingRequestAction?: "list" | "read" | undefined;
   expiresInSeconds: number;
   failMcpConnection: boolean;
   threadStatus: string;

@@ -38,25 +38,49 @@ class WebStreamableTransport implements Transport {
   }
 }
 
+export interface CreateMcpClientOptions {
+  readonly clientName?: string;
+  readonly headers?: Record<string, string>;
+  readonly query?: Record<string, string>;
+}
+
+function buildMcpUrl(urlToken: string | undefined, query: Record<string, string> | undefined): URL {
+  const url = new URL(`${BASE_URL}/mcp`);
+  if (urlToken !== undefined) url.searchParams.set("token", urlToken);
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      url.searchParams.set(key, value);
+    }
+  }
+  return url;
+}
+
+function buildRequestInit(
+  token: string,
+  urlToken: string | undefined,
+  extraHeaders: Record<string, string> | undefined,
+): RequestInit {
+  const headers: Record<string, string> = {
+    ...(urlToken === undefined ? { Authorization: `Bearer ${token}` } : {}),
+    ...extraHeaders,
+  };
+  return Object.keys(headers).length > 0 ? { headers } : {};
+}
+
 /** Connects with the header token by default, or with `?token=` and no header when `urlToken` is given. */
 export function createMcpClient(
   token: string = TEST_MCP_TOKEN,
   urlToken?: string,
+  options?: CreateMcpClientOptions,
 ): {
   client: Client;
   transport: Transport;
 } {
-  const url = new URL(`${BASE_URL}/mcp`);
-  if (urlToken !== undefined) url.searchParams.set("token", urlToken);
-  const transport = new WebStreamableTransport(url, {
-    requestInit: urlToken === undefined ? { headers: { Authorization: `Bearer ${token}` } } : {},
-    fetch: (input: string | URL | Request, init?: RequestInit) => {
-      const request = new Request(input, init);
-      return exports.default.fetch(request);
-    },
+  const transport = new WebStreamableTransport(buildMcpUrl(urlToken, options?.query), {
+    requestInit: buildRequestInit(token, urlToken, options?.headers),
+    fetch: (input: string | URL | Request, init?: RequestInit) => exports.default.fetch(new Request(input, init)),
   });
-
-  const client = new Client({ name: "mcp-test-client", version: "1.0.0" }, { capabilities: {} });
+  const client = new Client({ name: options?.clientName ?? "mcp-test-client", version: "1.0.0" }, { capabilities: {} });
   return { client, transport };
 }
 

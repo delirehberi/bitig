@@ -42,3 +42,39 @@ not historical logs, so bursts exceeding that tail between polls can be missed.
 BIT-217's fallback badge uses the same core idle predicate and ten-minute default
 instead of maintaining a separate thirty-minute heuristic. Once live activity is
 available, the worker's configured detector determines the amber status.
+
+## Silent runs and Restart (BIT-393)
+
+A working run is silent only after a successful live T3 read has confirmed it.
+The five-minute cron reads each working run's thread for every organisation that
+has one. A read that shows the thread idle for longer than ten minutes
+(`DEFAULT_RUN_IDLE_MS`) sets `agent_runs.silent_since`. Awaited background work
+counts as live activity, so a quiet test run is not silent. Pull-request watches
+never count, and a background task explicitly marked not awaited does not either.
+No browser tab needs to be open.
+
+Stored times alone never make a run silent. `last_activity_at` is only a record of
+the last T3 event the sweep saw, and it can be hours old for a run that has since
+come back to life (for example an umbrella that was waiting on a child). Any read
+that shows activity, and any state write, clears `silent_since`. Silence therefore
+ends when the run leaves or re-enters `working`, and when T3 shows events again.
+A run whose thread cannot be read is not marked silent, because it cannot be shown
+to be dead.
+
+Milestones are per silent period, not per run. The `stuck:idle` milestone key
+includes the last T3 event that began the period (`stuck:idle:<since>`). Repeated
+sweeps in one period hit the same key and record nothing new. A run that becomes
+active and then goes silent again has a new last event, so it records a second
+milestone. The live stuck detector uses the same key, so both paths dedupe each
+other. Needs you lists a confirmed silent run as "Agent went silent" with a
+"silent since" time, and it leaves Working now.
+
+Restart is a person's action and never automatic. Before it interrupts anything,
+it reads the thread live and returns 409 without interrupting if the thread is
+not idle, has awaited background work, is no longer working, or cannot be read.
+A stored `silent_since` alone is not enough. A refused restart changes nothing.
+An accepted restart interrupts the dead turn and records a `resumed` milestone.
+An umbrella first hands over its finished children's results, which resumes it
+on the same thread. Otherwise the same thread gets a message to continue from the
+latest checkpoint. The run keeps its ID, no second run is launched, and
+`silent_since` is cleared.

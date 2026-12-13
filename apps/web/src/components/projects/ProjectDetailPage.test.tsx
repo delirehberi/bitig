@@ -1,9 +1,10 @@
+import type { ComponentProps } from "react";
 import type { Project, Task } from "@bitig/core";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ProjectCard } from "./ProjectCard";
-import { ProjectDetailModal } from "./ProjectDetailModal";
+import { ProjectDetailPage } from "./ProjectDetailPage";
 
 const TIMESTAMP = "2026-01-01T00:00:00.000Z";
 
@@ -42,34 +43,26 @@ const TASKS: Task[] = [
   },
 ];
 
-describe("ProjectDetailModal", () => {
-  it("renders nothing without a project", () => {
-    render(
-      <ProjectDetailModal
-        project={null}
-        tasks={TASKS}
-        onClose={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onSelectTasks={vi.fn()}
-      />,
-    );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
+function renderPage(overrides: Partial<ComponentProps<typeof ProjectDetailPage>> = {}): ReturnType<typeof render> {
+  return render(
+    <ProjectDetailPage
+      project={PROJECT}
+      tasks={TASKS}
+      tab="details"
+      onEdit={vi.fn()}
+      onDelete={vi.fn()}
+      onSelectTasks={vi.fn()}
+      {...overrides}
+    />,
+  );
+}
 
+describe("ProjectDetailPage", () => {
   it("shows project details, Markdown description, links, and task summary", () => {
-    render(
-      <ProjectDetailModal
-        project={PROJECT}
-        tasks={TASKS}
-        onClose={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onSelectTasks={vi.fn()}
-      />,
-    );
+    renderPage();
 
-    expect(screen.getByRole("dialog", { name: "Bitig App" })).toBeInTheDocument();
+    expect(screen.getByTestId("project-detail-page")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Bitig App" })).toBeInTheDocument();
     expect(screen.getByText("open source")).toBeInTheDocument();
     expect(screen.getAllByText("BIT").length).toBeGreaterThan(0);
     expect(screen.getByText("MCP")).toHaveProperty("tagName", "STRONG");
@@ -77,23 +70,13 @@ describe("ProjectDetailModal", () => {
     expect(screen.getByText(/1 task/i)).toBeInTheDocument();
   });
 
-  it("invokes Edit, Delete, View tasks, and Close handlers", async () => {
+  it("invokes Edit, Delete, and View tasks handlers", async () => {
     const user = userEvent.setup();
-    const onClose = vi.fn();
     const onEdit = vi.fn();
     const onDelete = vi.fn();
     const onSelectTasks = vi.fn();
 
-    render(
-      <ProjectDetailModal
-        project={PROJECT}
-        tasks={TASKS}
-        onClose={onClose}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        onSelectTasks={onSelectTasks}
-      />,
-    );
+    renderPage({ onEdit, onDelete, onSelectTasks });
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
     expect(onEdit).toHaveBeenCalledWith(PROJECT);
@@ -103,10 +86,9 @@ describe("ProjectDetailModal", () => {
 
     await user.click(screen.getByRole("button", { name: "View tasks" }));
     expect(onSelectTasks).toHaveBeenCalledWith(PROJECT.id);
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("counts archived tasks as completed in ProjectCard and ProjectDetailModal", () => {
+  it("counts archived tasks as completed in ProjectCard and ProjectDetailPage", () => {
     const tasksWithArchived: Task[] = [
       ...TASKS,
       {
@@ -130,10 +112,10 @@ describe("ProjectDetailModal", () => {
           onDelete={vi.fn()}
           onSelect={vi.fn()}
         />
-        <ProjectDetailModal
+        <ProjectDetailPage
           project={PROJECT}
           tasks={tasksWithArchived}
-          onClose={vi.fn()}
+          tab="details"
           onEdit={vi.fn()}
           onDelete={vi.fn()}
           onSelectTasks={vi.fn()}
@@ -149,39 +131,17 @@ describe("ProjectDetailModal", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens from the ProjectCard title button", async () => {
-    const user = userEvent.setup();
-    const onView = vi.fn();
-    render(
-      <ProjectCard
-        project={PROJECT}
-        tasks={TASKS}
-        onView={onView}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onSelect={vi.fn()}
-      />,
-    );
+  it("links the ProjectCard title to the project detail page", () => {
+    render(<ProjectCard project={PROJECT} tasks={TASKS} onEdit={vi.fn()} onDelete={vi.fn()} onSelect={vi.fn()} />);
 
-    await user.click(screen.getByRole("button", { name: PROJECT.name }));
-    expect(onView).toHaveBeenCalledWith(PROJECT);
+    expect(screen.getByRole("link", { name: PROJECT.name })).toHaveAttribute("href", "/projects/BIT");
   });
 
   it("lets users change the project default run notification level (BIT-290)", async () => {
     const user = userEvent.setup();
     const onNotificationLevelChange = vi.fn().mockResolvedValue(undefined);
 
-    render(
-      <ProjectDetailModal
-        project={PROJECT}
-        tasks={TASKS}
-        onNotificationLevelChange={onNotificationLevelChange}
-        onClose={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onSelectTasks={vi.fn()}
-      />,
-    );
+    renderPage({ onNotificationLevelChange });
 
     const select = screen.getByRole("combobox", { name: "Project default run notifications" });
     expect(select).toHaveValue("blocked_only");
@@ -190,39 +150,30 @@ describe("ProjectDetailModal", () => {
     expect(onNotificationLevelChange).toHaveBeenCalledWith(PROJECT, "milestones");
   });
 
-  it("opens a new planning conversation for the project from Discuss and omits it when archived (#BIT-274)", async () => {
-    const user = userEvent.setup();
-    const onClose = vi.fn();
-    window.history.replaceState(null, "", "/projects");
-
-    const { rerender } = render(
-      <ProjectDetailModal
-        project={PROJECT}
-        tasks={TASKS}
-        onClose={onClose}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onSelectTasks={vi.fn()}
-      />,
-    );
+  it("opens a new planning conversation for the project from Discuss and omits it when archived (#BIT-274)", () => {
+    const { rerender } = renderPage();
 
     const discussLink = screen.getByRole("link", { name: "Discuss" });
     expect(discussLink).toHaveAttribute("href", "/projects/BIT/conversations?new=1");
 
-    await user.click(discussLink);
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(`${window.location.pathname}${window.location.search}`).toBe("/projects/BIT/conversations?new=1");
-
     rerender(
-      <ProjectDetailModal
+      <ProjectDetailPage
         project={{ ...PROJECT, archived: true }}
         tasks={TASKS}
-        onClose={onClose}
+        tab="details"
         onEdit={vi.fn()}
         onDelete={vi.fn()}
         onSelectTasks={vi.fn()}
       />,
     );
     expect(screen.queryByRole("link", { name: "Discuss" })).not.toBeInTheDocument();
+  });
+
+  it("exposes Overview / Memory / Feedback tab deep links when those panels are enabled", () => {
+    renderPage({ memoryEnabled: true, feedbackFormsEnabled: true, tab: "details" });
+
+    expect(screen.getByRole("tab", { name: "Overview", selected: true })).toHaveAttribute("href", "/projects/BIT");
+    expect(screen.getByRole("tab", { name: "Memory" })).toHaveAttribute("href", "/projects/BIT?tab=memory");
+    expect(screen.getByRole("tab", { name: "Feedback" })).toHaveAttribute("href", "/projects/BIT?tab=feedback");
   });
 });

@@ -47,6 +47,7 @@ export * from "./domain/organisations";
 export * from "./domain/permissions";
 export * from "./domain/feedback";
 export * from "./domain/org-roles";
+export * from "./domain/org-roles-tools";
 export * from "./domain/role-routing";
 export * from "./domain/role-transitions";
 export * from "./domain/run-prompt";
@@ -154,8 +155,21 @@ export {
   isTaskFinished,
   withoutDependencies,
 } from "./domain/dependencies";
-export { blockedByFromError, checkNewTaskStatus, checkStatusChange, findBlockingTasks } from "./domain/status-gate";
+export {
+  blockedByFromError,
+  blockedTaskError,
+  checkNewTaskStatus,
+  checkStatusChange,
+  findBlockingTasks,
+} from "./domain/status-gate";
 export type { DependencyNode } from "./domain/dependencies";
+export {
+  blockingTasksWithSync,
+  crossUmbrellaDependsWarning,
+  dependencyBlockerLabel,
+  isCrossUmbrellaBranchDependency,
+} from "./domain/cross-umbrella-deps";
+export type { UmbrellaSyncFact } from "./domain/cross-umbrella-deps";
 export type { DependencyLinks, HierarchyLinks, TaskLinks, TaskLinkSummary } from "./domain/task-links";
 export {
   addChecklistItem,
@@ -178,7 +192,8 @@ export {
   getTaskTiming,
 } from "./domain/time-tracking";
 export type { TimeCsvExportMode } from "./domain/time-tracking";
-export { whereYouLeftOff } from "./domain/where-you-left-off";
+export { whereYouLeftOff, whileYouWereAway } from "./domain/where-you-left-off";
+export type { WhileAwayGroup, WhileAwayOutcome, WhileYouWereAway } from "./domain/where-you-left-off";
 export { defaultIdGenerator, defaultRuntimeDeps, toTimestamp } from "./runtime/ids";
 export type { IdGenerator, RuntimeDeps } from "./runtime/ids";
 export { throwIfAborted } from "./storage/abort";

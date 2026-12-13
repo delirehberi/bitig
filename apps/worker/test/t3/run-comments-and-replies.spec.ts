@@ -261,6 +261,10 @@ describe("T3 Code integration: comment forwarding and replies", () => {
       provider_instance_id: "prov-codex",
       model_options: JSON.stringify([{ id: "reasoningEffort", value: "high" }]),
     });
+    // The reply resumed the thread, so T3 no longer reports the request
+    mockState.threadStatus = "running";
+    mockState.pendingRequestCount = 0;
+    mockState.pendingRequestIds = [];
     const liveRun = await (await request(`/api/tasks/${task.id}/t3-run`)).json<T3TaskRunLiveResponse>();
     expect(liveRun.run?.model).toBe("gpt-6-sol");
 

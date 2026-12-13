@@ -1,16 +1,17 @@
 import { useSyncExternalStore } from "react";
+import { hrefFor } from "./route-href";
 import {
   TASK_PARAM,
-  hrefFor,
   parseRoute,
   supportsTaskModal,
   trimTrailingSlash,
   withQuery,
   type ConversationsRoute,
+  type ProjectDetailTab,
   type Route,
 } from "./route-codec";
 
-export { hrefFor, parseRoute, type ConversationsRoute, type Route };
+export { hrefFor, parseRoute, type ConversationsRoute, type ProjectDetailTab, type Route };
 
 /*
  * A small History API router. The Worker serves index.html for every
@@ -23,6 +24,15 @@ const NAVIGATE_EVENT = "bitig:navigate";
 /** Builds an href to a task's dedicated full-page detail route (`/tasks/BIT-123`). */
 export function taskPageHref(ref: string): string {
   return hrefFor({ name: "task", ref });
+}
+
+/** Builds an href to a project's dedicated full-page detail route (`/projects/BIT`). */
+export function projectPageHref(ref: string, tab?: ProjectDetailTab): string {
+  return hrefFor({
+    name: "project",
+    ref,
+    ...(tab && tab !== "details" ? { tab } : {}),
+  });
 }
 
 /**

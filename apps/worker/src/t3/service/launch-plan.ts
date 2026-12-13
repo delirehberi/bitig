@@ -32,7 +32,7 @@ export interface LaunchPlan {
   /** The thread without its model and request ID. */
   readonly thread: Pick<
     LaunchT3ThreadInput,
-    "title" | "prompt" | "workspaceStrategy" | "baseRef" | "branch" | "startFromOrigin"
+    "title" | "prompt" | "workspaceStrategy" | "baseRef" | "branch" | "startFromOrigin" | "worktreePath"
   >;
   /** Whether a work queue reserved this launch. */
   readonly queueReserved: boolean;
@@ -98,6 +98,16 @@ function umbrellaWorktree({ run }: UmbrellaParent) {
   return { baseRef: run.branch ?? run.headSha ?? undefined, startFromOrigin: false };
 }
 
+function launchCheckout(input: {
+  readonly existingWorktree: { readonly worktreePath: string; readonly branch?: string | undefined } | undefined;
+  readonly parent: UmbrellaParent | undefined;
+  readonly branch: string | undefined;
+}) {
+  const { existingWorktree, parent, branch } = input;
+  if (existingWorktree) return { worktreePath: existingWorktree.worktreePath, branch };
+  return { ...(parent ? umbrellaWorktree(parent) : {}), branch };
+}
+
 /** A relaunch of a task that already has a run needs its own request ID. */
 function clientRequestIdFor(ids: {
   readonly reservation: { readonly clientRequestId: string } | undefined;
@@ -124,12 +134,15 @@ export function planLaunch(
     /** The confirmed handoff from the previous role; it replaces the comment history (#BIT-235). */
     readonly handoffPacket: string | undefined;
     readonly reservation: { readonly runId: string; readonly clientRequestId: string } | undefined;
+    /** Prior checkout to bind instead of creating `bitig/<code>` again (#BIT-422). */
+    readonly existingWorktree?: { readonly worktreePath: string; readonly branch?: string | undefined } | undefined;
   },
 ): LaunchPlan {
   const { task, code, parent, workspaceStrategy } = target;
-  const { selection, reservation } = resolved;
+  const { selection, reservation, existingWorktree } = resolved;
   const runId = reservation?.runId ?? defaultIdGenerator();
-  const branch = parent || reservation ? `bitig/${code ?? task.id}` : undefined;
+  const defaultBranch = parent || reservation ? `bitig/${code ?? task.id}` : undefined;
+  const branch = existingWorktree?.branch ?? defaultBranch;
   const { title, prompt, clientRequestId } = buildT3LaunchPrompt({
     ...resolved.promptContext,
     ...(resolved.handoffPacket ? { comments: [] } : {}),
@@ -149,8 +162,7 @@ export function planLaunch(
       title,
       prompt: withRolePrompt(resolved.role, prompt, resolved),
       workspaceStrategy,
-      ...(parent ? umbrellaWorktree(parent) : {}),
-      branch,
+      ...launchCheckout({ existingWorktree, parent, branch }),
     },
     queueReserved: reservation !== undefined,
     clientRequestId: clientRequestIdFor(requestIds),

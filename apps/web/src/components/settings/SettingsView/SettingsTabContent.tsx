@@ -15,7 +15,7 @@ function CloudflareOnlyNote({ children }: { readonly children: string }) {
 
 export function SettingsTabContent({ tab, mode, projects, role }: SettingsViewProps & { readonly tab: SettingsTab }) {
   if (tab === "t3") return <T3SettingsPanel mode={mode} projects={projects} role={role} />;
-  if (tab === "notifications") return <NotificationsPanel />;
+  if (tab === "notifications") return <NotificationsPanel mode={mode} />;
   if (tab === "hierarchy") {
     return mode === "cloudflare" ? (
       <LegacyHierarchyPanel projects={projects} role={role} />

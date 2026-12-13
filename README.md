@@ -41,7 +41,9 @@ make install
 make build
 ```
 
+
 Then follow the [Cloudflare self-hosting guide](https://bitig.emre.xyz/docs/tutorials/self-host-on-cloudflare) or the [local quickstart](https://bitig.emre.xyz/docs/getting-started/quickstart-local).
+ 
 
 ## Documentation
 

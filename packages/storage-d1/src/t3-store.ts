@@ -23,6 +23,7 @@ import {
   type UpdateT3ConnectionInput,
 } from "./t3/connections";
 import { type SaveDecisionNoteInput, T3PlanningStore } from "./t3/planning";
+import { type CreateTaskDraftsInput, TaskDraftStore } from "./t3/task-drafts";
 import { type SaveT3ProjectMappingInput, T3ProjectMappingStore } from "./t3/project-mappings";
 import { ProjectRunSettingsStore } from "./t3/project-run-settings";
 import {
@@ -74,6 +75,7 @@ export class T3D1Store extends T3SharedStores {
   private readonly taskProfiles: TaskRunProfileStore;
   private readonly projectSettings: ProjectRunSettingsStore;
   private readonly runChildren: AgentRunChildStore;
+  private readonly taskDrafts: TaskDraftStore;
 
   constructor(d1: D1Database, orgId?: string) {
     const scope = new T3StoreScope(d1, orgId);
@@ -95,6 +97,7 @@ export class T3D1Store extends T3SharedStores {
     this.taskProfiles = new TaskRunProfileStore(scope);
     this.projectSettings = new ProjectRunSettingsStore(scope, seed);
     this.runChildren = new AgentRunChildStore(scope);
+    this.taskDrafts = new TaskDraftStore(scope);
   }
 
   listConnections() {
@@ -163,6 +166,14 @@ export class T3D1Store extends T3SharedStores {
 
   updateAgentRunState(taskId: string, patch: UpdateAgentRunStateInput) {
     return this.runs.updateAgentRunState(taskId, patch);
+  }
+
+  recordAgentRunActivity(run: Pick<AgentRun, "taskId" | "id">, at: number) {
+    return this.runs.recordAgentRunActivity(run, at);
+  }
+
+  setAgentRunSilentSince(run: Pick<AgentRun, "taskId" | "id">, silentSince: number | null) {
+    return this.runs.setAgentRunSilentSince(run, silentSince);
   }
 
   setAgentRunWaitingFor(taskId: string, patch: { childTaskId: string; now?: number }) {
@@ -301,6 +312,10 @@ export class T3D1Store extends T3SharedStores {
 
   saveTaskRunProfile(input: SaveTaskRunProfileInput) {
     return this.taskProfiles.saveTaskRunProfile(input);
+  }
+
+  createTaskDrafts(input: CreateTaskDraftsInput) {
+    return this.taskDrafts.createTaskDrafts(input);
   }
 
   deleteTaskRunProfile(taskId: string) {

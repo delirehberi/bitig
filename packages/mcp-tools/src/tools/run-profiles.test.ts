@@ -300,6 +300,12 @@ describe("run orchestration MCP tools (#BIT-186)", () => {
     }
   });
 
+  it("forbids same-task t3_thread_launch helpers in BITIG_SERVER_INSTRUCTIONS (#BIT-438)", () => {
+    expect(BITIG_SERVER_INSTRUCTIONS).toContain("T3 orchestration: never call");
+    expect(BITIG_SERVER_INSTRUCTIONS).toContain("t3_thread_launch");
+    expect(BITIG_SERVER_INSTRUCTIONS).toContain("fresh-session failover");
+  });
+
   it("includes list_run_levels and runProfile guidance in BITIG_SERVER_INSTRUCTIONS", () => {
     expect(BITIG_SERVER_INSTRUCTIONS).toContain("list_run_levels");
     expect(BITIG_SERVER_INSTRUCTIONS).toContain("runProfile");

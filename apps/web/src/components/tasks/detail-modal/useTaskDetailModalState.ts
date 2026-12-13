@@ -26,10 +26,13 @@ export function useTaskDetailModalState(onChecklistChange: TaskDetailModalProps[
   // The T3 run and model list, reported by TaskT3Section for the comment box's model picker.
   const [t3Context, setT3Context] = useState<TaskT3ModalContext | null>(null);
 
-  const handleT3ContextChange = useCallback((context: { run: AgentRun | null; capabilities: T3ModelCapability[] }) => {
-    const run = context.run;
-    setT3Context(run ? { taskId: run.taskId, run, capabilities: context.capabilities } : null);
-  }, []);
+  const handleT3ContextChange = useCallback(
+    (context: { run: AgentRun | null; capabilities: T3ModelCapability[]; hasPermissionRequest?: boolean }) => {
+      const run = context.run;
+      setT3Context(run ? { ...context, taskId: run.taskId, run } : null);
+    },
+    [],
+  );
 
   function resolveChecklist(current: Task): ChecklistItem[] | undefined {
     return pendingChecklist?.taskId === current.id ? pendingChecklist.items : current.checklist;

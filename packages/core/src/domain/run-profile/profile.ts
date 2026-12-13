@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseOrThrow } from "../errors";
-import { T3ModelSelectionSchema } from "../t3";
+import { T3ModelSelectionSchema } from "../t3/models";
 import { RunLevelKeySchema } from "./levels";
 import { normalizePathGlob } from "./normalize";
 

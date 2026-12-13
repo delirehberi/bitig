@@ -54,6 +54,8 @@ export function shouldNotifyRunMilestone(level: RunNotificationLevel, detail: Ru
     case "question":
     case "stuck":
       return true;
+    case "turn_nudge":
+      return false;
     case "run_summary":
       return detail.state === "failed";
     default:
@@ -131,6 +133,13 @@ function describeStepDone(detail: Extract<RunMilestoneDetail, { kind: "step_done
   };
 }
 
+function describeTurnNudge(detail: Extract<RunMilestoneDetail, { kind: "turn_nudge" }>): RunMilestoneNotificationCopy {
+  return {
+    titleSuffix: detail.phase === "nudged" ? "Agent turn reminder sent" : "Agent turn reminder escalated",
+    body: `The turn ended at ${detail.turnCompletedAt}.`,
+  };
+}
+
 function describeProgressMilestone(
   detail: Exclude<RunMilestoneDetail, { kind: "stuck" | "blocked" | "question" | "run_summary" }>,
 ): RunMilestoneNotificationCopy {
@@ -151,6 +160,8 @@ function describeProgressMilestone(
         titleSuffix: `Checkpoint ${String(detail.stepIndex)}`,
         body: detail.summary.trim() || detail.status,
       };
+    case "turn_nudge":
+      return describeTurnNudge(detail);
     default:
       return describeRequestMilestone(detail);
   }

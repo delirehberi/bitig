@@ -372,6 +372,48 @@
       "when": 1796685264335,
       "tag": "0052_new_oracle",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1796697847542,
+      "tag": "0053_young_yellowjacket",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1796751155793,
+      "tag": "0054_typical_random",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 1796829160469,
+      "tag": "0055_cheerful_viper",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "6",
+      "when": 1796923849185,
+      "tag": "0056_special_wildside",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1796923957207,
+      "tag": "0057_fine_matthew_murdock",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1796924306363,
+      "tag": "0058_legal_colossus",
+      "breakpoints": true
     }
   ]
 }
