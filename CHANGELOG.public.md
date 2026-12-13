@@ -2,6 +2,10 @@
 
 User-facing changes per deployed version. Features and deprecations only; generated on each deploy from Git history since the previous deploy.
 
+## [0.13.1] - 2026-12-13
+
+No notable user-facing changes.
+
 ## [0.13.0] - 2026-12-12
 
 ### Features
