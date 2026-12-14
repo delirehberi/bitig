@@ -138,7 +138,8 @@ ahead, and a full host while runs on it are live. A task that is in progress wit
 not flagged either, because Bitig cannot see whether a person is working on it.
 
 Most codes wait for `STALLED_GRACE_MINUTES` (default 15) first, so the pause between two steps
-does not count. Failed runs and entries, silent runs and an expired sign-in are stored at once.
+does not count. Failed runs and entries, silent runs, finished umbrellas missing clean Git
+metadata, and an expired sign-in are stored at once.
 
 ### Identity
 

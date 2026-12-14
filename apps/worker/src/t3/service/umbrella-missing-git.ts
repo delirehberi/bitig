@@ -1,4 +1,10 @@
-import { type AgentRun, isActiveAgentRunState, missingCleanGitFields, type Task } from "@bitig/core";
+import {
+  type AgentRun,
+  isActiveAgentRunState,
+  missingCleanGitFields,
+  type Task,
+  UMBRELLA_MISSING_GIT_NEEDS_HUMAN_PREFIX,
+} from "@bitig/core";
 import { recordRunMilestones } from "../run-milestones";
 import { handBackNeedsHumanChildTask } from "./child-handback";
 import { FINISHED_TASK_STATUSES } from "./child-state";
@@ -29,7 +35,7 @@ export async function flagUmbrellaMissingGit(
   if (missing.length === 0) return task;
   if (!(await hasWaitingChildren(deps, task))) return task;
 
-  const question = `Umbrella run finished with waiting children but without clean git metadata (${missing.join(", ")}). Resume the umbrella, commit any tracked changes, and call report_t3_git_metadata with branch, headSha, worktreePath and dirty: false before starting children.`;
+  const question = `${UMBRELLA_MISSING_GIT_NEEDS_HUMAN_PREFIX} (${missing.join(", ")}). Resume the umbrella, commit any tracked changes, and call report_t3_git_metadata with branch, headSha, worktreePath and dirty: false before starting children.`;
   const updated = await (deps.automaticStorage ?? deps.storage).updateTask(
     task.id,
     { needsHuman: question },

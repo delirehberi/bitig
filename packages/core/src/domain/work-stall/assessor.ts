@@ -1,5 +1,6 @@
 import { isActiveAgentRunState } from "../t3";
 import type { Task } from "../types";
+import { isAutoFlaggedMissingGitUmbrella } from "./clean-git";
 import { IDLE, type Outlook, PENDING, SETTLED, type StallAssessor, WAITING } from "./outlook";
 import { assessQueuedWork } from "./queued-outlook";
 import { assessRun, isFinishedTask } from "./run-outlook";
@@ -25,11 +26,12 @@ function assessBacklogTask({ index, assessTask }: StallAssessor, task: Task): Ou
 
 function assess(assessor: StallAssessor, task: Task): Outlook {
   if (isFinishedTask(task)) return SETTLED;
-  if (task.needsHuman || task.pendingApproval) return WAITING;
   const { index } = assessor;
+  const run = index.runByTaskId.get(task.id);
+  const waitsOnHuman = Boolean(task.needsHuman) && !isAutoFlaggedMissingGitUmbrella(task, run);
+  if (waitsOnHuman || task.pendingApproval) return WAITING;
   const queued = decidingEntry(index, task);
   if (queued) return assessor.assessQueued(queued);
-  const run = index.runByTaskId.get(task.id);
   if (run && (task.status === "in_progress" || isActiveAgentRunState(run.state))) {
     return assessRun(assessor, task, run);
   }

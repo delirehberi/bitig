@@ -74,7 +74,7 @@ function assessMissingGit(assessor: StallAssessor, umbrella: Task, run: AgentRun
   const missing = missingCleanGitFields(run);
   if (missing.length === 0) return undefined;
   const reason = `${assessor.index.label(umbrella.id)} finished its turn with children still waiting, but without clean Git metadata (${missing.join(", ")}), so no child can start.`;
-  return stalledAfterGrace(assessor, umbrella.id, stalled("umbrella_missing_git", Date.parse(run.updatedAt), reason));
+  return stalled("umbrella_missing_git", Date.parse(run.updatedAt), reason);
 }
 
 /** Failover has already declined a failed run, so nothing automatic follows. A finished turn may still be nudged. */

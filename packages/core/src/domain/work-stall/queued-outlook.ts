@@ -1,6 +1,7 @@
 import { isActiveAgentRunState } from "../t3";
 import type { Task } from "../types";
 import type { WorkQueueEntry } from "../work-queue";
+import { isAutoFlaggedMissingGitUmbrella } from "./clean-git";
 import {
   firstOfKind,
   type Outlook,
@@ -12,7 +13,7 @@ import {
   WAITING,
 } from "./outlook";
 import { assessRun, isFinishedTask } from "./run-outlook";
-import { childKey, type QueuedWork } from "./snapshot";
+import { childKey, type QueuedWork, type StallIndex } from "./snapshot";
 
 /** What the umbrella session that owns the entry does. Its own stall is reported on the umbrella task. */
 function assessUmbrellaOf({ index, assessTask }: StallAssessor, entry: WorkQueueEntry): Outlook {
@@ -56,10 +57,16 @@ function assessDependency(assessor: StallAssessor, entry: WorkQueueEntry, depend
   return stalledAfterGrace(assessor, entry.taskId, stalled("dependency_not_started", since, reason));
 }
 
+function umbrellaWaitsOnHuman(index: StallIndex, umbrellaTaskId: string | null): boolean {
+  const umbrella = umbrellaTaskId ? index.taskById.get(umbrellaTaskId) : undefined;
+  if (!umbrella?.needsHuman) return false;
+  return !isAutoFlaggedMissingGitUmbrella(umbrella, index.runByTaskId.get(umbrella.id));
+}
+
 /** What an entry that has not started waits on, in the order the dispatcher checks it. */
 function assessUnstarted(assessor: StallAssessor, entry: WorkQueueEntry, task: Task): Outlook {
-  const { snapshot, taskById, label } = assessor.index;
-  if (entry.umbrellaTaskId && taskById.get(entry.umbrellaTaskId)?.needsHuman) return WAITING;
+  const { snapshot, label } = assessor.index;
+  if (umbrellaWaitsOnHuman(assessor.index, entry.umbrellaTaskId)) return WAITING;
   const dependencies = (task.dependsOn ?? []).map((id) => assessDependency(assessor, entry, id));
   const held = firstOfKind(dependencies, ["stalled", "moving", "waiting", "pending"]);
   if (held) return held;

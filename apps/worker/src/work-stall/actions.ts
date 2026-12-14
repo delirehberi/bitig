@@ -2,6 +2,7 @@ import {
   type AgentRun,
   defaultIdGenerator,
   isActiveAgentRunState,
+  isUmbrellaMissingGitNeedsHuman,
   NotFoundError,
   type WorkStall,
   type WorkStallAction,
@@ -61,6 +62,17 @@ const retryEntry: StallHandler = async (deps, stall, { actor }) => {
   await retryWorkQueueEntry(deps, requireSubjectId(stall.queueEntryId), {}, actor);
 };
 
+async function clearAutoMissingGitNeedsHuman(
+  deps: WorkStallActionDeps,
+  taskId: string,
+  actor: WorkQueueActor,
+): Promise<void> {
+  const task = await deps.t3.storage.getTask(taskId);
+  if (task && isUmbrellaMissingGitNeedsHuman(task.needsHuman)) {
+    await deps.t3.storage.updateTask(taskId, { needsHuman: null }, { actor: actor.name, userId: actor.id });
+  }
+}
+
 /** Continues the run's thread under the run-control lock, so a second click cannot send a second message. */
 const restartEnded: StallHandler = async (deps, stall, input) => {
   const { t3 } = deps;
@@ -81,6 +93,7 @@ const restartEnded: StallHandler = async (deps, stall, input) => {
     if (current.id !== run.id) throw new RunControlConflict(CLEARED_MESSAGE);
     const needsGitMetadata = stall.code === "umbrella_missing_git";
     await restartEndedRun(t3, current, { requestId, signal, needsGitMetadata });
+    if (needsGitMetadata) await clearAutoMissingGitNeedsHuman(deps, run.taskId, actor);
     await recordRunMilestones(t3, run.taskId, [{ kind: "resumed", requestId, actor: actor.name }]);
   } finally {
     await t3.store.controls.release(run.id, requestId);

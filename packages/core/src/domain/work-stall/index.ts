@@ -1,4 +1,8 @@
-export { missingCleanGitFields } from "./clean-git";
+export {
+  isUmbrellaMissingGitNeedsHuman,
+  missingCleanGitFields,
+  UMBRELLA_MISSING_GIT_NEEDS_HUMAN_PREFIX,
+} from "./clean-git";
 export { detectWorkStalls } from "./detect";
 export type { StallQueue, WorkStallSnapshot } from "./snapshot";
 export {
