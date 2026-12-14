@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { X } from "lucide-react";
 import type { ChecklistItem, RunLogEntry } from "@bitig/core";
 import { formatFullTimestamp, formatTimeAgo } from "../../../domain/time-ago";
@@ -11,6 +11,8 @@ import {
 import { groupRunLog, isCollapsibleKind, type RunLogBlock, type RunLogSection } from "./group-run-log";
 
 const ICON_SIZE = 16;
+/** How close to the end (px) the log must be scrolled to keep following new entries. */
+const FOLLOW_END_THRESHOLD = 48;
 
 export interface RunLogDrawerProps {
   readonly taskId: string;
@@ -24,7 +26,7 @@ export interface ConversationRunLogDrawerProps {
 }
 
 /**
- * The run log (#BIT-286): a task's run transcript grouped by plan step. Mount it only while open;
+ * The run log (#BIT-286): a task's run transcript in thread order, with a heading per plan step. Mount it only while open;
  * closing it unmounts the hook, which stops every request. A full-screen sheet on small screens,
  * a side panel from `sm` up.
  */
@@ -75,6 +77,26 @@ function useEscapeToClose(onClose: () => void) {
   }, [onClose]);
 }
 
+/** Opens the log on its latest entry and follows new ones until the reader scrolls up (#BIT-459). */
+function useFollowEnd(entries: readonly RunLogEntry[]): {
+  readonly scrollRef: RefObject<HTMLDivElement | null>;
+  readonly onScroll: () => void;
+} {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const isFollowingRef = useRef(true);
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (element && isFollowingRef.current) element.scrollTop = element.scrollHeight;
+  }, [entries]);
+  function onScroll() {
+    const element = scrollRef.current;
+    if (!element) return;
+    const distanceToEnd = element.scrollHeight - element.scrollTop - element.clientHeight;
+    isFollowingRef.current = distanceToEnd <= FOLLOW_END_THRESHOLD;
+  }
+  return { scrollRef, onScroll };
+}
+
 function toggleBlockSet(previous: ReadonlySet<string>, blockKey: string): ReadonlySet<string> {
   const next = new Set(previous);
   if (next.has(blockKey)) next.delete(blockKey);
@@ -87,6 +109,7 @@ function RunLogDrawerShell({ state, checklist, emptyMessage, onClose }: RunLogDr
   const sections = useMemo(() => groupRunLog(entries, checklist ?? []), [entries, checklist]);
   const [expandedBlocks, setExpandedBlocks] = useState<ReadonlySet<string>>(() => new Set());
   useEscapeToClose(onClose);
+  const { scrollRef, onScroll } = useFollowEnd(entries);
 
   function toggleBlock(blockKey: string) {
     setExpandedBlocks((previous) => toggleBlockSet(previous, blockKey));
@@ -113,7 +136,7 @@ function RunLogDrawerShell({ state, checklist, emptyMessage, onClose }: RunLogDr
           <X size={ICON_SIZE} aria-hidden="true" />
         </button>
       </header>
-      <div className="flex-1 overflow-y-auto px-4 py-3">
+      <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto px-4 py-3">
         <RunLogBody
           entries={entries}
           sections={sections}

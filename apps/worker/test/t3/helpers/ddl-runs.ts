@@ -27,6 +27,7 @@ export const RUN_STATEMENTS = [
     \`elapsed_ms\` integer,
     \`last_activity_at\` integer,
     \`silent_since\` integer,
+    \`end_reason\` text,
     \`resume_at\` integer,
     \`failover_attempt\` integer DEFAULT 0 NOT NULL,
     \`pause_requested\` integer DEFAULT 0 NOT NULL,

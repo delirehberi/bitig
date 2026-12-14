@@ -1,4 +1,4 @@
-import { type AgentRun, isRunIdle, type RealtimeEvent, type RunStuck } from "@bitig/core";
+import { type AgentRun, isRunIdle, type RealtimeEvent, type RunStuck, toRunEndReason, toTimestamp } from "@bitig/core";
 import type { T3D1Store } from "@bitig/storage-d1";
 import { type ActivityReadout, readThreadActivity } from "./activity-read";
 import { createActiveT3McpClient } from "./service";
@@ -57,7 +57,7 @@ async function sweepRun(input: SilentRunSweepInput, run: AgentRun): Promise<void
       await clearSilence(input, observed);
       return;
     }
-    await confirmSilence(input, observed, lastEventAt);
+    await confirmSilence(input, observed, readout);
   } catch (error) {
     console.error("silent run sweep failed", { runId: run.id, taskId: run.taskId, error });
   }
@@ -69,14 +69,25 @@ async function clearSilence(input: SilentRunSweepInput, run: AgentRun): Promise<
   if (updated) await input.publish({ type: "agent_run.updated", run: updated });
 }
 
+async function saveSilenceReason(
+  input: SilentRunSweepInput,
+  run: AgentRun,
+  turnEnd: ActivityReadout["turnEnd"],
+): Promise<AgentRun | undefined> {
+  return turnEnd && input.store.endReasons.save(run, toRunEndReason(turnEnd, toTimestamp(new Date(input.now))));
+}
+
 /**
  * Marks the run silent (once per silent period) and records its idle milestone. The milestone key
  * includes the last T3 event that began the period, so repeated sweeps in one period record nothing
- * new, while a run that recovers and goes silent again gets a second milestone.
+ * new, while a run that recovers and goes silent again gets a second milestone. The thread's last error
+ * or message is stored as the run's end reason (#BIT-459).
  */
-async function confirmSilence(input: SilentRunSweepInput, run: AgentRun, lastEventAt: string): Promise<void> {
+async function confirmSilence(input: SilentRunSweepInput, run: AgentRun, readout: ActivityReadout): Promise<void> {
+  const { lastEventAt } = readout.activity;
   if (run.silentSince === undefined) {
-    const updated = await input.store.setAgentRunSilentSince(run, input.now);
+    const silent = await input.store.setAgentRunSilentSince(run, input.now);
+    const updated = silent && ((await saveSilenceReason(input, silent, readout.turnEnd)) ?? silent);
     if (updated) await input.publish({ type: "agent_run.updated", run: updated });
   }
   const alert: RunStuck = {

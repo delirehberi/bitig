@@ -116,6 +116,30 @@ describe("T3 Code integration: silent runs and restart (BIT-393)", () => {
     expect(stored?.id).toBe(run.id);
   });
 
+  it("stores the last error of a silent run as its end reason, and clears it once the thread moves on (#BIT-459)", async () => {
+    const { task, store, mockState, eventAt } = await setupSilentRun(ctx, "Silent on a limit");
+    mockState.threadItems = [
+      {
+        itemId: "limit",
+        type: "error",
+        text: "RESOURCE_EXHAUSTED: quota exceeded",
+        position: 0,
+        createdAt: eventAt,
+        updatedAt: eventAt,
+      },
+    ];
+
+    await runCronSweep(mockState);
+    expect(await store.getAgentRunByTaskId(task.id)).toMatchObject({
+      state: "working",
+      endReason: { category: "quota", text: "RESOURCE_EXHAUSTED: quota exceeded" },
+    });
+
+    setThreadActivity(mockState, new Date().toISOString());
+    await runCronSweep(mockState);
+    expect((await store.getAgentRunByTaskId(task.id))?.endReason).toBeUndefined();
+  });
+
   it("does not treat a quiet run with awaited background work as silent", async () => {
     const { task, store, request, mockState } = await setupSilentRun(ctx, "Long test run");
     mockState.pendingBackgroundTasks = [{ taskId: "bg-test", kind: "command", awaited: true }];

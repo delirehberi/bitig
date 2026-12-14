@@ -1,6 +1,7 @@
 import { and, eq, isNull, type SQL } from "drizzle-orm";
 import { hostHasFreeSlotCondition } from "../host-slot";
 import { type AgentRunRecord, agentRuns } from "../schema";
+import { endReasonColumnFor } from "./agent-run-end-reason";
 import { toAgentRun } from "./agent-run-row";
 import type { T3StoreScope } from "./scope";
 import { omitUndefined, serializeModelOptions } from "./values";
@@ -27,6 +28,7 @@ function failoverColumns(patch: AgentRunFailoverPatch): Partial<AgentRunRecord> 
   const { selection, resumeAt, providerHistory } = patch;
   return omitUndefined({
     state: patch.state,
+    ...endReasonColumnFor(patch.state),
     resumeAt: resumeAt == null ? resumeAt : Date.parse(resumeAt),
     threadId: patch.threadId,
     link: patch.link,

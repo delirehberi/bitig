@@ -78,3 +78,26 @@ An umbrella first hands over its finished children's results, which resumes it
 on the same thread. Otherwise the same thread gets a message to continue from the
 latest checkpoint. The run keeps its ID, no second run is launched, and
 `silent_since` is cleared.
+
+## End reasons (BIT-459)
+
+`agent_runs.end_reason` (`endReason` on an `AgentRun`) says why a run ended or went quiet:
+`{ category, text, at }`. `text` is the thread's own last error or message, cut at 1,000
+characters, and `at` is when Bitig read it. Code in `packages/core/src/domain/run-end-reason.ts`
+picks the category:
+
+- `quota`: a usage or rate limit, HTTP 429, or no credit.
+- `auth`: the provider needs a sign-in or rejected the key (HTTP 401).
+- `context_length`: the prompt no longer fits the model.
+- `other`: any other error, and every run that ended or went quiet without an error. An
+  agent's ordinary reply is never searched for error words.
+
+It is stored when a thread read shows that the run ended, and when the cron confirms a run
+silent. It stays while the run is `limited` and is cleared when the run works again or is
+relaunched. T3 can list a turn that ended on a provider error as completed, so Bitig reads a
+thread that newly ended before it stores the state. The run is `failed`, not `finished`, when
+the turn's last word is an error event, or a message that is only a provider's error text.
+
+Provider failover acts on the failure first. If it does not take the run over, and the run
+belongs to an umbrella with children that still wait to start, the umbrella gets `needsHuman`
+with the end reason.

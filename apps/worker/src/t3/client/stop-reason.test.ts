@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTurnProviderFailure } from "./stop-reason";
+import { parseTurnEnd, parseTurnProviderFailure } from "./stop-reason";
 
 const OBSERVED_NOTICE = "Usage Limit Reached\nYour limit will reset in 4 days, 10 hours";
 
@@ -33,5 +33,38 @@ describe("parseTurnProviderFailure (#BIT-421)", () => {
       { type: "assistant_message", text: "All done." },
     ];
     expect(parseTurnProviderFailure(items)).toBeUndefined();
+  });
+});
+
+describe("parseTurnProviderFailure on error items (#BIT-459)", () => {
+  const error = { type: "error", title: "Provider error", text: "RESOURCE_EXHAUSTED: quota exceeded" };
+
+  it("reports a completed turn whose last word is an error event", () => {
+    const items = [...turn("Starting on the first child."), error, { type: "checkpoint", text: "[]" }];
+    expect(parseTurnProviderFailure(items)).toBe("Provider error: RESOURCE_EXHAUSTED: quota exceeded");
+  });
+
+  it.each([
+    { name: "work", next: { type: "command_execution", text: "make check" } },
+    { name: "a reply", next: { type: "assistant_message", text: "Retried, all done." } },
+  ])("does not report an error the turn recovered from with $name", ({ next }) => {
+    expect(parseTurnProviderFailure([...turn("Starting."), error, next])).toBeUndefined();
+  });
+
+  it("ignores a notice that only warns about usage, but reports one that is the limit itself", () => {
+    const notice = (text: string) => [...turn("All done."), { type: "system_notice", text }];
+    expect(parseTurnProviderFailure(notice("You have used 90% of your usage limit."))).toBeUndefined();
+    expect(parseTurnProviderFailure(notice("Usage limit reached"))).toBe("Usage limit reached");
+  });
+});
+
+describe("parseTurnEnd (#BIT-459)", () => {
+  it("falls back to the last assistant message, however long, without calling it an error", () => {
+    const reply = `The 429 handling is done. ${"detail ".repeat(100)}`.trim();
+    expect(parseTurnEnd(turn("First", reply))).toEqual({ text: reply, isError: false });
+  });
+
+  it("says nothing for a turn without a message", () => {
+    expect(parseTurnEnd([{ type: "user_message", text: "Go" }])).toBeUndefined();
   });
 });

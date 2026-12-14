@@ -17,6 +17,7 @@ import globalConversationsMigration from "../../migrations/0041_global_conversat
 import runRoleMigration from "../../migrations/0043_romantic_tarot.sql?raw";
 import silentRunMigration from "../../migrations/0053_young_yellowjacket.sql?raw";
 import taskProposalMigration from "../../migrations/0054_typical_random.sql?raw";
+import endReasonMigration from "../../migrations/0059_old_the_initiative.sql?raw";
 import { defaultIdGenerator } from "@bitig/core";
 import { type SaveProjectT3ThreadInput } from "../t3-store";
 import { AGENT_RUN_SETUP, THREAD_SETUP } from "./t3-store-schema";
@@ -104,6 +105,7 @@ export async function applyRunOrchestrationMigrations(): Promise<void> {
     taskProposalMigration,
     runRoleMigration,
     silentRunMigration,
+    endReasonMigration,
   );
 }
 

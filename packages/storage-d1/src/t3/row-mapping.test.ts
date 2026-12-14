@@ -27,6 +27,7 @@ function runRow(overrides: Partial<AgentRunRecord>): AgentRunRecord {
     elapsedMs: null,
     lastActivityAt: null,
     silentSince: null,
+    endReason: null,
     resumeAt: null,
     failoverAttempt: 0,
     transientFailures: 0,
@@ -105,6 +106,16 @@ describe("toAgentRun Git metadata", () => {
     for (const key of ["diffStat", "dirty", "pullRequestUrls", "modelOptions"]) {
       expect(run).not.toHaveProperty(key);
     }
+  });
+
+  it("keeps the run readable when its stored end reason has a category Bitig does not know (#BIT-459)", () => {
+    const endReason = { category: "quota", text: "Usage limit reached", at: "2026-11-03T11:00:00.000Z" } as const;
+    expect(toAgentRun(runRow({ endReason })).endReason).toEqual(endReason);
+
+    const unknown = { ...endReason, category: "retired" } as unknown as AgentRunRecord["endReason"];
+    const run = toAgentRun(runRow({ endReason: unknown }));
+    expect(run.threadId).toBe("thread-1");
+    expect(run.endReason).toBeUndefined();
   });
 });
 

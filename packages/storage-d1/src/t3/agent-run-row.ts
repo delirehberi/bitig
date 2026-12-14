@@ -5,6 +5,8 @@ import {
   AgentRunSchema,
   type PendingApproval,
   PendingApprovalSchema,
+  type RunEndReason,
+  RunEndReasonSchema,
   type T3GitMetadata,
   T3GitMetadataSchema,
   toTimestamp,
@@ -31,6 +33,15 @@ function awaitingApproval(raw: unknown): { awaitingApproval?: PendingApproval } 
   if (raw == null) return {};
   const parsed = PendingApprovalSchema.safeParse(raw);
   return parsed.success ? { awaitingApproval: parsed.data } : {};
+}
+
+/** A stored end reason that no longer parses is dropped rather than failing the whole run read. */
+function endReason(raw: unknown): { endReason?: RunEndReason } {
+  if (raw == null) return {};
+  const parsed = RunEndReasonSchema.safeParse(raw);
+  if (parsed.success) return { endReason: parsed.data };
+  console.warn("ignoring invalid agent run end reason", parsed.error);
+  return {};
 }
 
 const GIT_COLUMNS = ["branch", "headSha", "diffStat", "pullRequestUrls"] as const;
@@ -106,6 +117,7 @@ export function toAgentRun(row: AgentRunRecord): AgentRun {
     state: row.state,
     ...(row.pauseRequested ? { pauseRequested: true } : {}),
     ...awaitingApproval(row.awaitingApproval),
+    ...endReason(row.endReason),
     ...omitNullish({
       hostId: row.hostId,
       link: row.link,

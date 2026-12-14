@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { HierarchyModeSchema, IdSchema, TaskActorSchema, TimestampSchema } from "../schemas";
 import { PendingApprovalSchema } from "../approval-gates";
+import { RunEndReasonSchema } from "../run-end-reason";
 import { T3GitCommitShaSchema, T3GitMetadataSchema } from "./git";
 import { T3HostIdSchema } from "./host";
 import { T3WorkspaceStrategySchema } from "./launch-modes";
@@ -120,6 +121,11 @@ export const AgentRunSchema = z.strictObject({
   lastActivityAt: TimestampSchema.exactOptional(),
   /** When the sweep confirmed the run silent: a successful T3 read showed the thread idle (BIT-393). */
   silentSince: TimestampSchema.exactOptional(),
+  /**
+   * Why the run ended, or the last thing its thread said when the sweep found it silent (#BIT-459).
+   * Kept while `limited`; cleared once the run works again.
+   */
+  endReason: RunEndReasonSchema.exactOptional(),
   startedAt: TimestampSchema,
   updatedAt: TimestampSchema,
 });

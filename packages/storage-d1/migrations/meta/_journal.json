@@ -414,6 +414,13 @@
       "when": 1796924306363,
       "tag": "0058_legal_colossus",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 1797207576017,
+      "tag": "0059_old_the_initiative",
+      "breakpoints": true
     }
   ]
 }

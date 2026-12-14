@@ -4,9 +4,11 @@ import {
   deriveLiveAgentRunState,
   isPullRequestWatchBackgroundTaskId,
   type RunActivity,
+  type TurnEnd,
 } from "@bitig/core";
 import { z } from "zod";
 import { parsePendingBackgroundTasks, type T3McpClient } from "./client";
+import { parseTurnEnd } from "./client/stop-reason";
 import { streamItems, type StuckEvent, stuckEvents } from "./stuck-events";
 import { DEFAULT_STUCK_THRESHOLDS, type StuckThresholds } from "./stuck-detector";
 import { parseItems } from "./records";
@@ -51,6 +53,8 @@ export interface ActivityReadout {
   readonly state: AgentRunState;
   readonly key: string;
   readonly activity: RunActivity;
+  /** The thread's last error or message (#BIT-459), kept when the silent-run sweep flags the run. */
+  readonly turnEnd?: TurnEnd | undefined;
   readonly detection?: {
     readonly events: readonly StuckEvent[];
     readonly checklist: readonly ChecklistItem[];
@@ -143,7 +147,11 @@ export async function readThreadActivity(
           : head;
       const readout = parseActivityReadout(tail, Date.now());
       const events = await stuckEvents(streamItems(tail.items), thread.activeRunId ?? undefined);
-      return { ...readout, detection: { events, checklist: [], thresholds: DEFAULT_STUCK_THRESHOLDS } };
+      return {
+        ...readout,
+        turnEnd: parseTurnEnd(tail.items),
+        detection: { events, checklist: [], thresholds: DEFAULT_STUCK_THRESHOLDS },
+      };
     },
     { signal, timeoutMs: ACTIVITY_TIMEOUT_MS },
   );

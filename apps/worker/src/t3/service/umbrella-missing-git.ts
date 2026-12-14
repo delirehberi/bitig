@@ -13,6 +13,16 @@ function missingGitFields(run: AgentRun): string[] {
   return missing;
 }
 
+/** Whether a child of the umbrella is unfinished and has no session working on it. */
+export async function hasWaitingChildren(deps: T3ServiceDeps, umbrella: Task): Promise<boolean> {
+  const data = await loadUmbrellaData(deps, umbrella, {});
+  return listChildTasks(data).some((child) => {
+    if (FINISHED_TASK_STATUSES.has(child.status)) return false;
+    const childRun = data.runByTaskId.get(child.id);
+    return !childRun || !isActiveAgentRunState(childRun.state);
+  });
+}
+
 /** Surface an idle umbrella that cannot start its remaining children, after live Git facts are saved. */
 export async function flagUmbrellaMissingGit(
   deps: T3ServiceDeps,
@@ -23,14 +33,8 @@ export async function flagUmbrellaMissingGit(
   if (FINISHED_TASK_STATUSES.has(task.status)) return task;
   const missing = missingGitFields(run);
   if (missing.length === 0) return task;
+  if (!(await hasWaitingChildren(deps, task))) return task;
 
-  const data = await loadUmbrellaData(deps, task, {});
-  const waiting = listChildTasks(data).some((child) => {
-    if (FINISHED_TASK_STATUSES.has(child.status)) return false;
-    const childRun = data.runByTaskId.get(child.id);
-    return !childRun || !isActiveAgentRunState(childRun.state);
-  });
-  if (!waiting) return task;
   const question = `Umbrella run finished with waiting children but without clean git metadata (${missing.join(", ")}). Resume the umbrella, commit any tracked changes, and call report_t3_git_metadata with branch, headSha, worktreePath and dirty: false before starting children.`;
   const updated = await (deps.automaticStorage ?? deps.storage).updateTask(
     task.id,

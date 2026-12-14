@@ -22,15 +22,14 @@ export interface RunLogBlock {
   readonly entries: readonly RunLogEntry[];
 }
 
-/** The entries that happened while one plan step was `doing`, or outside any step. */
+/** Consecutive entries that happened while one plan step was `doing`, or outside any step. */
 export interface RunLogSection {
+  /** Position of the section's first entry; a step that is returned to has several sections. */
   readonly key: string;
   readonly title: string;
-  /** Newest first, like the rest of the run log. */
+  /** In thread order. */
   readonly blocks: readonly RunLogBlock[];
 }
-
-const UNPLANNED_KEY = "unplanned";
 
 function plural(count: number, singular: string, pluralForm: string): string {
   return count === 1 ? singular : pluralForm;
@@ -98,39 +97,28 @@ function stepAt(steps: readonly PlanStep[], at: string): PlanStep | undefined {
   return match;
 }
 
+function sectionTitle(step: PlanStep | undefined, hasPlan: boolean): string {
+  if (step) return `Step ${String(step.index + 1)}: ${step.text}`;
+  return hasPlan ? "Outside plan steps" : "Run activity";
+}
+
 /**
- * Groups a run transcript under the plan step that was `doing` when each entry happened (#BIT-286).
- * Sections are newest step first; entries before any step started, or without a plan, form a last section.
+ * Splits a run transcript into sections without changing the thread's order (#BIT-459): read top to
+ * bottom, the entries are in the order of their T3 positions. A new section starts whenever the plan step
+ * that was `doing` changes (#BIT-286), so entries between two steps stay between them.
  */
 export function groupRunLog(entries: readonly RunLogEntry[], checklist: readonly ChecklistItem[]): RunLogSection[] {
   const steps = planSteps(checklist);
-  const byStep = new Map<number | typeof UNPLANNED_KEY, RunLogEntry[]>();
-  for (const entry of [...entries].sort((a, b) => a.position - b.position)) {
+  const groups: { readonly step: PlanStep | undefined; readonly entries: RunLogEntry[] }[] = [];
+  for (const entry of entries.toSorted((a, b) => a.position - b.position)) {
     const step = stepAt(steps, entry.at);
-    const key = step ? step.index : UNPLANNED_KEY;
-    const list = byStep.get(key);
-    if (list) list.push(entry);
-    else byStep.set(key, [entry]);
+    const last = groups.at(-1);
+    if (last && last.step === step) last.entries.push(entry);
+    else groups.push({ step, entries: [entry] });
   }
-
-  const sections: RunLogSection[] = [];
-  for (const [key, list] of byStep) {
-    const blocks = toBlocks(list).reverse();
-    if (key === UNPLANNED_KEY) {
-      const title = steps.length > 0 ? "Outside plan steps" : "Run activity";
-      sections.push({ key: UNPLANNED_KEY, title, blocks });
-      continue;
-    }
-    const step = steps.find((candidate) => candidate.index === key);
-    sections.push({
-      key: String(key),
-      title: `Step ${String(key + 1)}: ${step?.text ?? ""}`,
-      blocks,
-    });
-  }
-  return sections.sort((a, b) => {
-    if (a.key === UNPLANNED_KEY) return 1;
-    if (b.key === UNPLANNED_KEY) return -1;
-    return Number(b.key) - Number(a.key);
-  });
+  return groups.map((group) => ({
+    key: String(group.entries[0]?.position ?? 0),
+    title: sectionTitle(group.step, steps.length > 0),
+    blocks: toBlocks(group.entries),
+  }));
 }

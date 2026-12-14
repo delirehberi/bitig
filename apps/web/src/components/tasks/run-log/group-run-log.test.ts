@@ -26,16 +26,40 @@ function entry(
 }
 
 describe("groupRunLog", () => {
-  it("puts each entry under the plan step that was doing at its time, newest step first", () => {
+  it("puts each entry under the plan step that was doing at its time, in thread order", () => {
     const sections = groupRunLog(
       [entry(0, "command", "Ran command", STEP_ONE_START), entry(1, "command", "Ran command", STEP_TWO_START)],
       PLAN,
     );
-    expect(sections.map((section) => section.title)).toEqual(["Step 2: Write the drawer", "Step 1: Read the code"]);
-    expect(sections.map((section) => section.blocks[0]?.entries[0]?.position)).toEqual([1, 0]);
+    expect(sections.map((section) => section.title)).toEqual(["Step 1: Read the code", "Step 2: Write the drawer"]);
+    expect(sections.map((section) => section.blocks[0]?.entries[0]?.position)).toEqual([0, 1]);
   });
 
-  it("collapses consecutive entries of one kind into a counted block, with the newest block first", () => {
+  it("keeps the thread's order when work happens before, between and after plan steps (#BIT-459)", () => {
+    const sections = groupRunLog(
+      [
+        entry(4, "assistant", "Agent", STEP_TWO_START),
+        entry(2, "command", "Ran command", GAP_BETWEEN_STEPS),
+        entry(0, "user", "You", BEFORE_PLAN),
+        entry(3, "command", "Ran command", STEP_TWO_START),
+        entry(1, "command", "Ran command", STEP_ONE_START),
+      ],
+      PLAN,
+    );
+    expect(sections.map((section) => section.title)).toEqual([
+      "Outside plan steps",
+      "Step 1: Read the code",
+      "Outside plan steps",
+      "Step 2: Write the drawer",
+    ]);
+    const positions = sections
+      .flatMap((section) => section.blocks.flatMap((block) => block.entries))
+      .map((e) => e.position);
+    expect(positions).toEqual([0, 1, 2, 3, 4]);
+    expect(new Set(sections.map((section) => section.key)).size).toBe(sections.length);
+  });
+
+  it("collapses consecutive entries of one kind into a counted block, in thread order", () => {
     const sections = groupRunLog(
       [
         entry(0, "command", "Ran command", STEP_ONE_START),
@@ -46,7 +70,7 @@ describe("groupRunLog", () => {
       PLAN,
     );
     const titles = sections[0]?.blocks.map((block) => block.title);
-    expect(titles).toEqual(["You", "Changed 1 file", "Ran 2 commands"]);
+    expect(titles).toEqual(["Ran 2 commands", "Changed 1 file", "You"]);
   });
 
   it("keeps messages on their own rows even when they follow the same kind", () => {
@@ -60,7 +84,7 @@ describe("groupRunLog", () => {
     expect(sections[0]?.blocks.map((block) => block.entries.length)).toEqual([1, 1]);
   });
 
-  it("collects entries outside every step into a final section, and names it run activity without a plan", () => {
+  it("puts entries outside every step in their own section, and names it run activity without a plan", () => {
     const withPlan = groupRunLog([entry(0, "command", "Ran command", BEFORE_PLAN)], PLAN);
     expect(withPlan.map((section) => section.title)).toEqual(["Outside plan steps"]);
 

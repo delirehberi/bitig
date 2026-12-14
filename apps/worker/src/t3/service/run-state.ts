@@ -9,6 +9,7 @@ import { ENDED_CHILD_RUN_STATES } from "./child-state";
 import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
 import { currentTime, publishRun, publishRunChild, type T3ServiceDeps } from "./deps";
 import { continueStoppedRun } from "./failover";
+import { flagFailedUmbrella } from "./umbrella-failed";
 import { syncParentWaitingSubagentState } from "./umbrella-parent";
 
 const RESUMABLE_CHILD_ROW_STATES = new Set(["needs_human", "failed", "stopped"]);
@@ -98,6 +99,7 @@ export async function afterRunStateChange(
   await dispatchWorkQueuesForT3(deps);
   if (updated.state === "finished") await advanceFinishedHandoff(deps, updated);
   await handBackIfEnded(deps, updated, options.stopReason);
+  await flagFailedUmbrella(deps, updated);
   return updated;
 }
 

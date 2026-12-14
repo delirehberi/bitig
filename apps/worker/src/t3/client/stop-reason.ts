@@ -1,9 +1,4 @@
-import {
-  isProviderEntityNotFoundMessage,
-  isProviderUsageLimitMessage,
-  T3_STOP_REASON_MAX,
-  type T3ThreadSummary,
-} from "@bitig/core";
+import { isProviderErrorMessage, T3_STOP_REASON_MAX, type T3ThreadSummary, type TurnEnd } from "@bitig/core";
 import { parseThreadSummary } from "./thread-summary";
 import type { T3CallTool } from "./session";
 import { firstStringField, positionOrUndefined } from "../records";
@@ -66,17 +61,44 @@ function latestTurnOf(rawItems: unknown): { items: Record<string, unknown>[]; st
   return { items: records.slice(lastUserIndex + 1), startsWithUserMessage: lastUserIndex >= 0 };
 }
 
+function isTurnOutcomeItem(record: Record<string, unknown>): boolean {
+  return typeof record.type === "string" && TURN_OUTCOME_ITEM_TYPES.has(record.type);
+}
+
+/** The item's text when it is a provider error message and nothing else. */
+function providerErrorText(record: Record<string, unknown>): string | undefined {
+  const text = typeof record.text === "string" ? record.text.trim() : "";
+  return isProviderErrorMessage(text) ? text : undefined;
+}
+
+/** Whether the item says how the turn went. Other notices, e.g. "context compacted", do not. */
+function isTurnVerdict(record: Record<string, unknown>): boolean {
+  if (record.type === "system_notice") return providerErrorText(record) !== undefined;
+  return record.type === "assistant_message" || record.type === "error";
+}
+
 /**
- * The provider failure a turn ended on, if that is its last message: the `NOT_FOUND` message (#BIT-336)
- * or a usage-limit notice (#BIT-421). T3 reports such a turn as `completed`, with the failure as the
- * assistant's reply.
+ * The provider failure a turn ended on, if that is its last word: an `error` item with no work after it
+ * (#BIT-459), or a reply or notice that is only a provider's error message, e.g. `NOT_FOUND` (#BIT-336)
+ * or a usage limit (#BIT-421). T3 may report such a turn as `completed`.
  */
 export function parseTurnProviderFailure(rawItems: unknown): string | undefined {
-  const last = latestTurnOf(rawItems).items.findLast(
-    (record) => record.type === "assistant_message" || record.type === "error",
-  );
-  const text = typeof last?.text === "string" ? last.text.trim() : "";
-  return isProviderEntityNotFoundMessage(text) || isProviderUsageLimitMessage(text) ? text : undefined;
+  const { items } = latestTurnOf(rawItems);
+  const lastIndex = items.findLastIndex(isTurnVerdict);
+  const last = items[lastIndex];
+  if (!last) return undefined;
+  const providerError = providerErrorText(last);
+  if (providerError !== undefined || last.type !== "error") return providerError;
+  const recovered = !items.slice(lastIndex + 1).every(isTurnOutcomeItem);
+  return recovered ? undefined : formatStopItemReason(last);
+}
+
+/** How the latest turn ended (#BIT-459): its final provider failure, else its last assistant message. */
+export function parseTurnEnd(rawItems: unknown): TurnEnd | undefined {
+  const failure = parseTurnProviderFailure(rawItems);
+  if (failure !== undefined) return { text: failure, isError: true };
+  const text = lastReasonOf(latestTurnOf(rawItems).items, "assistant_message", (rec) => firstStringField(rec, "text"));
+  return text === undefined ? undefined : { text, isError: false };
 }
 
 /**
@@ -85,10 +107,7 @@ export function parseTurnProviderFailure(rawItems: unknown): string | undefined 
  */
 export function isTurnWithoutWork(rawItems: unknown): boolean {
   const turn = latestTurnOf(rawItems);
-  return (
-    turn.startsWithUserMessage &&
-    turn.items.every((record) => typeof record.type === "string" && TURN_OUTCOME_ITEM_TYPES.has(record.type))
-  );
+  return turn.startsWithUserMessage && turn.items.every(isTurnOutcomeItem);
 }
 
 /**

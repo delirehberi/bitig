@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { type AgentRunRecord, agentRuns } from "../schema";
+import { endReasonColumnFor } from "./agent-run-end-reason";
 import { toAgentRun } from "./agent-run-row";
 import type { T3ConnectionStore } from "./connections";
 import type { T3StoreScope } from "./scope";
@@ -68,6 +69,7 @@ function launchColumns(input: SaveAgentRunInput, hostId: string | undefined): Om
     elapsedMs: null,
     lastActivityAt: null,
     silentSince: null,
+    endReason: null,
     // A relaunch starts at the top of the provider order again (#BIT-297).
     resumeAt: null,
     failoverAttempt: 0,
@@ -111,6 +113,7 @@ function relaunchColumns(
     elapsedMs: columns.elapsedMs,
     lastActivityAt: columns.lastActivityAt,
     silentSince: columns.silentSince,
+    endReason: columns.endReason,
     resumeAt: columns.resumeAt,
     failoverAttempt: columns.failoverAttempt,
     transientFailures: columns.transientFailures,
@@ -196,35 +199,26 @@ export class AgentRunStore {
   }
 
   async updateAgentRunState(taskId: string, patch: UpdateAgentRunStateInput): Promise<AgentRun | undefined> {
-    const existing = await this.getAgentRunByTaskId(taskId);
-    if (!existing) {
-      return undefined;
-    }
-    const updatedAt = patch.now ?? Date.now();
-    const nextThreadId = patch.threadId ?? existing.threadId;
-    const nextLink = patch.link ?? existing.link ?? null;
-    await this.scope.db
+    if (!(await this.scope.canAccessTask(taskId))) return undefined;
+    const rows = await this.scope.db
       .update(agentRuns)
       .set({
         state: patch.state,
-        threadId: nextThreadId,
-        link: nextLink,
+        ...(patch.threadId === undefined ? {} : { threadId: patch.threadId }),
+        ...(patch.link === undefined ? {} : { link: patch.link }),
+        ...endReasonColumnFor(patch.state),
         silentSince: null,
-        updatedAt,
+        updatedAt: patch.now ?? Date.now(),
       })
-      .where(eq(agentRuns.taskId, taskId));
-    return {
-      ...existing,
-      threadId: nextThreadId,
-      ...(nextLink ? { link: nextLink } : {}),
-      state: patch.state,
-      updatedAt: toTimestamp(new Date(updatedAt)),
-    };
+      .where(eq(agentRuns.taskId, taskId))
+      .returning();
+    return rows[0] ? toAgentRun(rows[0]) : undefined;
   }
 
   /**
    * Sets or clears the confirmed-silent marker for `run` (BIT-393). The sweep sets it only after a
-   * successful live read showed the thread idle; any state write clears it. Resolves to `undefined`
+   * successful live read showed the thread idle; any state write clears it. Clearing it also clears the
+   * end reason the sweep stored with it (#BIT-459). Resolves to `undefined`
    * when the run does not match.
    */
   async setAgentRunSilentSince(
@@ -233,7 +227,7 @@ export class AgentRunStore {
   ): Promise<AgentRun | undefined> {
     const rows = await this.scope.db
       .update(agentRuns)
-      .set({ silentSince })
+      .set(silentSince === null ? { silentSince, endReason: null } : { silentSince })
       .where(and(eq(agentRuns.taskId, run.taskId), eq(agentRuns.id, run.id)))
       .returning();
     return rows[0] ? toAgentRun(rows[0]) : undefined;
@@ -263,7 +257,13 @@ export class AgentRunStore {
     const updatedAt = patch.now ?? Date.now();
     const rows = await this.scope.db
       .update(agentRuns)
-      .set({ state: "waiting_subagent", waitingForTaskId: patch.childTaskId, silentSince: null, updatedAt })
+      .set({
+        state: "waiting_subagent",
+        waitingForTaskId: patch.childTaskId,
+        silentSince: null,
+        endReason: null,
+        updatedAt,
+      })
       .where(eq(agentRuns.taskId, taskId))
       .returning();
     const row = rows[0];
@@ -290,7 +290,13 @@ export class AgentRunStore {
     const updatedAt = patch.now ?? Date.now();
     const rows = await this.scope.db
       .update(agentRuns)
-      .set({ state: patch.state, waitingForTaskId: null, silentSince: null, updatedAt })
+      .set({
+        state: patch.state,
+        waitingForTaskId: null,
+        silentSince: null,
+        ...endReasonColumnFor(patch.state),
+        updatedAt,
+      })
       .where(and(eq(agentRuns.taskId, taskId), eq(agentRuns.waitingForTaskId, childTaskId)))
       .returning();
     const row = rows[0];

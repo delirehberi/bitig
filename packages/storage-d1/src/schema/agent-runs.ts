@@ -4,6 +4,7 @@ import type {
   PendingApproval,
   HierarchyMode,
   ProviderHistoryEntry,
+  RunEndReason,
   T3WorkspaceStrategy,
   TaskActor,
 } from "@bitig/core";
@@ -57,6 +58,8 @@ export const agentRuns = sqliteTable(
     lastActivityAt: integer("last_activity_at"),
     /** When the sweep confirmed the run silent (a successful T3 read showed it idle); NULL otherwise (BIT-393). */
     silentSince: integer("silent_since"),
+    /** JSON `RunEndReason`: why the run ended or went quiet (#BIT-459); NULL while it works. */
+    endReason: text("end_reason", { mode: "json" }).$type<RunEndReason>(),
     /** While `limited`: when Bitig next tries the run again (plan section 6, BIT-294). */
     resumeAt: integer("resume_at"),
     /** How many times the run has moved to another provider (BIT-294). */

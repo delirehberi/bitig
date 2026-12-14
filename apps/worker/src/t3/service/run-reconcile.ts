@@ -14,6 +14,7 @@ import { persistLiveGitMetadata } from "./git-metadata";
 import { httpLinkOrUndefined, untrackedThreadWebLink } from "./links";
 import { type LiveHost, type LiveHosts, recordHostError } from "./live-hosts";
 import { isQueuedThreadId } from "./queue-payloads";
+import { hasReadThreadEnd, saveRunEndReason } from "./run-end-reason";
 import { finishRunSync, readableQuestions } from "./run-sync";
 import { listedThreadState, liveThreadState } from "./thread-state";
 import { resolveUmbrellaRunState } from "./umbrella-run-state";
@@ -94,7 +95,10 @@ async function saveListedState(
   thread: T3ThreadListItem,
   { hosts, now }: RunReconcileContext,
 ): Promise<AgentRun> {
-  const state = await resolveUmbrellaRunState(deps, run, listedThreadState(thread));
+  const listedState = listedThreadState(thread);
+  // T3 lists a turn that ended on a provider error as completed, so the state read from the thread stays (#BIT-459).
+  const isEndKnown = !isActiveAgentRunState(listedState) && hasReadThreadEnd(run, thread.updatedAt);
+  const state = isEndKnown ? run.state : await resolveUmbrellaRunState(deps, run, listedState);
   const refreshed = (await deps.store.getAgentRunByTaskId(run.taskId)) ?? run;
   const link = listedRunLink(thread, refreshed, hosts.webLinkTemplates.get(hostId));
   if (state === refreshed.state && link === refreshed.link) return refreshed;
@@ -121,6 +125,7 @@ async function reconcileReadRun(
   deps: T3ServiceDeps,
   { snapshot, run, hostId, mcpClient }: ReconciledRun,
   context: RunReconcileContext,
+  threadUpdatedAt: string | undefined,
 ): Promise<AgentRun> {
   const { hosts, now } = context;
   try {
@@ -131,7 +136,8 @@ async function reconcileReadRun(
       state === refreshed.state
         ? refreshed
         : ((await deps.store.updateAgentRunState(run.taskId, { state, now })) ?? refreshed);
-    const updatedRun = await persistLiveGitMetadata(deps, stateUpdatedRun, live.gitMetadata, now);
+    const gitUpdatedRun = await persistLiveGitMetadata(deps, stateUpdatedRun, live.gitMetadata, now);
+    const updatedRun = await saveRunEndReason(deps, gitUpdatedRun, { turnEnd: live.turnEnd, now, threadUpdatedAt });
     if (updatedRun !== snapshot) await publishRun(deps, updatedRun);
     return await finishReconcile(deps, run, updatedRun, {
       ...context,
@@ -151,6 +157,18 @@ async function rereadUmbrellaRun(deps: T3ServiceDeps, snapshot: AgentRun): Promi
   return (await deps.store.getAgentRunByTaskId(snapshot.taskId)) ?? snapshot;
 }
 
+/**
+ * Whether the thread list says enough to update the run. It does not say how a turn ended, so a thread
+ * that newly ended is read: its last word may be a provider error (#BIT-459). An umbrella waiting on its
+ * children is idle on T3 the whole time, and its children decide its state.
+ */
+function isListingEnough(run: AgentRun, thread: T3ThreadListItem): boolean {
+  if (!listedThreadHasLiveFields(thread)) return false;
+  if (run.state === "waiting_subagent") return true;
+  const listedState = listedThreadState(thread);
+  return isActiveAgentRunState(listedState) || listedState === run.state || hasReadThreadEnd(run, thread.updatedAt);
+}
+
 async function reconcileWithHost(
   deps: T3ServiceDeps,
   source: Omit<ReconciledRun, "mcpClient">,
@@ -161,8 +179,8 @@ async function reconcileWithHost(
   const target = { ...source, mcpClient };
   const thread = threadsById.get(run.threadId);
   // A listed thread is trusted only when the list carries its live fields; otherwise the thread is read (#BIT-218, #BIT-280).
-  if (thread && listedThreadHasLiveFields(thread)) return reconcileListedRun(deps, target, thread, context);
-  return thread || isActiveAgentRunState(run.state) ? reconcileReadRun(deps, target, context) : run;
+  if (thread && isListingEnough(run, thread)) return reconcileListedRun(deps, target, thread, context);
+  return thread || isActiveAgentRunState(run.state) ? reconcileReadRun(deps, target, context, thread?.updatedAt) : run;
 }
 
 /** Brings one stored run up to date with its host, or returns it as stored when the host cannot be read. */

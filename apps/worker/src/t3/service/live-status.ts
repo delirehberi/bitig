@@ -9,6 +9,7 @@ import { persistLiveGitMetadata, persistLiveRunUsage } from "./git-metadata";
 import { enrichTaskRunLiveResponse } from "./next-steps";
 import { isQueuedThreadId } from "./queue-payloads";
 import { dispatchQueuedTaskT3Run } from "./queued-dispatch";
+import { saveRunEndReason } from "./run-end-reason";
 import { markRunState } from "./run-state";
 import { finishRunSync, readableQuestions } from "./run-sync";
 import { liveThreadState } from "./thread-state";
@@ -40,12 +41,13 @@ async function syncThread(
   const state = await resolveUmbrellaRunState(deps, run, liveThreadState(live));
   const stateUpdatedRun =
     state === run.state ? run : ((await deps.store.updateAgentRunState(run.taskId, { state, now })) ?? run);
-  const updatedRun = await persistLiveRunUsage(
+  const timedRun = await persistLiveRunUsage(
     deps,
     await persistLiveGitMetadata(deps, stateUpdatedRun, live.gitMetadata, now),
     live.runUsage,
     now,
   );
+  const updatedRun = await saveRunEndReason(deps, timedRun, { turnEnd: live.turnEnd, now });
   if (updatedRun !== run) await publishRun(deps, updatedRun);
 
   const { pendingRequestId, pendingQuestions, pendingRequestUnreadable, stopReason } = live;

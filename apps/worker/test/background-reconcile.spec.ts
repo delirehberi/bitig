@@ -79,6 +79,20 @@ async function seedOrg(seed: OrgSeed): Promise<void> {
   }
 }
 
+function idlePayload(hostId: string, name: string): unknown {
+  const thread = {
+    threadId: `thread-${hostId}`,
+    status: "idle",
+    activeRunId: null,
+    pendingRequestCount: 0,
+    pendingBackgroundTasks: [],
+    settled: true,
+  };
+  if (name === "t3_thread_list") return { threads: [thread] };
+  if (name === "t3_thread_read") return { thread, recentRuns: [{ status: "completed" }], items: [], hasMore: false };
+  return { ok: true };
+}
+
 /**
  * Fake T3 MCP host. Every thread it lists is idle with no pending requests, so a run that was
  * working is reconciled to `finished`. Records `<hostId>:<tool>` for each tool call.
@@ -111,21 +125,7 @@ function idleT3Host(calls: string[]): typeof fetch {
     const hostId = new URL(request.url).hostname.split(".")[0] ?? "";
     const name = body.params?.name ?? "";
     calls.push(`${hostId}:${name}`);
-    const payload =
-      name === "t3_thread_list"
-        ? {
-            threads: [
-              {
-                threadId: `thread-${hostId}`,
-                status: "idle",
-                activeRunId: null,
-                pendingRequestCount: 0,
-                pendingBackgroundTasks: [],
-                settled: true,
-              },
-            ],
-          }
-        : { ok: true };
+    const payload = idlePayload(hostId, name);
     return Response.json(
       { jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: JSON.stringify(payload) }] } },
       { headers },
