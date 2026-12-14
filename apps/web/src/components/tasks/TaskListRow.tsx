@@ -8,6 +8,7 @@ import {
   type TaskStatus,
   type UmbrellaProgressSummary,
 } from "@bitig/core";
+import { useWorkStallsContext } from "../../domain/work-stalls-context";
 import { TaskBasketToggle } from "./TaskBasketToggle";
 import { TaskCode } from "./TaskCode";
 import { T3GitBadges } from "./T3GitBadges";
@@ -81,10 +82,17 @@ function TaskListTitleTopRow(props: Omit<TaskListTitleCellProps, "agentRun">) {
 
 function TaskListTitleCell(props: TaskListTitleCellProps) {
   const { task, agentRun } = props;
+  const { stallByTaskId, waitingReasonByTaskId } = useWorkStallsContext();
+  const stall = stallByTaskId.get(task.id);
+  const waitingReason = waitingReasonByTaskId.get(task.id);
+  const showWaiting = waitingReason !== undefined && waitingReason !== stall?.reason;
+
   return (
     <td className="py-3 px-3 min-w-[200px]">
       <div className="flex flex-col gap-1">
         <TaskListTitleTopRow {...props} />
+        {stall && <span className="line-clamp-1 text-2xs font-medium text-danger">Stalled: {stall.reason}</span>}
+        {showWaiting && <span className="line-clamp-1 text-2xs text-ink-2">{waitingReason}</span>}
         {agentRun && (
           <T3GitBadges
             branch={agentRun.branch}

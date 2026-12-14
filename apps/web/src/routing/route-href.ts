@@ -9,6 +9,7 @@ const NEEDS_HUMAN_VALUE = "human";
 const AWAITING_PARAM = "awaiting";
 const AWAITING_APPROVAL_VALUE = "approval";
 const BLOCKED_PARAM = "blocked";
+const STALLED_PARAM = "stalled";
 const NEXT_PARAM = "next";
 const INVITE_PARAM = "invite";
 const NEW_PARAM = "new";
@@ -60,6 +61,7 @@ function hrefForTasks(route: Extract<Route, { readonly name: "tasks" }>): string
     if (route.needsHuman) params.set(NEEDS_PARAM, NEEDS_HUMAN_VALUE);
     if (route.awaitingApproval) params.set(AWAITING_PARAM, AWAITING_APPROVAL_VALUE);
     if (route.blocked) params.set(BLOCKED_PARAM, "true");
+    if (route.stalled) params.set(STALLED_PARAM, "true");
   });
 }
 

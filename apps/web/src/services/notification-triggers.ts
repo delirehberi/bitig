@@ -12,7 +12,9 @@ import {
   type RunMilestone,
   type RunNotificationLevel,
   type Task,
+  type WorkStall,
 } from "@bitig/core";
+import { hrefFor } from "../routing/route-href";
 import type { NotificationIntent } from "./notifications";
 import {
   batchFinishedSignal,
@@ -49,16 +51,17 @@ function intentTitle(label: TaskLabel): string {
 /**
  * Turns realtime events into notifications only on meaningful transitions (#BIT-169, #BIT-191, #BIT-290).
  *
- * Each task, run, milestone, or umbrella batch is remembered by tag so a signal is announced once
- * when it becomes active and forgotten when it clears. `observeTasks`/`observeRuns`/
- * `observeRunChildren`/`observeMilestones` record loaded state silently. Filtered events still
- * record their state so changing a task's notification level later never replays past events.
+ * Each task, run, milestone, stall, or umbrella batch is remembered so a signal is announced once
+ * when it becomes active and forgotten when it clears. `observe*` methods record loaded state
+ * silently. Filtered events still record their state so changing a task's notification level later
+ * never replays past events.
  */
 export class NotificationTracker {
   private readonly active = new Map<string, ReadonlySet<string>>();
   private readonly runStates = new Map<string, AgentRunState>();
   private readonly runningChildrenByParent = new Map<string, Set<string>>();
   private readonly seenMilestonesByTask = new Map<string, Set<string>>();
+  private readonly seenStallIds = new Set<string>();
 
   /** Records loaded tasks as the baseline without announcing anything. */
   observeTasks(tasks: readonly Task[]): void {
@@ -80,6 +83,13 @@ export class NotificationTracker {
   observeMilestones(milestones: readonly RunMilestone[]): void {
     for (const milestone of milestones) {
       this.recordMilestone(milestone);
+    }
+  }
+
+  /** Records already-open stalls as seen so page loads never re-alert (#BIT-457). */
+  observeWorkStalls(stalls: readonly Pick<WorkStall, "id" | "clearedAt">[]): void {
+    for (const stall of stalls) {
+      if (stall.clearedAt === null) this.seenStallIds.add(stall.id);
     }
   }
 
@@ -124,6 +134,8 @@ export class NotificationTracker {
         return this.handleMilestoneSaved(event.milestone, labels);
       case "agent_run_child.updated":
         return this.handleRunChildUpdated(event.child, labels);
+      case "work_stall.updated":
+        return this.handleWorkStallUpdated(event.stall, labels);
       default:
         return [];
     }
@@ -206,6 +218,21 @@ export class NotificationTracker {
     return signals.map((signal) => toIntent(signal, label));
   }
 
+  private handleWorkStallUpdated(stall: WorkStall, labels: TriggerLabels): NotificationIntent[] {
+    if (stall.clearedAt !== null) {
+      this.seenStallIds.delete(stall.id);
+      return [];
+    }
+    if (this.seenStallIds.has(stall.id)) return [];
+    this.seenStallIds.add(stall.id);
+    if (stall.updatedAt !== stall.detectedAt) return [];
+    if (stall.taskId !== null) {
+      const level = labels.levelForTask?.(stall.taskId);
+      if (level !== undefined && !shouldNotifyTaskEvent(level)) return [];
+    }
+    return [stallToIntent(stall, labels)];
+  }
+
   private markChildRunning(parentTaskId: string, childTaskId: string): void {
     let running = this.runningChildrenByParent.get(parentTaskId);
     if (!running) {
@@ -277,5 +304,27 @@ function toIntent(signal: Signal, label: TaskLabel): NotificationIntent {
     title: intentTitle(label),
     body: signal.reason,
     taskRef: label.ref,
+  };
+}
+
+function stallToIntent(stall: WorkStall, labels: TriggerLabels): NotificationIntent {
+  if (stall.taskId !== null) {
+    const label = resolveLabelById(labels, stall.taskId);
+    return {
+      tag: `bitig:stall:${stall.id}`,
+      trigger: "workStalled",
+      title: `${label.ref} stalled · ${label.title}`,
+      body: stall.reason,
+      taskRef: label.ref,
+      href: hrefFor({ name: "task", ref: label.ref }),
+    };
+  }
+  return {
+    tag: `bitig:stall:${stall.id}`,
+    trigger: "workStalled",
+    title: "Queue stalled",
+    body: stall.reason,
+    taskRef: "",
+    href: hrefFor({ name: "queue" }),
   };
 }

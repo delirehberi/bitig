@@ -1,6 +1,7 @@
+import { AlertTriangle } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useRealtimeEvent } from "../../hooks/useRealtime";
 import { useRunProfiles } from "../../domain/run-profiles";
+import { useRealtimeEvent } from "../../hooks/useRealtime";
 import {
   cancelWorkQueue,
   fetchWorkQueues,
@@ -11,6 +12,7 @@ import {
   type WorkQueueEntryView,
   type WorkQueueView,
 } from "../../services/work-queue";
+import { useQueueStallView } from "./useQueueStallView";
 import { WorkQueueCard } from "./WorkQueueCard";
 import { applyEntryUpdate, applyQueueUpdate, applyRealtimeEvent } from "./work-queue-model";
 
@@ -120,62 +122,187 @@ function useWorkQueueActions(
   return { pending, actionError, handleQueueAction, handleSkip, handleRetry };
 }
 
-/**
- * Dashboard queue panel (#BIT-206): open work queues with lane progress, each item's state and waiting
- * reason, and the pause, resume, cancel, skip and retry controls. Lists stay current through the
- * realtime socket; a change the panel cannot place (an unknown queue) reloads the list.
- */
-export function WorkQueuePanel({ enabled }: WorkQueuePanelProps) {
-  const { levels } = useRunProfiles();
-  const { queues, setQueues, loadError, reload } = useLoadedWorkQueues(enabled);
-
-  function applyResponse(next: readonly WorkQueueView[] | null): void {
-    if (next === null) reload();
-    else setQueues(next);
-  }
-
-  const { pending, actionError, handleQueueAction, handleSkip, handleRetry } = useWorkQueueActions(
-    queues,
-    applyResponse,
-  );
-
-  if (!enabled) return null;
-
+function StalledFilterButton({
+  stalledCount,
+  stalledOnly,
+  onToggle,
+}: {
+  readonly stalledCount: number;
+  readonly stalledOnly: boolean;
+  readonly onToggle: () => void;
+}) {
+  const activeStyle = stalledOnly
+    ? "border-danger bg-danger-soft text-danger"
+    : "border-rule bg-paper text-ink-2 hover:bg-paper-3 hover:text-ink";
   return (
-    <section
-      aria-labelledby="work-queues-heading"
-      className="flex flex-col gap-4 rounded-lg border border-rule bg-paper p-6 shadow-xs"
+    <button
+      type="button"
+      aria-pressed={stalledOnly}
+      onClick={onToggle}
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-focus sm:min-h-0 sm:py-1 ${activeStyle}`}
     >
-      <h2 id="work-queues-heading" className="m-0 font-display text-lg font-semibold text-ink">
-        Active queues
-      </h2>
+      <AlertTriangle size={13} aria-hidden="true" />
+      <span>{stalledCount > 0 ? `Stalled (${String(stalledCount)})` : "Stalled"}</span>
+    </button>
+  );
+}
 
+function queueEmptyNotice(
+  queues: readonly WorkQueueView[] | null,
+  visibleCount: number,
+  stalledOnly: boolean,
+  loadError: string | null,
+): string | null {
+  if (queues === null) return loadError ? null : "Loading work queues…";
+  if (queues.length === 0) return "No open work queues. Queue tasks from the prompt above.";
+  if (stalledOnly && visibleCount === 0) return "No stalled queues or items.";
+  return null;
+}
+
+function WorkQueueStatusMessages({
+  queues,
+  visibleCount,
+  stalledOnly,
+  loadError,
+  combinedError,
+}: {
+  readonly queues: readonly WorkQueueView[] | null;
+  readonly visibleCount: number;
+  readonly stalledOnly: boolean;
+  readonly loadError: string | null;
+  readonly combinedError: string | null;
+}) {
+  const notice = queueEmptyNotice(queues, visibleCount, stalledOnly, loadError);
+  return (
+    <>
       {loadError && (
         <p role="alert" className="m-0 text-sm text-danger">
           {loadError}
         </p>
       )}
-      {actionError && (
+      {combinedError && (
         <p role="alert" className="m-0 text-sm text-danger">
-          {actionError}
+          {combinedError}
         </p>
       )}
-      {queues === null && !loadError && <p className="m-0 text-sm text-ink-2">Loading work queues…</p>}
-      {queues?.length === 0 && (
-        <p className="m-0 text-sm text-ink-2">No open work queues. Queue tasks from the prompt above.</p>
-      )}
+      {notice && <p className="m-0 text-sm text-ink-2">{notice}</p>}
+    </>
+  );
+}
 
-      {queues?.map((queue) => (
+function WorkQueueCardsList({
+  visibleQueues,
+  levels,
+  pending,
+  stall,
+  onQueueAction,
+  onSkip,
+  onRetry,
+}: {
+  readonly visibleQueues: readonly WorkQueueView[];
+  readonly levels: ReturnType<typeof useRunProfiles>["levels"];
+  readonly pending: ReadonlySet<string>;
+  readonly stall: ReturnType<typeof useQueueStallView>;
+  readonly onQueueAction: (queue: WorkQueueView, action: "pause" | "resume" | "cancel") => void;
+  readonly onSkip: (entry: WorkQueueEntryView) => void;
+  readonly onRetry: (entry: WorkQueueEntryView, level?: string) => void;
+}) {
+  return (
+    <>
+      {visibleQueues.map((queue) => (
         <WorkQueueCard
           key={queue.id}
           queue={queue}
           levels={levels}
           pending={pending}
-          onQueueAction={handleQueueAction}
-          onSkip={handleSkip}
-          onRetry={handleRetry}
+          stallProps={{
+            queueStall: stall.stallByQueueId.get(queue.id),
+            stallForEntry: stall.stallForEntry,
+            busyStallId: stall.busyStallId,
+            canActOnStall: stall.canActOnStall,
+            stalledOnly: stall.stalledOnly,
+            onStallAction: stall.handleStallAction,
+          }}
+          onQueueAction={onQueueAction}
+          onSkip={onSkip}
+          onRetry={onRetry}
         />
       ))}
+    </>
+  );
+}
+
+function WorkQueuePanelHeader({
+  hasQueues,
+  stalledCount,
+  stalledOnly,
+  onToggleStalled,
+}: {
+  readonly hasQueues: boolean;
+  readonly stalledCount: number;
+  readonly stalledOnly: boolean;
+  readonly onToggleStalled: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="work-queues-heading" className="m-0 font-display text-lg font-semibold text-ink">
+        Active queues
+      </h2>
+      {hasQueues && (
+        <StalledFilterButton stalledCount={stalledCount} stalledOnly={stalledOnly} onToggle={onToggleStalled} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Dashboard queue panel (#BIT-206): open work queues with lane progress, each item's state, plain-words
+ * waiting reason, stalled badges/filter/actions (#BIT-457), and pause, resume, cancel, skip and retry controls.
+ */
+export function WorkQueuePanel({ enabled }: WorkQueuePanelProps) {
+  const { levels } = useRunProfiles();
+  const { queues, setQueues, loadError, reload } = useLoadedWorkQueues(enabled);
+  const applyResponse = (next: readonly WorkQueueView[] | null): void => {
+    if (next === null) reload();
+    else setQueues(next);
+  };
+  const { pending, actionError, handleQueueAction, handleSkip, handleRetry } = useWorkQueueActions(
+    queues,
+    applyResponse,
+  );
+  const stall = useQueueStallView(queues, reload);
+
+  if (!enabled) return null;
+  const visibleQueues = stall.visibleQueues ?? [];
+  return (
+    <section
+      aria-labelledby="work-queues-heading"
+      className="flex flex-col gap-4 rounded-lg border border-rule bg-paper p-6 shadow-xs"
+    >
+      <WorkQueuePanelHeader
+        hasQueues={(queues?.length ?? 0) > 0}
+        stalledCount={stall.stalledCount}
+        stalledOnly={stall.stalledOnly}
+        onToggleStalled={() => {
+          stall.setStalledOnly((current) => !current);
+        }}
+      />
+      <WorkQueueStatusMessages
+        queues={queues}
+        visibleCount={visibleQueues.length}
+        stalledOnly={stall.stalledOnly}
+        loadError={loadError}
+        combinedError={actionError ?? stall.stallError}
+      />
+      <WorkQueueCardsList
+        visibleQueues={visibleQueues}
+        levels={levels}
+        pending={pending}
+        stall={stall}
+        onQueueAction={handleQueueAction}
+        onSkip={handleSkip}
+        onRetry={handleRetry}
+      />
     </section>
   );
 }

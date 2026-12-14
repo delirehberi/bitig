@@ -6,6 +6,7 @@ import {
   type NotificationKind,
   type RealtimeEvent,
   type Task,
+  type WorkStall,
 } from "@bitig/core";
 
 export interface NotificationContext {
@@ -86,6 +87,15 @@ function runChange(run: AgentRun): NotificationChange {
   return { taskId: run.taskId, drafts: [{ kind, body: "", dedupeKey: kind }] };
 }
 
+/** Records one notification when a task-linked stall opens; refreshes and clears stay silent. */
+function stallChange(stall: WorkStall): NotificationChange | undefined {
+  if (stall.clearedAt !== null || stall.taskId === null || stall.updatedAt !== stall.detectedAt) return undefined;
+  return {
+    taskId: stall.taskId,
+    drafts: [{ kind: "work_stalled", body: truncate(stall.reason), dedupeKey: `work_stall:${stall.id}` }],
+  };
+}
+
 export function notificationChange(event: RealtimeEvent, context: NotificationContext): NotificationChange | undefined {
   switch (event.type) {
     case "task.created":
@@ -96,6 +106,8 @@ export function notificationChange(event: RealtimeEvent, context: NotificationCo
       return commentChange(event.comment);
     case "agent_run.updated":
       return runChange(event.run);
+    case "work_stall.updated":
+      return stallChange(event.stall);
     default:
       return undefined;
   }

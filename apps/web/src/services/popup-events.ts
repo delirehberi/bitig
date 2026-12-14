@@ -11,6 +11,7 @@ const KIND_TRIGGERS: Readonly<Record<NotificationKind, NotificationTrigger | nul
   needs_human: "needsHuman",
   awaiting_approval: "awaitingApproval",
   task_completed: "taskCompleted",
+  work_stalled: "workStalled",
   // Browser popups have no comment trigger.
   comment: null,
 };

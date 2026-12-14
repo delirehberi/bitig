@@ -24,9 +24,11 @@ import { ChecklistProgressBadge } from "./Checklist";
 import { ApprovalBadge } from "./Approval";
 import { NeedsHumanBadge } from "./NeedsHuman";
 import { BlockedBadge } from "./Blocked";
+import { StalledBadge } from "./StalledStatus";
 import { UmbrellaProgressBadge } from "./UmbrellaProgressBadge";
 import { TaskRunBadge } from "./TaskRunBadge";
 import type { taskRunBadge } from "./task-run-liveness";
+import { useWorkStallsContext } from "../../domain/work-stalls-context";
 
 type RunBadge = ReturnType<typeof taskRunBadge>;
 
@@ -41,11 +43,7 @@ const PRIORITY_BADGES: Record<TaskPriority, string> = {
 const ICON_SIZE = 14;
 
 function getLastActor(task: Task): string | undefined {
-  if (task.updatedBy) return task.updatedBy;
-  if (task.completedBy) return task.completedBy;
-  if (task.startedBy) return task.startedBy;
-  if (task.createdBy) return task.createdBy;
-  return task.activity?.at(-1)?.actor;
+  return task.updatedBy ?? task.completedBy ?? task.startedBy ?? task.createdBy ?? task.activity?.at(-1)?.actor;
 }
 
 function getSpentMs(task: Task): number | undefined {
@@ -127,10 +125,13 @@ interface TitleCellBadgesProps {
 export function TitleCellBadges({ task, umbrellaProgress, runBadge, effectiveNow }: TitleCellBadgesProps) {
   const spentMs = getSpentMs(task);
   const actor = getLastActor(task);
+  const { stallByTaskId } = useWorkStallsContext();
+  const stall = stallByTaskId.get(task.id);
 
   return (
     <>
       <UmbrellaProgressBadge progress={umbrellaProgress} />
+      {stall && <StalledBadge reason={stall.reason} />}
       {runBadge !== undefined && <TaskRunBadge badge={runBadge} now={effectiveNow} />}
       <ChecklistProgressBadge checklist={task.checklist} />
       <CountPill count={task.commentCount ?? 0} singular="comment" plural="comments" kind="comment" />

@@ -17,6 +17,7 @@ import {
 } from "@bitig/core";
 import type { StatusChangeChoice } from "../../../hooks/useTasks";
 import { buildBlockersResolver } from "../../../domain/task-mentions";
+import { useWorkStallsContext } from "../../../domain/work-stalls-context";
 import { computeTaskFilterCounts, filterAndSortTasks } from "./subtasks-storage";
 
 export interface TasksViewProps {
@@ -36,6 +37,8 @@ export interface TasksViewProps {
   readonly onAwaitingApprovalOnlyChange?: (only: boolean) => void;
   readonly blockedOnly?: boolean;
   readonly onBlockedOnlyChange?: (only: boolean) => void;
+  readonly stalledOnly?: boolean;
+  readonly onStalledOnlyChange?: (only: boolean) => void;
   readonly viewTaskRef?: string | undefined;
   readonly onViewTaskChange: (ref: string | undefined) => void;
   readonly onSaveTask: (input: CreateTaskInput) => Promise<Task>;
@@ -49,6 +52,7 @@ export interface TasksViewProps {
 
 export function useTasksViewIndexes(props: TasksViewProps) {
   const { tasks, projects, agentRuns, umbrellaChildren, hierarchyMode } = props;
+  const { stalledTaskIds } = useWorkStallsContext();
   const mentionIndex = useMemo(() => buildMentionIndex(tasks, projects), [tasks, projects]);
   const tasksById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   const effectiveHierarchyMode = hierarchyMode ?? DEFAULT_HIERARCHY_MODE;
@@ -64,7 +68,7 @@ export function useTasksViewIndexes(props: TasksViewProps) {
     [tasks, projects, agentRuns, umbrellaChildren, effectiveHierarchyMode],
   );
   const blockersOf = useMemo(() => buildBlockersResolver(projects, tasks), [projects, tasks]);
-  return { mentionIndex, tasksById, effectiveHierarchyMode, umbrellaIndex, blockersOf };
+  return { mentionIndex, tasksById, effectiveHierarchyMode, umbrellaIndex, blockersOf, stalledTaskIds };
 }
 
 interface TaskViewFilters {
@@ -73,6 +77,7 @@ interface TaskViewFilters {
   readonly awaitingApprovalOnly: boolean;
   readonly feedbackOnly: boolean;
   readonly blockedOnly: boolean;
+  readonly stalledOnly: boolean;
   readonly priorityFilter: TaskPriority | "";
 }
 
@@ -82,7 +87,8 @@ export function deriveFilteredView(
   filters: TaskViewFilters,
 ) {
   const isBlocked = (t: Task) => t.status !== "done" && t.status !== "archived" && idx.blockersOf(t).length > 0;
-  const counts = computeTaskFilterCounts(props.tasks, props.selectedProjectId, isBlocked);
+  const isStalled = (t: Task) => idx.stalledTaskIds.has(t.id);
+  const counts = computeTaskFilterCounts(props.tasks, props.selectedProjectId, isBlocked, isStalled);
   const filteredTasks = filterAndSortTasks({
     tasks: props.tasks,
     tasksById: idx.tasksById,
@@ -91,6 +97,7 @@ export function deriveFilteredView(
     ...filters,
     searchQuery: props.searchQuery,
     isBlocked,
+    isStalled,
   });
   return { counts, filteredTasks };
 }

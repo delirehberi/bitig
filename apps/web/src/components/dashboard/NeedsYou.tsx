@@ -1,7 +1,8 @@
 import { Inbox } from "lucide-react";
 import { useState } from "react";
-import type { Task } from "@bitig/core";
+import type { Task, WorkStallAction } from "@bitig/core";
 import { useLocationHref } from "../../routing/router";
+import type { WorkStallView } from "../../services/work-stalls";
 import { countNeedsYou, type AttentionItem, type StalledTask } from "./dashboard-model";
 import { NeedsYouRow } from "./NeedsYouRow";
 import { Stalled } from "./Stalled";
@@ -9,12 +10,16 @@ import { Stalled } from "./Stalled";
 interface NeedsYouProps {
   readonly items: readonly AttentionItem[];
   readonly stalled: readonly StalledTask[];
+  readonly workStalls?: readonly WorkStallView[] | undefined;
+  readonly busyStallId?: string | null | undefined;
+  readonly stallActionError?: string | null | undefined;
   readonly now: Date;
   readonly onArchiveTask?: ((task: Task) => void) | undefined;
   /** Restarts a silent run in place (BIT-393). */
   readonly onRestartRun?: ((taskId: string, runId: string) => Promise<void>) | undefined;
   /** Starts a T3 thread for a stalled task that never had one. */
   readonly onStartT3Thread?: ((task: Task) => Promise<void>) | undefined;
+  readonly onStallAction?: ((stallId: string, action: WorkStallAction) => void) | undefined;
 }
 
 /** Rows shown per group before "Show more", so a backlog of reviews cannot push the page down. */
@@ -89,9 +94,20 @@ function NeedsYouHeading({ total }: { readonly total: number }) {
 }
 
 /** Work that currently needs the person's attention; Backlog approvals have their own section. */
-export function NeedsYou({ items, stalled, now, onArchiveTask, onRestartRun, onStartT3Thread }: NeedsYouProps) {
+export function NeedsYou({
+  items,
+  stalled,
+  workStalls = [],
+  busyStallId = null,
+  stallActionError = null,
+  now,
+  onArchiveTask,
+  onRestartRun,
+  onStartT3Thread,
+  onStallAction,
+}: NeedsYouProps) {
   const counts = countNeedsYou(items, stalled);
-  const total = counts.waitingOnYou + counts.stalled;
+  const total = counts.waitingOnYou + counts.stalled + workStalls.length;
   const waitingItems = items.filter((item) => item.reason !== "awaiting_approval");
 
   return (
@@ -115,7 +131,15 @@ export function NeedsYou({ items, stalled, now, onArchiveTask, onRestartRun, onS
             onArchiveTask={onArchiveTask}
             onRestartRun={onRestartRun}
           />
-          <Stalled stalled={stalled} now={now} onStartT3Thread={onStartT3Thread} />
+          <Stalled
+            stalled={stalled}
+            workStalls={workStalls}
+            busyStallId={busyStallId}
+            stallActionError={stallActionError}
+            now={now}
+            onStartT3Thread={onStartT3Thread}
+            onStallAction={onStallAction}
+          />
         </>
       )}
     </section>

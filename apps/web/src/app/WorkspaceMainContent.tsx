@@ -97,6 +97,8 @@ function ConnectedTasksView({ state }: { readonly state: WorkspaceState }) {
       onAwaitingApprovalOnlyChange={nav.handleFilterAwaitingApproval}
       blockedOnly={routeFlags.blockedOnly}
       onBlockedOnlyChange={nav.handleFilterBlocked}
+      stalledOnly={routeFlags.stalledOnly}
+      onStalledOnlyChange={nav.handleFilterStalled}
       viewTaskRef={routeFlags.viewTaskRef}
       onViewTaskChange={nav.handleViewTask}
       onSaveTask={tasksState.saveTask}

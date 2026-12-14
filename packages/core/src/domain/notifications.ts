@@ -9,6 +9,7 @@ const NOTIFICATION_KINDS = [
   "needs_human",
   "awaiting_approval",
   "task_completed",
+  "work_stalled",
   "comment",
 ] as const;
 
@@ -25,6 +26,7 @@ export const NOTIFICATION_KIND_LABELS: Readonly<Record<NotificationKind, string>
   needs_human: "Needs your input",
   awaiting_approval: "Task is awaiting approval",
   task_completed: "Task completed",
+  work_stalled: "Work stalled",
   comment: "New comment",
 };
 

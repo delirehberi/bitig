@@ -1,4 +1,14 @@
-import { Ban, CornerDownRight, Hand, Kanban, List, MessageSquareText, Plus, ShieldQuestionMark } from "lucide-react";
+import {
+  AlertTriangle,
+  Ban,
+  CornerDownRight,
+  Hand,
+  Kanban,
+  List,
+  MessageSquareText,
+  Plus,
+  ShieldQuestionMark,
+} from "lucide-react";
 import type { HierarchyMode, Project, TaskPriority } from "@bitig/core";
 import type { TaskFilterCounts } from "./subtasks-storage";
 
@@ -91,6 +101,8 @@ export interface TasksViewToolbarProps {
   readonly onToggleFeedbackOnly: () => void;
   readonly blockedOnly: boolean;
   readonly onToggleBlockedOnly: () => void;
+  readonly stalledOnly: boolean;
+  readonly onToggleStalledOnly: () => void;
   readonly effectiveHierarchyMode: HierarchyMode;
   readonly showSubtasks: boolean;
   readonly onToggleShowSubtasks: () => void;
@@ -140,6 +152,16 @@ function AttentionChips(props: TasksViewToolbarProps) {
 function SecondaryChips(props: TasksViewToolbarProps) {
   return (
     <>
+      <button
+        type="button"
+        aria-pressed={props.stalledOnly}
+        onClick={props.onToggleStalledOnly}
+        title="Show only tasks that are currently stalled"
+        className={`${CHIP_BASE} ${props.stalledOnly ? "border-danger/30 bg-danger-soft text-danger" : INACTIVE_CHIP}`}
+      >
+        <AlertTriangle size={14} aria-hidden="true" />
+        Stalled ({props.counts.stalledCount})
+      </button>
       <button
         type="button"
         aria-pressed={props.blockedOnly}

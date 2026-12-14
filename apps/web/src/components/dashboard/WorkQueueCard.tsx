@@ -1,18 +1,10 @@
-import { useState } from "react";
-import { representativeWorkQueueEntries, type RunLevel } from "@bitig/core";
-import { Link } from "../../routing/Link";
-import { taskHref } from "../../routing/router";
+import { useMemo, useState } from "react";
+import { representativeWorkQueueEntries, type RunLevel, type WorkStallAction } from "@bitig/core";
 import type { WorkQueueEntryView, WorkQueueView } from "../../services/work-queue";
-import {
-  canRetryEntry,
-  canSkipEntry,
-  ENTRY_STATE_LABELS,
-  laneProgress,
-  nextLevelUp,
-  QUEUE_STATE_LABELS,
-  queueControls,
-  queueTitle,
-} from "./work-queue-model";
+import type { WorkStallView } from "../../services/work-stalls";
+import { StalledBadge, StalledNote } from "../tasks/StalledStatus";
+import { WorkQueueItemRow } from "./WorkQueueItemRow";
+import { laneProgress, QUEUE_STATE_LABELS, queueControls, queueTitle } from "./work-queue-model";
 
 const CONTROL_CLASS =
   "inline-flex min-h-11 items-center justify-center rounded-md border border-rule bg-paper px-3 py-2 text-sm font-semibold text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink disabled:opacity-50 focus-visible:outline-focus sm:min-h-0 sm:py-1 sm:text-2xs";
@@ -20,104 +12,8 @@ const DANGER_CLASS =
   "inline-flex min-h-11 items-center justify-center rounded-md border border-rule bg-paper px-3 py-2 text-sm font-semibold text-danger transition-colors hover:bg-paper-3 disabled:opacity-50 focus-visible:outline-focus sm:min-h-0 sm:py-1 sm:text-2xs";
 const BADGE_CLASS = "rounded-pill bg-paper-3 px-2 py-0.5 font-mono text-xs font-semibold text-ink-2";
 
-function actionKey(kind: "queue" | "item", id: string, action: string): string {
-  return `${kind}:${id}:${action}`;
-}
-
-interface ItemActionsProps {
-  readonly entry: WorkQueueEntryView;
-  readonly higher: RunLevel | null;
-  readonly pending: ReadonlySet<string>;
-  readonly onSkip: (entry: WorkQueueEntryView) => void;
-  readonly onRetry: (entry: WorkQueueEntryView, level?: string) => void;
-}
-
-function WorkQueueItemActions({ entry, higher, pending, onSkip, onRetry }: ItemActionsProps) {
-  const skippable = canSkipEntry(entry.state);
-  const retryable = canRetryEntry(entry.state);
-  if (!skippable && !retryable) return null;
-
-  const skipBusy = pending.has(actionKey("item", entry.id, "skip"));
-  const retryBusy = pending.has(actionKey("item", entry.id, "retry"));
-  const levelUpTitle = higher ? `Run on ${higher.label}` : "The task is already on the highest run level";
-
-  return (
-    <div className="flex flex-wrap gap-2">
-      {skippable && (
-        <button
-          type="button"
-          className={CONTROL_CLASS}
-          disabled={skipBusy}
-          onClick={() => {
-            onSkip(entry);
-          }}
-        >
-          Skip
-        </button>
-      )}
-      {retryable && (
-        <>
-          <button
-            type="button"
-            className={CONTROL_CLASS}
-            disabled={retryBusy}
-            onClick={() => {
-              onRetry(entry);
-            }}
-          >
-            Retry
-          </button>
-          <button
-            type="button"
-            className={CONTROL_CLASS}
-            title={levelUpTitle}
-            disabled={retryBusy || higher === null}
-            onClick={() => {
-              if (higher) onRetry(entry, higher.key);
-            }}
-          >
-            Retry on next level up
-          </button>
-        </>
-      )}
-    </div>
-  );
-}
-
-interface ItemRowProps {
-  readonly entry: WorkQueueEntryView;
-  readonly levels: readonly RunLevel[];
-  readonly pending: ReadonlySet<string>;
-  readonly onSkip: (entry: WorkQueueEntryView) => void;
-  readonly onRetry: (entry: WorkQueueEntryView, level?: string) => void;
-}
-
-function WorkQueueItemRow({ entry, levels, pending, onSkip, onRetry }: ItemRowProps) {
-  const taskRef = entry.taskCode ?? entry.taskId;
-  const higher = nextLevelUp(levels, entry.resolvedSelection);
-
-  return (
-    <li className="flex flex-col gap-2 border-t border-rule pt-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={taskHref(taskRef)} className="font-mono text-sm font-semibold text-accent-ink hover:underline">
-            {taskRef}
-          </Link>
-          {entry.taskTitle && <span className="min-w-0 break-words text-sm text-ink">{entry.taskTitle}</span>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
-          <span className={BADGE_CLASS}>{ENTRY_STATE_LABELS[entry.state]}</span>
-          {entry.waitingReason && <span className="break-words">{entry.waitingReason}</span>}
-          {entry.umbrellaTaskId && (
-            <Link href={taskHref(entry.umbrellaTaskId)} className="font-semibold text-accent-ink hover:underline">
-              Lane umbrella
-            </Link>
-          )}
-        </div>
-      </div>
-      <WorkQueueItemActions entry={entry} higher={higher} pending={pending} onSkip={onSkip} onRetry={onRetry} />
-    </li>
-  );
+function queueActionKey(id: string, action: string): string {
+  return `queue:${id}:${action}`;
 }
 
 interface CancelControlsProps {
@@ -176,7 +72,7 @@ interface QueueHeaderControlsProps {
 function WorkQueueHeaderControls({ queue, pending, onQueueAction }: QueueHeaderControlsProps) {
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const controls = queueControls(queue.state);
-  const busy = (action: string) => pending.has(actionKey("queue", queue.id, action));
+  const busy = (action: string) => pending.has(queueActionKey(queue.id, action));
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -218,33 +114,140 @@ function WorkQueueHeaderControls({ queue, pending, onQueueAction }: QueueHeaderC
   );
 }
 
+interface QueueCardStallProps {
+  readonly queueStall: WorkStallView | undefined;
+  readonly stallForEntry: (entry: WorkQueueEntryView) => WorkStallView | undefined;
+  readonly busyStallId: string | null;
+  readonly canActOnStall: boolean;
+  readonly stalledOnly: boolean;
+  readonly onStallAction: (stallId: string, action: WorkStallAction) => void;
+}
+
 interface QueueCardProps {
   readonly queue: WorkQueueView;
   readonly levels: readonly RunLevel[];
   readonly pending: ReadonlySet<string>;
+  readonly stallProps: QueueCardStallProps;
   readonly onQueueAction: (queue: WorkQueueView, action: "pause" | "resume" | "cancel") => void;
   readonly onSkip: (entry: WorkQueueEntryView) => void;
   readonly onRetry: (entry: WorkQueueEntryView, level?: string) => void;
 }
 
-export function WorkQueueCard({ queue, levels, pending, onQueueAction, onSkip, onRetry }: QueueCardProps) {
+function buildEntryCodeMap(entries: readonly WorkQueueEntryView[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const entry of entries) {
+    if (entry.taskCode) map.set(entry.taskId, entry.taskCode);
+  }
+  return map;
+}
+
+function QueueCardHeader({
+  queue,
+  headingId,
+  queueStall,
+  pending,
+  onQueueAction,
+}: {
+  readonly queue: WorkQueueView;
+  readonly headingId: string;
+  readonly queueStall: WorkStallView | undefined;
+  readonly pending: ReadonlySet<string>;
+  readonly onQueueAction: (queue: WorkQueueView, action: "pause" | "resume" | "cancel") => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 id={headingId} className="m-0 break-words font-display text-base font-semibold text-ink">
+          {queueTitle(queue.prompt)}
+        </h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={BADGE_CLASS}>{QUEUE_STATE_LABELS[queue.state]}</span>
+          {queueStall && <StalledBadge reason={queueStall.reason} />}
+        </div>
+      </div>
+      <WorkQueueHeaderControls queue={queue} pending={pending} onQueueAction={onQueueAction} />
+    </div>
+  );
+}
+
+function WorkQueueEntriesList({
+  entries,
+  levels,
+  pending,
+  taskCodeById,
+  stallProps,
+  onSkip,
+  onRetry,
+}: {
+  readonly entries: readonly WorkQueueEntryView[];
+  readonly levels: readonly RunLevel[];
+  readonly pending: ReadonlySet<string>;
+  readonly taskCodeById: ReadonlyMap<string, string>;
+  readonly stallProps: QueueCardStallProps;
+  readonly onSkip: (entry: WorkQueueEntryView) => void;
+  readonly onRetry: (entry: WorkQueueEntryView, level?: string) => void;
+}) {
+  if (entries.length === 0) return <p className="m-0 text-sm text-ink-2">No tasks in this queue.</p>;
+  return (
+    <ol aria-label="Queue items" className="m-0 flex list-none flex-col gap-0 p-0">
+      {entries.map((entry) => {
+        const entryStall = stallProps.stallForEntry(entry);
+        return (
+          <WorkQueueItemRow
+            key={entry.id}
+            entry={entry}
+            levels={levels}
+            pending={pending}
+            taskCodeById={taskCodeById}
+            stall={entryStall}
+            stallBusy={entryStall?.id === stallProps.busyStallId}
+            canActOnStall={stallProps.canActOnStall}
+            onSkip={onSkip}
+            onRetry={onRetry}
+            onStallAction={stallProps.onStallAction}
+          />
+        );
+      })}
+    </ol>
+  );
+}
+
+function selectVisibleEntries(
+  allEntries: readonly WorkQueueEntryView[],
+  stalledOnly: boolean,
+  stallForEntry: QueueCardStallProps["stallForEntry"],
+): readonly WorkQueueEntryView[] {
+  if (!stalledOnly) return allEntries;
+  const stalled = allEntries.filter((entry) => stallForEntry(entry) !== undefined);
+  return stalled.length > 0 ? stalled : allEntries;
+}
+
+export function WorkQueueCard({ queue, levels, pending, stallProps, onQueueAction, onSkip, onRetry }: QueueCardProps) {
   // A retry adds an entry for the same task; show one row per task so retries are not duplicates.
-  const entries = representativeWorkQueueEntries(queue.entries);
-  const lanes = laneProgress(entries);
+  const allEntries = representativeWorkQueueEntries(queue.entries);
+  const lanes = laneProgress(allEntries);
   const headingId = `work-queue-${queue.id}`;
+  const { queueStall, stallForEntry, busyStallId, canActOnStall, stalledOnly, onStallAction } = stallProps;
+  const visibleEntries = selectVisibleEntries(allEntries, stalledOnly, stallForEntry);
+  const taskCodeById = useMemo(() => buildEntryCodeMap(queue.entries), [queue.entries]);
 
   return (
     <article aria-labelledby={headingId} className="flex flex-col gap-4 rounded-md border border-rule p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 id={headingId} className="m-0 break-words font-display text-base font-semibold text-ink">
-            {queueTitle(queue.prompt)}
-          </h3>
-          <span className={`${BADGE_CLASS} self-start`}>{QUEUE_STATE_LABELS[queue.state]}</span>
-        </div>
-        <WorkQueueHeaderControls queue={queue} pending={pending} onQueueAction={onQueueAction} />
-      </div>
-
+      <QueueCardHeader
+        queue={queue}
+        headingId={headingId}
+        queueStall={queueStall}
+        pending={pending}
+        onQueueAction={onQueueAction}
+      />
+      {queueStall && (
+        <StalledNote
+          stall={queueStall}
+          busy={busyStallId === queueStall.id}
+          canAct={canActOnStall}
+          onAction={onStallAction}
+        />
+      )}
       {lanes.length > 0 && (
         <ul aria-label="Lane progress" className="m-0 flex list-none flex-wrap gap-2 p-0">
           {lanes.map((lane) => (
@@ -254,23 +257,15 @@ export function WorkQueueCard({ queue, levels, pending, onQueueAction, onSkip, o
           ))}
         </ul>
       )}
-
-      {entries.length > 0 ? (
-        <ol aria-label="Queue items" className="m-0 flex list-none flex-col gap-0 p-0">
-          {entries.map((entry) => (
-            <WorkQueueItemRow
-              key={entry.id}
-              entry={entry}
-              levels={levels}
-              pending={pending}
-              onSkip={onSkip}
-              onRetry={onRetry}
-            />
-          ))}
-        </ol>
-      ) : (
-        <p className="m-0 text-sm text-ink-2">No tasks in this queue.</p>
-      )}
+      <WorkQueueEntriesList
+        entries={visibleEntries}
+        levels={levels}
+        pending={pending}
+        taskCodeById={taskCodeById}
+        stallProps={stallProps}
+        onSkip={onSkip}
+        onRetry={onRetry}
+      />
     </article>
   );
 }

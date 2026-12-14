@@ -4,9 +4,11 @@ import type { AgentRun, Project, Task, TaskLinkSummary, TaskStatus, UmbrellaProg
 import { ApprovalNote } from "./Approval";
 import { NeedsHumanNote } from "./NeedsHuman";
 import { RunApprovalActions } from "./RunApprovalActions";
+import { QueueWaitingNote, StalledNote } from "./StalledStatus";
 import { T3GitBadges } from "./T3GitBadges";
 import { taskRunBadge } from "./task-run-liveness";
 import { isFeedbackTask } from "../../domain/feedback-tasks";
+import { useWorkStallsContext } from "../../domain/work-stalls-context";
 import { FeedbackTaskControlsContext, type FeedbackTaskControls } from "./feedback-task-controls";
 import { FeedbackReviewButtons } from "./FeedbackReviewButtons";
 import { TaskCardFooter, TaskCardHeader } from "./TaskCardParts";
@@ -189,6 +191,11 @@ function TaskCardLowerSection({
   readonly isArchived: boolean;
 }) {
   const { task, agentRun } = props;
+  const { stallByTaskId, waitingReasonByTaskId } = useWorkStallsContext();
+  const stall = stallByTaskId.get(task.id);
+  const waitingReason = waitingReasonByTaskId.get(task.id);
+  const showWaiting = waitingReason !== undefined && waitingReason !== stall?.reason;
+
   return (
     <>
       <TaskCardApprovalBlock
@@ -200,6 +207,16 @@ function TaskCardLowerSection({
       {task.needsHuman !== undefined && (
         <div className="mt-3">
           <NeedsHumanNote reason={task.needsHuman} compact />
+        </div>
+      )}
+      {stall && (
+        <div className="mt-3">
+          <StalledNote stall={stall} compact />
+        </div>
+      )}
+      {showWaiting && (
+        <div className="mt-2">
+          <QueueWaitingNote reason={waitingReason} compact />
         </div>
       )}
       {!isArchived && <TaskCardActiveExtras task={task} agentRun={agentRun} />}

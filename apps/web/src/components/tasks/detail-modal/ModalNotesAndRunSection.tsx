@@ -7,8 +7,11 @@ import type {
   T3ModelCapability,
   Task,
 } from "@bitig/core";
+import { useOptionalAuth } from "../../../auth/useAuth";
+import { useWorkStallsContext } from "../../../domain/work-stalls-context";
 import { ApprovalNote } from "../Approval";
 import { NeedsHumanNote } from "../NeedsHuman";
+import { QueueWaitingNote, StalledNote } from "../StalledStatus";
 import { TaskT3Section } from "../TaskT3Section";
 import { UmbrellaChildrenPanel } from "../UmbrellaChildrenPanel";
 import { hasUnfinishedDependencies } from "./helpers";
@@ -18,6 +21,37 @@ interface ModalStatusNotesProps {
   readonly onApprove: ((task: Task) => void) | undefined;
   readonly onDelete: (task: Task) => void;
   readonly onNeedsHumanResolve: ((task: Task) => void) | undefined;
+}
+
+function ModalStallNotes({ taskId }: { readonly taskId: string }) {
+  const auth = useOptionalAuth();
+  const canAct = auth?.currentRole !== "viewer";
+  const { stallByTaskId, waitingReasonByTaskId, busyStallId, actOnStall } = useWorkStallsContext();
+  const stall = stallByTaskId.get(taskId);
+  const waitingReason = waitingReasonByTaskId.get(taskId);
+  const showWaiting = waitingReason !== undefined && waitingReason !== stall?.reason;
+
+  return (
+    <>
+      {stall && (
+        <div className="mb-5">
+          <StalledNote
+            stall={stall}
+            busy={busyStallId === stall.id}
+            canAct={canAct}
+            onAction={(stallId, action) => {
+              void actOnStall(stallId, action);
+            }}
+          />
+        </div>
+      )}
+      {showWaiting && (
+        <div className="mb-5">
+          <QueueWaitingNote reason={waitingReason} />
+        </div>
+      )}
+    </>
+  );
 }
 
 export function ModalStatusNotes({ task, onApprove, onDelete, onNeedsHumanResolve }: ModalStatusNotesProps) {
@@ -55,6 +89,8 @@ export function ModalStatusNotes({ task, onApprove, onDelete, onNeedsHumanResolv
           />
         </div>
       )}
+
+      <ModalStallNotes taskId={task.id} />
     </>
   );
 }

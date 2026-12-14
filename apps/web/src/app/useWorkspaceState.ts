@@ -27,6 +27,7 @@ import { useApiStorage, useStorage } from "../hooks/useStorage";
 import { useT3Runs } from "../hooks/useT3Runs";
 import { useTasks, type StatusChangeChoice } from "../hooks/useTasks";
 import { useWebhooks } from "../hooks/useWebhooks";
+import { useWorkStalls } from "../hooks/useWorkStalls";
 import { hrefFor, navigate, useLocationHref } from "../routing/router";
 import {
   createWorkspaceNavigation,
@@ -61,6 +62,11 @@ function useWorkspaceCollections(mode: StorageMode, health: HealthState, flags: 
   const tasksState = useTasks(storage);
   const webhooksState = useWebhooks(storage);
   const t3State = useT3Runs({ enabled: shouldLoadT3Runs(mode, flags) });
+  const stallsState = useWorkStalls({
+    enabled: mode === "cloudflare",
+    tasks: tasksState.tasks,
+    projects: projectsState.projects,
+  });
 
   const recentProjects = useMemo(
     () => sortProjectsByActivity(projectsState.projects, tasksState.tasks),
@@ -76,6 +82,7 @@ function useWorkspaceCollections(mode: StorageMode, health: HealthState, flags: 
     tasks: tasksState.tasks,
     agentRuns: t3State.runs,
     umbrellaChildren: t3State.umbrellaChildren,
+    workStalls: stallsState.stalls,
   });
 
   return {
@@ -86,6 +93,7 @@ function useWorkspaceCollections(mode: StorageMode, health: HealthState, flags: 
     tasksState,
     webhooksState,
     t3State,
+    stallsState,
     recentProjects,
     activeProjects,
   };

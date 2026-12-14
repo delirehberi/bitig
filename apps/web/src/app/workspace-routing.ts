@@ -8,16 +8,18 @@ interface TasksFilters {
   readonly needsHuman?: boolean;
   readonly awaitingApproval?: boolean;
   readonly blocked?: boolean;
+  readonly stalled?: boolean;
   readonly taskRef?: string | undefined;
 }
 
-function tasksHref({ projectId, needsHuman, awaitingApproval, blocked, taskRef }: TasksFilters): string {
+function tasksHref({ projectId, needsHuman, awaitingApproval, blocked, stalled, taskRef }: TasksFilters): string {
   return hrefFor({
     name: "tasks",
     ...(projectId ? { projectId } : {}),
     ...(needsHuman === true ? { needsHuman: true as const } : {}),
     ...(awaitingApproval === true ? { awaitingApproval: true as const } : {}),
     ...(blocked === true ? { blocked: true as const } : {}),
+    ...(stalled === true ? { stalled: true as const } : {}),
     ...(taskRef ? { taskRef } : {}),
   });
 }
@@ -51,18 +53,20 @@ export interface WorkspaceRouteFlags {
   readonly needsHumanOnly: boolean;
   readonly awaitingApprovalOnly: boolean;
   readonly blockedOnly: boolean;
+  readonly stalledOnly: boolean;
   readonly archivedProjectsOnly: boolean;
   readonly isConversationsRoute: boolean;
 }
 
 function extractTaskFlags(route: WorkspaceRoute) {
   if (route.name !== "tasks") {
-    return { needsHumanOnly: false, awaitingApprovalOnly: false, blockedOnly: false };
+    return { needsHumanOnly: false, awaitingApprovalOnly: false, blockedOnly: false, stalledOnly: false };
   }
   return {
     needsHumanOnly: route.needsHuman === true,
     awaitingApprovalOnly: route.awaitingApproval === true,
     blockedOnly: route.blocked === true,
+    stalledOnly: route.stalled === true,
   };
 }
 
@@ -86,6 +90,7 @@ export function createWorkspaceNavigation(flags: WorkspaceRouteFlags, locationHr
       needsHuman: flags.needsHumanOnly,
       awaitingApproval: flags.awaitingApprovalOnly,
       blocked: flags.blockedOnly,
+      stalled: flags.stalledOnly,
       taskRef: flags.viewTaskRef,
     };
     navigate(tasksHref({ ...current, ...change }), { replace: true });
@@ -107,6 +112,9 @@ export function createWorkspaceNavigation(flags: WorkspaceRouteFlags, locationHr
     },
     handleFilterBlocked: (only: boolean) => {
       refineTasks({ blocked: only });
+    },
+    handleFilterStalled: (only: boolean) => {
+      refineTasks({ stalled: only });
     },
     handleViewTask: (taskRef: string | undefined) => {
       navigate(taskHref(taskRef, locationHref), { replace: true });

@@ -8,6 +8,8 @@ import { TaskRunBadge } from "./TaskRunBadge";
 import type { taskRunBadge } from "./task-run-liveness";
 import { useRunProfiles } from "../../domain/run-profiles";
 import { useRoleOptions } from "../../domain/task-roles";
+import { useWorkStallsContext } from "../../domain/work-stalls-context";
+import { StalledBadge } from "./StalledStatus";
 import { TaskRoleSelect } from "./TaskRoleSelect";
 import type { FeedbackTaskControls } from "./feedback-task-controls";
 
@@ -163,6 +165,8 @@ function CardRoleSelect({ task, onRoleChange }: Pick<TaskCardHeaderProps, "task"
 function TaskCardHeaderChips(props: Omit<TaskCardHeaderProps, "onReorder" | "onEdit" | "onDelete">) {
   const { task, project, showProject, reviewControls } = props;
   const runProfiles = useRunProfiles();
+  const { stallByTaskId } = useWorkStallsContext();
+  const stall = stallByTaskId.get(task.id);
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -198,6 +202,7 @@ function TaskCardHeaderChips(props: Omit<TaskCardHeaderProps, "onReorder" | "onE
       <RunLevelChip profile={runProfiles.profileFor(task.id)} levels={runProfiles.levels} />
       <CardRoleSelect task={task} onRoleChange={props.onRoleChange} />
       <UmbrellaProgressBadge progress={props.umbrellaProgress} />
+      {stall && <StalledBadge reason={stall.reason} />}
       {props.runBadge !== undefined && <TaskRunBadge badge={props.runBadge} now={props.effectiveNow} />}
     </div>
   );

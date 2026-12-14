@@ -15,6 +15,8 @@ export type Route =
       readonly awaitingApproval?: true;
       /** Shows only the tasks waiting on unfinished dependencies. */
       readonly blocked?: true;
+      /** Shows only tasks that are currently stalled. */
+      readonly stalled?: true;
       /** The task open in the detail view: its ticket code (`BIT-64`), or its ID while it has none. */
       readonly taskRef?: string;
     }
@@ -79,6 +81,7 @@ const NEEDS_HUMAN_VALUE = "human";
 const AWAITING_PARAM = "awaiting";
 const AWAITING_APPROVAL_VALUE = "approval";
 const BLOCKED_PARAM = "blocked";
+const STALLED_PARAM = "stalled";
 export const TASK_PARAM = "task";
 const NEXT_PARAM = "next";
 const INVITE_PARAM = "invite";
@@ -201,6 +204,7 @@ function parseTasksQuery(params: URLSearchParams, task: TaskParamSpread): Route 
     ...(params.get(NEEDS_PARAM) === NEEDS_HUMAN_VALUE ? { needsHuman: true as const } : {}),
     ...(params.get(AWAITING_PARAM) === AWAITING_APPROVAL_VALUE ? { awaitingApproval: true as const } : {}),
     ...(params.get(BLOCKED_PARAM) === "true" ? { blocked: true as const } : {}),
+    ...(params.get(STALLED_PARAM) === "true" ? { stalled: true as const } : {}),
     ...task,
   };
 }

@@ -1,18 +1,25 @@
-import type { AgentRun, Project, ProjectT3Thread, StorageMode, T3ProjectActiveSession, Task } from "@bitig/core";
-import { useEffect, useMemo, useState } from "react";
+import type {
+  AgentRun,
+  Project,
+  ProjectT3Thread,
+  StorageMode,
+  T3ProjectActiveSession,
+  Task,
+  WorkStallAction,
+} from "@bitig/core";
+import { useWorkStallsContext } from "../domain/work-stalls-context";
 import { useDashboardRunActions } from "../hooks/useDashboardRunActions";
-import { useT3Runs } from "../hooks/useT3Runs";
-import { fetchWorkQueues, type WorkQueueView } from "../services/work-queue";
-import { DashboardConversations } from "./dashboard/DashboardConversations";
+import type { WorkQueueView } from "../services/work-queue";
+import type { WorkStallView } from "../services/work-stalls";
 import { BacklogApprovals } from "./dashboard/BacklogApprovals";
-import { buildAttentionItems, countNeedsYou, findStalledTasks, workingNowSessions } from "./dashboard/dashboard-model";
+import { DashboardConversations } from "./dashboard/DashboardConversations";
 import { NeedsYou } from "./dashboard/NeedsYou";
 import { NoProjectsSection, OverviewHeader } from "./dashboard/OverviewHeader";
 import { QueueSummary } from "./dashboard/QueueSummary";
 import { StatusChips } from "./dashboard/StatusChips";
+import { useOverviewData, useOverviewWorkQueues } from "./dashboard/useOverviewData";
 import { useT3Connected } from "./dashboard/useT3Connected";
 import { WorkingNow } from "./dashboard/WorkingNow";
-import { resolveWorkspaceActiveSessions } from "./projects/activeSessions";
 import { WhereYouLeftOff } from "./WhereYouLeftOff";
 
 interface OverviewProps {
@@ -38,6 +45,10 @@ interface OverviewProps {
   readonly conversations?: readonly ProjectT3Thread[] | undefined;
   /** Work queues supplied by the caller (tests); the dashboard loads them itself otherwise. */
   readonly queues?: readonly WorkQueueView[] | undefined;
+  /** Open work stalls supplied by the caller (tests); production reads them from `WorkStallsContext`. */
+  readonly workStalls?: readonly WorkStallView[] | undefined;
+  /** Overrides stall actions (`restart`, `skip`, `remove`) for tests. */
+  readonly onStallAction?: ((stallId: string, action: WorkStallAction) => void) | undefined;
   /** The current time; tests pass a fixed one. */
   readonly now?: Date | undefined;
   /** T3 connection state supplied by the caller (tests); the dashboard and its conversations card check it themselves otherwise. */
@@ -45,67 +56,6 @@ interface OverviewProps {
   /** Summary cursor supplied by a test; production reads and updates it through `/api/me`. */
   readonly lastDismissedAt?: string | null | undefined;
   readonly onDismissSummary?: (() => Promise<string>) | undefined;
-}
-
-const DASHBOARD_T3_POLL_INTERVAL_MS = 30_000;
-
-function useOverviewWorkQueues(
-  t3Available: boolean,
-  suppliedQueues: readonly WorkQueueView[] | undefined,
-): readonly WorkQueueView[] {
-  const queuesSupplied = suppliedQueues !== undefined;
-  const [loadedQueues, setLoadedQueues] = useState<readonly WorkQueueView[]>([]);
-  useEffect(() => {
-    if (!t3Available || queuesSupplied) return;
-    const controller = new AbortController();
-    fetchWorkQueues(controller.signal)
-      .then((loaded) => {
-        if (!controller.signal.aborted) setLoadedQueues(loaded);
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) console.warn("Could not load the work queues", error);
-      });
-    return () => {
-      controller.abort();
-    };
-  }, [t3Available, queuesSupplied]);
-  return suppliedQueues ?? loadedQueues;
-}
-
-function useOverviewData(props: {
-  readonly t3Available: boolean;
-  readonly projects: readonly Project[];
-  readonly tasks: readonly Task[];
-  readonly agentRuns: readonly AgentRun[] | undefined;
-  readonly activeSessions: readonly T3ProjectActiveSession[] | undefined;
-  readonly now: Date;
-}) {
-  const { t3Available, projects, tasks, agentRuns, activeSessions, now } = props;
-  const suppliedRuns = agentRuns !== undefined || activeSessions !== undefined;
-  const t3Runs = useT3Runs({ enabled: t3Available && !suppliedRuns, pollIntervalMs: DASHBOARD_T3_POLL_INTERVAL_MS });
-  const runs = agentRuns ?? t3Runs.runs;
-  const sessionsInput = activeSessions ?? t3Runs.activeSessions;
-  const sessions = useMemo(
-    () => resolveWorkspaceActiveSessions(projects, tasks, runs, sessionsInput),
-    [projects, tasks, runs, sessionsInput],
-  );
-  const dashboardInput = useMemo(() => ({ projects, tasks, runs, sessions }), [projects, tasks, runs, sessions]);
-  const nowTime = now.getTime();
-  const attention = useMemo(() => buildAttentionItems(dashboardInput), [dashboardInput]);
-  const working = useMemo(() => workingNowSessions(sessions, attention), [sessions, attention]);
-  const stalled = useMemo(() => findStalledTasks(dashboardInput, new Date(nowTime)), [dashboardInput, nowTime]);
-  const needsYouCounts = useMemo(() => countNeedsYou(attention, stalled), [attention, stalled]);
-  return {
-    runs,
-    attention,
-    working,
-    stalled,
-    needsYouCounts,
-    isLoading: !suppliedRuns && t3Runs.isLoading,
-    error: suppliedRuns ? null : t3Runs.error,
-    hostErrors: suppliedRuns ? [] : t3Runs.hostErrors,
-    refreshRuns: t3Runs.refresh,
-  };
 }
 
 function OverviewCloudflareColumn({
@@ -150,6 +100,12 @@ function OverviewCloudflareColumn({
   );
 }
 
+interface StallControls {
+  readonly busyStallId: string | null;
+  readonly stallActionError: string | null;
+  readonly onStallAction: (stallId: string, action: WorkStallAction) => void;
+}
+
 interface OverviewProjectsBodyProps {
   readonly props: OverviewProps;
   readonly projects: readonly Project[];
@@ -159,8 +115,7 @@ interface OverviewProjectsBodyProps {
   readonly workQueues: ReturnType<typeof useOverviewWorkQueues>;
   readonly data: ReturnType<typeof useOverviewData>;
   readonly actions: ReturnType<typeof useDashboardRunActions>;
-  readonly lastDismissedAt: string | null | undefined;
-  readonly onDismissSummary: (() => Promise<string>) | undefined;
+  readonly stallControls: StallControls;
 }
 
 function summaryTaskIds(data: ReturnType<typeof useOverviewData>) {
@@ -170,6 +125,7 @@ function summaryTaskIds(data: ReturnType<typeof useOverviewData>) {
       .filter((item) => item.reason !== "awaiting_approval" && item.task !== undefined)
       .map((item) => item.key),
     stuckTaskIds: [
+      ...data.workStalls.flatMap((stall) => (stall.taskId ? [stall.taskId] : [])),
       ...data.stalled.map((item) => item.task.id),
       ...data.attention
         .filter((item) => item.reason === "silent_run" || item.reason === "agent_stopped")
@@ -183,12 +139,14 @@ function DashboardAttentionSections({
   data,
   actions,
   now,
+  stallControls,
   backlogApprovals,
 }: {
-  readonly props: OverviewProjectsBodyProps["props"];
+  readonly props: OverviewProps;
   readonly data: OverviewProjectsBodyProps["data"];
   readonly actions: OverviewProjectsBodyProps["actions"];
   readonly now: Date;
+  readonly stallControls: StallControls;
   readonly backlogApprovals: ReturnType<typeof summaryTaskIds>["backlogApprovals"];
 }) {
   return (
@@ -196,10 +154,14 @@ function DashboardAttentionSections({
       <NeedsYou
         items={data.attention}
         stalled={data.stalled}
+        workStalls={data.workStalls}
+        busyStallId={stallControls.busyStallId}
+        stallActionError={stallControls.stallActionError}
         now={now}
         onArchiveTask={props.onArchiveTask}
         onRestartRun={actions.restartRun}
         onStartT3Thread={actions.startT3Thread}
+        onStallAction={stallControls.onStallAction}
       />
       <BacklogApprovals items={backlogApprovals} now={now} onApproveTask={props.onApproveTask} />
     </div>
@@ -215,8 +177,7 @@ function OverviewProjectsBody({
   workQueues,
   data,
   actions,
-  lastDismissedAt,
-  onDismissSummary,
+  stallControls,
 }: OverviewProjectsBodyProps) {
   const { backlogApprovals, waitingTaskIds, stuckTaskIds } = summaryTaskIds(data);
   return (
@@ -228,8 +189,8 @@ function OverviewProjectsBody({
         runs={data.runs}
         waitingTaskIds={waitingTaskIds}
         stuckTaskIds={stuckTaskIds}
-        lastDismissedAt={lastDismissedAt}
-        onDismiss={onDismissSummary}
+        lastDismissedAt={props.lastDismissedAt}
+        onDismiss={props.onDismissSummary}
       />
       <StatusChips needsYou={data.needsYouCounts} working={data.working.length} queues={workQueues} />
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
@@ -238,6 +199,7 @@ function OverviewProjectsBody({
           data={data}
           actions={actions}
           now={now}
+          stallControls={stallControls}
           backlogApprovals={backlogApprovals}
         />
         {t3Available && (
@@ -257,17 +219,34 @@ function OverviewProjectsBody({
   );
 }
 
+function buildStallControls(
+  stallsCtx: ReturnType<typeof useWorkStallsContext>,
+  override?: (stallId: string, action: WorkStallAction) => void,
+): StallControls {
+  return {
+    busyStallId: stallsCtx.busyStallId,
+    stallActionError: stallsCtx.actionError,
+    onStallAction: (stallId, action) => {
+      if (override) override(stallId, action);
+      else void stallsCtx.actOnStall(stallId, action);
+    },
+  };
+}
+
 export function Overview(props: OverviewProps) {
   const { mode, projects = [], tasks = [], queues, now = new Date(), t3Connected } = props;
   const t3Available = mode === "cloudflare";
   const connection = useT3Connected(t3Available, t3Connected);
   const workQueues = useOverviewWorkQueues(t3Available, queues);
+  const stallsCtx = useWorkStallsContext();
+  const stallControls = buildStallControls(stallsCtx, props.onStallAction);
   const data = useOverviewData({
     t3Available,
     projects,
     tasks,
     agentRuns: props.agentRuns,
     activeSessions: props.activeSessions,
+    workStalls: props.workStalls ?? stallsCtx.stalls,
     now,
   });
   const actions = useDashboardRunActions({
@@ -297,8 +276,7 @@ export function Overview(props: OverviewProps) {
           workQueues={workQueues}
           data={data}
           actions={actions}
-          lastDismissedAt={props.lastDismissedAt}
-          onDismissSummary={props.onDismissSummary}
+          stallControls={stallControls}
         />
       )}
     </div>

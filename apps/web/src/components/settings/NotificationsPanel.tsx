@@ -18,6 +18,10 @@ const TRIGGER_COPY: Readonly<Record<NotificationTrigger, { readonly label: strin
     label: "Agent run needs attention",
     hint: "Follows each task's notification level (silent, blocked only, or milestones).",
   },
+  workStalled: {
+    label: "Work stalled",
+    hint: "A task or queue stops making progress (notified once per stall).",
+  },
 };
 
 const PERMISSION_COPY: Readonly<Record<NotificationSupport, string>> = {
@@ -31,7 +35,7 @@ const SAVE_FAILED = "Could not save your notification settings: browser storage 
 const TEST_FAILED = "The test notification could not be shown.";
 const DENIED_HELP =
   "Notifications are blocked for this site. Allow them in your browser's site settings, then return to this tab.";
-const UNSUPPORTED_HELP = "This browser does not support desktop notifications.";
+const UNSUPPORTED_HELP = "This browser does not support push notifications.";
 function PermissionBadge({ permission }: { readonly permission: NotificationSupport }) {
   const tone =
     permission === "granted"

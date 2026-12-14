@@ -1,4 +1,11 @@
-import { resolveRunNotificationLevel, type AgentRun, type AgentRunChild, type Project, type Task } from "@bitig/core";
+import {
+  resolveRunNotificationLevel,
+  type AgentRun,
+  type AgentRunChild,
+  type Project,
+  type Task,
+  type WorkStall,
+} from "@bitig/core";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { taskRef } from "../domain/task-ref";
 import { navigate, taskHref } from "../routing/router";
@@ -6,12 +13,14 @@ import { NotificationTracker, type TriggerLabels } from "../services/notificatio
 import {
   NOTIFICATION_PREFERENCES_KEY,
   NOTIFICATION_SETTINGS_EVENT,
+  hasNotificationServiceWorker,
   notificationPermission,
   parseNotificationPreferences,
   readStoredNotificationPreferences,
   requestNotificationPermission,
   saveNotificationPreferences,
   showBrowserNotification,
+  showServiceWorkerNotification,
   type NotificationIntent,
   type NotificationPreferences,
   type NotificationSupport,
@@ -21,7 +30,7 @@ import { useRealtimeEvent } from "./useRealtime";
 
 const TEST_NOTIFICATION_TAG = "bitig:test";
 const TEST_NOTIFICATION_TITLE = "Bitig notifications are on";
-const TEST_NOTIFICATION_BODY = "You will be notified here when tasks finish or need you.";
+const TEST_NOTIFICATION_BODY = "You will be notified here when tasks finish, stall, or need you.";
 
 function subscribe(onChange: () => void): () => void {
   function handleStorage(event: StorageEvent) {
@@ -57,20 +66,22 @@ export function useNotificationSettings(): NotificationSettings {
   const stored = useSyncExternalStore(subscribe, readStoredNotificationPreferences, () => null);
   const preferences = useMemo(() => parseNotificationPreferences(stored), [stored]);
 
-  const sendTestNotification = useCallback(
-    () =>
-      showBrowserNotification(
-        {
-          tag: TEST_NOTIFICATION_TAG,
-          trigger: "taskCompleted",
-          title: TEST_NOTIFICATION_TITLE,
-          body: TEST_NOTIFICATION_BODY,
-          taskRef: "",
-        },
-        () => undefined,
-      ) !== null,
-    [],
-  );
+  const sendTestNotification = useCallback(() => {
+    const intent: NotificationIntent = {
+      tag: TEST_NOTIFICATION_TAG,
+      trigger: "taskCompleted",
+      title: TEST_NOTIFICATION_TITLE,
+      body: TEST_NOTIFICATION_BODY,
+      taskRef: "",
+      href: "/app",
+    };
+    if (showBrowserNotification(intent, () => undefined) !== null) return true;
+    if (notificationPermission() === "granted" && hasNotificationServiceWorker()) {
+      void showServiceWorkerNotification(intent);
+      return true;
+    }
+    return false;
+  }, []);
 
   return {
     permission,
@@ -91,20 +102,22 @@ export interface NotificationDispatcherInput {
   readonly tasks: readonly Task[];
   readonly agentRuns?: readonly AgentRun[] | undefined;
   readonly umbrellaChildren?: readonly AgentRunChild[] | undefined;
+  readonly workStalls?: readonly Pick<WorkStall, "id" | "clearedAt">[] | undefined;
 }
 
 /**
- * Raises browser notifications for realtime task and agent run transitions (#BIT-169, #BIT-191, #BIT-290).
+ * Raises browser notifications for realtime task, stall, and agent run transitions (#BIT-169, #BIT-191, #BIT-290, #BIT-457).
  *
  * Only shown while Bitig is in the background, since the in-page dashboard already surfaces the
  * same attention items. Transitions are still recorded while the page is active or a trigger is
- * off, so they never fire late. Clicking a notification focuses the tab and opens the task.
+ * off, so they never fire late. Clicking a notification focuses the tab and opens the task or queue.
  */
 export function useNotificationDispatcher({
   projects,
   tasks,
   agentRuns,
   umbrellaChildren,
+  workStalls,
 }: NotificationDispatcherInput): void {
   const { permission, preferences } = useNotificationSettings();
   const [tracker] = useState(() => new NotificationTracker());
@@ -125,6 +138,9 @@ export function useNotificationDispatcher({
   useEffect(() => {
     if (umbrellaChildren) tracker.observeRunChildren(umbrellaChildren);
   }, [tracker, umbrellaChildren]);
+  useEffect(() => {
+    if (workStalls) tracker.observeWorkStalls(workStalls);
+  }, [tracker, workStalls]);
 
   useRealtimeEvent((event) => {
     const current = latest.current;
@@ -152,8 +168,15 @@ export function useNotificationDispatcher({
 }
 
 function showTaskNotification(intent: NotificationIntent): void {
+  const destination = intent.href ?? taskHref(intent.taskRef);
   const shown = showBrowserNotification(intent, () => {
-    navigate(taskHref(intent.taskRef));
+    navigate(destination);
   });
-  if (shown !== null) announcePopupShown(intent.taskRef, intent.trigger);
+  if (shown !== null) {
+    if (intent.taskRef !== "") announcePopupShown(intent.taskRef, intent.trigger);
+    return;
+  }
+  void showServiceWorkerNotification({ ...intent, href: destination }).then((delivered) => {
+    if (delivered && intent.taskRef !== "") announcePopupShown(intent.taskRef, intent.trigger);
+  });
 }

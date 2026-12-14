@@ -42,6 +42,7 @@ export function NotificationToast({ toast, onDismiss, onOpen, onOpenList }: Noti
             <span className="block truncate text-xs text-ink-2">
               {item ? `${item.taskRef === item.taskId ? "" : `${item.taskRef} · `}${item.taskTitle}` : "Show all"}
             </span>
+            {item && item.body !== "" && <span className="line-clamp-2 block text-xs text-ink-3">{item.body}</span>}
           </button>
           <button
             type="button"

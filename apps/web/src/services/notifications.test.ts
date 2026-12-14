@@ -45,7 +45,7 @@ describe("notification preferences", () => {
       parseNotificationPreferences(JSON.stringify({ enabled: true, triggers: { agentRun: false, needsHuman: "no" } })),
     ).toEqual({
       enabled: true,
-      triggers: { taskCompleted: true, needsHuman: true, awaitingApproval: true, agentRun: false },
+      triggers: { taskCompleted: true, needsHuman: true, awaitingApproval: true, agentRun: false, workStalled: true },
     });
   });
 

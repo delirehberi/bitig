@@ -17,21 +17,21 @@ function useTasksViewController(props: TasksViewProps) {
   const [viewMode, setViewMode] = useState<"board" | "list">("board");
   const [priorityFilter, setPriorityFilter] = useState<TaskPriority | "">("");
   const [feedbackOnly, setFeedbackOnly] = useState(false);
+  const [localStalledOnly, setLocalStalledOnly] = useState(false);
   const [showSubtasks, setShowSubtasks] = useState<boolean>(() => readShowSubtasks());
   const modal = useTaskModalState();
-  const needsHumanOnly = props.needsHumanOnly ?? false;
-  const awaitingApprovalOnly = props.awaitingApprovalOnly ?? false;
-  const blockedOnly = props.blockedOnly ?? false;
-  const idx = useTasksViewIndexes(props);
-  const { counts, filteredTasks } = deriveFilteredView(props, idx, {
+  const flags = {
     showSubtasks,
-    needsHumanOnly,
-    awaitingApprovalOnly,
+    needsHumanOnly: props.needsHumanOnly ?? false,
+    awaitingApprovalOnly: props.awaitingApprovalOnly ?? false,
     feedbackOnly,
-    blockedOnly,
+    blockedOnly: props.blockedOnly ?? false,
+    stalledOnly: props.stalledOnly ?? localStalledOnly,
     priorityFilter,
-  });
-  const fb = useFeedbackReviewActions(props.feedbackApi, awaitingApprovalOnly, filteredTasks);
+  };
+  const idx = useTasksViewIndexes(props);
+  const { counts, filteredTasks } = deriveFilteredView(props, idx, flags);
+  const fb = useFeedbackReviewActions(props.feedbackApi, flags.awaitingApprovalOnly, filteredTasks);
   const mut = useTasksViewMutations({
     editingTask: modal.modalState.task,
     storage: props.storage,
@@ -41,17 +41,13 @@ function useTasksViewController(props: TasksViewProps) {
   });
 
   return {
+    ...flags,
     viewMode,
     setViewMode,
-    priorityFilter,
     setPriorityFilter,
-    feedbackOnly,
     setFeedbackOnly,
-    showSubtasks,
+    setLocalStalledOnly,
     setShowSubtasks,
-    needsHumanOnly,
-    awaitingApprovalOnly,
-    blockedOnly,
     modal,
     idx,
     counts,
@@ -88,6 +84,11 @@ function TasksViewToolbarRow(props: { readonly viewProps: TasksViewProps; readon
       blockedOnly={c.blockedOnly}
       onToggleBlockedOnly={() => {
         p.onBlockedOnlyChange?.(!c.blockedOnly);
+      }}
+      stalledOnly={c.stalledOnly}
+      onToggleStalledOnly={() => {
+        if (p.onStalledOnlyChange) p.onStalledOnlyChange(!c.stalledOnly);
+        else c.setLocalStalledOnly((prev) => !prev);
       }}
       effectiveHierarchyMode={c.idx.effectiveHierarchyMode}
       showSubtasks={c.showSubtasks}

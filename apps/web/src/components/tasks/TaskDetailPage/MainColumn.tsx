@@ -1,4 +1,7 @@
 import type { ChecklistItem, Project, Task } from "@bitig/core";
+import { useOptionalAuth } from "../../../auth/useAuth";
+import { useWorkStallsContext } from "../../../domain/work-stalls-context";
+import { QueueWaitingNote, StalledNote } from "../StalledStatus";
 import { UmbrellaChildrenPanel } from "../UmbrellaChildrenPanel";
 import { ActionRow } from "./ActionRow";
 import { StaticThread } from "./StaticThread";
@@ -53,6 +56,37 @@ function threadProps(
   };
 }
 
+function TaskStallBanner({ taskId }: { readonly taskId: string }) {
+  const auth = useOptionalAuth();
+  const canAct = auth?.currentRole !== "viewer";
+  const { stallByTaskId, waitingReasonByTaskId, busyStallId, actionError, actOnStall } = useWorkStallsContext();
+  const stall = stallByTaskId.get(taskId);
+  const waitingReason = waitingReasonByTaskId.get(taskId);
+  const showWaiting = waitingReason !== undefined && waitingReason !== stall?.reason;
+  if (!stall && !showWaiting) return null;
+
+  return (
+    <div className="flex flex-col gap-2 border-b border-rule px-4 py-3">
+      {stall && (
+        <StalledNote
+          stall={stall}
+          busy={busyStallId === stall.id}
+          canAct={canAct}
+          onAction={(stallId, action) => {
+            void actOnStall(stallId, action);
+          }}
+        />
+      )}
+      {actionError && stall && (
+        <p role="alert" className="m-0 text-xs text-danger">
+          {actionError}
+        </p>
+      )}
+      {showWaiting && <QueueWaitingNote reason={waitingReason} />}
+    </div>
+  );
+}
+
 export function MainColumn(props: MainColumnProps) {
   const { task, storage, isUmbrella } = props.page;
   const { page, run } = props;
@@ -61,6 +95,7 @@ export function MainColumn(props: MainColumnProps) {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col md:border-r md:border-rule">
+      <TaskStallBanner taskId={task.id} />
       {storage ? (
         <ThreadWithStorage
           key={task.id}

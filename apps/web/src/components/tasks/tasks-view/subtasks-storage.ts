@@ -38,17 +38,20 @@ export interface TaskFilterCounts {
   readonly awaitingApprovalCount: number;
   readonly feedbackCount: number;
   readonly blockedCount: number;
+  readonly stalledCount: number;
 }
 
 export function computeTaskFilterCounts(
   tasks: readonly Task[],
   selectedProjectId: string | undefined,
   isBlocked: (task: Task) => boolean,
+  isStalled: (task: Task) => boolean = () => false,
 ): TaskFilterCounts {
   let needsHumanCount = 0;
   let awaitingApprovalCount = 0;
   let feedbackCount = 0;
   let blockedCount = 0;
+  let stalledCount = 0;
 
   for (const task of tasks) {
     if (selectedProjectId && task.projectId !== selectedProjectId) continue;
@@ -58,9 +61,10 @@ export function computeTaskFilterCounts(
       if (isFeedbackTask(task)) feedbackCount += 1;
     }
     if (isBlocked(task)) blockedCount += 1;
+    if (isStalled(task)) stalledCount += 1;
   }
 
-  return { needsHumanCount, awaitingApprovalCount, feedbackCount, blockedCount };
+  return { needsHumanCount, awaitingApprovalCount, feedbackCount, blockedCount, stalledCount };
 }
 
 function matchesSearchQuery(task: Task, searchQuery: string): boolean {
@@ -82,17 +86,24 @@ export interface FilterTasksOptions {
   readonly awaitingApprovalOnly: boolean;
   readonly feedbackOnly: boolean;
   readonly blockedOnly: boolean;
+  readonly stalledOnly?: boolean | undefined;
   readonly priorityFilter: TaskPriority | "";
   readonly searchQuery: string;
   readonly isBlocked: (task: Task) => boolean;
+  readonly isStalled?: ((task: Task) => boolean) | undefined;
+}
+
+function matchesApprovalFilters(task: Task, opts: FilterTasksOptions): boolean {
+  if (!opts.awaitingApprovalOnly) return true;
+  if (task.pendingApproval !== true) return false;
+  return !opts.feedbackOnly || isFeedbackTask(task);
 }
 
 function matchesAttentionFilters(task: Task, opts: FilterTasksOptions): boolean {
   if (opts.needsHumanOnly && task.needsHuman === undefined) return false;
-  if (opts.awaitingApprovalOnly && task.pendingApproval !== true) return false;
-  if (opts.awaitingApprovalOnly && opts.feedbackOnly && !isFeedbackTask(task)) return false;
+  if (!matchesApprovalFilters(task, opts)) return false;
   if (opts.blockedOnly && !opts.isBlocked(task)) return false;
-  return true;
+  return !opts.stalledOnly || opts.isStalled?.(task) === true;
 }
 
 export function filterAndSortTasks(opts: FilterTasksOptions): Task[] {
@@ -101,6 +112,7 @@ export function filterAndSortTasks(opts: FilterTasksOptions): Task[] {
     opts.priorityFilter !== "" ||
     opts.needsHumanOnly ||
     opts.blockedOnly ||
+    Boolean(opts.stalledOnly) ||
     opts.awaitingApprovalOnly;
   const hideUmbrellaChildren = opts.effectiveHierarchyMode === "explicit" && !opts.showSubtasks && !hasActiveFilter;
 

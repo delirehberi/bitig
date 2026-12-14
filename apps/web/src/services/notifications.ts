@@ -3,7 +3,13 @@
  * Notification API, plus the user's notification preferences persisted in `localStorage`.
  */
 
-export const NOTIFICATION_TRIGGERS = ["taskCompleted", "needsHuman", "awaitingApproval", "agentRun"] as const;
+export const NOTIFICATION_TRIGGERS = [
+  "taskCompleted",
+  "needsHuman",
+  "awaitingApproval",
+  "agentRun",
+  "workStalled",
+] as const;
 export type NotificationTrigger = (typeof NOTIFICATION_TRIGGERS)[number];
 
 export interface NotificationPreferences {
@@ -15,7 +21,7 @@ export interface NotificationPreferences {
 /** Notifications are opt-in; every trigger is on once the user enables them. */
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   enabled: false,
-  triggers: { taskCompleted: true, needsHuman: true, awaitingApproval: true, agentRun: true },
+  triggers: { taskCompleted: true, needsHuman: true, awaitingApproval: true, agentRun: true, workStalled: true },
 };
 
 export const NOTIFICATION_PREFERENCES_KEY = "bitig.notifications";
@@ -31,11 +37,14 @@ export interface NotificationIntent {
   readonly trigger: NotificationTrigger;
   readonly title: string;
   readonly body: string;
-  /** Ticket code (or ID) of the task to open on click. */
+  /** Ticket code (or ID) of the task to open on click, or empty string for queue-level notifications. */
   readonly taskRef: string;
+  /** Optional explicit destination href (e.g. `/tasks/BIT-457` or `/queue`). */
+  readonly href?: string | undefined;
 }
 
 const NOTIFICATION_ICON = "/favicon.svg";
+const NOTIFICATION_SW_URL = "/notification-sw.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -111,6 +120,10 @@ function isNotificationSupported(): boolean {
   return typeof window !== "undefined" && "Notification" in window;
 }
 
+export function hasNotificationServiceWorker(): boolean {
+  return typeof navigator !== "undefined" && "serviceWorker" in navigator;
+}
+
 export function notificationPermission(): NotificationSupport {
   return isNotificationSupported() ? window.Notification.permission : "unsupported";
 }
@@ -125,8 +138,41 @@ export async function requestNotificationPermission(): Promise<NotificationSuppo
     console.warn("notification permission request failed", error);
     permission = window.Notification.permission;
   }
+  if (permission === "granted") void ensureNotificationServiceWorker();
   window.dispatchEvent(new Event(NOTIFICATION_SETTINGS_EVENT));
   return permission;
+}
+
+/** Registers the notification service worker on browsers that support it (required on Android Chrome). */
+async function ensureNotificationServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (!hasNotificationServiceWorker()) return null;
+  try {
+    const existing = await navigator.serviceWorker.getRegistration(NOTIFICATION_SW_URL);
+    return existing ?? (await navigator.serviceWorker.register(NOTIFICATION_SW_URL));
+  } catch (error) {
+    console.warn("could not register notification service worker", error);
+    return null;
+  }
+}
+
+/** Shows a notification through the Service Worker registration (mobile-friendly fallback). */
+export async function showServiceWorkerNotification(intent: NotificationIntent): Promise<boolean> {
+  if (notificationPermission() !== "granted") return false;
+  const registration = await ensureNotificationServiceWorker();
+  if (!registration || typeof registration.showNotification !== "function") return false;
+  try {
+    await registration.showNotification(intent.title, {
+      body: intent.body,
+      tag: intent.tag,
+      icon: NOTIFICATION_ICON,
+      badge: NOTIFICATION_ICON,
+      data: { url: intent.href ?? "/" },
+    });
+    return true;
+  } catch (error) {
+    console.warn("could not show service worker notification", error);
+    return false;
+  }
 }
 
 /**
