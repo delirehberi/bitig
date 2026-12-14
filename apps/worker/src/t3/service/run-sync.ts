@@ -3,6 +3,7 @@ import type { T3PendingQuestionsReadout } from "../client/live-status";
 import type { T3ServiceDeps } from "./deps";
 import { syncPendingRequestNeedsHuman } from "./pending-question-sync";
 import { afterRunStateChange } from "./run-state";
+import { flagUmbrellaMissingGit } from "./umbrella-missing-git";
 
 /** The questions a thread waits on, or `undefined` when T3 could not read them. */
 export function readableQuestions(
@@ -32,6 +33,11 @@ export async function finishRunSync(
     existingTask,
     now,
   });
-  const run = await afterRunStateChange(deps, previous, updated, { stopReason, forceWorkQueueDispatch: changed });
-  return { run, task, needsHumanChanged: changed };
+  const checkedTask = await flagUmbrellaMissingGit(deps, updated, task);
+  const needsHumanChanged = changed || checkedTask !== task;
+  const run = await afterRunStateChange(deps, previous, updated, {
+    stopReason,
+    forceWorkQueueDispatch: needsHumanChanged,
+  });
+  return { run, task: checkedTask, needsHumanChanged };
 }

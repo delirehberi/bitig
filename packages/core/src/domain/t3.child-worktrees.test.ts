@@ -68,6 +68,10 @@ describe("child worktrees, branches, merge step, and out-of-bounds handback (BIT
       "commit your own work so the worktree has no uncommitted tracked changes and call `report_t3_git_metadata` with `branch`, `headSha`, `worktreePath`, and `dirty: false`",
     );
     expect(standalone.prompt).toContain("report_child_merge");
+    expect(standalone.prompt).toContain("your first step is to read and report its actual Git metadata");
+    expect(standalone.prompt.indexOf("0. If BIT-183 is an umbrella")).toBeLessThan(
+      standalone.prompt.indexOf("1. Call `get_task"),
+    );
 
     const childPrompt = buildT3LaunchPrompt({
       task: baseTask,
