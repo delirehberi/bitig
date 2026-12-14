@@ -30,6 +30,7 @@ export type EntityKind =
   | "t3_host"
   | "work_queue"
   | "work_queue_entry"
+  | "work_stall"
   | "t3_thread"
   | "run_level"
   | "user"

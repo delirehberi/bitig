@@ -10,6 +10,8 @@ import { D1WorkQueueStore } from "@bitig/storage-d1";
 import type { T3ServiceDeps } from "../../t3/service";
 
 export const RESERVED_PREFIX = "wq-reserved:";
+export const SIGN_IN_EXPIRED_REASON = "T3 sign-in expired; reconnect before resuming the queue";
+export const HOST_CAP_REASON_PREFIX = "Host parallel run cap";
 export const TERMINAL_ENTRIES = new Set<WorkQueueEntryState>(["done", "failed", "skipped", "cancelled"]);
 export const FINISHED_TASKS = new Set(["done", "archived"]);
 

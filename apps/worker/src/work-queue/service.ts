@@ -8,7 +8,12 @@
  */
 
 export { confirmWorkQueue } from "./service/confirm";
-export { type WorkQueueAction, changeWorkQueueState, skipWorkQueueEntry } from "./service/controls";
+export {
+  type WorkQueueAction,
+  changeWorkQueueState,
+  skipWorkQueueEntry,
+  takeOutStalledEntry,
+} from "./service/controls";
 export { listWorkQueues } from "./service/entry-views";
 export { planWorkQueuePrompt } from "./service/planning";
 export { retryWorkQueueEntry } from "./service/retry";

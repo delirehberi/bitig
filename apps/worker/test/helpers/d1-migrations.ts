@@ -59,6 +59,7 @@ import m0056 from "../../../../packages/storage-d1/migrations/0056_special_wilds
 import m0057 from "../../../../packages/storage-d1/migrations/0057_fine_matthew_murdock.sql?raw";
 import m0058 from "../../../../packages/storage-d1/migrations/0058_legal_colossus.sql?raw";
 import m0059 from "../../../../packages/storage-d1/migrations/0059_old_the_initiative.sql?raw";
+import m0060 from "../../../../packages/storage-d1/migrations/0060_redundant_solo.sql?raw";
 
 const MIGRATIONS: readonly string[] = [
   m0000,
@@ -121,6 +122,7 @@ const MIGRATIONS: readonly string[] = [
   m0057,
   m0058,
   m0059,
+  m0060,
 ];
 
 /** Runs a migration-style SQL script one statement at a time. */

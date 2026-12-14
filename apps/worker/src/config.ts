@@ -61,6 +61,9 @@ const configSchema = z.object({
   T3_STUCK_EDIT_LIMIT: z.coerce.number().int().positive().default(5),
   T3_STUCK_STEP_MINUTES: z.coerce.number().positive().default(10),
   T3_STUCK_STEP_MULTIPLIER: z.coerce.number().min(2).default(3),
+  // Stalled work (#BIT-456): how long a queue may go without progress, and how long other work may sit idle.
+  STALLED_QUEUE_MINUTES: z.coerce.number().positive().default(30),
+  STALLED_GRACE_MINUTES: z.coerce.number().positive().default(15),
   // Cloudflare Turnstile site and secret keys for public feedback forms. Empty skips verification.
   TURNSTILE_SITE_KEY: z
     .string()

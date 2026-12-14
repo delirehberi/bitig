@@ -421,6 +421,13 @@
       "when": 1797207576017,
       "tag": "0059_old_the_initiative",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "6",
+      "when": 1797211303731,
+      "tag": "0060_redundant_solo",
+      "breakpoints": true
     }
   ]
 }

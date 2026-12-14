@@ -27,4 +27,5 @@ export { D1AccessTokenStore } from "./access-token-store";
 export { D1InvitationStore } from "./invitation-store";
 export { D1FeedbackStore, findFormByPublicId } from "./feedback-store";
 export { D1WorkQueueStore } from "./work-queue-store";
+export { D1WorkStallStore } from "./work-stall-store";
 export { HOST_ACTIVE_STATES_SQL, HOST_CAP_STATES_SQL, HOST_SLOT_AGENT_RUN_PREDICATE_SQL } from "./host-slot";

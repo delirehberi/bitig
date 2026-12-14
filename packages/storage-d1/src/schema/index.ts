@@ -14,6 +14,7 @@ export * from "./attachments";
 export * from "./t3-connections";
 export * from "./work-queues";
 export * from "./work-queue-items";
+export * from "./work-stalls";
 export * from "./t3-oauth-states";
 export * from "./t3-project-mappings";
 export * from "./agent-runs";

@@ -1,4 +1,4 @@
-import { type AgentRun, isActiveAgentRunState, type Task } from "@bitig/core";
+import { type AgentRun, isActiveAgentRunState, missingCleanGitFields, type Task } from "@bitig/core";
 import { recordRunMilestones } from "../run-milestones";
 import { handBackNeedsHumanChildTask } from "./child-handback";
 import { FINISHED_TASK_STATUSES } from "./child-state";
@@ -6,12 +6,6 @@ import { T3_BITIG_COMMENT_AUTHOR } from "./comment-author";
 import type { T3ServiceDeps } from "./deps";
 import { listChildTasks } from "./umbrella-child-tasks";
 import { loadUmbrellaData } from "./umbrella-data";
-
-function missingGitFields(run: AgentRun): string[] {
-  const missing: string[] = (["branch", "headSha", "worktreePath"] as const).filter((field) => !run[field]?.trim());
-  if (run.dirty !== false || run.uncommittedChanges === true) missing.push("dirty: false");
-  return missing;
-}
 
 /** Whether a child of the umbrella is unfinished and has no session working on it. */
 export async function hasWaitingChildren(deps: T3ServiceDeps, umbrella: Task): Promise<boolean> {
@@ -31,7 +25,7 @@ export async function flagUmbrellaMissingGit(
 ): Promise<Task | undefined> {
   if (run.state !== "finished" || run.pauseRequested || !task || task.needsHuman) return task;
   if (FINISHED_TASK_STATUSES.has(task.status)) return task;
-  const missing = missingGitFields(run);
+  const missing = missingCleanGitFields(run);
   if (missing.length === 0) return task;
   if (!(await hasWaitingChildren(deps, task))) return task;
 

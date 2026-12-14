@@ -13,6 +13,7 @@ import { AgentRunChildSchema } from "./run-profile";
 import { AgentRunSchema } from "./t3";
 import { WorkQueueSchema, WorkQueueEntrySchema } from "./work-queue";
 import { RunStuckSchema } from "./run-stuck";
+import { WorkStallSchema } from "./work-stall";
 
 const RunActivitySchema = z.strictObject({
   kind: z.enum(["command", "edit", "read", "thinking", "waiting"]),
@@ -42,6 +43,11 @@ export const RealtimeEventSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("work_queue_item.updated"),
     entry: WorkQueueEntrySchema,
+  }),
+  /** Work stalled, its reason changed, or it moves again: `clearedAt` is set then (#BIT-456). */
+  z.strictObject({
+    type: z.literal("work_stall.updated"),
+    stall: WorkStallSchema,
   }),
   z.strictObject({
     type: z.literal("project.created"),

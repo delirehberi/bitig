@@ -1,5 +1,6 @@
 import type { AgentRun, AgentRunState } from "@bitig/core";
 import { dispatchWorkQueuesForT3 } from "../../work-queue/dispatcher";
+import { syncWorkStallsAfterRunChange } from "../../work-stall/sync";
 import { ignoreMissingT3Table } from "../provider-availability";
 import { recordRunSummary } from "../run-milestones";
 import { advanceHandoff } from "../../role-transitions";
@@ -69,19 +70,35 @@ async function handBackIfEnded(deps: T3ServiceDeps, run: AgentRun, stopReason: s
   }
 }
 
+interface RunStateChangeOptions {
+  readonly stopReason?: string | undefined;
+  readonly forceWorkQueueDispatch?: boolean | undefined;
+}
+
 /**
  * Runs after a run's stored state changed. A run that just stopped on a usage limit or a temporary
  * provider error continues on another provider (#BIT-297) or pauses in `limited` (#BIT-299) and
  * skips umbrella failed hand-back (#BIT-300). Otherwise, when a child session just failed or
  * stopped, its umbrella session is told (#BIT-141). A failed handback is logged, never thrown, so
  * reading live status or stopping a thread does not fail because of the umbrella task. Resolves to
- * the run as stored afterwards.
+ * the run as stored afterwards. Stalled work is detected last, once those steps had their say (#BIT-456).
  */
 export async function afterRunStateChange(
   deps: T3ServiceDeps,
   previous: AgentRun,
   updated: AgentRun,
-  options: { stopReason?: string | undefined; forceWorkQueueDispatch?: boolean | undefined } = {},
+  options: RunStateChangeOptions = {},
+): Promise<AgentRun> {
+  const run = await followRunStateChange(deps, previous, updated, options);
+  if (updated.state !== previous.state) await syncWorkStallsAfterRunChange(deps);
+  return run;
+}
+
+async function followRunStateChange(
+  deps: T3ServiceDeps,
+  previous: AgentRun,
+  updated: AgentRun,
+  options: RunStateChangeOptions,
 ): Promise<AgentRun> {
   if (updated.pauseRequested) return updated;
   if (updated.state === previous.state) {

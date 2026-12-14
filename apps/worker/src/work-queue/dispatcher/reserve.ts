@@ -4,8 +4,10 @@ import type { T3ServiceDeps } from "../../t3/service";
 import { formatAllProvidersAtLimit } from "../provider-wait";
 import {
   activeRun,
+  HOST_CAP_REASON_PREFIX,
   isFailedQueuedLaunch,
   RESERVED_PREFIX,
+  SIGN_IN_EXPIRED_REASON,
   WorkQueueCapReachedError,
   WorkQueueHeldError,
   type QueueLaunch,
@@ -24,7 +26,7 @@ async function signedInHost(deps: T3ServiceDeps, projectId: string) {
   const connection = await deps.store.getConnection(mapping?.hostId ?? undefined);
   if (!mapping || !connection) throw new WorkQueueHeldError("Project has no connected T3 host");
   if (connection.expiresAt <= (deps.now?.() ?? Date.now())) {
-    throw new WorkQueueHeldError("T3 sign-in expired; reconnect before resuming the queue");
+    throw new WorkQueueHeldError(SIGN_IN_EXPIRED_REASON);
   }
   return { mapping, connection };
 }
@@ -57,7 +59,7 @@ async function refusedReservation(
         : `Task already has an active run (${concurrent.state})`,
     );
   }
-  throw new WorkQueueCapReachedError(`Host parallel run cap (${String(cap)}) reached`);
+  throw new WorkQueueCapReachedError(`${HOST_CAP_REASON_PREFIX} (${String(cap)}) reached`);
 }
 
 function requestId({ entry, umbrella }: QueueLaunch): string {

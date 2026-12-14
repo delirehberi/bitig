@@ -87,6 +87,15 @@ These optional variables control when a running T3 task is flagged as stuck. Def
 | `T3_STUCK_STEP_MINUTES`    | 10      | Base time allowed for one step.                             |
 | `T3_STUCK_STEP_MULTIPLIER` | 3       | Multiplier applied to the step time. Must be at least 2.    |
 
+## Stalled-Work Detection
+
+These optional variables control when work that nothing moves is marked as stalled. Both are positive minutes.
+
+| Variable                | Default | Description                                                                           |
+| :---------------------- | :------ | :------------------------------------------------------------------------------------ |
+| `STALLED_QUEUE_MINUTES` | 30      | Minutes without progress before an active queue is marked as stalled.                 |
+| `STALLED_GRACE_MINUTES` | 15      | Minutes work may sit between two steps, such as a merge, before it counts as stalled. |
+
 ## Local Development
 
 - Copy the secret names above into `apps/worker/.dev.vars`.

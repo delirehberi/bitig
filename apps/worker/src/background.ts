@@ -243,7 +243,7 @@ export async function runScheduledUnfinishedTurnSweep(
   }
 }
 
-function resolveScheduledT3Fetch(config: AppConfig): typeof fetch {
+export function resolveScheduledT3Fetch(config: AppConfig): typeof fetch {
   return config.T3_CF_ACCESS_CLIENT_ID && config.T3_CF_ACCESS_CLIENT_SECRET
     ? createT3Fetch(fetch, { clientId: config.T3_CF_ACCESS_CLIENT_ID, clientSecret: config.T3_CF_ACCESS_CLIENT_SECRET })
     : fetch;

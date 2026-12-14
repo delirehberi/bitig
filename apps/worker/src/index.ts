@@ -20,6 +20,7 @@ import { runScheduledNotificationCleanup } from "./notifications/cleanup";
 import { handleCurationBatch } from "./project-memory/curation-queue";
 import type { ProjectMemoryVectorBindings } from "./project-memory/vector-index";
 import { runScheduledFeedbackCleanup } from "./routes/feedback";
+import { runScheduledWorkStallSweep } from "./work-stall/scheduled";
 
 export type { AppEnv } from "./app-env";
 
@@ -71,7 +72,10 @@ export async function scheduled(controller: ScheduledController, env: Env, ctx: 
   // The silent-run sweep runs on the frequent tick only, after reconciliation has brought run state up to date (BIT-393).
   const cleanupPromise =
     controller.cron === WORK_QUEUE_CRON
-      ? reconciliation.then(() => Promise.all([runScheduledSilentRunSweep(env), runScheduledUnfinishedTurnSweep(env)]))
+      ? reconciliation
+          .then(() => Promise.all([runScheduledSilentRunSweep(env), runScheduledUnfinishedTurnSweep(env)]))
+          // Stalls are judged last, on run states and needsHuman as the sweeps left them (#BIT-456).
+          .then(() => runScheduledWorkStallSweep(env))
       : Promise.all([
           runScheduledFeedbackCleanup(env, { now }),
           runScheduledNotificationCleanup(env, now),

@@ -25,6 +25,7 @@ import { adminRouter } from "../routes/admin";
 import { t3ApiRouter, t3OauthCallbackRouter, t3TaskRunsRouter } from "../routes/t3";
 import { webhooksApiRouter } from "../routes/webhooks";
 import { workQueueItemsRouter, workQueueRouter, workQueuesRouter } from "../routes/work-queue";
+import { workStallsRouter } from "../routes/work-stalls";
 
 /** Guards and routes under `/api/*`. Routes registered before `apiAuth` are reachable signed out. */
 export function registerApiRoutes(app: Hono<AppEnv>): void {
@@ -77,4 +78,5 @@ function registerResourceRoutes(app: Hono<AppEnv>): void {
   app.route("/api/work-queue", workQueueRouter);
   app.route("/api/work-queues", workQueuesRouter);
   app.route("/api/work-queue-items", workQueueItemsRouter);
+  app.route("/api/work-stalls", workStallsRouter);
 }

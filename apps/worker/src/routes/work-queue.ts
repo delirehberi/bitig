@@ -68,21 +68,23 @@ const RetryWorkQueueItemBodySchema = z.strictObject({
   level: RunLevelKeySchema.exactOptional(),
 });
 
-interface WorkQueueRequestScope {
+export interface WorkQueueRequestScope {
   readonly deps: WorkQueueServiceDeps;
   readonly actor: WorkQueueActor;
+  readonly orgId: string;
 }
 
 /**
  * Builds the organisation-scoped service for a request. Queue actions are
  * attributed to the signed-in person, so a request without one is refused.
  */
-function requestScope(c: Context<AppEnv>): WorkQueueRequestScope | Response {
+export function workQueueRequestScope(c: Context<AppEnv>): WorkQueueRequestScope | Response {
   const user = c.get("user");
   if (!user) return c.json({ error: "unauthorized" }, HTTP_UNAUTHORIZED);
   const orgId = c.get("orgId");
   if (!orgId) return c.json({ error: "not_found" }, HTTP_NOT_FOUND);
   return {
+    orgId,
     deps: { t3: buildServiceDeps(c), queueStore: new D1WorkQueueStore(c.env.DB, orgId) },
     actor: {
       id: user.id,
@@ -103,7 +105,7 @@ export const workQueueRouter = new Hono<AppEnv>()
       return undefined;
     }),
     async (c) => {
-      const scope = requestScope(c);
+      const scope = workQueueRequestScope(c);
       if (scope instanceof Response) return scope;
       const body = c.req.valid("json");
       const plan = await planWorkQueuePrompt(scope.deps, {
@@ -125,7 +127,7 @@ export const workQueueRouter = new Hono<AppEnv>()
       return undefined;
     }),
     async (c) => {
-      const scope = requestScope(c);
+      const scope = workQueueRequestScope(c);
       if (scope instanceof Response) return scope;
       const body = c.req.valid("json");
       try {
@@ -149,7 +151,7 @@ export const workQueueRouter = new Hono<AppEnv>()
 
 function queueActionHandler(action: WorkQueueAction) {
   return async (c: Context<AppEnv>): Promise<Response> => {
-    const scope = requestScope(c);
+    const scope = workQueueRequestScope(c);
     if (scope instanceof Response) return scope;
     const id = c.req.param("id") ?? "";
     return c.json(await changeWorkQueueState(scope.deps, id, action, scope.actor));
@@ -159,7 +161,7 @@ function queueActionHandler(action: WorkQueueAction) {
 /** `GET /api/work-queues` and `POST /api/work-queues/:id/{pause,resume,cancel}`. */
 export const workQueuesRouter = new Hono<AppEnv>()
   .get("/", async (c) => {
-    const scope = requestScope(c);
+    const scope = workQueueRequestScope(c);
     if (scope instanceof Response) return scope;
     const queues = await listWorkQueues(scope.deps, {
       includeClosed: c.req.query(INCLUDE_CLOSED_PARAM) === "true",
@@ -173,12 +175,12 @@ export const workQueuesRouter = new Hono<AppEnv>()
 /** `POST /api/work-queue-items/:id/{skip,retry}`. */
 export const workQueueItemsRouter = new Hono<AppEnv>()
   .post("/:id/skip", async (c) => {
-    const scope = requestScope(c);
+    const scope = workQueueRequestScope(c);
     if (scope instanceof Response) return scope;
     return c.json(await skipWorkQueueEntry(scope.deps, c.req.param("id"), scope.actor));
   })
   .post("/:id/retry", async (c) => {
-    const scope = requestScope(c);
+    const scope = workQueueRequestScope(c);
     if (scope instanceof Response) return scope;
     // The body is optional: an empty request retries on the task's current level.
     const text = await c.req.text();

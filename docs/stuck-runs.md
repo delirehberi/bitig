@@ -101,3 +101,60 @@ the turn's last word is an error event, or a message that is only a provider's e
 Provider failover acts on the failure first. If it does not take the run over, and the run
 belongs to an umbrella with children that still wait to start, the umbrella gets `needsHuman`
 with the end reason.
+
+## Stalled work (BIT-456)
+
+A stall says that a task, a queue entry or a queue waits on something that no active run can
+clear. Detection only stores and clears stalls. It never restarts, skips or removes anything.
+
+It runs at the end of the five-minute cron, after the polls, failover and queue dispatch have
+done what they can, and again after each stored run state change. `detectWorkStalls` in
+`packages/core/src/domain/work-stall/` decides from one snapshot of the organisation.
+
+### Reason codes
+
+| Code                     | Subject       | Meaning                                                                     | Restart does                                   |
+| ------------------------ | ------------- | --------------------------------------------------------------------------- | ---------------------------------------------- |
+| `run_ended`              | `task`        | The task is in progress, but its run finished, failed or was stopped        | Continues the thread, or retries a lost launch |
+| `run_silent`             | `task`        | A live read confirmed that the agent went silent                            | Same as the silent-run Restart above           |
+| `host_offline`           | `task`        | The T3 host cannot be reached                                               | Continues the thread once the host answers     |
+| `limit_without_retry`    | `task`        | A provider limit paused the run and no retry is scheduled, or it is overdue | Resumes the run now                            |
+| `umbrella_missing_git`   | `task`        | A finished umbrella has waiting children but no clean Git metadata          | Asks the umbrella to report its Git metadata   |
+| `umbrella_children_idle` | `task`        | An umbrella waits on child sessions, but none of them runs                  | Continues the umbrella's thread                |
+| `dependency_stalled`     | `queue_entry` | The entry waits on a task that is itself stalled                            | Not offered: act on the dependency             |
+| `dependency_not_started` | `queue_entry` | The entry waits on a task that nothing is set to start                      | Not offered                                    |
+| `dependency_unmerged`    | `queue_entry` | A finished dependency waits for a merge, but its umbrella's run ended       | Not offered: act on the umbrella               |
+| `queue_entry_failed`     | `queue_entry` | The entry failed, and its task has no run in progress                       | Queues the entry again                         |
+| `host_not_connected`     | `queue_entry` | The project has no connected T3 host                                        | Not offered                                    |
+| `host_sign_in_expired`   | `queue`       | The queue paused because the T3 sign-in expired                             | Resumes the queue                              |
+| `queue_no_progress`      | `queue`       | Nothing in an active queue moved for `STALLED_QUEUE_MINUTES` (default 30)   | Runs the dispatcher again                      |
+
+An umbrella is a task, so its subject is `task`. A started queue item is reported once, on its
+task, with `queueEntryId` set.
+
+These are not stalls: `needsHuman`, a pending approval, a run waiting for approval or paused by a
+person, a dependency that progresses, running children, a provider limit whose retry time lies
+ahead, and a full host while runs on it are live. A task that is in progress without any T3 run is
+not flagged either, because Bitig cannot see whether a person is working on it.
+
+Most codes wait for `STALLED_GRACE_MINUTES` (default 15) first, so the pause between two steps
+does not count. Failed runs and entries, silent runs and an expired sign-in are stored at once.
+
+### Identity
+
+`work_stalls` holds at most one open stall per subject. While the work stays stalled the row keeps
+its `id` and `since`, even when its `code` or `reason` changes. `clearedAt` is set when the work
+moves again, and a later stall of the same work gets a new `id`. One notification per `id` is
+therefore one notification per stall. Each change is also sent as a `work_stall.updated` realtime
+event.
+
+### Routes
+
+- `GET /api/work-stalls` lists the open stalls, oldest first. Each one has `taskCode`, `taskTitle`
+  and the `actions` a person may take.
+- `POST /api/work-stalls/:id/restart`, `/skip` and `/remove` apply one action and return the stall,
+  with `clearedAt` set when it worked. They need the editor role.
+
+Every action detects again first and returns 409 when the stall has cleared or does not offer the
+action. Skip and remove stop an active run, close the queue entry as `skipped` or `cancelled`, and
+return an in-progress task to `todo`. Remove is offered only for items that are in a queue.
